@@ -27,7 +27,7 @@ import { routeSerology, isFecalBloodName } from "./serology.js";
 // P117: کانالِ مشاهده‌های توصیفیِ مدفوع (رنگ/قوام/بقایای غذایی/مخاط/خونِ آشکار/تخم/کیست).
 import { stoolFieldOf } from "./stool.js";
 import { isPrenatalSheet, prenatalClaim, prenatalItem, parseRiskDenominator, parseRiskCategory, parseGaDays } from "./prenatal.js";
-import { specimenSheetEvidence, specimenClaim, BARE_FLUID_LOOKALIKES } from "./specimen.js";
+import { specimenSheetEvidence, specimenClaim, BARE_FLUID_LOOKALIKES, UNIT_24H } from "./specimen.js";
 import { parseSampleDate } from "./sampledate.js";
 import { isCastKey, castRoute, isSgKey, sgValue, SG_KEY, isCrystalKey, crystalRoute, epithelialKind, epithelialRoute,
   urineBiliValueState, urobilValueState, smearRow, mergeSmear, rbcMorphRow, mergeRbcMorph, MCHC_PLAUSIBLE_GDL, MCH_PLAUSIBLE_PG } from "./patterns_utils.js";
@@ -511,6 +511,11 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   growthhormone: "GH", gh: "GH", hgh: "GH", somatotropin: "GH", humangrowthhormone: "GH", "هورمونرشد": "GH",
   igf1: "IGF1", igfi: "IGF1", insulinlikegrowthfactor1: "IGF1", insulinlikegrowthfactori: "IGF1",
   somatomedinc: "IGF1", somatomedin: "IGF1", "سوماتومدین": "IGF1", "سوماتومدینسی": "IGF1",
+  // P165 (US4): ادرارِ نقطه‌ای — فقط نامی که خودش «ادرار» دارد (N25). «Osmolality»ِ برهنه نگاشت نمی‌شود؛ واحدِ «در روز» ⇒ PER_DAY_NEVER_SERUM.
+  urineosmolality: "U_OSM", osmolalityurine: "U_OSM", urineosmolarity: "U_OSM", osmolarityurine: "U_OSM", uosm: "U_OSM", urineosm: "U_OSM",
+  "اسمولالیتهادرار": "U_OSM", "اسمولالیتیادرار": "U_OSM",
+  urinesodium: "U_NA", urinena: "U_NA", naurine: "U_NA", sodiumurine: "U_NA", spoturinesodium: "U_NA", randomurinesodium: "U_NA",
+  urinarysodium: "U_NA", "سدیمادرار": "U_NA",
 
   // ── فصل ۲۶ هنری: هورمون‌های باروری و hCG (P47) ──
   // ⚠️ فقط شناسایی — بازه‌ها منتظرِ بازبین‌اند، پس این کلیدها فعلاً به noRef می‌روند.
@@ -962,6 +967,8 @@ const PLATELET_INDEX_KEYS = new Set(["PDW", "P_LCR", "PLT_CRIT"]);
 const UNIT_KEPT = new Set(["PDW", "PLT_CRIT", "P_LCR", "CERULOPLASMIN", "U_COPPER_24H",
   // P165: نسبتِ آلدوسترون/رنین فقط از واحدِ چاپ‌شده ساخته می‌شود (aldoReninFacts)؛ IGF-1 با واحدِ چاپی نقل می‌شود.
   "ALDO", "RENIN_PRA", "RENIN_DRC", "ARR_PRINTED", "IGF1", "GH",
+  // P165 (US4): بازه ندارند (به دریافتِ آب/نمک وابسته‌اند)؛ خواننده: waterAxis.
+  "U_OSM", "U_NA",
   // specs/021 (G4): PCR بی‌بازه است؛ در ungraded هم می‌نشیند تا امتیازِ برگه آن را «خوانده‌نشده» بشمارد (score.js) و برگه با
   //   PCRِ تفسیرنشده «مطلوب» نشود (اصلِ II). واحدِ چاپ‌شده (mg/mmol، mg/g، mg/mg) همراهش می‌ماند.
   "UPCR",
@@ -1008,6 +1015,9 @@ const PRINTED_FIRST_KEYS = new Set(["ANTI_TPO", "RF"]);
 // P143 (specs/025، D3): انسولین و سی‌پپتید کیت‌به‌کیت فرق می‌کنند و *پایین* هم معنا دارد ⇒ بازهٔ چاپ‌شده با هر دو لبه.
 //   ردیفِ تبدیل‌شده (pmol/L ⇒ µIU/mL) بازهٔ چاپ‌شده‌اش با همان ضریب مقیاس می‌شود (عدد و بازه از یک ستون‌اند، N12).
 const P165_UNIT_ON_GRADED = new Set(["ALDO", "RENIN_PRA", "IGF1"]);
+// P165 (G8): الکترولیت‌های خون که ردیفِ برهنه‌شان («Sodium»، «Potassium»، «Chloride») روی برگهٔ ادرارِ ۲۴ساعته هم چاپ می‌شود.
+//   U_NA/U_OSM نقطه‌ای‌اند؛ ردیفِ ۲۴ساعته‌شان هم سنجهٔ دیگری است.
+const PER_DAY_NEVER_SERUM = new Set(["NA", "K", "CL", "U_NA", "U_OSM"]);
 const PRINTED_FIRST_BOTH_KEYS = new Set(["INSULIN", "C_PEPTIDE",
   // P165: آلدوسترون و فعالیتِ رنین به کیت و وضعیتِ بدن (نشسته/خوابیده) وابسته‌اند؛ بازهٔ موتوری ندارند.
   "ALDO", "RENIN_PRA",
@@ -2490,6 +2500,8 @@ export function ocrToEngineInput(ocr) {
     if (!engineKey && key === "pct") engineKey = pctKey(t.unit);
     if (!engineKey) engineKey = ptInrKey(key, t.value);
     if (!engineKey) engineKey = urineHcgKey(key, t.value);
+    // P165 (G8، N3): واحدِ «در روز» هرگز غلظتِ خون نیست. «Sodium 40 mEq/d» (سدیمِ ادرارِ ۲۴ساعته) سدیمِ خونِ ۴۰ و اورژانس خوانده می‌شد.
+    if (engineKey && PER_DAY_NEVER_SERUM.has(engineKey) && UNIT_24H.test(String(t.unit ?? ""))) engineKey = null;
     if (!engineKey) {
       unmapped.push(t.name);
       continue;

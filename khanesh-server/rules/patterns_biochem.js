@@ -281,6 +281,47 @@ function ckmbTroponinClause(e) {
   return u ? ` ${u}.` : "";
 }
 
+// ─── P165 (US4): تعادلِ آب ───
+// P165 (تأییدنشده، Tietz): ادرارِ رقیق < ۳۰۰ و خونِ غلیظ > ۳۰۰ ⇒ دیابتِ بی‌مزه؛ قندِ ≥ ۱۸۰ (آستانهٔ تقریبیِ کلیه) ⇒ دفعِ اسمزی — پرسشِ P165.
+const UOSM_DILUTE = 300, POSM_HIGH = 300, POSM_LOW = 280, GLU_OSMOTIC_MIN = 180;
+// ESE 2014 Table 6 (research_r0.md): «Urine osmolality >100 mOsm/kg» و «Urine sodium concentration >30 mmol/l».
+const UOSM_SIADH_MIN = 100, UNA_SIADH_MIN = 30;
+function waterFacts(e) {
+  const num = (k) => (typeof e.ungraded?.[k]?.value === "number" ? e.ungraded[k].value : null);
+  const gl = e.graded.filter((g) => ["GLU_F", "GLU_RANDOM", "GLU_2H"].includes(g.test)).sort((a, b) => b.value - a.value)[0] ?? null;
+  return {
+    uosm: num("U_OSM"), una: num("U_NA"),
+    posm: e.graded.find((g) => g.test === "OSM") ?? null,
+    na: e.graded.find((g) => g.test === "NA") ?? null,
+    cort: e.graded.find((g) => g.test === "CORTISOL_AM") ?? null,
+    glu: gl && gl.value >= GLU_OSMOTIC_MIN ? gl.value : null, gluKey: gl && gl.value >= GLU_OSMOTIC_MIN ? gl.test : null,
+    urineGlu: urinePositive(e, /glu|قند/i),
+  };
+}
+/** یک برچسب برای فضای «اسمولالیتهٔ ادرار × خون × سدیم × قند × کورتیزول». ترتیب: اسمزی، فوق‌کلیه، DI، SIADH. */
+export function waterAxis(e) {
+  const f = waterFacts(e);
+  if (!f.posm || (f.uosm == null && f.una == null)) return "none";
+  const dilute = f.uosm != null && f.uosm < UOSM_DILUTE;
+  if (dilute && (f.glu != null || f.urineGlu)) return "osmotic";
+  const siadhCriteria = f.posm.value < POSM_LOW && f.una != null && f.una > UNA_SIADH_MIN && (f.uosm == null || f.uosm > UOSM_SIADH_MIN);
+  if (siadhCriteria && f.cort?.abnormal && f.cort.dir === "low") return "adrenal_first";
+  if (dilute && (f.posm.value > POSM_HIGH || (f.na?.abnormal && f.na.dir === "high"))) return "di_possible";
+  if (siadhCriteria) return "siadh_possible";
+  return "none";
+}
+// N21: کورتیزول و TSH سه‌حالته (طبیعی ⇒ پشتیبانی؛ غیرطبیعی ⇒ مخالف؛ نیست ⇒ باید سنجیده شود). خارج از build (N56).
+function siadhExclusionTails(e) {
+  const c = e.graded.find((g) => g.test === "CORTISOL_AM");
+  const t = e.graded.find((g) => g.test === "TSH");
+  const cort = !c ? "کورتیزولِ صبح روی برگه نیست و پیش از این تشخیص باید سنجیده شود. "
+    : `کورتیزولِ صبح ${c.value} µg/dL ${c.abnormal ? "غیرطبیعی است و پزشک آن را جدا بررسی می‌کند. " : "طبیعی است و کم‌کاریِ فوق‌کلیه را به‌عنوانِ علت کم‌احتمال‌تر می‌کند. "}`;
+  const tsh = !t ? "TSH روی برگه نیست و معمولاً پیش از این تشخیص سنجیده می‌شود."
+    : t.abnormal && t.dir === "high" ? `TSH ${t.value} بالاست؛ کم‌کاریِ تیروئید هم می‌تواند سدیم را پایین بیاورد و باید جدا بررسی شود.`
+    : `TSH ${t.value} طبیعی است.`;
+  return cort + tsh;
+}
+
 export const RULES_BIOCHEM = [
 
   // ═══════════ پرچم قرمز ═══════════
@@ -544,6 +585,64 @@ export const RULES_BIOCHEM = [
           : "نتیجه را با پزشک خود در میان بگذارید.",
         suggest: ["الکترولیت‌ها", "بررسی توسط پزشک"],
         warnings: [],
+      };
+    },
+  },
+
+  // ═══════════ P165 (US4): تعادلِ آب — دیابتِ بی‌مزه / SIADH / دفعِ اسمزیِ قند ═══════════
+  // یک برچسب از waterAxis (دو قاعده نمی‌توانند متناقض شوند). فوریت هرگز بالاتر از this_week؛ hyponatremia و sodium_critical
+  // دست‌نخورده‌اند. keep_under_blocker: این یافته علتِ همان اورژانسِ سدیم را توضیح می‌دهد (N59).
+  {
+    id: "water_balance_pattern",
+    match: (e) => waterAxis(e) !== "none",
+    build: (e) => {
+      const label = waterAxis(e);
+      const f = waterFacts(e);
+      const uosm = f.uosm != null ? `${f.uosm} mOsm/kg` : null;
+      const posm = `${f.posm.value} mOsm/kg`;
+      const una = f.una != null ? `${f.una} mmol/L` : null;
+      const explains = ["OSM", ...(f.uosm != null ? ["U_OSM"] : []), ...(f.una != null ? ["U_NA"] : [])];
+      const base = { pattern: "water_balance_pattern", water_label: label, keep_under_blocker: true, suggest: [], warnings: [], explains };
+      if (label === "osmotic") {
+        return {
+          ...base, urgency: "routine",
+          headline: "قندِ بالا آب را از راهِ ادرار بیرون می‌کشد",
+          must_say: `قندِ خونِ بالا (${f.glu ?? "قندِ مثبتِ ادرار"}) خودش آب را از راهِ ادرار بیرون می‌کشد؛ پیش از هر تفسیرِ دیگری از اسمولالیتهٔ ادرار (${uosm}) باید قند کنترل شود.`,
+          action: "در نوبتِ عادی با پزشک مطرح کنید.",
+          explains: [...explains, ...(f.gluKey ? [f.gluKey] : [])],
+        };
+      }
+      if (label === "di_possible") {
+        return {
+          ...base, urgency: "this_week",
+          headline: "ادرارِ رقیق کنارِ خونِ غلیظ",
+          must_say:
+            `ادرارِ شما رقیق است (اسمولالیتهٔ ادرار ${uosm}) در حالی که خون غلیظ است (اسمولالیتهٔ خون ${posm}). ` +
+            "این الگو می‌تواند نشانهٔ «دیابتِ بی‌مزه» باشد، یعنی کلیه نمی‌تواند ادرار را غلیظ کند؛ کم‌آبیِ ساده هم باید کنار گذاشته شود. " +
+            "پزشک معمولاً با آزمون‌های پاسخ به دسموپرسین نوعِ آن را مشخص می‌کند.",
+          action: "این هفته با پزشک مطرح کنید؛ اگر تشنگیِ شدید دارید و نمی‌توانید آب بنوشید، زودتر مراجعه کنید.",
+        };
+      }
+      if (label === "adrenal_first") {
+        return {
+          ...base, urgency: "this_week",
+          headline: "سدیمِ پایین کنارِ کورتیزولِ پایین",
+          must_say:
+            `اسمولالیتهٔ خون ${posm} و سدیمِ خون پایین است و سدیمِ ادرار ${una} پایین نیامده؛ کورتیزولِ صبحِ همین برگه (${f.cort.value} µg/dL) هم پایین است و کم‌کاریِ غدهٔ فوق‌کلیه خودش می‌تواند دقیقاً همین الگو را بسازد. ` +
+            "پس پیش از هر علتِ دیگری، وضعیتِ فوق‌کلیه باید روشن شود.",
+          action: "این هفته با پزشک مطرح کنید.",
+          explains: [...explains, "CORTISOL_AM"],
+        };
+      }
+      // siadh_possible
+      return {
+        ...base, urgency: "routine", sources: ["ESE_HYPONATREMIA_2014"],
+        headline: "الگوی سدیمِ پایین با سدیمِ ادرارِ بالا",
+        must_say:
+          `اسمولالیتهٔ خونِ شما ${posm} پایین است ولی سدیمِ ادرار ${una} پایین نیامده؛ این الگو می‌تواند با «ترشحِ نامتناسبِ هورمونِ ضدادرار» (SIADH) جور باشد. ` +
+          "این تشخیص فقط وقتی مطرح است که بدن کم‌آب یا ورم‌دار نباشد و کلیه و تیروئید و فوق‌کلیه طبیعی باشند؛ کم‌آبی و ورم از روی برگه پیدا نیست و پزشک بررسی می‌کند. " +
+          (f.uosm == null ? "اسمولالیتهٔ ادرار هم روی برگه نیست و برای این تشخیص لازم است. " : "") + siadhExclusionTails(e),
+        action: "در نوبتِ عادی با پزشک مطرح کنید.",
       };
     },
   },

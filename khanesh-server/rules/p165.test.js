@@ -249,3 +249,95 @@ test("P165-G3g: IGF-1 با nmol/L ⇒ همان واحدِ چاپ‌شده نقل
   assert.ok(f.must_say.includes("78 nmol/L"));
   assert.doesNotMatch(f.must_say, /78 ng\/mL/);
 });
+
+// ═══ US4 — تعادلِ آب: دیابتِ بی‌مزه / SIADH / دفعِ اسمزی ═══
+const UOSM = (v) => r("Urine Osmolality", v, "mOsm/kg");
+const POSM = (v) => r("Serum Osmolality", v, "mOsm/kg");
+const UNA = (v) => r("Urine Sodium", v, "mmol/L");
+const NA = (v) => r("Sodium", v, "mmol/L");
+const FBS = (v) => r("FBS", v, "mg/dL");
+const W_ID = "water_balance_pattern";
+const label = (out) => find(out, W_ID)?.water_label ?? null;
+
+test("P165-W4a: ادرارِ رقیق (200) + خونِ غلیظ (310) + قندِ طبیعی ⇒ دیابتِ بی‌مزه محتمل", () => {
+  const f = find(run([UOSM(200), POSM(310), NA(150), FBS(90)], M).out, W_ID);
+  assert.ok(f);
+  assert.equal(f.water_label, "di_possible");
+  assert.match(f.must_say, /دیابتِ بی‌مزه/);
+  assert.match(f.must_say, /200/);
+});
+
+test("P165-W4b/c/d: قند ≥ ۱۸۰ ⇒ دفعِ اسمزی و بی «دیابتِ بی‌مزه»؛ FBS 105 و 179 ⇒ همچنان DI", () => {
+  const at = (g) => find(run([UOSM(200), POSM(310), NA(147), FBS(g)], M).out, W_ID);
+  for (const g of [180, 181, 400]) {
+    assert.equal(at(g).water_label, "osmotic", `قند ${g}`);
+    assert.doesNotMatch(at(g).must_say, /دیابتِ بی‌مزه/);
+  }
+  for (const g of [105, 179]) assert.equal(at(g).water_label, "di_possible", `قند ${g}`);
+});
+
+test("P165-W4e: اسمولالیتهٔ خون 260 + سدیمِ ادرار 35 ⇒ SIADH محتمل با دمِ کورتیزول و TSHِ «روی برگه نیست»", () => {
+  const f = find(run([POSM(260), UNA(35), NA(125)], F).out, W_ID);
+  assert.equal(f.water_label, "siadh_possible");
+  assert.match(f.must_say, /SIADH/);
+  assert.match(f.must_say, /کورتیزولِ صبح روی برگه نیست/);
+  assert.match(f.must_say, /TSH روی برگه نیست/);
+  assert.match(f.must_say, /اسمولالیتهٔ ادرار هم روی برگه نیست/);
+});
+
+test("P165-W4f: سدیمِ 118 (اورژانس) ⇒ hyponatremia همان؛ یافتهٔ آب زیرِ بلاکر دیده می‌شود", () => {
+  const withW = run([POSM(250), UNA(35), NA(118)], F).out;
+  const bare = run([POSM(250), NA(118)], F).out;
+  assert.equal(withW.overall_urgency, "emergency");
+  assert.equal(find(withW, "hyponatremia").must_say, find(bare, "hyponatremia").must_say);
+  assert.equal(find(withW, "hyponatremia").urgency, find(bare, "hyponatremia").urgency);
+  assert.ok(find(withW, W_ID), "یافتهٔ تعادلِ آب زیرِ اورژانس پنهان شد");
+});
+
+test("P165-W4g: کورتیزولِ صبح پایین کنارِ معیارهای SIADH ⇒ «اول فوق‌کلیه»؛ adrenal_insufficiency_likely دست‌نخورده", () => {
+  const tests = [r("Cortisol 8 AM", 2, "µg/dL"), NA(125), POSM(260), UNA(35)];
+  const out = run(tests, F).out;
+  const f = find(out, W_ID);
+  assert.equal(f.water_label, "adrenal_first");
+  assert.match(f.must_say, /فوق‌کلیه/);
+  assert.doesNotMatch(f.must_say, /SIADH/);
+  const ai = find(out, "adrenal_insufficiency_likely");
+  assert.equal(ai.must_say, find(run([r("Cortisol 8 AM", 2, "µg/dL"), NA(125), POSM(260)], F).out, "adrenal_insufficiency_likely").must_say);
+});
+
+test("P165-W4h: مرزهای ۲۹۹/۳۰۰/۳۰۱ (ادرار)، ۲۹۹/۳۰۰/۳۰۱ (خون، DI) و ۲۷۹/۲۸۰/۲۸۱ (خون، SIADH)", () => {
+  // سدیمِ طبیعی (۱۴۰): مرزِ اسمولالیتهٔ خون جدا از بازوی «سدیمِ بالا» سنجیده می‌شود
+  const di = (u, p) => label(run([UOSM(u), POSM(p), NA(140), FBS(90)], M).out);
+  assert.equal(di(299, 310), "di_possible");
+  assert.notEqual(di(300, 310), "di_possible");
+  assert.notEqual(di(301, 310), "di_possible");
+  assert.notEqual(di(200, 299), "di_possible");
+  assert.notEqual(di(200, 300), "di_possible");
+  assert.equal(di(200, 301), "di_possible");
+  const si = (p) => label(run([POSM(p), UNA(35), NA(130)], F).out);
+  assert.equal(si(279), "siadh_possible");
+  assert.notEqual(si(280), "siadh_possible");
+  assert.notEqual(si(281), "siadh_possible");
+  // سدیمِ ادرار ۳۰ / ۳۱ (ESE 2014: > ۳۰)
+  const una = (v) => label(run([POSM(260), UNA(v), NA(128)], F).out);
+  assert.notEqual(una(30), "siadh_possible");
+  assert.equal(una(31), "siadh_possible");
+});
+
+test("P165-W4i/G8: «Sodium 40 mEq/d» دیگر سدیمِ خون و اورژانس نیست؛ «Urine Sodium … /24h» به‌جای سدیمِ نقطه‌ای نمی‌رود", () => {
+  const { e, out } = run([r("Sodium", 40, "mEq/d")], F);
+  assert.ok(!e.graded.some((g) => g.test === "NA"), "واحدِ روزانه با بازهٔ خون سنجیده شد (N3)");
+  assert.notEqual(out.overall_urgency, "emergency");
+  assert.ok(e.unmapped.includes("Sodium"), "ردیف باید «تفسیر نشد» بماند، نه گم");
+  const e2 = run([r("Urine Sodium", 140, "mEq/24h")], F).e;
+  assert.ok(!e2.ungraded?.U_NA, "ادرارِ ۲۴ساعته سدیمِ نقطه‌ای خوانده شد");
+  // «Osmolality»ِ برهنه همان رفتارِ امروز را دارد (بی‌نگاشت)
+  assert.ok(run([r("Osmolality", 290, "mOsm/kg")], F).e.unmapped.includes("Osmolality"));
+});
+
+test("P165-W4j: اسمولالیتهٔ ادرارِ تنها ⇒ بی‌یافته، «تفسیر نشدند»؛ unmatched_abnormal نیست", () => {
+  const { e, out } = run([UOSM(400)], F);
+  assert.ok(!find(out, W_ID));
+  assert.ok(e.noRef.includes("U_OSM"));
+  assert.ok(!find(out, "unexplained_abnormal"));
+});

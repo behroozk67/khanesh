@@ -58,7 +58,7 @@ const U24_BARE = Object.freeze({
   urinevolume: "U24_VOL", urinevol: "U24_VOL",
 });
 // واحدِ ۲۴ساعته: «mg/24h»، «g/24 hr»، «mL/day»، «g/d». «mg/dL» هرگز (پایانِ dl ≠ d).
-const UNIT_24H = /\/\s*24\s*(h|hr|hrs|hour|hours|ساعت)?\b|\b24\s*h(r|rs|our)?\b|\/\s*(d|day)\s*$/i;
+export const UNIT_24H = /\/\s*24\s*(h|hr|hrs|hour|hours|ساعت)?\b|\b24\s*h(r|rs|our)?\b|\/\s*(d|day)\s*$/i;
 
 const NUMERIC_VALUE = /^\s*[<>≤≥]?\s*[\d۰-۹٠-٩][\d۰-۹٠-٩.,٫]*\s*([a-zA-Zµμ/%]+[\w/]*)?\s*$/;
 /** ردیفِ برهنهٔ ادرار (Urine Protein/Creatinine/Volume) — mergePages شکلِ مقدارش را در کلید می‌گذارد (MEDIUM #3، N25). */

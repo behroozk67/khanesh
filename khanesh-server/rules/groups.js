@@ -86,7 +86,7 @@ const RULE_GROUP_LISTS = {
     alcoholic_liver_pattern amylase_emergency bilirubin_emergency total_protein_abnormal bilirubin_total_alone albumin_low_alone
     albumin_high_alone ammonia_mild_high bilirubin_direct_high bilirubin_indirect_high neonatal_bilirubin_hour_chart
     pregnancy_hellp_severe_features`),
-  electrolyte: T(`severe_acidosis high_anion_gap osmolal_gap_high serum_osmolality_abnormal lactate_elevated normal_ag_acidosis
+  electrolyte: T(`severe_acidosis high_anion_gap osmolal_gap_high serum_osmolality_abnormal water_balance_pattern lactate_elevated normal_ag_acidosis
     metabolic_alkalosis potassium_critical sodium_critical bicarbonate_low_moderate blood_ph_abnormal`),
   mineral: T(`calcium_abnormal magnesium_depletion magnesium_abnormal vitamin_d_abnormal hpt_primary fhh_pattern
     hypercalcemia_pth_independent hypercalcemia_pth_indeterminate hypoparathyroidism hpt_secondary_renal hpt_secondary_nonrenal
