@@ -282,12 +282,18 @@ function ckmbTroponinClause(e) {
 }
 
 // ─── P165 (US4): تعادلِ آب ───
-// P165 (تأییدنشده، Tietz): ادرارِ رقیق < ۳۰۰ و خونِ غلیظ > ۳۰۰ ⇒ دیابتِ بی‌مزه؛ قندِ ≥ ۱۸۰ (آستانهٔ تقریبیِ کلیه) ⇒ دفعِ اسمزی — پرسشِ P165.
+// P165 (تأییدنشده، Tietz): ادرارِ رقیق < ۳۰۰ و خونِ غلیظ > ۳۰۰ ⇒ دیابتِ بی‌مزه. قندِ ≥ ۱۸۰ فقط دمِ «قند رقیق بودن را توضیح نمی‌دهد» را می‌آورد
+//   (پیشنهادِ پیاده‌ساز، بی‌منبع — پرسشِ P165)؛ هرگز برچسبِ DI را برنمی‌دارد.
 const UOSM_DILUTE = 300, POSM_HIGH = 300, POSM_LOW = 280, GLU_OSMOTIC_MIN = 180;
 // ESE 2014 Table 6 (research_r0.md): «Urine osmolality >100 mOsm/kg» و «Urine sodium concentration >30 mmol/l».
 const UOSM_SIADH_MIN = 100, UNA_SIADH_MIN = 30;
 function waterFacts(e) {
-  const num = (k) => (typeof e.ungraded?.[k]?.value === "number" ? e.ungraded[k].value : null);
+  // بازبینیِ کد (N3): فقط واحدِ چاپ‌شدهٔ شناخته — Osm/kg ⇒ ×۱۰۰۰ نیست که حدس بزنیم؛ بی‌واحد ⇒ خوانده نمی‌شود.
+  const UNIT_OK = { U_OSM: /^(mosm\/(kg|l)|mmol\/kg)$/, U_NA: /^(mmol\/l|meq\/l)$/ };
+  const num = (k) => {
+    const u = e.ungraded?.[k];
+    return typeof u?.value === "number" && UNIT_OK[k].test(String(u.unit ?? "").trim().toLowerCase()) ? u.value : null;
+  };
   const gl = e.graded.filter((g) => ["GLU_F", "GLU_RANDOM", "GLU_2H"].includes(g.test)).sort((a, b) => b.value - a.value)[0] ?? null;
   return {
     uosm: num("U_OSM"), una: num("U_NA"),
@@ -298,13 +304,15 @@ function waterFacts(e) {
     urineGlu: urinePositive(e, /glu|قند/i),
   };
 }
-/** یک برچسب برای فضای «اسمولالیتهٔ ادرار × خون × سدیم × قند × کورتیزول». ترتیب: اسمزی، فوق‌کلیه، DI، SIADH. */
+/** یک برچسب برای فضای «اسمولالیتهٔ ادرار × خون × سدیم × قند × کورتیزول». ترتیب: فوق‌کلیه، DI، SIADH.
+ *  بازبینیِ پزشکی: برچسبِ «اسمزی» حذف شد — دفعِ قند ادرار را *غلیظ* می‌کند؛ ادرارِ رقیق (< ۳۰۰) با آن توضیح داده نمی‌شود،
+ *  پس قندِ بالا فقط یک دم بر متنِ DI است، نه جانشینِ آن. SIADH و «اول فوق‌کلیه» سدیمِ خونِ *سنجیده و پایین* می‌خواهند (N4). */
 export function waterAxis(e) {
   const f = waterFacts(e);
   if (!f.posm || (f.uosm == null && f.una == null)) return "none";
   const dilute = f.uosm != null && f.uosm < UOSM_DILUTE;
-  if (dilute && (f.glu != null || f.urineGlu)) return "osmotic";
-  const siadhCriteria = f.posm.value < POSM_LOW && f.una != null && f.una > UNA_SIADH_MIN && (f.uosm == null || f.uosm > UOSM_SIADH_MIN);
+  const naLow = !!(f.na?.abnormal && f.na.dir === "low");
+  const siadhCriteria = naLow && f.posm.value < POSM_LOW && f.una != null && f.una > UNA_SIADH_MIN && (f.uosm == null || f.uosm > UOSM_SIADH_MIN);
   if (siadhCriteria && f.cort?.abnormal && f.cort.dir === "low") return "adrenal_first";
   if (dilute && (f.posm.value > POSM_HIGH || (f.na?.abnormal && f.na.dir === "high"))) return "di_possible";
   if (siadhCriteria) return "siadh_possible";
@@ -598,28 +606,24 @@ export const RULES_BIOCHEM = [
     build: (e) => {
       const label = waterAxis(e);
       const f = waterFacts(e);
-      const uosm = f.uosm != null ? `${f.uosm} mOsm/kg` : null;
+      const uosm = f.uosm != null ? `${f.uosm} ${e.ungraded.U_OSM.unit}` : null;   // واحدِ چاپ‌شده (N5)
       const posm = `${f.posm.value} mOsm/kg`;
-      const una = f.una != null ? `${f.una} mmol/L` : null;
+      const una = f.una != null ? `${f.una} ${e.ungraded.U_NA.unit}` : null;
       const explains = ["OSM", ...(f.uosm != null ? ["U_OSM"] : []), ...(f.una != null ? ["U_NA"] : [])];
       const base = { pattern: "water_balance_pattern", water_label: label, keep_under_blocker: true, suggest: [], warnings: [], explains };
-      if (label === "osmotic") {
-        return {
-          ...base, urgency: "routine",
-          headline: "قندِ بالا آب را از راهِ ادرار بیرون می‌کشد",
-          must_say: `قندِ خونِ بالا (${f.glu ?? "قندِ مثبتِ ادرار"}) خودش آب را از راهِ ادرار بیرون می‌کشد؛ پیش از هر تفسیرِ دیگری از اسمولالیتهٔ ادرار (${uosm}) باید قند کنترل شود.`,
-          action: "در نوبتِ عادی با پزشک مطرح کنید.",
-          explains: [...explains, ...(f.gluKey ? [f.gluKey] : [])],
-        };
-      }
       if (label === "di_possible") {
+        const gluTail = f.glu != null || f.urineGlu
+          ? `قندِ ${f.glu != null ? `خونِ شما (${f.glu}) هم بالاست` : "ادرارِ شما هم مثبت است"}؛ قندِ بالا حجمِ ادرار را زیاد می‌کند ولی ادرار را رقیق نمی‌کند، پس رقیق بودنِ ادرار را توضیح نمی‌دهد — قند هم جدا باید کنترل شود. `
+          : "";
         return {
           ...base, urgency: "this_week",
           headline: "ادرارِ رقیق کنارِ خونِ غلیظ",
           must_say:
-            `ادرارِ شما رقیق است (اسمولالیتهٔ ادرار ${uosm}) در حالی که خون غلیظ است (اسمولالیتهٔ خون ${posm}). ` +
+            // بازبینیِ کد: «خون غلیظ» را با همان عددی بگو که واقعاً بالاست (اسمولالیتهٔ > ۳۰۰ یا سدیمِ بالا).
+            `ادرارِ شما رقیق است (اسمولالیتهٔ ادرار ${uosm}) در حالی که خون غلیظ است (${f.posm.value > POSM_HIGH ? `اسمولالیتهٔ خون ${posm}` : `سدیمِ خون ${f.na.value} بالاست`}). ` +
             "این الگو می‌تواند نشانهٔ «دیابتِ بی‌مزه» باشد، یعنی کلیه نمی‌تواند ادرار را غلیظ کند؛ کم‌آبیِ ساده هم باید کنار گذاشته شود. " +
-            "پزشک معمولاً با آزمون‌های پاسخ به دسموپرسین نوعِ آن را مشخص می‌کند.",
+            "پزشک معمولاً با آزمون‌های پاسخ به دسموپرسین نوعِ آن را مشخص می‌کند. " + gluTail,
+          explains: [...explains, ...(gluTail && f.gluKey ? [f.gluKey] : [])],
           action: "این هفته با پزشک مطرح کنید؛ اگر تشنگیِ شدید دارید و نمی‌توانید آب بنوشید، زودتر مراجعه کنید.",
         };
       }
@@ -628,7 +632,7 @@ export const RULES_BIOCHEM = [
           ...base, urgency: "this_week",
           headline: "سدیمِ پایین کنارِ کورتیزولِ پایین",
           must_say:
-            `اسمولالیتهٔ خون ${posm} و سدیمِ خون پایین است و سدیمِ ادرار ${una} پایین نیامده؛ کورتیزولِ صبحِ همین برگه (${f.cort.value} µg/dL) هم پایین است و کم‌کاریِ غدهٔ فوق‌کلیه خودش می‌تواند دقیقاً همین الگو را بسازد. ` +
+            `سدیمِ خونِ شما ${f.na.value} پایین است (اسمولالیتهٔ خون ${posm}) و سدیمِ ادرار ${una} پایین نیامده؛ کورتیزولِ صبحِ همین برگه (${f.cort.value} µg/dL) هم پایین است و کم‌کاریِ غدهٔ فوق‌کلیه خودش می‌تواند دقیقاً همین الگو را بسازد. ` +
             "پس پیش از هر علتِ دیگری، وضعیتِ فوق‌کلیه باید روشن شود.",
           action: "این هفته با پزشک مطرح کنید.",
           explains: [...explains, "CORTISOL_AM"],
@@ -639,8 +643,8 @@ export const RULES_BIOCHEM = [
         ...base, urgency: "routine", sources: ["ESE_HYPONATREMIA_2014"],
         headline: "الگوی سدیمِ پایین با سدیمِ ادرارِ بالا",
         must_say:
-          `اسمولالیتهٔ خونِ شما ${posm} پایین است ولی سدیمِ ادرار ${una} پایین نیامده؛ این الگو می‌تواند با «ترشحِ نامتناسبِ هورمونِ ضدادرار» (SIADH) جور باشد. ` +
-          "این تشخیص فقط وقتی مطرح است که بدن کم‌آب یا ورم‌دار نباشد و کلیه و تیروئید و فوق‌کلیه طبیعی باشند؛ کم‌آبی و ورم از روی برگه پیدا نیست و پزشک بررسی می‌کند. " +
+          `سدیمِ خونِ شما ${f.na.value} پایین است و اسمولالیتهٔ خون ${posm}، ولی سدیمِ ادرار ${una} پایین نیامده؛ این الگو می‌تواند با «ترشحِ نامتناسبِ هورمونِ ضدادرار» (SIADH) جور باشد. ` +
+          "این تشخیص فقط وقتی مطرح است که بدن کم‌آب یا ورم‌دار نباشد، داروی ادرارآور مصرف نشده باشد و کلیه و تیروئید و فوق‌کلیه طبیعی باشند؛ این‌ها از روی برگه پیدا نیست و پزشک بررسی می‌کند. " +
           (f.uosm == null ? "اسمولالیتهٔ ادرار هم روی برگه نیست و برای این تشخیص لازم است. " : "") + siadhExclusionTails(e),
         action: "در نوبتِ عادی با پزشک مطرح کنید.",
       };

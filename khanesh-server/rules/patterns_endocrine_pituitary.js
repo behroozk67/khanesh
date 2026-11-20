@@ -104,20 +104,25 @@ function arrAxis(e) {
   if (!a) return "absent";
   if (a.arr == null) return "unread";
   if (a.arr >= ARR_SCREEN_POSITIVE) return "positive";
+  if (a.arrIsFloor) return "unread";   // نسبت فقط «بیشتر از x» است و x زیرِ حد ⇒ حکم نمی‌دهیم
   if (a.pra?.dir === "high") return "secondary";
   return "negative";
 }
-// پتاسیم سه‌حالته؛ خارج از build تا RULE_READS را آلوده نکند (N56).
-function kTail(e) {
+// پتاسیم سه‌حالته و *برچسب‌به‌برچسب* (بازبینیِ پزشکی): کنارِ نسبتِ مثبت، پتاسیمِ پایین همسوی هیپرآلدوسترونیسم است، نه دلیلِ تکرار.
+//   خارج از build تا RULE_READS را آلوده نکند (N56).
+function kTail(e, label) {
   const k = gradedOf(e, "K");
   if (!k) return "پتاسیمِ خون روی این برگه نیست؛ معمولاً همراهِ این آزمون اندازه‌گیری می‌شود.";
-  if (k.abnormal && k.dir === "low")
-    return `پتاسیمِ شما ${fmtNum(k.value)} پایین است؛ پتاسیمِ پایین خودش ترشحِ آلدوسترون را کم می‌کند و می‌تواند این نسبت را کاذب پایین نشان دهد، پس معمولاً آزمون بعد از اصلاحِ پتاسیم تکرار می‌شود.`;
-  return "";
+  if (!(k.abnormal && k.dir === "low")) return "";
+  if (label === "positive")
+    return `پتاسیمِ شما ${fmtNum(k.value)} هم پایین است؛ پتاسیمِ پایین کنارِ این نسبت با هیپرآلدوسترونیسم جور است و پزشک معمولاً پیش از آزمونِ تأییدی آن را اصلاح می‌کند.`;
+  return `پتاسیمِ شما ${fmtNum(k.value)} پایین است؛ پتاسیمِ پایین خودش ترشحِ آلدوسترون را کم می‌کند و می‌تواند این نسبت را کاذب پایین نشان دهد، پس معمولاً آزمون بعد از اصلاحِ پتاسیم تکرار می‌شود.`;
 }
-// پرسشِ P165: کفِ آلدوسترون عددی نشد (ES فقط می‌گوید «بعضی پژوهشگران > ۱۵»). فقط وقتی آلدوسترون خودش بالا نیست جمله می‌آید.
+// پرسشِ P165: کفِ آلدوسترون عددی نشد (ES فقط می‌گوید «بعضی پژوهشگران > ۱۵»). سه‌حالته (بازبینیِ پزشکی): بی‌حکم ≠ «بالا نیست».
 function aldoFloorTail(a) {
-  return a.aldo?.dir === "high" ? "" : "آلدوسترونِ شما خودش بالا نیست؛ وقتی رنین خیلی پایین باشد، نسبت به‌تنهایی بالا می‌رود و پزشک عددِ آلدوسترون را هم کنارش می‌سنجد. ";
+  if (a.aldo?.dir === "high") return "";
+  if (a.aldo?.dir == null) return "بازهٔ آلدوسترون روی برگه نیست؛ وقتی رنین خیلی پایین باشد، نسبت به‌تنهایی بالا می‌رود و پزشک عددِ خودِ آلدوسترون را هم کنارش می‌سنجد. ";
+  return "آلدوسترونِ شما داخلِ بازهٔ چاپ‌شده است؛ وقتی رنین خیلی پایین باشد، نسبت به‌تنهایی بالا می‌رود و پزشک عددِ آلدوسترون را هم کنارش می‌سنجد. ";
 }
 // P165 (US3، N21): هر علتِ IGF-1ِ پایین که برگه دربارهٔ آن حرفی دارد: پشتیبانی / مخالف / اندازه‌گیری نشده.
 function igfLowCauses(e) {
@@ -134,7 +139,10 @@ function igfLowCauses(e) {
 }
 function rowSentence(e, key, shown, dir) {
   const where = dir === "high" ? "بالاتر از بازهٔ چاپ‌شدهٔ برگه" : dir === "low" ? "پایین‌تر از بازهٔ چاپ‌شدهٔ برگه" : dir === "normal" ? "داخلِ بازهٔ چاپ‌شدهٔ برگه" : null;
-  return `${faName(key)}ِ شما ${shown} است${where ? ` و ${where} است` : ""}.`;
+  // اضافه: «پلاسمای شما»، «آلدوسترونِ شما» (بازبینیِ کد: «پلاسماِ» غلط بود)
+  const n = faName(key);
+  const ez = /[اوآ]$/.test(n) ? `${n}ی` : `${n}ِ`;
+  return `${ez} شما ${shown} است${where ? ` و ${where} است` : ""}.`;
 }
 
 function adrenalFacts(e) {
@@ -418,20 +426,25 @@ export const RULES_ENDOCRINE_PITUITARY = [
       const a = e.aldoRenin;
       const label = arrAxis(e);
       // واحدِ چاپ‌شده وقتی تبدیلی انجام نشده (N5): pmol/L هرگز «ng/dL» نوشته نمی‌شود.
-      const aldoTxt = !a.aldo ? null : a.aldoOk ? shownWith(e, "ALDO", a.aldo.value, "ng/dL") : `${fmtNum(a.aldo.value)}${a.aldoUnit ? " " + a.aldoUnit : ""}`;
-      const praTxt = !a.pra ? null : `${fmtNum(a.pra.value)}${a.praUnit ? " " + a.praUnit : ""}`;
+      // مقدارِ سانسورشده («<0.2») همان‌طور که چاپ شده نقل می‌شود (N30).
+      const aldoTxt = !a.aldo ? null : a.aldoRaw ? `${a.aldoRaw}${a.aldoUnit ? " " + a.aldoUnit : ""}`
+        : a.aldoOk ? shownWith(e, "ALDO", a.aldo.value, "ng/dL") : `${fmtNum(a.aldo.value)}${a.aldoUnit ? " " + a.aldoUnit : ""}`;
+      const praTxt = !a.pra ? null : `${a.praRaw ?? fmtNum(a.pra.value)}${a.praUnit ? " " + a.praUnit : ""}`;
+      const arrTxt = a.arr == null ? null : a.arrIsFloor ? `بیشتر از ${fmtNum(a.arr)}` : fmtNum(a.arr);
       const explains = ["ALDO", "RENIN_PRA", "RENIN_DRC", "ARR_PRINTED"].filter((k) => gradedOf(e, k) || e.ungraded?.[k]);
-      const base = { pattern: "aldosterone_renin_result", sources: ["ES_PA_2016"], suggest: [], warnings: [], explains };
+      // P165 (N46/N57): یافتهٔ routine که هیچ ردیفِ غیرطبیعی‌ای را نمی‌خواند نمره را پایین نمی‌آورد (score.js).
+      const neutral = explains.every((k) => !gradedOf(e, k)?.abnormal) && label !== "positive";
+      const base = { pattern: "aldosterone_renin_result", sources: ["ES_PA_2016"], suggest: [], warnings: [], explains, ...(neutral ? { score_neutral: true } : {}) };
       if (label === "positive") {
         return {
           ...base,
           urgency: "this_week",
           headline: "غربالگریِ هیپرآلدوسترونیسمِ اولیه احتمالاً مثبت است",
           must_say:
-            `آلدوسترونِ شما ${aldoTxt} و فعالیتِ رنین ${praTxt} است؛ نسبتِ محاسبه‌شدهٔ این دو ${fmtNum(a.arr)} است که از ${ARR_SCREEN_POSITIVE} کمتر نیست. ` +
+            `آلدوسترونِ شما ${aldoTxt} و فعالیتِ رنین ${praTxt} است؛ نسبتِ محاسبه‌شدهٔ این دو ${arrTxt} است که از ${ARR_SCREEN_POSITIVE} کمتر نیست. ` +
             "این یعنی آزمونِ غربالگریِ «هیپرآلدوسترونیسمِ اولیه» (ترشحِ بیش‌ازحدِ آلدوسترون از غدهٔ فوق‌کلیه، یکی از علت‌های قابلِ درمانِ فشارِ خونِ بالا) احتمالاً مثبت است، نه اینکه تشخیص قطعی شده باشد. " +
             "پزشک معمولاً با آزمونِ تأییدی و در صورتِ لزوم تصویربرداری پیگیری می‌کند. بعضی داروهای فشارِ خون و ادرارآورها روی این نسبت اثر می‌گذارند؛ داروهایتان را به پزشک بگویید. " +
-            aldoFloorTail(a) + kTail(e),
+            aldoFloorTail(a) + kTail(e, label),
           action: "این هفته با پزشک (ترجیحاً متخصصِ غدد) مطرح کنید.",
         };
       }
@@ -441,7 +454,7 @@ export const RULES_ENDOCRINE_PITUITARY = [
           urgency: "routine",
           headline: "رنینِ بالا با نسبتِ پایینِ آلدوسترون به رنین",
           must_say:
-            `رنینِ شما ${praTxt} بالاست و نسبتِ آلدوسترون به رنین ${fmtNum(a.arr)} پایین است؛ این الگو بیشتر با تحریکِ رنین از بیرونِ غدهٔ فوق‌کلیه (مثلاً داروهای ادرارآور یا کم‌آبی) جور است تا با ترشحِ خودسرانهٔ آلدوسترون. ` + kTail(e),
+            `رنینِ شما ${praTxt} بالاست و نسبتِ آلدوسترون به رنین ${fmtNum(a.arr)} پایین است؛ این الگو بیشتر با تحریکِ رنین از بیرونِ غدهٔ فوق‌کلیه (مثلاً داروهای ادرارآور یا کم‌آبی) جور است تا با ترشحِ خودسرانهٔ آلدوسترون. ` + kTail(e, label),
           action: "در نوبتِ عادی با پزشک مطرح کنید و فهرستِ داروهایتان را همراه ببرید.",
         };
       }
@@ -450,7 +463,7 @@ export const RULES_ENDOCRINE_PITUITARY = [
           ...base,
           urgency: "routine",
           headline: "نسبتِ آلدوسترون به رنین از حدِ غربالگری پایین‌تر است",
-          must_say: `آلدوسترونِ شما ${aldoTxt} و فعالیتِ رنین ${praTxt} است؛ نسبتِ محاسبه‌شدهٔ این دو ${fmtNum(a.arr)} است و از حدِ غربالگری (${ARR_SCREEN_POSITIVE}) پایین‌تر است. ` + kTail(e),
+          must_say: `آلدوسترونِ شما ${aldoTxt} و فعالیتِ رنین ${praTxt} است؛ نسبتِ محاسبه‌شدهٔ این دو ${fmtNum(a.arr)} است و از حدِ غربالگری (${ARR_SCREEN_POSITIVE}) پایین‌تر است. ` + kTail(e, label),
           action: "در نوبتِ عادی با پزشک مطرح کنید.",
         };
       }
@@ -461,7 +474,10 @@ export const RULES_ENDOCRINE_PITUITARY = [
       if (a.drc) parts.push(`رنینِ مستقیمِ شما ${fmtNum(a.drc.value)}${a.drc.unit ? " " + a.drc.unit : ""} است.`);
       if (a.printed) parts.push(`آزمایشگاه نسبتِ آلدوسترون به رنین را ${fmtNum(a.printed.value)} گزارش کرده است؛ مقیاسِ این عدد به واحدهایی بستگی دارد که آزمایشگاه تقسیم کرده و پزشک آن را با حدِ همان آزمایشگاه می‌خواند.`);
       const bothPresent = a.aldo && (a.pra || a.drc);
-      if (bothPresent) parts.push("آلدوسترون و رنین روی برگه هستند ولی واحدِ یکی از آن‌ها برای محاسبهٔ نسبت قابلِ خواندن نیست؛ نسبت را حساب نکردیم و پزشک آن را با واحدِ آزمایشگاهِ شما می‌خواند.");
+      if (bothPresent && a.conflict) parts.push("برای آلدوسترون یا رنین دو مقدارِ متفاوت روی برگه آمده؛ نسبت را حساب نکردیم و پزشک آن را با برگهٔ اصلی می‌خواند.");
+      else if (bothPresent && a.arrIsFloor) parts.push(`نسبتِ این دو ${arrTxt} است، چون رنین به‌صورتِ «کمتر از» گزارش شده؛ این برای حکم دربارهٔ حدِ غربالگری کافی نیست و پزشک آن را با آزمایشگاهِ شما می‌خواند.`);
+      else if (bothPresent && (a.aldoRaw || a.praRaw)) parts.push("آلدوسترون و رنین روی برگه هستند ولی یکی از آن‌ها به‌صورتِ «کمتر از / بیشتر از» گزارش شده و نسبتِ دقیق ساخته نمی‌شود؛ پزشک آن را با آزمایشگاهِ شما می‌خواند.");
+      else if (bothPresent) parts.push("آلدوسترون و رنین روی برگه هستند ولی واحدِ یکی از آن‌ها برای محاسبهٔ نسبت قابلِ خواندن نیست؛ نسبت را حساب نکردیم و پزشک آن را با واحدِ آزمایشگاهِ شما می‌خواند.");
       else if (a.aldo && !a.printed) parts.push("این آزمایش معمولاً همراهِ فعالیتِ رنین و به‌صورتِ نسبت خوانده می‌شود؛ فعالیتِ رنین روی این برگه نیست.");
       else if ((a.pra || a.drc) && !a.printed) parts.push("این آزمایش معمولاً همراهِ آلدوسترون و به‌صورتِ نسبت خوانده می‌شود؛ آلدوسترون روی این برگه نیست.");
       return {
@@ -484,8 +500,21 @@ export const RULES_ENDOCRINE_PITUITARY = [
       const withUnit = (val, unit) => `${fmtNum(val)}${unit ? " " + unit : ""}`;   // واحدِ چاپ‌شده، نه فرضی (N5)
       const ghLine = gh ? `یک عددِ تکیِ هورمونِ رشد (${withUnit(gh.value, gh.unit)}) به‌تنهایی قابلِ تفسیر نیست، چون این هورمون در طولِ روز به‌صورتِ ضربانی ترشح می‌شود. ` : "";
       const explains = [...(igf ? ["IGF1"] : []), ...(gh ? ["GH"] : [])];
-      const base = { pattern: "gh_igf1_result", suggest: [], warnings: [], explains };
+      const base = { pattern: "gh_igf1_result", suggest: [], warnings: [], explains, ...(!igf?.abnormal ? { score_neutral: true } : {}) };
       const v = igf ? withUnit(igf.value, igf.printedUnit) : null;
+      // بازبینیِ پزشکی: IGF-1 در کودکی پایین‌تر و در بلوغ به‌طورِ طبیعی بالاتر از بازهٔ بزرگسال است، و بازهٔ چاپ‌شده اغلب
+      //   بزرگسال است ⇒ زیرِ ۱۸ سال جهت را نقل می‌کنیم ولی علت (آکرومگالی / کمبود) نمی‌گوییم (N53).
+      if (igf?.abnormal && e.age != null && e.age < 18) {
+        return {
+          ...base,
+          urgency: "routine",
+          headline: "IGF-1 با بازهٔ سن و بلوغ خوانده می‌شود",
+          must_say:
+            `IGF-1 فرزندتان ${v} است و ${igf.dir === "high" ? "بالاتر" : "پایین‌تر"} از بازهٔ چاپ‌شدهٔ برگه است. IGF-1 در کودکی به‌طورِ طبیعی پایین‌تر و در دورهٔ بلوغ بالاتر از بزرگسالان است، ` +
+            "پس اگر بازهٔ چاپ‌شده مالِ همین سن نباشد، این عدد به‌تنهایی معنایی ندارد؛ پزشکِ کودک آن را با بازهٔ سن و مرحلهٔ بلوغ و با رشدِ قدی می‌خواند. " + ghLine,
+          action: "در نوبتِ عادی به پزشکِ کودک نشان دهید.",
+        };
+      }
       if (igf?.abnormal && igf.dir === "high") {
         return {
           ...base,
@@ -528,7 +557,8 @@ export const RULES_ENDOCRINE_PITUITARY = [
     match: (e) => ["neonatal_screen", "adrenal_child"].includes(e.ungraded?.OHP17?.reason),
     build: (e) => {
       const u = e.ungraded.OHP17;
-      const v = `${fmtNum(u.value)} ng/mL`;
+      // بازبینیِ پزشکی (N5): ۱۷-OHPِ nmol/L همان‌طور که چاپ شده نقل می‌شود (حدِ غربالگری اغلب nmol/L است).
+      const v = shownWith(e, "OHP17", u.value, "ng/mL");
       const sodiumOrK = ["NA", "K"].filter((k) => !gradedOf(e, k) && !e.ungraded?.[k]);
       if (u.reason === "neonatal_screen") {
         const lead = e.age === 0 ? "اگر این نمونه در روزهای اولِ تولد گرفته شده، " : "";
@@ -538,7 +568,8 @@ export const RULES_ENDOCRINE_PITUITARY = [
           headline: "۱۷-هیدروکسی‌پروژسترونِ نوزاد باید با حدِ برنامهٔ غربالگری خوانده شود",
           must_say:
             `${lead}۱۷-هیدروکسی‌پروژسترونِ نوزاد ${v} است. این آزمایش در نوزادان برای غربالگریِ «هیپرپلازیِ مادرزادیِ آدرنال» انجام می‌شود و حدِ آن به وزنِ هنگامِ تولد و سنِ نوزاد در زمانِ نمونه‌گیری بستگی دارد؛ ` +
-            "این نتیجه را بدونِ تأخیر به پزشکِ نوزاد یا مرکزِ غربالگری نشان دهید تا با حدِ برنامهٔ غربالگری مقایسه شود. " +
+            // N58: سنِ صحیحِ ۰ ⇒ *هر* جمله شرطی است، نه فقط اولی.
+            `${lead ? "در این صورت " : ""}این نتیجه را بدونِ تأخیر به پزشکِ نوزاد یا مرکزِ غربالگری نشان دهید تا با حدِ برنامهٔ غربالگری مقایسه شود. ` +
             "اگر نوزاد خوب شیر نمی‌خورد، استفراغ می‌کند یا بی‌حال و خواب‌آلود است، همان روز نوزاد را به اورژانس ببرید.",
           action: "این نتیجه را بدونِ تأخیر به پزشکِ نوزاد یا مرکزِ غربالگری نشان دهید.",
           suggest: sodiumOrK.map(faName),

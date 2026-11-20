@@ -64,6 +64,11 @@ const amhNgMl = (u) => (u && /^(ng\/ml|ug\/l)$/.test(unitOf(u)) ? u.value : null
 const dheasUgDl = (e, u) => (u && (/^ug\/dl$/.test(unitOf(u)) || e.unitConversions?.some((c) => c.test === "DHEAS")) ? u.value : null);
 // P165 (US5): DHEA-Sِ خیلی بالا در مرد یا جنسِ نامعلوم — همان حدِ ۷۰۰ (بالاتر از سقفِ هر دو جنس ⇒ حکمِ بی‌جنس مجاز، N50).
 //   یک گزاره برای هر دو خواننده: قاعدهٔ تازه و حذفِ DHEA-S از reproductive_hormone_context (یک عدد، یک مالک).
+// بازبینیِ کد (N5): عددِ چاپ‌شده (µmol/L) کنارِ معادلش، نه فقط عددِ تبدیل‌شده.
+const dheasShown = (e, v) => {
+  const c = e.unitConversions?.find((x) => x.test === "DHEAS");
+  return c ? `${c.raw} ${c.from} (برابرِ ${fmt(v)} µg/dL)` : `${fmt(v)} µg/dL`;
+};
 export function dheasNonFemaleHigh(e) {
   if (e.sex === "F") return null;
   const u = e.ungraded?.DHEAS;
@@ -588,7 +593,7 @@ export const RULES_REPRODUCTIVE = [
         urgency: "this_week",
         headline: "DHEA-Sِ شما بسیار بالاست",
         must_say:
-          `DHEA-Sِ شما ${fmt(v)} µg/dL است که بسیار بالاست. DHEA-S تقریباً فقط از غدهٔ فوق‌کلیه ساخته می‌شود و مقدارِ به این بلندی گاهی از تودهٔ ترشح‌کنندهٔ هورمون در این غده می‌آید (نادر)؛ ` +
+          `DHEA-Sِ شما ${dheasShown(e, v)} است که بسیار بالاست. DHEA-S تقریباً فقط از غدهٔ فوق‌کلیه ساخته می‌شود و مقدارِ به این بلندی گاهی از تودهٔ ترشح‌کنندهٔ هورمون در این غده می‌آید (نادر)؛ ` +
           "این به‌تنهایی تشخیص نیست و پزشک تصمیم می‌گیرد آزمایشِ بیشتر یا تصویربرداریِ فوق‌کلیه لازم است یا نه.",
         action: "این هفته با پزشک مطرح کنید.",
         suggest: [],

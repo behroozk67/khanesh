@@ -15,6 +15,9 @@ import { isNeonate } from './refs.js';
 import { faName } from './names.js';
 import { ruleReads } from './patterns.js';
 import { TM_KEYS } from './tumor_markers.js';
+// P165 (specs/027): یافته‌های هورمونیِ بی‌حکم/طبیعی و ردیف‌های فقط-نقلی که می‌خوانند.
+const P165_SCORE_NEUTRAL = new Set(['aldosterone_renin_result', 'gh_igf1_result']);
+const P165_QUOTE_KEYS = new Set(['GH', 'RENIN_DRC', 'ARR_PRINTED', 'ALDO', 'RENIN_PRA']);
 
 /** کفِ نمره به‌ازای درجهٔ موتور (CTCAE). */
 export const POINTS = { normal: 1, near: 0.9, mild: 0.65, moderate: 0.4, marked: 0.15, critical: 0 };
@@ -200,9 +203,12 @@ export function healthScore(engineOut, patternOut) {
   const sweatRead = (po.findings ?? []).some((f) => f.rule_id === 'sweat_chloride_result' && f.explains?.includes('SWEAT_CL'));
   // P143 (specs/025): anti-GAD/IA-2 read against the printed cut-off is read, not unread. Only «noref» still counts.
   const isletRead = (k) => (k === 'ANTI_GAD' || k === 'ANTI_IA2') && engineOut?.ungraded?.[k]?.state !== 'noref';
+  // P165 (بازبینیِ کد، N46/N57): ردیف‌های فقط-نقلِ هورمونی که یافتهٔ نمایش‌داده‌شده‌شان آن‌ها را خوانده «خوانده‌نشده» نیستند
+  //   (GHِ تکی، رنینِ مستقیم، نسبتِ چاپ‌شده، آلدوسترون/رنینِ بی‌بازه).
+  const p165Read = new Set((po.findings ?? []).filter((f) => P165_SCORE_NEUTRAL.has(f.rule_id)).flatMap((f) => f.explains ?? []));
   count.unread = (Array.isArray(engineOut?.unmapped) ? engineOut.unmapped.length : 0)
     // P144: تیروگلوبولین عمداً بی‌حکم نقل می‌شود (مثلِ تومورمارکر) — «خوانده‌نشده» نیست.
-    + Object.keys(engineOut?.ungraded ?? {}).filter((k) => !TM_KEYS.has(k) && k !== 'THYROGLOBULIN' && !(k === 'SWEAT_CL' && sweatRead) && !isletRead(k)).length;
+    + Object.keys(engineOut?.ungraded ?? {}).filter((k) => !TM_KEYS.has(k) && k !== 'THYROGLOBULIN' && !(k === 'SWEAT_CL' && sweatRead) && !isletRead(k) && !(P165_QUOTE_KEYS.has(k) && p165Read.has(k))).length;
 
   // سقفِ هر دستگاه از یافته‌های نمایش‌داده‌شده. findings فقط نمایش‌داده‌شده‌هاست؛ «یافتهٔ تکمیلی»ِ فشرده
   // (supplementary_ids) هم سقف نمی‌گذارد (FR-011). یافته‌ای که به هیچ کلیدِ graded نسبت داده نشد ⇒ سقفِ کلِ برگه.
@@ -221,6 +227,8 @@ export function healthScore(engineOut, patternOut) {
     if (f.rule_id === 'islet_autoantibody_result' && f.score_neutral) continue;
     // P144: thyroid_thyroglobulin (فقط نقلِ تیروگلوبولین) دربارهٔ هیچ دستگاهی حکم نمی‌دهد (کلاسِ N46).
     if (f.rule_id === 'thyroid' && f.score_neutral) continue;
+    // P165: نسبتِ منفی/بی‌حکم، IGF-1ِ طبیعی و GHِ تکی دربارهٔ هیچ دستگاهی حکم نمی‌دهند (کلاسِ N46). مثبت/غیرطبیعی سقف می‌گذارد.
+    if (P165_SCORE_NEUTRAL.has(f.rule_id) && f.score_neutral) continue;
     const keys = findingKeys(f, abnormalKeys);
     if (!keys) { sheetCap = Math.min(sheetCap, URGENCY_CAP[f.urgency]); continue; }
     for (const k of keys) {

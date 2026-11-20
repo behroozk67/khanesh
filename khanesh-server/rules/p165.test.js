@@ -112,9 +112,10 @@ test("P165-A2a: آلدوسترون 20 + PRA 0.5 (نسبت ۴۰) + K 4.2 ⇒ غر
   assert.ok(!find(out, "unexplained_abnormal"));
 });
 
-test("P165-A2b/c: پتاسیم پایین ⇒ دمِ «کاذب پایین»؛ پتاسیم نیست ⇒ دمِ «روی این برگه نیست»؛ یافتهٔ hypokalemia دست‌نخورده", () => {
+test("P165-A2b/c: پتاسیم پایین کنارِ نسبتِ منفی ⇒ «کاذب پایین»؛ کنارِ مثبت ⇒ «همسو»؛ نیست ⇒ «روی این برگه نیست»؛ hypokalemia دست‌نخورده", () => {
+  assert.match(find(run([ALDO(10), PRA(1.0), K(2.8)]).out, ARR_ID).must_say, /کاذب پایین/);
   const low = run([ALDO(20), PRA(0.5), K(2.8)]).out;
-  assert.match(find(low, ARR_ID).must_say, /کاذب پایین/);
+  assert.match(find(low, ARR_ID).must_say, /با هیپرآلدوسترونیسم جور است/);
   assert.ok(find(low, "hypokalemia"));
   assert.equal(find(low, "hypokalemia").must_say, find(run([K(2.8)]).out, "hypokalemia").must_say);
   assert.match(find(run([ALDO(20), PRA(0.5)]).out, ARR_ID).must_say, /پتاسیمِ خون روی این برگه نیست/);
@@ -182,7 +183,7 @@ test("P165-A2j: نمرهٔ برگهٔ سالم با آلدوسترون و رنی
   const { healthScore } = await import("./score.js");
   const base = [r("Hemoglobin", 14, "g/dL"), r("FBS", 90, "mg/dL"), r("Creatinine", 0.9, "mg/dL"), K(4.2), r("Sodium", 140, "mmol/L")];
   const a = run(base, M), b = run([...base, ALDO(10, "ng/dL", "3-16"), PRA(1.5, "ng/mL/h", "0.5-3.3")], M);
-  assert.equal(healthScore(b.e, b.out).score, healthScore(a.e, a.out).score);
+  assert.equal(healthScore(b.e, b.out).value, healthScore(a.e, a.out).value);
 });
 
 // ═══ US3 — هورمونِ رشد و IGF-1 ═══
@@ -241,7 +242,7 @@ test("P165-G3f: نمرهٔ برگهٔ سالم با IGF-1ِ طبیعی تغیی�
   const { healthScore } = await import("./score.js");
   const base = [r("Hemoglobin", 14, "g/dL"), r("FBS", 90, "mg/dL"), r("Creatinine", 0.9, "mg/dL")];
   const a = run(base, M), b = run([...base, IGF(150, "100-300")], M);
-  assert.equal(healthScore(b.e, b.out).score, healthScore(a.e, a.out).score);
+  assert.equal(healthScore(b.e, b.out).value, healthScore(a.e, a.out).value);
 });
 
 test("P165-G3g: IGF-1 با nmol/L ⇒ همان واحدِ چاپ‌شده نقل می‌شود، نه ng/mL (N5)", () => {
@@ -267,13 +268,84 @@ test("P165-W4a: ادرارِ رقیق (200) + خونِ غلیظ (310) + قندِ
   assert.match(f.must_say, /200/);
 });
 
-test("P165-W4b/c/d: قند ≥ ۱۸۰ ⇒ دفعِ اسمزی و بی «دیابتِ بی‌مزه»؛ FBS 105 و 179 ⇒ همچنان DI", () => {
-  const at = (g) => find(run([UOSM(200), POSM(310), NA(147), FBS(g)], M).out, W_ID);
-  for (const g of [180, 181, 400]) {
-    assert.equal(at(g).water_label, "osmotic", `قند ${g}`);
-    assert.doesNotMatch(at(g).must_say, /دیابتِ بی‌مزه/);
-  }
-  for (const g of [105, 179]) assert.equal(at(g).water_label, "di_possible", `قند ${g}`);
+// بازبینیِ پزشکی: دفعِ قند ادرار را غلیظ می‌کند؛ ادرارِ رقیق (< ۳۰۰) با قند توضیح داده نمی‌شود ⇒ DI می‌ماند و قند فقط دم است.
+test("P165-W4b/c/d: قندِ بالا برچسبِ DI را برنمی‌دارد؛ از ۱۸۰ به بالا دمِ «قند رقیق بودن را توضیح نمی‌دهد» می‌آید", () => {
+  const at = (g) => find(run([UOSM(120), POSM(310), NA(150), FBS(g)], M).out, W_ID);
+  for (const g of [105, 179, 180, 181, 400]) assert.equal(at(g).water_label, "di_possible", `قند ${g}`);
+  for (const g of [180, 400]) assert.match(at(g).must_say, /رقیق بودنِ ادرار را توضیح نمی‌دهد/, `قند ${g}`);
+  assert.doesNotMatch(at(179).must_say, /رقیق بودنِ ادرار را توضیح نمی‌دهد/);
+  assert.equal(at(190).urgency, "this_week", "DI زیرِ قند پنهان و routine شد");
+});
+
+// ═══ بازبینی (پزشکی + کد) — هر کدام روی درختِ پیش از اصلاح قرمز بود ═══
+test("P165-R1: اسمولالیتهٔ 278 با سدیمِ طبیعی ⇒ SIADH نه؛ «اول فوق‌کلیه» بی سدیمِ پایین نه (N4)", () => {
+  assert.equal(label(run([POSM(278), NA(138), UNA(60), UOSM(500)], F).out), null);
+  assert.equal(label(run([POSM(270), UNA(50), r("Cortisol 8 AM", 2, "µg/dL")], F).out), null, "سدیم روی برگه نیست");
+  assert.equal(label(run([POSM(275), NA(137), UNA(50), r("Cortisol 8 AM", 2, "µg/dL")], F).out), null, "سدیم طبیعی است");
+  for (const f of run([POSM(260), UNA(35), NA(125)], F).out.findings) assert.doesNotMatch(f.must_say ?? "", /اسمولالیتهٔ خونِ شما [\d.]+ mOsm\/kg پایین است/);
+});
+
+test("P165-R2: آلدوسترونِ بی‌بازه ⇒ «خودش بالا نیست» گفته نمی‌شود (سه‌حالته)", () => {
+  const f = find(run([ALDO(25), PRA(0.3)], M).out, ARR_ID);
+  assert.doesNotMatch(f.must_say, /خودش بالا نیست/);
+  assert.match(f.must_say, /بازهٔ آلدوسترون روی برگه نیست/);
+});
+
+test("P165-R3: مقدارِ سانسورشده — رنینِ «<0.2» ⇒ نسبتِ «بیشتر از»؛ آلدوسترونِ «<3» یا «>100» ⇒ بی‌نسبت", () => {
+  const f = find(run([ALDO(20), PRA("<0.2")], M).out, ARR_ID);
+  assert.match(f.must_say, /<0\.2 ng\/mL\/h/);
+  assert.match(f.must_say, /بیشتر از 100/);
+  const both = run([ALDO("<3", "ng/dL", "3-16"), PRA("<0.1", "ng/mL/h", "0.5-3.3")], F).out;
+  assert.notEqual(find(both, ARR_ID).urgency, "this_week", "هر دو سرکوب‌شده و «مثبت»");
+  assert.equal(run([ALDO(">100"), PRA(2)], M).e.aldoRenin.arr, null);
+  // کفِ نسبت زیرِ حد ⇒ حکم نه
+  assert.equal(find(run([ALDO(4), PRA("<0.2")], M).out, ARR_ID).urgency, "routine");
+});
+
+test("P165-R4: پتاسیمِ پایین کنارِ نسبتِ مثبت ⇒ «همسو»، نه «کاذب پایین / تکرار»", () => {
+  const f = find(run([ALDO(25), PRA(0.3), K(3.0)], M).out, ARR_ID);
+  assert.match(f.must_say, /با هیپرآلدوسترونیسم جور است/);
+  assert.doesNotMatch(f.must_say, /کاذب پایین/);
+});
+
+test("P165-R5: IGF-1ِ نوجوان بالاتر از بازهٔ چاپی ⇒ نه آکرومگالی، نه this_week", () => {
+  const f = find(run([IGF(450, "100-300")], { age: 14, sex: "M" }).out, GH_ID);
+  assert.doesNotMatch(f.must_say, /آکرومگالی/);
+  assert.equal(f.urgency, "routine");
+  assert.doesNotMatch(find(run([IGF(80, "115-307")], { age: 7, sex: "F" }).out, GH_ID).must_say, /کمبودِ هورمونِ رشد،/);
+});
+
+test("P165-R6: ۱۷-OHPِ نوزاد با nmol/L و DHEA-Sِ µmol/L ⇒ عددِ چاپ‌شده نقل می‌شود (N5)", () => {
+  assert.match(find(run([r("17-OH Progesterone", 30, "nmol/L")], NB(4)).out, "ohp17_child_context").must_say, /30 nmol/i);
+  assert.match(find(run([r("DHEA-S", 25, "µmol/L")], M).out, "dheas_very_high_nonfemale").must_say, /25 µmol/i);
+});
+
+test("P165-R7: اسمولالیتهٔ ادرار با Osm/kg یا بی‌واحد ⇒ با ۳۰۰ mOsm/kg مقایسه نمی‌شود (N3)", () => {
+  assert.equal(label(run([r("Urine Osmolality", 0.15, "Osm/kg"), POSM(310), NA(150)], M).out), null);
+  assert.equal(label(run([r("Urine Osmolality", 200, ""), POSM(310), NA(150)], M).out), null);
+});
+
+test("P165-R8: «PRA %» (آنتی‌بادیِ پیوند) رنین نیست (N25)", () => {
+  const { e, out } = run([r("PRA", 15, "%"), r("Creatinine", 1.0, "mg/dL")], M);
+  assert.ok(!find(out, ARR_ID));
+  assert.ok(e.unmapped.includes("PRA"));
+});
+
+test("P165-R9: نمرهٔ برگهٔ سالم با GHِ تکی، IGF-1ِ طبیعی و نسبتِ منفی پایین نمی‌آید (N46/N57)", async () => {
+  const { healthScore } = await import("./score.js");
+  const base = [r("Hemoglobin", 14, "g/dL"), r("WBC", 6, "10^3/µL"), r("Platelets", 250, "10^3/µL"), FBS(90), r("Creatinine", 1.0, "mg/dL"), NA(140), K(4.2)];
+  const s = (extra) => { const x = run([...base, ...extra], { age: 40, sex: "M" }); return healthScore(x.e, x.out).value; };
+  const s0 = s([]);
+  assert.equal(typeof s0, "number", "نمره عدد نیست — مقایسه تهی می‌شد");
+  assert.equal(s([GH(1)]), s0, "GH");
+  assert.equal(s([IGF(150, "100-300")]), s0, "IGF-1");
+  assert.equal(s([ALDO(10, "ng/dL", "3-16"), PRA(1.5, "ng/mL/h", "0.5-3.3")]), s0, "ARR");
+});
+
+test("P165-R10: کراتینین/اوره/کلسیمِ «در روز» (برگهٔ ادرارِ ۲۴ساعته) با بازهٔ خون سنجیده نمی‌شوند — اورژانسِ کاذب نه", () => {
+  const { e, out } = run([r("24h Urine Volume", 1500, "mL/24h"), r("Creatinine", 1200, "mg/24h"), r("Sodium", 150, "mmol/24h")], M);
+  assert.ok(!e.graded.some((g) => g.test === "CREAT"));
+  assert.notEqual(out.overall_urgency, "emergency");
 });
 
 test("P165-W4e: اسمولالیتهٔ خون 260 + سدیمِ ادرار 35 ⇒ SIADH محتمل با دمِ کورتیزول و TSHِ «روی برگه نیست»", () => {

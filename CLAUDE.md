@@ -429,6 +429,13 @@ Rules:
   - A per-day unit is never a blood concentration (`PER_DAY_NEVER_SERUM`).
   - Quote the printed unit unless a conversion row exists. Never type a unit into a sentence.
   - Probe the spec's gaps before writing the plan. A secondary extraction's cut-off (ARR 23.6) can be absent from the guideline it claims to summarise (ES 2016 says 30).
+- **Second review (medical FAIL, the code review agreed):**
+  - I wrote "sodium is low" without reading sodium, and called an in-range osmolality "low".
+  - I said "aldosterone is not high" for a row with no verdict.
+  - I divided by a censored «<0.2».
+  - I invented an "osmotic" label that is physiologically backwards (dilute urine is not glucose diuresis) and that hid a DI finding.
+  - My score locks compared `healthScore().score`, a field that does not exist (undefined === undefined). **A test asserting equality must first assert it compared a number.**
+  - **Rule:** every clinical claim in a sentence needs its own predicate on the value it names; a label's sentence is not licensed by the label.
 
 Detailed instructions are split across `.claude/rules/`: [architecture.md](.claude/rules/architecture.md) (engine vs LLM, 9-step request flow, legacy path),
 [rules-engine.md](.claude/rules/rules-engine.md) (grading modes, adding a test, guideline layer), [frontend.md](.claude/rules/frontend.md) (routes, `_engine` shape),

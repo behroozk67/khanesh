@@ -502,7 +502,8 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   //   «Renin» برهنه این‌جا نیست: با واحد تصمیم می‌گیرد (reninKey) — فعالیت و غلظت دو مقیاس‌اند (N25).
   aldosterone: "ALDO", serumaldosterone: "ALDO", plasmaaldosterone: "ALDO", aldosteroneserum: "ALDO", aldosteroneplasma: "ALDO",
   "آلدوسترون": "ALDO", "آلدوسترونسرم": "ALDO",
-  plasmareninactivity: "RENIN_PRA", reninactivity: "RENIN_PRA", pra: "RENIN_PRA", reninactivityplasma: "RENIN_PRA",
+  // «PRA»ِ برهنه اینجا نیست: آنتی‌بادیِ واکنش‌دهندهٔ پانل (پیوند، ٪) هم «PRA» است ⇒ با واحدِ فعالیت (reninKey) (بازبینیِ کد، N25).
+  plasmareninactivity: "RENIN_PRA", reninactivity: "RENIN_PRA", reninactivityplasma: "RENIN_PRA",
   "فعالیترنینپلاسما": "RENIN_PRA", "فعالیترنین": "RENIN_PRA",
   directrenin: "RENIN_DRC", directreninconcentration: "RENIN_DRC", drc: "RENIN_DRC", reninmass: "RENIN_DRC",
   reninconcentration: "RENIN_DRC", "رنینمستقیم": "RENIN_DRC", "غلظتمستقیمرنین": "RENIN_DRC",
@@ -871,8 +872,10 @@ const SMEAR_VOCAB_RE = /\b(blasts?|myeloblasts?|lymphoblasts?|auer|toxic\s*gran|
 const RENIN_BARE = new Set(["renin", "plasmarenin", "serumrenin", "رنین", "رنینپلاسما"]);
 const RENIN_ACTIVITY_UNIT = /^(ng\/ml\/h(r|our)?|µg\/l\/h(r)?|ug\/l\/h(r)?)$/;
 function reninKey(key, unit) {
+  const activity = RENIN_ACTIVITY_UNIT.test(normUnit(unit ?? ""));
+  if (key === "pra") return activity ? "RENIN_PRA" : undefined;   // «PRA 15 %» = آنتی‌بادیِ پیوند ⇒ unmapped
   if (!RENIN_BARE.has(key)) return undefined;
-  return RENIN_ACTIVITY_UNIT.test(normUnit(unit ?? "")) ? "RENIN_PRA" : "RENIN_DRC";
+  return activity ? "RENIN_PRA" : "RENIN_DRC";
 }
 function unitGatedKey(key, unit) {
   const k = UNIT_GATED_ALIASES[key];
@@ -1017,7 +1020,9 @@ const PRINTED_FIRST_KEYS = new Set(["ANTI_TPO", "RF"]);
 const P165_UNIT_ON_GRADED = new Set(["ALDO", "RENIN_PRA", "IGF1"]);
 // P165 (G8): الکترولیت‌های خون که ردیفِ برهنه‌شان («Sodium»، «Potassium»، «Chloride») روی برگهٔ ادرارِ ۲۴ساعته هم چاپ می‌شود.
 //   U_NA/U_OSM نقطه‌ای‌اند؛ ردیفِ ۲۴ساعته‌شان هم سنجهٔ دیگری است.
-const PER_DAY_NEVER_SERUM = new Set(["NA", "K", "CL", "U_NA", "U_OSM"]);
+//   بازبینیِ کد: «Creatinine 1200 mg/24h» کراتینینِ خونِ ۱۳٫۶ و اورژانسِ کلیه می‌شد (پیش‌موجود) ⇒ همین قاعده برای همهٔ سنجه‌های خونی
+//   که ردیفِ برهنه‌شان روی برگهٔ ۲۴ساعته می‌آید.
+const PER_DAY_NEVER_SERUM = new Set(["NA", "K", "CL", "U_NA", "U_OSM", "CREAT", "UREA", "URIC", "CA", "MG", "PHOS", "ALB", "TP"]);
 const PRINTED_FIRST_BOTH_KEYS = new Set(["INSULIN", "C_PEPTIDE",
   // P165: آلدوسترون و فعالیتِ رنین به کیت و وضعیتِ بدن (نشسته/خوابیده) وابسته‌اند؛ بازهٔ موتوری ندارند.
   "ALDO", "RENIN_PRA",
@@ -3047,7 +3052,7 @@ function printedBothScaled(pair, conv) {
 // P165 (US2): نسبتِ آلدوسترون (ng/dL) به فعالیتِ رنین (ng/mL/h). فقط وقتی هر دو واحدِ چاپیِ مطمئن دارند
 //   (آلدوسترونِ pg/mL با ردیفِ unitConversions به ng/dL رسیده) و تعارضِ مقدار نیست. pmol/L و pmol/L/min ضریبِ
 //   منتشرشده در ES 2016 ندارند (research_r0.md) ⇒ تبدیل نمی‌شوند ⇒ «unreadable». نسبت روی برگه نیست ⇒ «محاسبه‌شده» (N5).
-function aldoReninFacts({ graded, ungraded, printedUnits, unitConversions, valueConflicts }) {
+function aldoReninFacts({ graded, ungraded, printedUnits, unitConversions, valueConflicts, rawText = {} }) {
   const row = (k) => {
     const g = graded.find((x) => x.test === k);
     if (g) return { value: g.value, dir: g.abnormal ? g.dir : "normal" };
@@ -3061,8 +3066,14 @@ function aldoReninFacts({ graded, ungraded, printedUnits, unitConversions, value
   const conflict = (valueConflicts ?? []).some((c) => c.key === "ALDO" || c.key === "RENIN_PRA");
   const aldoOk = !!aldo && (unit("ALDO") === "ng/dl" || unitConversions.some((c) => c.test === "ALDO"));
   const praOk = !!pra && pra.value > 0 && RENIN_ACTIVITY_UNIT.test(unit("RENIN_PRA"));
-  const arr = aldoOk && praOk && !conflict ? +(aldo.value / pra.value).toFixed(1) : null;
-  return { aldo, pra, drc, printed, arr, aldoOk, praOk, aldoUnit: printedUnits.ALDO ?? null, praUnit: printedUnits.RENIN_PRA ?? null };
+  // بازبینیِ پزشکی (N30/N5): مقدارِ سانسورشده («<0.2») عددِ دقیق نیست. رنینِ «<x» کنارِ آلدوسترونِ دقیق فقط *کفِ* نسبت را
+  //   می‌دهد (نسبت > آلدوسترون/x)؛ هر سانسورِ دیگر ⇒ نسبتی ساخته نمی‌شود.
+  const aldoRaw = rawText.ALDO ?? null, praRaw = rawText.RENIN_PRA ?? null;
+  const praBelow = !!praRaw && /^[<≤]/.test(praRaw);
+  const ok = aldoOk && praOk && !conflict && !aldoRaw && (!praRaw || praBelow);
+  const arr = ok ? +(aldo.value / pra.value).toFixed(1) : null;
+  return { aldo, pra, drc, printed, arr, arrIsFloor: ok && praBelow, aldoOk, praOk, aldoRaw, praRaw, conflict,
+    aldoUnit: printedUnits.ALDO ?? null, praUnit: printedUnits.RENIN_PRA ?? null };
 }
 
 function printedRangePair(printed, age = null) {
@@ -3690,7 +3701,7 @@ export function runEngine(ocr, opts = {}) {
 
   // P108-ج (تصمیمِ کاربر ۲۰۲۶-۱۰-۱۶): نوبتِ قبلیِ ALT/AST برای «پایداری». فقط وقتی ورودی دارد (سرور از نتیجهٔ ذخیره‌شدهٔ
   //   کاربرِ واردشده می‌سازد) ⇒ بی‌آن خروجی بایت‌به‌بایت همان.
-  const aldoRenin = aldoReninFacts({ graded, ungraded, printedUnits, unitConversions, valueConflicts });
+  const aldoRenin = aldoReninFacts({ graded, ungraded, printedUnits, unitConversions, valueConflicts, rawText });
   const pv = priorVisit(ocr, sex, age);
   const prior = pv?.notEarlier ? null : pv;   // e.prior فقط برای نوبتِ واقعاً قبلی (V11/V13)
   const sampleDate = sampleDateOf(ocr);
