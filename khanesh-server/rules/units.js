@@ -172,6 +172,8 @@ export const PRINTED_ONLY_CONVERSIONS = {
   TRANSFERRIN: { si: /^g\/l$/, factor: 100, conv: 'mg/dL' },
   ATIII:       { si: /^(iu\/ml|u\/ml)$/, factor: 100, conv: '%' },
   MYOGLOBIN:   { si: /^ng\/l$/, factor: 0.001, conv: 'ng/mL' },
+  // P165: آلدوسترون pg/mL ⇒ ng/dL (÷۱۰، تعریفِ واحد). pmol/L عمداً نیست: ES 2016 ضریبِ صریح ندارد (research_r0.md).
+  ALDO:        { si: /^pg\/ml$/, factor: 0.1, conv: 'ng/dL' },
   // ۲۰۲۶-۱۰-۰۳ (لایهٔ ۲، N3): refs.js لاکتات را mmol/L می‌خواهد ولی برگهٔ ایرانی گاهی mg/dL می‌دهد؛ «لاکتات 18 mg/dL» (≈ ۲ mmol/L، طبیعی)
   //   با حدِ ۴ سپسیس اورژانسِ کاذب می‌شد. وزنِ مولکولی ۹۰٫۰۸: mg/dL ÷ ۹٫۰۰۸. PCT: pg/mL و ng/L هم‌ارزند (÷۱۰۰۰ ⇒ ng/mL)؛ «PCT 50 pg/mL»
   //   (= ۰٫۰۵ ng/mL، طبیعی) اورژانس می‌شد. APOB: refs.js mg/dL است؛ g/L ×۱۰۰ («Apo B 1.4 g/L» = ۱۴۰ mg/dL بی‌صدا طبیعی خوانده می‌شد).

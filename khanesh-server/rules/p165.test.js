@@ -93,3 +93,94 @@ test("P165-N1h: نوزاد ۱۷-OHP 80 کنارِ K 7.0 ⇒ اورژانس از 
   const last = recs[recs.length - 1] ?? "";
   assert.doesNotMatch(last, /مرکزِ غربالگری|پزشکِ نوزاد نشان دهید/, "دستورِ نهایی از یافتهٔ غیراورژانسی آمد");
 });
+
+// ═══ US2 — آلدوسترون / رنین / ARR (حدِ ۳۰ از ES 2016؛ ۲۳٫۶ِ Tietz تعارضِ ثبت‌شده در P165) ═══
+const ALDO = (v, unit = "ng/dL", ref) => r("Aldosterone", v, unit, ref);
+const PRA = (v, unit = "ng/mL/h", ref) => r("Plasma Renin Activity", v, unit, ref);
+const K = (v) => r("Potassium", v, "mmol/L");
+const ARR_ID = "aldosterone_renin_result";
+
+test("P165-A2a: آلدوسترون 20 + PRA 0.5 (نسبت ۴۰) + K 4.2 ⇒ غربالگریِ مثبت، this_week، نسبتِ محاسبه‌شده نقل می‌شود", () => {
+  const { e, out } = run([ALDO(20), PRA(0.5), K(4.2)]);
+  const f = find(out, ARR_ID);
+  assert.ok(f, "مالکِ آلدوسترون/رنین نیامد");
+  assert.equal(f.urgency, "this_week");
+  assert.match(f.must_say, /هیپرآلدوسترونیسمِ اولیه/);
+  assert.match(f.must_say, /محاسبه‌شده/);
+  for (const n of ["20 ng/dL", "0.5 ng/mL/h", "دو 40 "]) assert.ok(f.must_say.includes(n), n);
+  assert.ok(!(e.unmapped ?? []).some((n) => /Aldosterone|Renin/.test(n)));
+  assert.ok(!find(out, "unexplained_abnormal"));
+});
+
+test("P165-A2b/c: پتاسیم پایین ⇒ دمِ «کاذب پایین»؛ پتاسیم نیست ⇒ دمِ «روی این برگه نیست»؛ یافتهٔ hypokalemia دست‌نخورده", () => {
+  const low = run([ALDO(20), PRA(0.5), K(2.8)]).out;
+  assert.match(find(low, ARR_ID).must_say, /کاذب پایین/);
+  assert.ok(find(low, "hypokalemia"));
+  assert.equal(find(low, "hypokalemia").must_say, find(run([K(2.8)]).out, "hypokalemia").must_say);
+  assert.match(find(run([ALDO(20), PRA(0.5)]).out, ARR_ID).must_say, /پتاسیمِ خون روی این برگه نیست/);
+  assert.doesNotMatch(find(run([ALDO(20), PRA(0.5), K(4.2)]).out, ARR_ID).must_say, /پتاسیم/);
+});
+
+test("P165-A2d: آلدوسترون 200 pg/mL = 20 ng/dL ⇒ همان حکم، با ردیفِ «واحدها»", () => {
+  const { e, out } = run([ALDO(200, "pg/mL"), PRA(0.5)]);
+  assert.equal(find(out, ARR_ID).urgency, "this_week");
+  assert.ok(e.unitConversions.some((c) => c.test === "ALDO"));
+});
+
+test("P165-A2e: مرزِ نسبت ۲۹٫۹ / ۳۰ / ۳۰٫۱ ⇒ منفی / مثبت / مثبت", () => {
+  const u = (a) => find(run([ALDO(a), PRA(1.0), K(4.2)]).out, ARR_ID).urgency;
+  assert.equal(u(29.9), "routine");
+  assert.equal(u(30), "this_week");
+  assert.equal(u(30.1), "this_week");
+});
+
+test("P165-A2f: آلدوسترون pmol/L + رنینِ مستقیم mU/L ⇒ نسبت حساب نمی‌شود، فوریت بالاتر از routine نه", () => {
+  const { e, out } = run([ALDO(550, "pmol/L"), r("Direct Renin", 5, "mU/L")], M);
+  const f = find(out, ARR_ID);
+  assert.ok(f);
+  assert.match(f.must_say, /نسبت را حساب نکردیم/);
+  assert.ok(f.must_say.includes("550 pmol/L"), "واحدِ چاپ‌شده نقل نشد");
+  assert.doesNotMatch(f.must_say, /550 ng\/dL/, "واحدی که برگه چاپ نکرده (N5)");
+  assert.equal(e.aldoRenin?.arr ?? null, null);
+  assert.ok(["routine", "none"].includes(out.overall_urgency));
+});
+
+test("P165-A2g: نسبتِ چاپ‌شدهٔ تنها ⇒ نقل می‌شود، بی‌حکم", () => {
+  const out = run([r("Aldosterone/Renin Ratio", 35, "")], M).out;
+  const f = find(out, ARR_ID);
+  assert.ok(f);
+  assert.match(f.must_say, /35/);
+  assert.equal(f.urgency, "routine");
+});
+
+test("P165-A2h: آلدوسترونِ تنها با بازهٔ چاپی، بالا و پایین ⇒ نقل با شریکِ غایب؛ unmatched_abnormal نیست", () => {
+  for (const v of [40, 1]) {
+    const out = run([ALDO(v, "ng/dL", "3-16")], M).out;
+    const f = find(out, ARR_ID);
+    assert.ok(f, `آلدوسترون ${v}`);
+    assert.match(f.must_say, new RegExp(String(v)));
+    assert.match(f.must_say, /روی این برگه نیست/);
+    assert.ok(!find(out, "unexplained_abnormal"), `آلدوسترون ${v}`);
+  }
+});
+
+test("P165-A2i: رنینِ بالا (5 در برابرِ 0.5-3.3) با آلدوسترون 6 ⇒ الگوی ثانویه، نه متنِ اولیه", () => {
+  const f = find(run([ALDO(6, "ng/dL", "3-16"), PRA(5, "ng/mL/h", "0.5-3.3")]).out, ARR_ID);
+  assert.match(f.must_say, /تحریکِ رنین/);
+  assert.doesNotMatch(f.must_say, /هیپرآلدوسترونیسمِ اولیه/);
+});
+
+test("P165-A2k: «Renin» برهنه — واحدِ فعالیت ⇒ PRA، واحدِ غلظت ⇒ مستقیم، بی‌واحد ⇒ نسبت نه", () => {
+  const key = (unit) => { const e = runEngine({ tests: [r("Renin", 1, unit)], patient: F }); return [...e.graded.map((g) => g.test), ...Object.keys(e.ungraded)]; };
+  assert.ok(key("ng/mL/h").includes("RENIN_PRA"));
+  assert.ok(key("mU/L").includes("RENIN_DRC"));
+  const e = runEngine({ tests: [ALDO(20), r("Renin", 0.5)], patient: F });
+  assert.equal(e.aldoRenin?.arr ?? null, null, "رنینِ بی‌واحد نسبت ساخت");
+});
+
+test("P165-A2j: نمرهٔ برگهٔ سالم با آلدوسترون و رنینِ طبیعی تغییر نمی‌کند (N46)", async () => {
+  const { healthScore } = await import("./score.js");
+  const base = [r("Hemoglobin", 14, "g/dL"), r("FBS", 90, "mg/dL"), r("Creatinine", 0.9, "mg/dL"), K(4.2), r("Sodium", 140, "mmol/L")];
+  const a = run(base, M), b = run([...base, ALDO(10, "ng/dL", "3-16"), PRA(1.5, "ng/mL/h", "0.5-3.3")], M);
+  assert.equal(healthScore(b.e, b.out).score, healthScore(a.e, a.out).score);
+});

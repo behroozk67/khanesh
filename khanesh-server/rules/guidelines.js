@@ -652,6 +652,26 @@ export const GUIDELINES = {
       'پرولاکتین، کورتیزول (صبح، پس از دگزامتازون، بزاق، ادرارِ ۲۴ ساعته) و ACTH — اعداد در انتظارِ بازبین (P46)',
   },
 
+  // P165 (specs/027): خوانده‌شده در همین جلسه (research_r0.md) — Table 6 footnote b: «The most commonly adopted cutoff values are 30 …».
+  ES_PA_2016: {
+    org: 'Endocrine Society',
+    fa: 'انجمن غدد درون‌ریز آمریکا',
+    title: 'The Management of Primary Aldosteronism: Case Detection, Diagnosis, and Treatment',
+    year: 2016,
+    url: 'https://academic.oup.com/jcem/article/101/5/1889/2804729',
+    access: 'open',
+    scope: 'غربالگریِ هیپرآلدوسترونیسمِ اولیه با نسبتِ آلدوسترون (ng/dL) به فعالیتِ رنین (ng/mL/h)؛ حدِ رایج ۳۰.',
+  },
+  // P165: Table 6 «Essential criteria» — اسمولالیتهٔ ادرار > ۱۰۰ mOsm/kg و سدیمِ ادرار > ۳۰ mmol/L.
+  ESE_HYPONATREMIA_2014: {
+    org: 'European Society of Endocrinology / ESICM / ERA-EDTA',
+    fa: 'انجمن غدد درون‌ریز اروپا',
+    title: 'Clinical practice guideline on diagnosis and treatment of hyponatraemia',
+    year: 2014,
+    url: 'https://academic.oup.com/ejendo/article/170/3/G1/6668028',
+    access: 'open',
+    scope: 'معیارهای ترشحِ نامتناسبِ هورمونِ ضدادرار (SIADH): اسمولالیتهٔ ادرار > ۱۰۰ و سدیمِ ادرار > ۳۰.',
+  },
   ES_CUSHING_DX: {
     org: 'Endocrine Society',
     fa: 'انجمن غدد درون‌ریز آمریکا',

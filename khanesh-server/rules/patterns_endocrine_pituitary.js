@@ -95,6 +95,35 @@ function shownWith(e, key, value, to) {
   return c ? `${c.raw} ${c.from} (برابرِ ${fmtNum(value)} ${to})` : `${fmtNum(value)} ${to}`;
 }
 
+// ─── P165 (US2): آلدوسترون/رنین ───
+// ES 2016 (Table 6 footnote b، research_r0.md): «The most commonly adopted cutoff values are 30». Tietz ۲۳٫۶ می‌گوید — تعارضِ P165.
+const ARR_SCREEN_POSITIVE = 30;
+/** یک برچسب برای کلِ فضای آلدوسترون/رنین (دو قاعده نمی‌توانند متناقض شوند). */
+function arrAxis(e) {
+  const a = e.aldoRenin;
+  if (!a) return "absent";
+  if (a.arr == null) return "unread";
+  if (a.arr >= ARR_SCREEN_POSITIVE) return "positive";
+  if (a.pra?.dir === "high") return "secondary";
+  return "negative";
+}
+// پتاسیم سه‌حالته؛ خارج از build تا RULE_READS را آلوده نکند (N56).
+function kTail(e) {
+  const k = gradedOf(e, "K");
+  if (!k) return "پتاسیمِ خون روی این برگه نیست؛ معمولاً همراهِ این آزمون اندازه‌گیری می‌شود.";
+  if (k.abnormal && k.dir === "low")
+    return `پتاسیمِ شما ${fmtNum(k.value)} پایین است؛ پتاسیمِ پایین خودش ترشحِ آلدوسترون را کم می‌کند و می‌تواند این نسبت را کاذب پایین نشان دهد، پس معمولاً آزمون بعد از اصلاحِ پتاسیم تکرار می‌شود.`;
+  return "";
+}
+// پرسشِ P165: کفِ آلدوسترون عددی نشد (ES فقط می‌گوید «بعضی پژوهشگران > ۱۵»). فقط وقتی آلدوسترون خودش بالا نیست جمله می‌آید.
+function aldoFloorTail(a) {
+  return a.aldo?.dir === "high" ? "" : "آلدوسترونِ شما خودش بالا نیست؛ وقتی رنین خیلی پایین باشد، نسبت به‌تنهایی بالا می‌رود و پزشک عددِ آلدوسترون را هم کنارش می‌سنجد. ";
+}
+function rowSentence(e, key, shown, dir) {
+  const where = dir === "high" ? "بالاتر از بازهٔ چاپ‌شدهٔ برگه" : dir === "low" ? "پایین‌تر از بازهٔ چاپ‌شدهٔ برگه" : dir === "normal" ? "داخلِ بازهٔ چاپ‌شدهٔ برگه" : null;
+  return `${faName(key)}ِ شما ${shown} است${where ? ` و ${where} است` : ""}.`;
+}
+
 function adrenalFacts(e) {
   const am = gradedOf(e, "CORTISOL_AM")?.value ?? null;
   const dst = gradedOf(e, "CORTISOL_DST")?.value ?? null;
@@ -363,6 +392,69 @@ export const RULES_ENDOCRINE_PITUITARY = [
         suggest: [],
         warnings: [],
         explains: hyperExplains(f).filter((k) => reads.includes(k)),
+      };
+    },
+  },
+  // ─── P165 (US2): آلدوسترون / رنین / نسبت ───
+  {
+    id: "aldosterone_renin_result",
+    match: (e) => !!e.aldoRenin,
+    build: (e) => {
+      const a = e.aldoRenin;
+      const label = arrAxis(e);
+      // واحدِ چاپ‌شده وقتی تبدیلی انجام نشده (N5): pmol/L هرگز «ng/dL» نوشته نمی‌شود.
+      const aldoTxt = !a.aldo ? null : a.aldoOk ? shownWith(e, "ALDO", a.aldo.value, "ng/dL") : `${fmtNum(a.aldo.value)}${a.aldoUnit ? " " + a.aldoUnit : ""}`;
+      const praTxt = !a.pra ? null : a.praOk ? `${fmtNum(a.pra.value)} ng/mL/h` : `${fmtNum(a.pra.value)}${a.praUnit ? " " + a.praUnit : ""}`;
+      const explains = ["ALDO", "RENIN_PRA", "RENIN_DRC", "ARR_PRINTED"].filter((k) => gradedOf(e, k) || e.ungraded?.[k]);
+      const base = { pattern: "aldosterone_renin_result", sources: ["ES_PA_2016"], suggest: [], warnings: [], explains };
+      if (label === "positive") {
+        return {
+          ...base,
+          urgency: "this_week",
+          headline: "غربالگریِ هیپرآلدوسترونیسمِ اولیه احتمالاً مثبت است",
+          must_say:
+            `آلدوسترونِ شما ${aldoTxt} و فعالیتِ رنین ${praTxt} است؛ نسبتِ محاسبه‌شدهٔ این دو ${fmtNum(a.arr)} است که از ${ARR_SCREEN_POSITIVE} کمتر نیست. ` +
+            "این یعنی آزمونِ غربالگریِ «هیپرآلدوسترونیسمِ اولیه» (ترشحِ بیش‌ازحدِ آلدوسترون از غدهٔ فوق‌کلیه، یکی از علت‌های قابلِ درمانِ فشارِ خونِ بالا) احتمالاً مثبت است، نه اینکه تشخیص قطعی شده باشد. " +
+            "پزشک معمولاً با آزمونِ تأییدی و در صورتِ لزوم تصویربرداری پیگیری می‌کند. بعضی داروهای فشارِ خون و ادرارآورها روی این نسبت اثر می‌گذارند؛ داروهایتان را به پزشک بگویید. " +
+            aldoFloorTail(a) + kTail(e),
+          action: "این هفته با پزشک (ترجیحاً متخصصِ غدد) مطرح کنید.",
+        };
+      }
+      if (label === "secondary") {
+        return {
+          ...base,
+          urgency: "routine",
+          headline: "رنینِ بالا با نسبتِ پایینِ آلدوسترون به رنین",
+          must_say:
+            `رنینِ شما ${praTxt} بالاست و نسبتِ آلدوسترون به رنین ${fmtNum(a.arr)} پایین است؛ این الگو بیشتر با تحریکِ رنین از بیرونِ غدهٔ فوق‌کلیه (مثلاً داروهای ادرارآور یا کم‌آبی) جور است تا با ترشحِ خودسرانهٔ آلدوسترون. ` + kTail(e),
+          action: "در نوبتِ عادی با پزشک مطرح کنید و فهرستِ داروهایتان را همراه ببرید.",
+        };
+      }
+      if (label === "negative") {
+        return {
+          ...base,
+          urgency: "routine",
+          headline: "نسبتِ آلدوسترون به رنین از حدِ غربالگری پایین‌تر است",
+          must_say: `آلدوسترونِ شما ${aldoTxt} و فعالیتِ رنین ${praTxt} است؛ نسبتِ محاسبه‌شدهٔ این دو ${fmtNum(a.arr)} است و از حدِ غربالگری (${ARR_SCREEN_POSITIVE}) پایین‌تر است. ` + kTail(e),
+          action: "در نوبتِ عادی با پزشک مطرح کنید.",
+        };
+      }
+      // نسبت ساخته نشد: ردیفِ تنها، واحدِ ناخوانا، رنینِ مستقیم یا نسبتِ چاپ‌شده — فقط نقل (بی‌حکم، بی‌فوریت).
+      const parts = [];
+      if (a.aldo) parts.push(rowSentence(e, "ALDO", aldoTxt, a.aldo.dir));
+      if (a.pra) parts.push(rowSentence(e, "RENIN_PRA", praTxt, a.pra.dir));
+      if (a.drc) parts.push(`رنینِ مستقیمِ شما ${fmtNum(a.drc.value)}${a.drc.unit ? " " + a.drc.unit : ""} است.`);
+      if (a.printed) parts.push(`آزمایشگاه نسبتِ آلدوسترون به رنین را ${fmtNum(a.printed.value)} گزارش کرده است؛ مقیاسِ این عدد به واحدهایی بستگی دارد که آزمایشگاه تقسیم کرده و پزشک آن را با حدِ همان آزمایشگاه می‌خواند.`);
+      const bothPresent = a.aldo && (a.pra || a.drc);
+      if (bothPresent) parts.push("آلدوسترون و رنین روی برگه هستند ولی واحدِ یکی از آن‌ها برای محاسبهٔ نسبت قابلِ خواندن نیست؛ نسبت را حساب نکردیم و پزشک آن را با واحدِ آزمایشگاهِ شما می‌خواند.");
+      else if (a.aldo && !a.printed) parts.push("این آزمایش معمولاً همراهِ فعالیتِ رنین و به‌صورتِ نسبت خوانده می‌شود؛ فعالیتِ رنین روی این برگه نیست.");
+      else if ((a.pra || a.drc) && !a.printed) parts.push("این آزمایش معمولاً همراهِ آلدوسترون و به‌صورتِ نسبت خوانده می‌شود؛ آلدوسترون روی این برگه نیست.");
+      return {
+        ...base,
+        urgency: "routine",
+        headline: "آلدوسترون/رنین روی برگه هست",
+        must_say: parts.join(" "),
+        action: "در نوبتِ عادی با پزشک مطرح کنید.",
       };
     },
   },

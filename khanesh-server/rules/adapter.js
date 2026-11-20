@@ -497,6 +497,17 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   "کورتیزولادرار۲۴ساعته": "UFC",
   // ⚠️ «ACTH Stimulation Test» نگاشت نشده: نتیجه‌اش کورتیزول است، نه ACTH.
   acth: "ACTH", adrenocorticotropichormone: "ACTH", acthplasma: "ACTH",
+  // ── P165 (specs/027، Tietz ۴۰–۴۱): آلدوسترون/رنین، هورمونِ رشد/IGF-1 ──
+  // ⚠️ املاهای فارسی فقط از سایت‌های سلامتِ غیرآزمایشگاهی دیده شد (research_r0.md)؛ برگهٔ چاپیِ واقعی هنوز نه (N56).
+  //   «Renin» برهنه این‌جا نیست: با واحد تصمیم می‌گیرد (reninKey) — فعالیت و غلظت دو مقیاس‌اند (N25).
+  aldosterone: "ALDO", serumaldosterone: "ALDO", plasmaaldosterone: "ALDO", aldosteroneserum: "ALDO", aldosteroneplasma: "ALDO",
+  "آلدوسترون": "ALDO", "آلدوسترونسرم": "ALDO",
+  plasmareninactivity: "RENIN_PRA", reninactivity: "RENIN_PRA", pra: "RENIN_PRA", reninactivityplasma: "RENIN_PRA",
+  "فعالیترنینپلاسما": "RENIN_PRA", "فعالیترنین": "RENIN_PRA",
+  directrenin: "RENIN_DRC", directreninconcentration: "RENIN_DRC", drc: "RENIN_DRC", reninmass: "RENIN_DRC",
+  reninconcentration: "RENIN_DRC", "رنینمستقیم": "RENIN_DRC", "غلظتمستقیمرنین": "RENIN_DRC",
+  aldosteronereninratio: "ARR_PRINTED", aldosteronetoreninratio: "ARR_PRINTED", arr: "ARR_PRINTED", pacpraratio: "ARR_PRINTED",
+  "نسبتآلدوسترونبهرنین": "ARR_PRINTED",
 
   // ── فصل ۲۶ هنری: هورمون‌های باروری و hCG (P47) ──
   // ⚠️ فقط شناسایی — بازه‌ها منتظرِ بازبین‌اند، پس این کلیدها فعلاً به noRef می‌روند.
@@ -847,6 +858,14 @@ const BOILERPLATE_RE = /بر\s*عهده|تفسیر\s*نتایج|نتیجه\s*آ�
 const SMEAR_VOCAB_RE = /\b(blasts?|myeloblasts?|lymphoblasts?|auer|toxic\s*gran|d[oö]hle|pelger|may[\s-]*hegglin|alder[\s-]*reilly|ch[eé]diak|immature\s+mononuclear)\b|بلاست|پلگر/i;
 
 
+// P165: «Renin»ِ برهنه — واحدِ فعالیت (ng/mL/h) ⇒ PRA، واحدِ غلظت (mU/L، pg/mL) ⇒ رنینِ مستقیم؛ بی‌واحد ⇒ همان «مستقیم»
+//   (نقل، بی‌حکم) تا هرگز به‌جای فعالیت تقسیم نشود (N3).
+const RENIN_BARE = new Set(["renin", "plasmarenin", "serumrenin", "رنین", "رنینپلاسما"]);
+const RENIN_ACTIVITY_UNIT = /^(ng\/ml\/h(r|our)?|µg\/l\/h(r)?|ug\/l\/h(r)?)$/;
+function reninKey(key, unit) {
+  if (!RENIN_BARE.has(key)) return undefined;
+  return RENIN_ACTIVITY_UNIT.test(normUnit(unit ?? "")) ? "RENIN_PRA" : "RENIN_DRC";
+}
 function unitGatedKey(key, unit) {
   const k = UNIT_GATED_ALIASES[key];
   return k && TRACE_CONC_UNIT.test(normUnit(unit)) ? k : undefined;
@@ -938,6 +957,8 @@ function hemostasisItem(key, t, sex) {
 const ADULT_ONLY_REF_KEYS = new Set(["MYOGLOBIN", "TRANSFERRIN", "ATIII", "TT"]);
 const PLATELET_INDEX_KEYS = new Set(["PDW", "P_LCR", "PLT_CRIT"]);
 const UNIT_KEPT = new Set(["PDW", "PLT_CRIT", "P_LCR", "CERULOPLASMIN", "U_COPPER_24H",
+  // P165: نسبتِ آلدوسترون/رنین فقط از واحدِ چاپ‌شده ساخته می‌شود (aldoReninFacts).
+  "ALDO", "RENIN_PRA", "RENIN_DRC", "ARR_PRINTED",
   // specs/021 (G4): PCR بی‌بازه است؛ در ungraded هم می‌نشیند تا امتیازِ برگه آن را «خوانده‌نشده» بشمارد (score.js) و برگه با
   //   PCRِ تفسیرنشده «مطلوب» نشود (اصلِ II). واحدِ چاپ‌شده (mg/mmol، mg/g، mg/mg) همراهش می‌ماند.
   "UPCR",
@@ -983,7 +1004,9 @@ const PRINTED_REF_ONLY_KEYS = new Set(["T3UP", "FTI"]);
 const PRINTED_FIRST_KEYS = new Set(["ANTI_TPO", "RF"]);
 // P143 (specs/025، D3): انسولین و سی‌پپتید کیت‌به‌کیت فرق می‌کنند و *پایین* هم معنا دارد ⇒ بازهٔ چاپ‌شده با هر دو لبه.
 //   ردیفِ تبدیل‌شده (pmol/L ⇒ µIU/mL) بازهٔ چاپ‌شده‌اش با همان ضریب مقیاس می‌شود (عدد و بازه از یک ستون‌اند، N12).
-const PRINTED_FIRST_BOTH_KEYS = new Set(["INSULIN", "C_PEPTIDE"]);
+const PRINTED_FIRST_BOTH_KEYS = new Set(["INSULIN", "C_PEPTIDE",
+  // P165: آلدوسترون و فعالیتِ رنین به کیت و وضعیتِ بدن (نشسته/خوابیده) وابسته‌اند؛ بازهٔ موتوری ندارند.
+  "ALDO", "RENIN_PRA"]);
 // ۲) سنجه‌هایی که «تخفیفِ» بازهٔ چاپ‌شده هرگز به آن‌ها نمی‌رسد (خطرِ بالا: پتاسیم، سدیم، قند، تروپونین، انعقاد، CBC).
 const PRINTED_RELAX_EXEMPT = new Set([
   "K", "NA", "CA", "MG", "PHOS", "GLU_F", "GLU_RANDOM", "TROPONIN_I", "TROPONIN_T", "INR", "PT", "PTT", "D_DIMER",
@@ -2457,6 +2480,7 @@ export function ocrToEngineInput(ocr) {
       }
     }
     if (!engineKey) engineKey = unitGatedKey(key, t.unit);
+    if (!engineKey) engineKey = reninKey(key, t.unit);
     if (!engineKey && key === "pct") engineKey = pctKey(t.unit);
     if (!engineKey) engineKey = ptInrKey(key, t.value);
     if (!engineKey) engineKey = urineHcgKey(key, t.value);
@@ -3002,6 +3026,27 @@ function printedBothScaled(pair, conv) {
   return [round(pair[0] * f), round(pair[1] * f)];
 }
 
+// P165 (US2): نسبتِ آلدوسترون (ng/dL) به فعالیتِ رنین (ng/mL/h). فقط وقتی هر دو واحدِ چاپیِ مطمئن دارند
+//   (آلدوسترونِ pg/mL با ردیفِ unitConversions به ng/dL رسیده) و تعارضِ مقدار نیست. pmol/L و pmol/L/min ضریبِ
+//   منتشرشده در ES 2016 ندارند (research_r0.md) ⇒ تبدیل نمی‌شوند ⇒ «unreadable». نسبت روی برگه نیست ⇒ «محاسبه‌شده» (N5).
+function aldoReninFacts({ graded, ungraded, printedUnits, unitConversions, valueConflicts }) {
+  const row = (k) => {
+    const g = graded.find((x) => x.test === k);
+    if (g) return { value: g.value, dir: g.abnormal ? g.dir : "normal" };
+    const u = ungraded[k];
+    return u && typeof u.value === "number" ? { value: u.value, dir: null } : null;
+  };
+  const aldo = row("ALDO"), pra = row("RENIN_PRA");
+  const drc = ungraded.RENIN_DRC ?? null, printed = ungraded.ARR_PRINTED ?? null;
+  if (!aldo && !pra && !drc && !printed) return null;
+  const unit = (k) => normUnit(printedUnits[k] ?? "");
+  const conflict = (valueConflicts ?? []).some((c) => c.key === "ALDO" || c.key === "RENIN_PRA");
+  const aldoOk = !!aldo && (unit("ALDO") === "ng/dl" || unitConversions.some((c) => c.test === "ALDO"));
+  const praOk = !!pra && pra.value > 0 && RENIN_ACTIVITY_UNIT.test(unit("RENIN_PRA"));
+  const arr = aldoOk && praOk && !conflict ? +(aldo.value / pra.value).toFixed(1) : null;
+  return { aldo, pra, drc, printed, arr, aldoOk, praOk, aldoUnit: printedUnits.ALDO ?? null, praUnit: printedUnits.RENIN_PRA ?? null };
+}
+
 function printedRangePair(printed, age = null) {
   if (!printed) return null;
   const p = parseReference(String(printed), null, age);
@@ -3269,6 +3314,8 @@ export function runEngine(ocr, opts = {}) {
       continue;
     }
     if (key === "SPERM_TOTAL" || key === "SEMEN_ABSTINENCE") { ungraded[key] = { value, reason: "context" }; continue; }
+    // P165: رنینِ مستقیم و نسبتِ چاپ‌شده فقط نقل می‌شوند — مقیاسشان به کیت و واحدِ تقسیم بستگی دارد. خواننده: aldosterone_renin_result.
+    if (key === "RENIN_DRC" || key === "ARR_PRINTED") { ungraded[key] = { value, reason: "context", unit: printedUnits[key] ?? null }; continue; }
     if (REPRO_HORMONE_KEYS.has(key)) {
       // P165 (US1): ۱۷-OHP نشانگرِ فوق‌کلیه است، نه هورمونِ بلوغ — در نوزاد غربالگریِ CAH. هرگز «pediatric» (آرامش‌بخشِ پیش از بلوغ) نمی‌گیرد.
       if (key === "OHP17" && age != null && age < 16) { ungraded[key] = { value, reason: isNeonate(age) ? "neonatal_screen" : "adrenal_child" }; continue; }
@@ -3619,6 +3666,7 @@ export function runEngine(ocr, opts = {}) {
 
   // P108-ج (تصمیمِ کاربر ۲۰۲۶-۱۰-۱۶): نوبتِ قبلیِ ALT/AST برای «پایداری». فقط وقتی ورودی دارد (سرور از نتیجهٔ ذخیره‌شدهٔ
   //   کاربرِ واردشده می‌سازد) ⇒ بی‌آن خروجی بایت‌به‌بایت همان.
+  const aldoRenin = aldoReninFacts({ graded, ungraded, printedUnits, unitConversions, valueConflicts });
   const pv = priorVisit(ocr, sex, age);
   const prior = pv?.notEarlier ? null : pv;   // e.prior فقط برای نوبتِ واقعاً قبلی (V11/V13)
   const sampleDate = sampleDateOf(ocr);
@@ -3663,6 +3711,8 @@ export function runEngine(ocr, opts = {}) {
     ...(valueConflicts.length ? { valueConflicts } : {}),
     // P107j: pHِ بی‌نوع (خون یا ادرار؟) — فقط وقتی هست، تا فریزها دست نخورند. خواننده: ph_type_ambiguous.
     ...(ambiguousPh ? { ambiguousPh } : {}),
+    // P165: فقط وقتی آلدوسترون/رنین روی برگه هست (تا فریزها دست نخورند). خواننده: aldosterone_renin_result.
+    ...(aldoRenin ? { aldoRenin } : {}),
     // P93: فقط در بارداریِ اعلام‌شده (تا فریزهای غیرباردار دست نخورند).
     ...(pregnantF ? { glucoseNames, ogtt100g } : {}),
     // سنِ بارداری (هفته) — فقط بارداریِ اعلام‌شده با هفتهٔ واردشده؛ نبودنش یعنی «نامعلوم» (تا فریزها دست نخورند).
