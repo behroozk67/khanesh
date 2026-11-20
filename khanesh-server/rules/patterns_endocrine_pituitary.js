@@ -119,6 +119,19 @@ function kTail(e) {
 function aldoFloorTail(a) {
   return a.aldo?.dir === "high" ? "" : "آلدوسترونِ شما خودش بالا نیست؛ وقتی رنین خیلی پایین باشد، نسبت به‌تنهایی بالا می‌رود و پزشک عددِ آلدوسترون را هم کنارش می‌سنجد. ";
 }
+// P165 (US3، N21): هر علتِ IGF-1ِ پایین که برگه دربارهٔ آن حرفی دارد: پشتیبانی / مخالف / اندازه‌گیری نشده.
+function igfLowCauses(e) {
+  const tsh = gradedOf(e, "TSH");
+  const thy = !tsh ? "TSH روی این برگه نیست، پس کم‌کاریِ تیروئید سنجیده نشده. "
+    : tsh.abnormal && tsh.dir === "high" ? `TSH شما ${fmtNum(tsh.value)} بالاست و کم‌کاریِ تیروئید را یکی از علت‌های ممکن می‌کند. `
+    : `TSH شما ${fmtNum(tsh.value)} است و کم‌کاریِ تیروئید را کم‌احتمال‌تر می‌کند. `;
+  const liverKeys = ["ALB", "INR"].map((k) => gradedOf(e, k)).filter(Boolean);
+  const liverBad = liverKeys.filter((g) => g.abnormal && ((g.test === "ALB" && g.dir === "low") || (g.test === "INR" && g.dir === "high")));
+  const liv = !liverKeys.length ? "آلبومین و INR روی این برگه نیستند، پس کارکردِ کبد سنجیده نشده. "
+    : liverBad.length ? `${liverBad.map((g) => `${faName(g.test)} ${fmtNum(g.value)}`).join(" و ")} غیرطبیعی است و بیماریِ کبد را یکی از علت‌های ممکن می‌کند. `
+    : `${liverKeys.map((g) => faName(g.test)).join(" و ")} طبیعی است و بیماریِ کبد را کم‌احتمال‌تر می‌کند. `;
+  return thy + liv;
+}
 function rowSentence(e, key, shown, dir) {
   const where = dir === "high" ? "بالاتر از بازهٔ چاپ‌شدهٔ برگه" : dir === "low" ? "پایین‌تر از بازهٔ چاپ‌شدهٔ برگه" : dir === "normal" ? "داخلِ بازهٔ چاپ‌شدهٔ برگه" : null;
   return `${faName(key)}ِ شما ${shown} است${where ? ` و ${where} است` : ""}.`;
@@ -404,7 +417,7 @@ export const RULES_ENDOCRINE_PITUITARY = [
       const label = arrAxis(e);
       // واحدِ چاپ‌شده وقتی تبدیلی انجام نشده (N5): pmol/L هرگز «ng/dL» نوشته نمی‌شود.
       const aldoTxt = !a.aldo ? null : a.aldoOk ? shownWith(e, "ALDO", a.aldo.value, "ng/dL") : `${fmtNum(a.aldo.value)}${a.aldoUnit ? " " + a.aldoUnit : ""}`;
-      const praTxt = !a.pra ? null : a.praOk ? `${fmtNum(a.pra.value)} ng/mL/h` : `${fmtNum(a.pra.value)}${a.praUnit ? " " + a.praUnit : ""}`;
+      const praTxt = !a.pra ? null : `${fmtNum(a.pra.value)}${a.praUnit ? " " + a.praUnit : ""}`;
       const explains = ["ALDO", "RENIN_PRA", "RENIN_DRC", "ARR_PRINTED"].filter((k) => gradedOf(e, k) || e.ungraded?.[k]);
       const base = { pattern: "aldosterone_renin_result", sources: ["ES_PA_2016"], suggest: [], warnings: [], explains };
       if (label === "positive") {
@@ -454,6 +467,52 @@ export const RULES_ENDOCRINE_PITUITARY = [
         urgency: "routine",
         headline: "آلدوسترون/رنین روی برگه هست",
         must_say: parts.join(" "),
+        action: "در نوبتِ عادی با پزشک مطرح کنید.",
+      };
+    },
+  },
+  // ─── P165 (US3): هورمونِ رشد و IGF-1 ───
+  // IGF-1 فقط با بازهٔ چاپیِ برگه سنجیده می‌شود؛ GH هرگز. IGF-1ِ بی‌بازه در «تفسیر نشدند» می‌ماند (این قاعده نمی‌خواندش).
+  {
+    id: "gh_igf1_result",
+    match: (e) => !!gradedOf(e, "IGF1") || e.ungraded?.GH?.reason === "context",
+    build: (e) => {
+      const igf = gradedOf(e, "IGF1");
+      const gh = e.ungraded?.GH?.reason === "context" ? e.ungraded.GH : null;
+      const withUnit = (val, unit) => `${fmtNum(val)}${unit ? " " + unit : ""}`;   // واحدِ چاپ‌شده، نه فرضی (N5)
+      const ghLine = gh ? `یک عددِ تکیِ هورمونِ رشد (${withUnit(gh.value, gh.unit)}) به‌تنهایی قابلِ تفسیر نیست، چون این هورمون در طولِ روز به‌صورتِ ضربانی ترشح می‌شود. ` : "";
+      const explains = [...(igf ? ["IGF1"] : []), ...(gh ? ["GH"] : [])];
+      const base = { pattern: "gh_igf1_result", suggest: [], warnings: [], explains };
+      const v = igf ? withUnit(igf.value, igf.printedUnit) : null;
+      if (igf?.abnormal && igf.dir === "high") {
+        return {
+          ...base,
+          urgency: "this_week",
+          headline: "IGF-1 بالاتر از بازهٔ چاپ‌شده است",
+          must_say:
+            `IGF-1 شما ${v} است و از بازهٔ چاپ‌شدهٔ برگه بالاتر است. IGF-1 بازتابِ میانگینِ ترشحِ هورمونِ رشد است و بالا بودنش می‌تواند نشانهٔ ترشحِ بیش‌ازحدِ هورمونِ رشد (آکرومگالی) باشد؛ ` +
+            "این به‌تنهایی تشخیص نیست و پزشک معمولاً با آزمونِ مهارِ هورمونِ رشد با قند و بررسیِ هیپوفیز پیگیری می‌کند. " + ghLine,
+          action: "این هفته با پزشک (ترجیحاً متخصصِ غدد) مطرح کنید.",
+        };
+      }
+      if (igf?.abnormal && igf.dir === "low") {
+        return {
+          ...base,
+          urgency: "routine",
+          headline: "IGF-1 پایین‌تر از بازهٔ چاپ‌شده است",
+          must_say:
+            `IGF-1 شما ${v} و پایین‌تر از بازهٔ چاپ‌شده است. علت‌های مختلفی دارد: کمبودِ هورمونِ رشد، سوءتغذیه، بیماریِ کبد و کم‌کاریِ تیروئید. ` +
+            igfLowCauses(e) + "کمبودِ هورمونِ رشد و سوءتغذیه از روی این برگه پیدا نیست و پزشک بررسی می‌کند. " + ghLine,
+          action: "در نوبتِ عادی با پزشک مطرح کنید.",
+        };
+      }
+      const adultCaveat = igf && gh && (e.age == null || e.age >= 18)
+        ? "IGF-1 طبیعی کمبودِ هورمونِ رشد در بزرگسالان را کاملاً رد نمی‌کند؛ اگر پزشک به آن شک دارد، آزمونِ تحریکی لازم است. " : "";
+      return {
+        ...base,
+        urgency: "routine",
+        headline: igf ? "IGF-1 داخلِ بازهٔ چاپ‌شده است" : "هورمونِ رشد روی برگه هست",
+        must_say: (igf ? `IGF-1 شما ${v} و داخلِ بازهٔ چاپ‌شدهٔ برگه است. ` : "") + adultCaveat + ghLine,
         action: "در نوبتِ عادی با پزشک مطرح کنید.",
       };
     },

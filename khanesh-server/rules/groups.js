@@ -96,7 +96,7 @@ const RULE_GROUP_LISTS = {
   vitamin: T(`zinc_status copper_deficiency wilson_evaluation`),
   thyroid: T(`thyroid hypothyroid_dyslipidemia_link total_t4_abnormal`),
   adrenal: T(`hyperprolactinemia cortisol_untimed adrenal_insufficiency_likely adrenal_insufficiency_indeterminate
-    cortisol_am_high_nonspecific cushing_screen_positive cushing_likely adrenal_discordant ohp17_child_context aldosterone_renin_result`),
+    cortisol_am_high_nonspecific cushing_screen_positive cushing_likely adrenal_discordant ohp17_child_context aldosterone_renin_result gh_igf1_result`),
   repro: T(`semen_analysis male_gonadal_axis luteal_progesterone hcg_result female_ovarian_axis amh_level female_androgen_excess
     reproductive_hormone_context prenatal_profile_mismatch prenatal_risk_t18_t13_high prenatal_risk_t21_high prenatal_t21_pattern_fts
     prenatal_ntd_afp prenatal_nt_raised prenatal_ue3_very_low prenatal_risk_intermediate prenatal_risk_unrated prenatal_papp_a_low

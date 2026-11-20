@@ -184,3 +184,68 @@ test("P165-A2j: نمرهٔ برگهٔ سالم با آلدوسترون و رنی
   const a = run(base, M), b = run([...base, ALDO(10, "ng/dL", "3-16"), PRA(1.5, "ng/mL/h", "0.5-3.3")], M);
   assert.equal(healthScore(b.e, b.out).score, healthScore(a.e, a.out).score);
 });
+
+// ═══ US3 — هورمونِ رشد و IGF-1 ═══
+const IGF = (v, ref) => r("IGF-1", v, "ng/mL", ref);
+const GH = (v) => r("Growth Hormone", v, "ng/mL");
+const GH_ID = "gh_igf1_result";
+
+test("P165-G3a: IGF-1 600 (100-300) + GH 8 ⇒ آکرومگالی محتمل، this_week؛ جملهٔ «GHِ تکی تفسیرپذیر نیست»", () => {
+  const out = run([IGF(600, "100-300"), GH(8)], M).out;
+  const f = find(out, GH_ID);
+  assert.ok(f);
+  assert.equal(f.urgency, "this_week");
+  assert.match(f.must_say, /آکرومگالی/);
+  assert.match(f.must_say, /600/);
+  assert.match(f.must_say, /به‌تنهایی قابلِ تفسیر نیست/);
+  assert.ok(!find(out, "unexplained_abnormal"));
+});
+
+test("P165-G3b: IGF-1 طبیعی + GH پایین (بزرگسال) ⇒ نه «کمبود» ادعا می‌شود نه ردِ آن؛ کاوئاتِ GHDِ بزرگسال", () => {
+  const f = find(run([IGF(150, "100-300"), GH(0.05)], M).out, GH_ID);
+  assert.ok(f);
+  assert.match(f.must_say, /کاملاً رد نمی‌کند/);
+  assert.doesNotMatch(f.must_say, /کمبودِ هورمونِ رشد دارید/);
+});
+
+test("P165-G3c: IGF-1 80 (100-300) ⇒ علت‌ها با وضعیتِ برگه (TSHِ بالا ⇒ پشتیبانی؛ نبودن ⇒ اندازه‌گیری نشده)", () => {
+  const withTsh = find(run([IGF(80, "100-300"), r("TSH", 9, "µIU/mL")], M).out, GH_ID);
+  assert.match(withTsh.must_say, /کم‌کاریِ تیروئید/);
+  assert.match(withTsh.must_say, /TSH[^.]*9/);
+  const bare = find(run([IGF(80, "100-300")], M).out, GH_ID);
+  assert.match(bare.must_say, /روی این برگه نیست/);
+  assert.equal(bare.urgency, "routine");
+});
+
+test("P165-G3d: کودک — IGF-1 فقط با بازهٔ چاپی؛ بی‌بازه ⇒ بی‌حکم (هرگز بازهٔ بزرگسال)", () => {
+  const ch = { age: 8, sex: "M" };
+  const { e } = run([r("Somatomedin C", 40, "ng/mL", "88-474")], ch);
+  const g = e.graded.find((x) => x.test === "IGF1");
+  assert.ok(g);
+  assert.equal(g.dir, "low");
+  const bare = run([r("Somatomedin C", 40, "ng/mL")], ch);
+  assert.ok(!bare.e.graded.some((x) => x.test === "IGF1"));
+  assert.ok(bare.e.noRef.includes("IGF1"));
+  assert.ok(!find(bare.out, "unexplained_abnormal"));
+});
+
+test("P165-G3e: GHِ تنها ⇒ یک جمله، routine، بی‌حکم", () => {
+  const { e, out } = run([GH(8)], M);
+  assert.ok(!e.graded.some((x) => x.test === "GH"));
+  const f = find(out, GH_ID);
+  assert.equal(f.urgency, "routine");
+  assert.match(f.must_say, /ضربانی/);
+});
+
+test("P165-G3f: نمرهٔ برگهٔ سالم با IGF-1ِ طبیعی تغییر نمی‌کند", async () => {
+  const { healthScore } = await import("./score.js");
+  const base = [r("Hemoglobin", 14, "g/dL"), r("FBS", 90, "mg/dL"), r("Creatinine", 0.9, "mg/dL")];
+  const a = run(base, M), b = run([...base, IGF(150, "100-300")], M);
+  assert.equal(healthScore(b.e, b.out).score, healthScore(a.e, a.out).score);
+});
+
+test("P165-G3g: IGF-1 با nmol/L ⇒ همان واحدِ چاپ‌شده نقل می‌شود، نه ng/mL (N5)", () => {
+  const f = find(run([r("IGF-1", 78, "nmol/L", "13-39")], M).out, GH_ID);
+  assert.ok(f.must_say.includes("78 nmol/L"));
+  assert.doesNotMatch(f.must_say, /78 ng\/mL/);
+});

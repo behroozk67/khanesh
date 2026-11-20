@@ -508,6 +508,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   reninconcentration: "RENIN_DRC", "رنینمستقیم": "RENIN_DRC", "غلظتمستقیمرنین": "RENIN_DRC",
   aldosteronereninratio: "ARR_PRINTED", aldosteronetoreninratio: "ARR_PRINTED", arr: "ARR_PRINTED", pacpraratio: "ARR_PRINTED",
   "نسبتآلدوسترونبهرنین": "ARR_PRINTED",
+  growthhormone: "GH", gh: "GH", hgh: "GH", somatotropin: "GH", humangrowthhormone: "GH", "هورمونرشد": "GH",
+  igf1: "IGF1", igfi: "IGF1", insulinlikegrowthfactor1: "IGF1", insulinlikegrowthfactori: "IGF1",
+  somatomedinc: "IGF1", somatomedin: "IGF1", "سوماتومدین": "IGF1", "سوماتومدینسی": "IGF1",
 
   // ── فصل ۲۶ هنری: هورمون‌های باروری و hCG (P47) ──
   // ⚠️ فقط شناسایی — بازه‌ها منتظرِ بازبین‌اند، پس این کلیدها فعلاً به noRef می‌روند.
@@ -957,8 +960,8 @@ function hemostasisItem(key, t, sex) {
 const ADULT_ONLY_REF_KEYS = new Set(["MYOGLOBIN", "TRANSFERRIN", "ATIII", "TT"]);
 const PLATELET_INDEX_KEYS = new Set(["PDW", "P_LCR", "PLT_CRIT"]);
 const UNIT_KEPT = new Set(["PDW", "PLT_CRIT", "P_LCR", "CERULOPLASMIN", "U_COPPER_24H",
-  // P165: نسبتِ آلدوسترون/رنین فقط از واحدِ چاپ‌شده ساخته می‌شود (aldoReninFacts).
-  "ALDO", "RENIN_PRA", "RENIN_DRC", "ARR_PRINTED",
+  // P165: نسبتِ آلدوسترون/رنین فقط از واحدِ چاپ‌شده ساخته می‌شود (aldoReninFacts)؛ IGF-1 با واحدِ چاپی نقل می‌شود.
+  "ALDO", "RENIN_PRA", "RENIN_DRC", "ARR_PRINTED", "IGF1", "GH",
   // specs/021 (G4): PCR بی‌بازه است؛ در ungraded هم می‌نشیند تا امتیازِ برگه آن را «خوانده‌نشده» بشمارد (score.js) و برگه با
   //   PCRِ تفسیرنشده «مطلوب» نشود (اصلِ II). واحدِ چاپ‌شده (mg/mmol، mg/g، mg/mg) همراهش می‌ماند.
   "UPCR",
@@ -1004,9 +1007,12 @@ const PRINTED_REF_ONLY_KEYS = new Set(["T3UP", "FTI"]);
 const PRINTED_FIRST_KEYS = new Set(["ANTI_TPO", "RF"]);
 // P143 (specs/025، D3): انسولین و سی‌پپتید کیت‌به‌کیت فرق می‌کنند و *پایین* هم معنا دارد ⇒ بازهٔ چاپ‌شده با هر دو لبه.
 //   ردیفِ تبدیل‌شده (pmol/L ⇒ µIU/mL) بازهٔ چاپ‌شده‌اش با همان ضریب مقیاس می‌شود (عدد و بازه از یک ستون‌اند، N12).
+const P165_UNIT_ON_GRADED = new Set(["ALDO", "RENIN_PRA", "IGF1"]);
 const PRINTED_FIRST_BOTH_KEYS = new Set(["INSULIN", "C_PEPTIDE",
   // P165: آلدوسترون و فعالیتِ رنین به کیت و وضعیتِ بدن (نشسته/خوابیده) وابسته‌اند؛ بازهٔ موتوری ندارند.
-  "ALDO", "RENIN_PRA"]);
+  "ALDO", "RENIN_PRA",
+  // P165 (US3): IGF-1 به سن و جنس و کیت وابسته است؛ جدولِ سنیِ موتوری نداریم ⇒ فقط بازهٔ چاپی، هرگز بازهٔ بزرگسال برای کودک (N53).
+  "IGF1"]);
 // ۲) سنجه‌هایی که «تخفیفِ» بازهٔ چاپ‌شده هرگز به آن‌ها نمی‌رسد (خطرِ بالا: پتاسیم، سدیم، قند، تروپونین، انعقاد، CBC).
 const PRINTED_RELAX_EXEMPT = new Set([
   "K", "NA", "CA", "MG", "PHOS", "GLU_F", "GLU_RANDOM", "TROPONIN_I", "TROPONIN_T", "INR", "PT", "PTT", "D_DIMER",
@@ -3316,6 +3322,8 @@ export function runEngine(ocr, opts = {}) {
     if (key === "SPERM_TOTAL" || key === "SEMEN_ABSTINENCE") { ungraded[key] = { value, reason: "context" }; continue; }
     // P165: رنینِ مستقیم و نسبتِ چاپ‌شده فقط نقل می‌شوند — مقیاسشان به کیت و واحدِ تقسیم بستگی دارد. خواننده: aldosterone_renin_result.
     if (key === "RENIN_DRC" || key === "ARR_PRINTED") { ungraded[key] = { value, reason: "context", unit: printedUnits[key] ?? null }; continue; }
+    // P165 (US3): هورمونِ رشدِ تصادفی ارزشِ تشخیصی ندارد (ترشحِ ضربانی) ⇒ هرگز سنجیده نمی‌شود. خواننده: gh_igf1_result.
+    if (key === "GH") { ungraded.GH = { value, reason: "context", unit: printedUnits.GH ?? null }; continue; }
     if (REPRO_HORMONE_KEYS.has(key)) {
       // P165 (US1): ۱۷-OHP نشانگرِ فوق‌کلیه است، نه هورمونِ بلوغ — در نوزاد غربالگریِ CAH. هرگز «pediatric» (آرامش‌بخشِ پیش از بلوغ) نمی‌گیرد.
       if (key === "OHP17" && age != null && age < 16) { ungraded[key] = { value, reason: isNeonate(age) ? "neonatal_screen" : "adrenal_child" }; continue; }
@@ -3442,6 +3450,8 @@ export function runEngine(ocr, opts = {}) {
       //   (پیش‌تر «LDH 275» با بازهٔ ۲۴۰–۴۸۰ نمایش داده می‌شد در حالی که برگه «< 530» چاپ کرده بود.)
       refSource: absRef ? "بازهٔ چاپ‌شدهٔ همین برگه" : printedOwn ? "بازهٔ چاپ‌شدهٔ همین برگه" : getRefSource(key, age),
       ...e,
+      // P165: کلیدهای فقط-بازهٔ-چاپی واحدِ چاپ‌شده‌شان را با خود دارند تا متن هرگز واحدی ننویسد که برگه چاپ نکرده (N5).
+      ...(P165_UNIT_ON_GRADED.has(key) ? { printedUnit: printedUnits[key] ?? null } : {}),
     });
     // specs/021 (P133، G1): ACRِ چاپ‌شده با mg/mmol پیش‌تر پس از تبدیل با مرزهای mg/g رده می‌گرفت: ۳٫۰–۳٫۳۹ mg/mmol (۲۶٫۵–۲۹٫۹ mg/g)
     //   «A1، طبیعی» می‌شد، با اینکه KDIGO و بازهٔ چاپیِ خودِ برگه («< 3.0») A2 می‌گویند (کم‌خوانی، اصلِ II). مرزهای mg/mmol (۳ و ۳۰ =
