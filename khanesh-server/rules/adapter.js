@@ -9,7 +9,7 @@
 // ============================================================
 
 import { getRef, getRefSource, getUnit, REPRO_HORMONE_KEYS, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE,
-  inNeonatalRedCellPeriod, NEONATAL_NO_ADULT_FALLBACK } from "./refs.js";
+  inNeonatalRedCellPeriod, NEONATAL_NO_ADULT_FALLBACK, isNeonate } from "./refs.js";
 import { evaluate } from "./grade.js";
 import { CLASSIFIERS } from "./interpret.js";
 import { getPedRef } from "./refs_ped.js";
@@ -3270,6 +3270,9 @@ export function runEngine(ocr, opts = {}) {
     }
     if (key === "SPERM_TOTAL" || key === "SEMEN_ABSTINENCE") { ungraded[key] = { value, reason: "context" }; continue; }
     if (REPRO_HORMONE_KEYS.has(key)) {
+      // P165 (US1): ۱۷-OHP نشانگرِ فوق‌کلیه است، نه هورمونِ بلوغ — در نوزاد غربالگریِ CAH. هرگز «pediatric» (آرامش‌بخشِ پیش از بلوغ) نمی‌گیرد.
+      if (key === "OHP17" && age != null && age < 16) { ungraded[key] = { value, reason: isNeonate(age) ? "neonatal_screen" : "adrenal_child" }; continue; }
+      const pp = printedRangePair(printedRefsAll[key]);
       const reason = (age != null && age < 16) ? "pediatric"
         : !sex ? "sex_unknown"
         : (sex === "F" && FEMALE_CYCLE_KEYS.has(key)) ? "cycle_day_unknown"
@@ -3277,7 +3280,8 @@ export function runEngine(ocr, opts = {}) {
         // (بازبینی) — حالا به noRef می‌رود و هشدارِ «تفسیر نشد» می‌گیرد.
         : (key === "PROG_D21" && sex === "F") ? (hcgPositive ? "hcg_positive" : "threshold")
         : null;
-      if (reason) { ungraded[key] = { value, reason }; continue; }
+      // P165 (FR-006a): جملهٔ پیش از بلوغ فقط ردیفی را می‌پوشاند که زیرِ بازهٔ چاپی (بزرگسال) خوانده شده.
+      if (reason) { ungraded[key] = { value, reason, ...(reason === "pediatric" && pp && value < pp[0] ? { printed_low: true } : {}) }; continue; }
     }
 
     // specs/007: RETIC_ABS بازهٔ تأییدشده ندارد (۲۵–۱۰۰ ×10⁹/L در P52) — در هیچ سنی سنجیده نمی‌شود. ردیفِ نوزادیِ

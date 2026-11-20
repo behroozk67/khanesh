@@ -574,13 +574,18 @@ export const RULES_REPRODUCTIVE = [
     match: (e) => Object.values(e.ungraded ?? {}).some((u) => CONTEXT_REASONS[u.reason]),
     build: (e) => {
       const byReason = {};
+      const lowRows = [];
       for (const [k, u] of Object.entries(e.ungraded ?? {})) {
         if (!CONTEXT_REASONS[u.reason]) continue;
         (byReason[u.reason] ??= []).push(`${faName(k)} (${fmt(u.value)})`);
+        if (u.reason === "pediatric" && u.printed_low) lowRows.push(faName(k));
       }
       const lines = Object.entries(byReason).map(([r, names]) => `${names.join("، ")}: ${CONTEXT_REASONS[r]}`);
       // P119: جملهٔ آرامش‌بخشِ پیش از بلوغ، فقط برای کودکِ قطعاً پیش از بلوغ (نه بازهٔ بلوغ، نه بزرگسال).
-      const prepubertalAdd = byReason.pediatric && e.age != null && e.age < PREPUBERTAL_CONTEXT_BELOW_AGE ? PREPUBERTAL_SENTENCE : "";
+      // P165 (FR-006a): و فقط برای ردیفی که زیرِ بازهٔ چاپی خوانده شده — جمله دربارهٔ «فلشِ رو به پایین» است؛
+      //   پیش‌تر DHEA-S 1200 در ۷ سالگی و تستوسترون ۳۰۰ در ۵ سالگی هم «انتظارِ طبیعیِ همین سن» می‌گرفتند.
+      const prepubertalAdd = lowRows.length && e.age != null && e.age < PREPUBERTAL_CONTEXT_BELOW_AGE
+        ? `${PREPUBERTAL_SENTENCE.trimEnd()} (این توضیح دربارهٔ ${lowRows.join("، ")} است.) ` : "";
       return {
         pattern: "reproductive_hormone_context",
         urgency: "routine",
