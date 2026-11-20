@@ -470,3 +470,11 @@ test("P165-C6b/c: غربالگری بی ACTH و cushing_likely ⇒ متن دست
   const l = find(run([r("Cortisol post DST", 8, "µg/dL"), r("24h Urine Free Cortisol", 300, "µg/24h"), r("ACTH", 35, "pg/mL")], F).out, "cushing_likely");
   assert.match(l.must_say, /ACTH شما 35 pg\/mL و بالاست/);
 });
+
+test("P165-W4k (G7): سدیم 118 + اسمولالیتهٔ سرم 250 ⇒ ۲۵۰ یک‌بار، با توضیحِ خودش (تکمیلی)، نه زیرِ «توضیح داده نشد»", () => {
+  const { out } = run([r("Sodium", 118, "mmol/L"), r("Serum Osmolality", 250, "mOsm/kg")]);
+  assert.ok(!find(out, "unexplained_abnormal"), "اسمولالیتهٔ دارای‌توضیح به تورِ «بی‌توضیح» رفت");
+  assert.ok((out.supplementary_ids ?? []).includes("serum_osmolality_abnormal"));
+  const shown = out.findings.filter((f) => !(out.suppressed_ids ?? []).includes(f.rule_id ?? f.pattern) || f.supplementary);
+  assert.equal(shown.filter((f) => /\b250\b/.test(f.must_say ?? "")).length, 1);
+});

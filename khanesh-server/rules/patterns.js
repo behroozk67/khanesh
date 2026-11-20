@@ -401,6 +401,8 @@ function textNamesTest(text, key) {
   // RDW_SD/RDW_CV تا ۲۰۲۶-۰۹-۲۴ هر دو «RDW» نام داشتند و متنِ قاعده‌ها (مثلاً اسفروسیتوز) «RDW» می‌گوید. نام جدا شد
   // (N8)، ولی «RDW» در متن هنوز اشاره به همین دو است — بی این، RDW-CVِ همان یافته به «توضیح داده نشدند» می‌رفت.
   if ((key === "RDW_SD" || key === "RDW_CV") && /(^|[^A-Za-z])RDW([^A-Za-z_]|$)/.test(text)) return true;
+  // P165-G7: serum_osmolality_abnormal «اسمولالیتهٔ خون» می‌گوید، faName «اسمولالیتهٔ سرم»؛ بی این زیرِ اورژانسِ سدیم پنهان می‌ماند و همان عدد «توضیح داده نشد» می‌گرفت.
+  if (key === "OSM" && text.includes("اسمولالیتهٔ خون")) return true;
   return new RegExp(`(^|[^A-Za-z0-9_])${key}([^A-Za-z0-9_]|$)`).test(text);
 }
 
