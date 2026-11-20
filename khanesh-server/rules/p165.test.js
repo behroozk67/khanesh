@@ -494,11 +494,12 @@ test("P165-D15: رنینِ بالا با نسبتِ پایین ⇒ تنگیِ ش
   const f = find(run([ALDO_D(20, "4-31"), PRA_D(8, "0.5-3.3")]).out, "aldosterone_renin_result");
   assert.match(f.must_say, /تنگیِ شریانِ کلیه/);
 });
-test("P165-D13: ۱۷-OHPِ کودکِ ۸ ساله بالاتر از بازهٔ چاپی ⇒ جهت گفته می‌شود، routine؛ بی‌بازه یا داخلِ بازه ⇒ متنِ قبلی", () => {
+test("P165-D13: ۱۷-OHPِ کودکِ ۸ ساله بالاتر از بازهٔ چاپی ⇒ جهت گفته می‌شود، this_week (D-R2)؛ بی‌بازه یا داخلِ بازه ⇒ متنِ قبلی", () => {
   const f = find(run([r("17-OH Progesterone", 5, "ng/mL", "0.1-1.5")], { age: 8, sex: "F" }).out, "ohp17_child_context");
   assert.match(f.headline, /بالاتر است/);
   assert.match(f.must_say, /غددِ کودکان/);
-  assert.equal(f.urgency, "routine");
+  assert.equal(f.urgency, "this_week");
+  assert.match(f.action, /این هفته/);
   for (const t of [r("17-OH Progesterone", 5, "ng/mL"), r("17-OH Progesterone", 1, "ng/mL", "0.1-1.5")]) {
     const g = find(run([t], { age: 8, sex: "F" }).out, "ohp17_child_context");
     assert.doesNotMatch(g.headline, /بالاتر/);
