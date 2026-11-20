@@ -344,6 +344,8 @@ export const RULES_ENDOCRINE_PITUITARY = [
       const f = adrenalFacts(e);
       const reads = ["CORTISOL_DST", "UFC", "CORTISOL_SAL"];
       const urgency = "routine";
+      // P165 (US6): ACTHِ روی برگه نقل می‌شود، بی ادعای منشأ — مازادِ کورتیزول هنوز تأیید نشده (acthClause فقط برای cushing_likely).
+      const acthTxt = f.acth != null ? `ACTH شما ${shownWith(e, "ACTH", f.acth, "pg/mL")} است؛ ACTH فقط وقتی برای پیدا کردنِ منشأ به کار می‌رود که مازادِ کورتیزول با آزمونِ دوم تأیید شده باشد. ` : "";
       return {
         pattern: "cushing_screen_positive",
         urgency,
@@ -351,11 +353,11 @@ export const RULES_ENDOCRINE_PITUITARY = [
         headline: "غربالگریِ کوشینگ مثبت است",
         must_say:
           `${hyperSignals(e, f)}. این یعنی یک آزمونِ غربالگری از حدِ معمول بیشتر است، نه اینکه کوشینگ تأیید شده باشد؛ افسردگی، چاقی، مصرفِ الکل و کم‌خوابی هم نتیجهٔ کاذب می‌دهند و معمولاً آزمون باید دوباره تکرار یا با آزمونِ دیگری تأیید شود. ` +
-          METHOD_NOTE + DRUG_HIGH,
+          acthTxt + METHOD_NOTE + DRUG_HIGH,
         action: urgencyAction(urgency, "این هفته با پزشک مطرح کنید.", "در نوبتِ عادی با پزشک مطرح کنید و فهرستِ داروهایتان را همراه ببرید."),
         suggest: [],
         warnings: [],
-        explains: hyperExplains(f).filter((k) => reads.includes(k)),
+        explains: [...hyperExplains(f).filter((k) => reads.includes(k)), ...(f.acth != null ? ["ACTH"] : [])],
       };
     },
   },

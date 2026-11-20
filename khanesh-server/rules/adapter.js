@@ -3348,7 +3348,9 @@ export function runEngine(ocr, opts = {}) {
         : (key === "PROG_D21" && sex === "F") ? (hcgPositive ? "hcg_positive" : "threshold")
         : null;
       // P165 (FR-006a): جملهٔ پیش از بلوغ فقط ردیفی را می‌پوشاند که زیرِ بازهٔ چاپی (بزرگسال) خوانده شده.
-      if (reason) { ungraded[key] = { value, reason, ...(reason === "pediatric" && pp && value < pp[0] ? { printed_low: true } : {}) }; continue; }
+      if (reason) { ungraded[key] = { value, reason, ...(reason === "pediatric" && pp && value < pp[0] ? { printed_low: true } : {}),
+        // P165 (US5): DHEA-Sِ جنسِ نامعلوم با واحدش، تا dheas_very_high_nonfemale فقط µg/dL را بسنجد (N3).
+        ...(key === "DHEAS" && reason === "sex_unknown" ? { unit: printedUnits.DHEAS ?? null } : {}) }; continue; }
     }
 
     // specs/007: RETIC_ABS بازهٔ تأییدشده ندارد (۲۵–۱۰۰ ×10⁹/L در P52) — در هیچ سنی سنجیده نمی‌شود. ردیفِ نوزادیِ

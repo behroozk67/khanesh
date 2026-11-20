@@ -62,6 +62,15 @@ const unitOf = (u) => normUnit(String(u?.unit ?? "")).replace(/[µμ]|mc/g, "u")
 const amhNgMl = (u) => (u && /^(ng\/ml|ug\/l)$/.test(unitOf(u)) ? u.value : null);
 // DHEA-S فقط با µg/dL: adapter µmol/L را از قبل به µg/dL تبدیل کرده و ردیفش در unitConversions است.
 const dheasUgDl = (e, u) => (u && (/^ug\/dl$/.test(unitOf(u)) || e.unitConversions?.some((c) => c.test === "DHEAS")) ? u.value : null);
+// P165 (US5): DHEA-Sِ خیلی بالا در مرد یا جنسِ نامعلوم — همان حدِ ۷۰۰ (بالاتر از سقفِ هر دو جنس ⇒ حکمِ بی‌جنس مجاز، N50).
+//   یک گزاره برای هر دو خواننده: قاعدهٔ تازه و حذفِ DHEA-S از reproductive_hormone_context (یک عدد، یک مالک).
+export function dheasNonFemaleHigh(e) {
+  if (e.sex === "F") return null;
+  const u = e.ungraded?.DHEAS;
+  if (!u || !["no_range", "sex_unknown"].includes(u.reason) || typeof u.value !== "number") return null;
+  const v = dheasUgDl(e, u);
+  return v != null && v > DHEAS_VERY_HIGH_UGDL ? v : null;
+}
 // P47 #11: FSHِ مردِ بالا + تعدادِ اسپرمِ کم (یا صفر) ⇒ نشانهٔ آسیبِ لوله‌های منی‌ساز (فقط این ترکیب؛ FSHِ بالای تنها حکمی ندارد).
 function tubuleSignal(e) {
   const f = noRangeEntry(e, "FSH");
@@ -570,13 +579,33 @@ export const RULES_REPRODUCTIVE = [
   // بدونِ این قاعده، تغییرِ مسیرِ server.js (research R6) برگهٔ «FSHِ بی‌روز» را به
   // buildNormalResult («همه‌چیز طبیعی است») می‌فرستاد — N2. پس این دو با هم می‌آیند (T19).
   {
+    id: "dheas_very_high_nonfemale",
+    match: (e) => dheasNonFemaleHigh(e) != null,
+    build: (e) => {
+      const v = dheasNonFemaleHigh(e);
+      return {
+        pattern: "dheas_very_high_nonfemale",
+        urgency: "this_week",
+        headline: "DHEA-Sِ شما بسیار بالاست",
+        must_say:
+          `DHEA-Sِ شما ${fmt(v)} µg/dL است که بسیار بالاست. DHEA-S تقریباً فقط از غدهٔ فوق‌کلیه ساخته می‌شود و مقدارِ به این بلندی گاهی از تودهٔ ترشح‌کنندهٔ هورمون در این غده می‌آید (نادر)؛ ` +
+          "این به‌تنهایی تشخیص نیست و پزشک تصمیم می‌گیرد آزمایشِ بیشتر یا تصویربرداریِ فوق‌کلیه لازم است یا نه.",
+        action: "این هفته با پزشک مطرح کنید.",
+        suggest: [],
+        warnings: [],
+        explains: ["DHEAS"],
+      };
+    },
+  },
+  {
     id: "reproductive_hormone_context",
-    match: (e) => Object.values(e.ungraded ?? {}).some((u) => CONTEXT_REASONS[u.reason]),
+    match: (e) => Object.entries(e.ungraded ?? {}).some(([k, u]) => CONTEXT_REASONS[u.reason] && !(k === "DHEAS" && dheasNonFemaleHigh(e) != null)),
     build: (e) => {
       const byReason = {};
       const lowRows = [];
       for (const [k, u] of Object.entries(e.ungraded ?? {})) {
         if (!CONTEXT_REASONS[u.reason]) continue;
+        if (k === "DHEAS" && dheasNonFemaleHigh(e) != null) continue;   // P165: مالکش dheas_very_high_nonfemale است
         (byReason[u.reason] ??= []).push(`${faName(k)} (${fmt(u.value)})`);
         if (u.reason === "pediatric" && u.printed_low) lowRows.push(faName(k));
       }

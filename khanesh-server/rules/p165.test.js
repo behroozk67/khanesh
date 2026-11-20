@@ -341,3 +341,60 @@ test("P165-W4j: اسمولالیتهٔ ادرارِ تنها ⇒ بی‌یافت
   assert.ok(e.noRef.includes("U_OSM"));
   assert.ok(!find(out, "unexplained_abnormal"));
 });
+
+// ═══ US5 — DHEA-Sِ خیلی بالا در مرد یا جنسِ نامعلوم ═══
+const DHEAS = (v) => r("DHEA-S", v, "µg/dL");
+const D5 = "dheas_very_high_nonfemale";
+
+test("P165-D5a/b: مرد و جنسِ نامعلوم با DHEA-S 1200 ⇒ یافتهٔ فوق‌کلیه، this_week؛ reproductive_hormone_context از DHEA-S نمی‌گوید", () => {
+  for (const p of [M, { age: 40 }]) {
+    const out = run([DHEAS(1200)], p).out;
+    const f = find(out, D5);
+    assert.ok(f, JSON.stringify(p));
+    assert.equal(f.urgency, "this_week");
+    assert.match(f.must_say, /1200/);
+    const ctx = find(out, "reproductive_hormone_context");
+    assert.ok(!ctx || !/DHEA-S/.test(ctx.must_say), "دو مالک برای یک عدد");
+  }
+});
+
+test("P165-D5c: زن با DHEA-S 1200 ⇒ فقط female_androgen_excess (قفل)", () => {
+  const out = run([DHEAS(1200)], F).out;
+  assert.ok(find(out, "female_androgen_excess"));
+  assert.ok(!find(out, D5));
+});
+
+test("P165-D5d: مرد ۶۹۹/۷۰۰/۷۰۱ ⇒ نه/نه/بله (همان «>»ِ female_androgen_excess)", () => {
+  const fires = (v) => !!find(run([DHEAS(v)], M).out, D5);
+  assert.equal(fires(699), false);
+  assert.equal(fires(700), false);
+  assert.equal(fires(701), true);
+});
+
+test("P165-D5e/f: DHEA-Sِ پایینِ مرد و ۱۷-OHPِ زنِ بالغ ⇒ همان «تفسیر نشد» (قفل)", () => {
+  assert.ok(run([DHEAS(20)], M).e.noRef.includes("DHEAS"));
+  assert.ok(!find(run([DHEAS(20)], M).out, D5));
+  assert.ok(run([r("17-OHP", 6, "ng/mL")], F).e.noRef.includes("OHP17"));
+});
+
+test("P165-D5g: جنسِ نامعلوم با واحدِ ناشناخته ⇒ حکم نمی‌گیرد (N3)", () => {
+  assert.ok(!find(run([r("DHEA-S", 1200, "")], { age: 40 }).out, D5));
+});
+
+// ═══ US6 — ACTH کنارِ یک غربالگریِ مثبت ═══
+test("P165-C6a: DST 8 + ACTH 5 ⇒ cushing_screen_positive، ACTH را نقل می‌کند بی ادعای منشأ؛ ACTH در «تفسیر نشدند» نیست", async () => {
+  const { unexplainedNoRef } = await import("./prompt.js");
+  const { e, out } = run([r("Cortisol post DST", 8, "µg/dL"), r("ACTH", 5, "pg/mL")], F);
+  const f = find(out, "cushing_screen_positive");
+  assert.match(f.must_say, /ACTH شما 5 pg\/mL/);
+  assert.match(f.must_say, /آزمونِ دوم تأیید شده باشد/);
+  assert.doesNotMatch(f.must_say, /خودِ غدهٔ فوق‌کلیوی اشاره|هیپوفیز یا یک منبعِ نابجا/);
+  assert.ok(!unexplainedNoRef(e.noRef, out.findings).includes("ACTH"));
+});
+
+test("P165-C6b/c: غربالگری بی ACTH و cushing_likely ⇒ متن دست‌نخورده (قفل)", () => {
+  const f = find(run([r("Cortisol post DST", 8, "µg/dL")], F).out, "cushing_screen_positive");
+  assert.doesNotMatch(f.must_say, /ACTH/);
+  const l = find(run([r("Cortisol post DST", 8, "µg/dL"), r("24h Urine Free Cortisol", 300, "µg/24h"), r("ACTH", 35, "pg/mL")], F).out, "cushing_likely");
+  assert.match(l.must_say, /ACTH شما 35 pg\/mL و بالاست/);
+});
