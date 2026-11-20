@@ -97,7 +97,7 @@ const RULE_GROUP_LISTS = {
   thyroid: T(`thyroid hypothyroid_dyslipidemia_link total_t4_abnormal`),
   adrenal: T(`hyperprolactinemia cortisol_untimed adrenal_insufficiency_likely adrenal_insufficiency_indeterminate
     cortisol_am_high_nonspecific cushing_screen_positive cushing_likely adrenal_discordant ohp17_child_context aldosterone_renin_result gh_igf1_result`),
-  repro: T(`semen_analysis male_gonadal_axis luteal_progesterone hcg_result female_ovarian_axis amh_level female_androgen_excess dheas_very_high_nonfemale
+  repro: T(`semen_analysis male_gonadal_axis luteal_progesterone hcg_result female_ovarian_axis amh_level female_androgen_excess dheas_very_high_nonfemale dheas_child_high
     reproductive_hormone_context prenatal_profile_mismatch prenatal_risk_t18_t13_high prenatal_risk_t21_high prenatal_t21_pattern_fts
     prenatal_ntd_afp prenatal_nt_raised prenatal_ue3_very_low prenatal_risk_intermediate prenatal_risk_unrated prenatal_papp_a_low
     prenatal_window_invalid prenatal_risk_low prenatal_marker_notes prenatal_concentration_unread`),

@@ -3349,8 +3349,12 @@ export function runEngine(ocr, opts = {}) {
     if (key === "GH") { ungraded.GH = { value, reason: "context", unit: printedUnits.GH ?? null }; continue; }
     if (REPRO_HORMONE_KEYS.has(key)) {
       // P165 (US1): ۱۷-OHP نشانگرِ فوق‌کلیه است، نه هورمونِ بلوغ — در نوزاد غربالگریِ CAH. هرگز «pediatric» (آرامش‌بخشِ پیش از بلوغ) نمی‌گیرد.
-      if (key === "OHP17" && age != null && age < 16) { ungraded[key] = { value, reason: isNeonate(age) ? "neonatal_screen" : "adrenal_child" }; continue; }
       const pp = printedRangePair(printedRefsAll[key]);
+      // N12: بازهٔ چاپ‌شده با عددِ چاپ‌شده مقایسه می‌شود، نه با عددِ تبدیل‌شده.
+      const pv = unitConversions.find((c) => c.test === key)?.raw ?? value;
+      const printedHigh = !!pp && !rawText[key] && pv > pp[1];
+      if (key === "OHP17" && age != null && age < 16) { ungraded[key] = { value, reason: isNeonate(age) ? "neonatal_screen" : "adrenal_child",
+        ...(!isNeonate(age) && printedHigh ? { printed_high: true } : {}) }; continue; }
       const reason = (age != null && age < 16) ? "pediatric"
         : !sex ? "sex_unknown"
         : (sex === "F" && FEMALE_CYCLE_KEYS.has(key)) ? "cycle_day_unknown"
@@ -3359,9 +3363,10 @@ export function runEngine(ocr, opts = {}) {
         : (key === "PROG_D21" && sex === "F") ? (hcgPositive ? "hcg_positive" : "threshold")
         : null;
       // P165 (FR-006a): جملهٔ پیش از بلوغ فقط ردیفی را می‌پوشاند که زیرِ بازهٔ چاپی (بزرگسال) خوانده شده.
-      if (reason) { ungraded[key] = { value, reason, ...(reason === "pediatric" && pp && value < pp[0] ? { printed_low: true } : {}),
-        // P165 (US5): DHEA-Sِ جنسِ نامعلوم با واحدش، تا dheas_very_high_nonfemale فقط µg/dL را بسنجد (N3).
-        ...(key === "DHEAS" && reason === "sex_unknown" ? { unit: printedUnits.DHEAS ?? null } : {}) }; continue; }
+      if (reason) { ungraded[key] = { value, reason, ...(reason === "pediatric" && pp && pv < pp[0] ? { printed_low: true } : {}),
+        ...(reason === "pediatric" && printedHigh ? { printed_high: true } : {}),
+        // P165 (US5): DHEA-Sِ جنسِ نامعلوم/کودک با واحدش، تا قاعده‌ها فقط µg/dL را با ۷۰۰ بسنجند (N3).
+        ...(key === "DHEAS" && (reason === "sex_unknown" || reason === "pediatric") ? { unit: printedUnits.DHEAS ?? null } : {}) }; continue; }
     }
 
     // specs/007: RETIC_ABS بازهٔ تأییدشده ندارد (۲۵–۱۰۰ ×10⁹/L در P52) — در هیچ سنی سنجیده نمی‌شود. ردیفِ نوزادیِ

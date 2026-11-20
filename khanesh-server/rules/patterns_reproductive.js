@@ -76,6 +76,16 @@ export function dheasNonFemaleHigh(e) {
   const v = dheasUgDl(e, u);
   return v != null && v > DHEAS_VERY_HIGH_UGDL ? v : null;
 }
+// P165-D14 (تصمیمِ کاربر ۲۰۲۶-۱۱-۲۰): DHEA-Sِ بالای کودکِ پیش از سنِ آدرنارکِ طبیعی (دختر < ۸، پسر < ۹؛ جنسِ نامعلوم < ۸
+//   تا برای هر دو جنس صادق باشد، N50). «بالا» = بالاتر از سقفِ بازهٔ چاپی یا > ۷۰۰ µg/dL. ۱۰ ساله به بعد اینجا نمی‌آید.
+export function dheasChildHigh(e) {
+  const u = e.ungraded?.DHEAS;
+  if (!u || u.reason !== "pediatric" || typeof u.value !== "number" || e.age == null) return null;
+  if (e.age >= (e.sex === "M" ? 9 : 8)) return null;
+  const ug = dheasUgDl(e, u);
+  const veryHigh = ug != null && ug > DHEAS_VERY_HIGH_UGDL;
+  return u.printed_high || veryHigh ? { v: u.value, veryHigh } : null;
+}
 // P47 #11: FSHِ مردِ بالا + تعدادِ اسپرمِ کم (یا صفر) ⇒ نشانهٔ آسیبِ لوله‌های منی‌ساز (فقط این ترکیب؛ FSHِ بالای تنها حکمی ندارد).
 function tubuleSignal(e) {
   const f = noRangeEntry(e, "FSH");
@@ -603,14 +613,37 @@ export const RULES_REPRODUCTIVE = [
     },
   },
   {
+    id: "dheas_child_high",
+    match: (e) => dheasChildHigh(e) != null,
+    build: (e) => {
+      const { v, veryHigh } = dheasChildHigh(e);
+      const u = e.ungraded.DHEAS;
+      const shown = dheasUgDl(e, u) != null ? dheasShown(e, v) : `${fmt(v)}${u.unit ? " " + u.unit : ""}`;
+      return {
+        pattern: "dheas_child_high",
+        urgency: "this_week",
+        headline: "DHEA-Sِ فرزندتان برای این سن بالاست",
+        must_say:
+          `DHEA-Sِ فرزندتان ${shown} است${e.ungraded.DHEAS.printed_high ? " و از سقفِ بازهٔ چاپ‌شده روی برگه بالاتر است" : ""}. ` +
+          "DHEA-S از غدهٔ فوق‌کلیه ساخته می‌شود و پیش از سنِ معمولِ شروعِ بلوغ باید پایین باشد؛ مقدارِ بالا در این سن می‌تواند نشانهٔ فعال‌شدنِ زودرسِ غدهٔ فوق‌کلیه باشد و به‌تنهایی تشخیص نیست. " +
+          (veryHigh ? "مقدارِ به این بلندی گاهی از تودهٔ ترشح‌کنندهٔ هورمون در غدهٔ فوق‌کلیه می‌آید (نادر) و پزشک باید آن را رد کند. " : "") +
+          "پزشکِ کودک، ترجیحاً متخصصِ غددِ کودکان، تصمیم می‌گیرد چه آزمایش یا تصویربرداریِ دیگری لازم است.",
+        action: "این هفته با پزشکِ کودک یا متخصصِ غددِ کودکان مطرح کنید.",
+        suggest: [],
+        warnings: [],
+        explains: ["DHEAS"],
+      };
+    },
+  },
+  {
     id: "reproductive_hormone_context",
-    match: (e) => Object.entries(e.ungraded ?? {}).some(([k, u]) => CONTEXT_REASONS[u.reason] && !(k === "DHEAS" && dheasNonFemaleHigh(e) != null)),
+    match: (e) => Object.entries(e.ungraded ?? {}).some(([k, u]) => CONTEXT_REASONS[u.reason] && !(k === "DHEAS" && (dheasNonFemaleHigh(e) != null || dheasChildHigh(e) != null))),
     build: (e) => {
       const byReason = {};
       const lowRows = [];
       for (const [k, u] of Object.entries(e.ungraded ?? {})) {
         if (!CONTEXT_REASONS[u.reason]) continue;
-        if (k === "DHEAS" && dheasNonFemaleHigh(e) != null) continue;   // P165: مالکش dheas_very_high_nonfemale است
+        if (k === "DHEAS" && (dheasNonFemaleHigh(e) != null || dheasChildHigh(e) != null)) continue;   // P165: مالکش قاعدهٔ اختصاصی است
         (byReason[u.reason] ??= []).push(`${faName(k)} (${fmt(u.value)})`);
         if (u.reason === "pediatric" && u.printed_low) lowRows.push(faName(k));
       }

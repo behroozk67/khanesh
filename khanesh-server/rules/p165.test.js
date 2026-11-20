@@ -67,7 +67,8 @@ test("P165-N1e/f: کودکِ ۷ ساله DHEA-S 1200 و پسرِ ۵ ساله ت�
     const out = run(tests, p).out;
     assert.ok(!allText(out).includes(PREPUB), JSON.stringify(tests));
     assert.ok(!allText(out).includes(REASSURE), JSON.stringify(tests));
-    assert.ok(find(out, "reproductive_hormone_context"), "ردیف باید هنوز مالک داشته باشد");
+    // P165-D14: DHEA-S 1200 در ۷ سالگی حالا مالکِ اختصاصی دارد (dheas_child_high)
+    assert.ok(find(out, "reproductive_hormone_context") || find(out, "dheas_child_high"), "ردیف باید هنوز مالک داشته باشد");
   }
 });
 
@@ -477,4 +478,45 @@ test("P165-W4k (G7): سدیم 118 + اسمولالیتهٔ سرم 250 ⇒ ۲۵۰
   assert.ok((out.supplementary_ids ?? []).includes("serum_osmolality_abnormal"));
   const shown = out.findings.filter((f) => !(out.suppressed_ids ?? []).includes(f.rule_id ?? f.pattern) || f.supplementary);
   assert.equal(shown.filter((f) => /\b250\b/.test(f.must_say ?? "")).length, 1);
+});
+
+// ═══ P165-D (تصمیم‌های کاربر روی پرسش‌های بازبین، ۲۰۲۶-۱۱-۲۰) ═══
+const ALDO_D = (v, ref) => r("Aldosterone", v, "ng/dL", ref), PRA_D = (v, ref) => r("Plasma Renin Activity", v, "ng/mL/h", ref);
+const DHS = (v, ref) => r("DHEA-S", v, "µg/dL", ref);
+test("P165-D2: نسبتِ مثبت با آلدوسترونِ ۸ ng/dL ⇒ هنوز مثبت (کف شرط نیست) + جملهٔ «خودش مقدارِ پایینی است»", () => {
+  const f = find(run([ALDO_D(8), PRA_D(0.2)]).out, "aldosterone_renin_result");
+  assert.equal(f?.urgency, "this_week");
+  assert.match(f.must_say, /آلدوسترونِ شما خودش مقدارِ پایینی است/);
+  const f2 = find(run([ALDO_D(25), PRA_D(0.5)]).out, "aldosterone_renin_result");
+  assert.doesNotMatch(f2.must_say, /خودش مقدارِ پایینی است/);
+});
+test("P165-D15: رنینِ بالا با نسبتِ پایین ⇒ تنگیِ شریانِ کلیه هم نام برده می‌شود", () => {
+  const f = find(run([ALDO_D(20, "4-31"), PRA_D(8, "0.5-3.3")]).out, "aldosterone_renin_result");
+  assert.match(f.must_say, /تنگیِ شریانِ کلیه/);
+});
+test("P165-D13: ۱۷-OHPِ کودکِ ۸ ساله بالاتر از بازهٔ چاپی ⇒ جهت گفته می‌شود، routine؛ بی‌بازه یا داخلِ بازه ⇒ متنِ قبلی", () => {
+  const f = find(run([r("17-OH Progesterone", 5, "ng/mL", "0.1-1.5")], { age: 8, sex: "F" }).out, "ohp17_child_context");
+  assert.match(f.headline, /بالاتر است/);
+  assert.match(f.must_say, /غددِ کودکان/);
+  assert.equal(f.urgency, "routine");
+  for (const t of [r("17-OH Progesterone", 5, "ng/mL"), r("17-OH Progesterone", 1, "ng/mL", "0.1-1.5")]) {
+    const g = find(run([t], { age: 8, sex: "F" }).out, "ohp17_child_context");
+    assert.doesNotMatch(g.headline, /بالاتر/);
+  }
+  // نوزاد مسیرِ غربالگری را نگه می‌دارد، حتی با بازهٔ چاپی
+  assert.equal(find(run([r("17-OH Progesterone", 80, "ng/mL", "0.1-1.5")], NB(4)).out, "ohp17_child_context").urgency, "soon");
+});
+test("P165-D14: DHEA-S کودکِ پیش از آدرنارک: بالاتر از بازهٔ چاپی یا > ۷۰۰ ⇒ this_week؛ ۱۰ ساله و عددِ پایین نه", () => {
+  const a = run([DHS(150, "5-60")], { age: 6, sex: "F" }).out;
+  assert.equal(find(a, "dheas_child_high")?.urgency, "this_week");
+  assert.ok(!allText(a).includes(REASSURE));
+  const b = find(run([DHS(1200)], { age: 6, sex: "M" }).out, "dheas_child_high");
+  assert.match(b?.must_say ?? "", /تودهٔ ترشح‌کنندهٔ هورمون/);
+  assert.match(b.must_say, /1200 µg\/dL/);
+  assert.ok(!find(run([DHS(150, "5-60")], { age: 10, sex: "F" }).out, "dheas_child_high"), "۱۰ ساله سنِ آدرنارکِ طبیعی است");
+  assert.ok(!find(run([DHS(150, "5-60")], { age: 8, sex: undefined }).out, "dheas_child_high"), "جنسِ نامعلوم: مرزِ ۸ (هر دو جنس)");
+  assert.ok(find(run([DHS(150, "5-60")], { age: 8, sex: "M" }).out, "dheas_child_high"), "پسرِ ۸ ساله زیرِ ۹");
+  const low = run([DHS(10, "35-430")], { age: 6, sex: "F" }).out;
+  assert.ok(!find(low, "dheas_child_high"));
+  assert.ok(allText(low).includes(REASSURE), "آرامش‌بخشِ ردیفِ پایین (P119) سرِ جایش");
 });
