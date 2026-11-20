@@ -80,7 +80,8 @@ export function dheasNonFemaleHigh(e) {
 //   تا برای هر دو جنس صادق باشد، N50). «بالا» = بالاتر از سقفِ بازهٔ چاپی یا > ۷۰۰ µg/dL. ۱۰ ساله به بعد اینجا نمی‌آید.
 export function dheasChildHigh(e) {
   const u = e.ungraded?.DHEAS;
-  if (!u || u.reason !== "pediatric" || typeof u.value !== "number" || e.age == null) return null;
+  // بازبینیِ کد: DHEA-Sِ نوزاد و شیرخوار (ناحیهٔ جنینیِ فوق‌کلیه) فیزیولوژیک بالاست و تا حدودِ ۱ سالگی پایین می‌آید ⇒ زیرِ ۱ سال نه.
+  if (!u || u.reason !== "pediatric" || typeof u.value !== "number" || e.age == null || e.age < 1) return null;
   if (e.age >= (e.sex === "M" ? 9 : 8)) return null;
   const ug = dheasUgDl(e, u);
   const veryHigh = ug != null && ug > DHEAS_VERY_HIGH_UGDL;
@@ -618,7 +619,8 @@ export const RULES_REPRODUCTIVE = [
     build: (e) => {
       const { v, veryHigh } = dheasChildHigh(e);
       const u = e.ungraded.DHEAS;
-      const shown = dheasUgDl(e, u) != null ? dheasShown(e, v) : `${fmt(v)}${u.unit ? " " + u.unit : ""}`;
+      // N30: مقدارِ سانسورشده («>1000») همان‌طور که چاپ شده نقل می‌شود.
+      const shown = u.raw ? `${u.raw}${u.unit ? " " + u.unit : ""}` : dheasUgDl(e, u) != null ? dheasShown(e, v) : `${fmt(v)}${u.unit ? " " + u.unit : ""}`;
       return {
         pattern: "dheas_child_high",
         urgency: "this_week",

@@ -436,6 +436,7 @@ Rules:
   - I invented an "osmotic" label that is physiologically backwards (dilute urine is not glucose diuresis) and that hid a DI finding.
   - My score locks compared `healthScore().score`, a field that does not exist (undefined === undefined). **A test asserting equality must first assert it compared a number.**
   - **Rule:** every clinical claim in a sentence needs its own predicate on the value it names; a label's sentence is not licensed by the label.
+- **Third review (P165-D):** a "child before adrenarche" rule had only an upper age bound, so a 5-day-old's physiologically high DHEA-S got «premature adrenarche» and a `soon` floor. A "low aldosterone" sentence ran before the check for the sheet's own «high» flag. **An age band has two edges: ask what the youngest age in it does to the analyte. A sentence about a value's direction is gated on the graded direction first.**
 
 Detailed instructions are split across `.claude/rules/`: [architecture.md](.claude/rules/architecture.md) (engine vs LLM, 9-step request flow, legacy path),
 [rules-engine.md](.claude/rules/rules-engine.md) (grading modes, adding a test, guideline layer), [frontend.md](.claude/rules/frontend.md) (routes, `_engine` shape),

@@ -520,3 +520,36 @@ test("P165-D14: DHEA-S کودکِ پیش از آدرنارک: بالاتر از 
   assert.ok(!find(low, "dheas_child_high"));
   assert.ok(allText(low).includes(REASSURE), "آرامش‌بخشِ ردیفِ پایین (P119) سرِ جایش");
 });
+
+test("P165-D14b (بازبینیِ کد): نوزاد/شیرخوار با DHEA-S یا ۱۷-OHPِ بالاتر از بازهٔ چاپی ⇒ حکمِ آدرنارکِ زودرس/CAHِ دیررس نه", () => {
+  for (const p of [NB(5), { age: 0, sex: "M" }, { age: 0.5, sex: "F" }]) {
+    assert.ok(!find(run([DHS(300, "5-60")], p).out, "dheas_child_high"), JSON.stringify(p));
+    assert.ok(!find(run([DHS(800)], p).out, "dheas_child_high"), JSON.stringify(p));
+  }
+  const f = find(run([r("17-OH Progesterone", 5, "ng/mL", "0.1-1.5")], { age: 0.25, sex: "F" }).out, "ohp17_child_context");
+  assert.doesNotMatch(f?.headline ?? "", /بالاتر/);
+  assert.ok(find(run([DHS(300, "5-60")], { age: 1, sex: "F" }).out, "dheas_child_high"), "۱ سالگی به بعد حکم می‌گیرد");
+});
+test("P165-D14c (بازبینیِ کد): DHEA-Sِ «>1000» با همان علامت نقل می‌شود", () => {
+  const f = find(run([DHS(">1000")], { age: 6, sex: "F" }).out, "dheas_child_high");
+  assert.match(f?.must_say ?? "", />1000 µg\/dL/);
+});
+test("P165-D2b (بازبینیِ کد): آلدوسترونِ ۸ که برگه «بالا» زده ⇒ جملهٔ «خودش مقدارِ پایینی است» نه", () => {
+  const f = find(run([ALDO_D(8, "1-6"), PRA_D(0.2)]).out, "aldosterone_renin_result");
+  assert.equal(f?.urgency, "this_week");
+  assert.doesNotMatch(f.must_say, /خودش مقدارِ پایینی است/);
+});
+test("P165-D2c (بازبینیِ پزشکی): آلدوسترونِ ۸ داخلِ بازهٔ چاپیِ 4-31 ⇒ «پایین» گفته نمی‌شود؛ بی‌بازه می‌شود", () => {
+  const f = find(run([ALDO_D(8, "4-31"), PRA_D(0.2)]).out, "aldosterone_renin_result");
+  assert.doesNotMatch(f.must_say, /خودش مقدارِ پایینی است/);
+  assert.match(f.must_say, /داخلِ بازهٔ چاپ‌شده/);
+});
+test("P165-D13b (بازبینیِ پزشکی): علت‌های ۱۷-OHPِ بالا به سن بسته‌اند", () => {
+  const ohp = (v, ref, p) => find(run([r("17-OH Progesterone", v, "ng/mL", ref)], p).out, "ohp17_child_context").must_say;
+  const t15 = ohp(3, "0.1-2.9", { age: 15, sex: "F" });
+  assert.doesNotMatch(t15, /فعال‌شدنِ زودرس/);
+  assert.match(t15, /مرحلهٔ چرخه/);
+  const t2 = ohp(60, "0.1-1.5", { age: 2, sex: "M" });
+  assert.match(t2, /فعال‌شدنِ زودرس/);
+  assert.doesNotMatch(t2, /دیررس|مرحلهٔ چرخه/);
+});

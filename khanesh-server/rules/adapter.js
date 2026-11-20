@@ -3354,7 +3354,8 @@ export function runEngine(ocr, opts = {}) {
       const pv = unitConversions.find((c) => c.test === key)?.raw ?? value;
       const printedHigh = !!pp && !rawText[key] && pv > pp[1];
       if (key === "OHP17" && age != null && age < 16) { ungraded[key] = { value, reason: isNeonate(age) ? "neonatal_screen" : "adrenal_child",
-        ...(!isNeonate(age) && printedHigh ? { printed_high: true } : {}) }; continue; }
+        // بازبینیِ کد: زیرِ ۱ سال ۱۷-OHP فیزیولوژیک بالاست ⇒ «بالاتر از بازهٔ چاپی» حکم نمی‌دهد.
+        ...(age >= 1 && printedHigh ? { printed_high: true } : {}) }; continue; }
       const reason = (age != null && age < 16) ? "pediatric"
         : !sex ? "sex_unknown"
         : (sex === "F" && FEMALE_CYCLE_KEYS.has(key)) ? "cycle_day_unknown"
@@ -3366,7 +3367,7 @@ export function runEngine(ocr, opts = {}) {
       if (reason) { ungraded[key] = { value, reason, ...(reason === "pediatric" && pp && pv < pp[0] ? { printed_low: true } : {}),
         ...(reason === "pediatric" && printedHigh ? { printed_high: true } : {}),
         // P165 (US5): DHEA-Sِ جنسِ نامعلوم/کودک با واحدش، تا قاعده‌ها فقط µg/dL را با ۷۰۰ بسنجند (N3).
-        ...(key === "DHEAS" && (reason === "sex_unknown" || reason === "pediatric") ? { unit: printedUnits.DHEAS ?? null } : {}) }; continue; }
+        ...(key === "DHEAS" && (reason === "sex_unknown" || reason === "pediatric") ? { unit: printedUnits.DHEAS ?? null, ...(rawText.DHEAS ? { raw: rawText.DHEAS } : {}) } : {}) }; continue; }
     }
 
     // specs/007: RETIC_ABS بازهٔ تأییدشده ندارد (۲۵–۱۰۰ ×10⁹/L در P52) — در هیچ سنی سنجیده نمی‌شود. ردیفِ نوزادیِ
