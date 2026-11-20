@@ -223,7 +223,7 @@
   Write it with Edit, never PowerShell.
 - [X] T041 Run `npm test` in `khanesh-server/` and quote pass/fail/total against the T001 baseline. No `SKIP_HOOKS`.
 - [X] T042 Append a Lab Notebook entry to `CLAUDE.md` if any story's first implementation was corrected by its own probe or by review (N-rule for "the reassurance was value-blind" at minimum, since G1b was a wrong patient-facing output).
-- [ ] T043 Commit the code + P165 + tests in one commit (N37). Commit US1 separately earlier if T013 finished first. Then run the `code-reviewer` agent and the `eval-medical-reviewer` agent on the diff. Fix or record every finding before deploy.
+- [X] T043 Commit the code + P165 + tests in one commit (N37). Commit US1 separately earlier if T013 finished first. Then run the `code-reviewer` agent and the `eval-medical-reviewer` agent on the diff. Fix or record every finding before deploy.
 
 ## Dependencies
 
