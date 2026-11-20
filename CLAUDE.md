@@ -417,6 +417,19 @@ Rules:
   - Structure in a printed name (`X (Y)`) is lost after normalization. Disambiguate on `t.name`.
   - A sentence that recommends a test checks that the test isn't already on the sheet (N8).
 
+**N61 — A newborn's 17-OHP was called "normal for the age"; «Sodium 40 mEq/d» was a blood-sodium emergency.** (specs/027, P165; commits `68f68cf`…`06cda69`.)
+- **What happened:**
+  - P119's pre-puberty sentence was attached to every paediatric hormone, whatever the value. A 4-day-old's 17-OHP 80 (a CAH screen) got «این اعداد انتظارِ طبیعیِ همین سن است». So did DHEA-S 1200 at 7 y and testosterone 300 ng/dL at 5 y.
+  - A bare «Sodium» row with a per-day unit was graded against the blood range: 40 mEq/d ⇒ «emergency».
+  - Two of the five planned gaps (Cushing side by ACTH, DHEA-S > 700 in women) already existed. Only the probe showed it.
+- **My own slips, caught by the probe, not the tests:** aldosterone 550 pmol/L was quoted «550 ng/dL», and IGF-1 in nmol/L was quoted «ng/mL». Both came from a unit hard-coded in the text.
+- **Rules:**
+  - A reassuring sentence is a claim about the value. Gate it on the direction it explains (`printed_low`), and name the rows it covers.
+  - An adrenal marker on the reproductive-hormone route inherits that route's sentences. Give it its own reason.
+  - A per-day unit is never a blood concentration (`PER_DAY_NEVER_SERUM`).
+  - Quote the printed unit unless a conversion row exists. Never type a unit into a sentence.
+  - Probe the spec's gaps before writing the plan. A secondary extraction's cut-off (ARR 23.6) can be absent from the guideline it claims to summarise (ES 2016 says 30).
+
 Detailed instructions are split across `.claude/rules/`: [architecture.md](.claude/rules/architecture.md) (engine vs LLM, 9-step request flow, legacy path),
 [rules-engine.md](.claude/rules/rules-engine.md) (grading modes, adding a test, guideline layer), [frontend.md](.claude/rules/frontend.md) (routes, `_engine` shape),
 [environment.md](.claude/rules/environment.md) (`.env`, auth, `TRUST_PROXY`), [notes.md](.claude/rules/notes.md) (privacy, Persian-only, proxying).
