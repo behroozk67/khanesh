@@ -1,0 +1,76 @@
+## A1 aldo+renin arr 40 | urgency=none
+   graded K 4.2 [3.5–5] -
+   unmapped Aldosterone, Plasma Renin Activity
+## A2 aldo+renin arr 40 K low | urgency=this_week
+   graded K 2.8 [3.5–5] low
+   unmapped Aldosterone, PRA
+   > hypokalemia this_week | پتاسیم خون شما 2.8 (حد طبیعی 3.5–5) است و پایین‌تر از حد طبیعی قرار دارد. پتاسیم جریان برقی‌ای را که ضربان قلب را تنظیم می‌کند کنترل می‌کند؛ پتاسیمِ خیلی پایین باعث ضعف عضلانی و بی‌نظمی ضربان قلب می‌شود، پس باید بررسی شود. پتاسیم از دو راهِ متفاوت کم می‌شود: ی
+## A3 aldo pg/mL renin | urgency=none
+   unmapped Aldosterone, Renin
+## A4 aldo pmol/L + DRC | urgency=none
+   unmapped Aldosterone, Direct Renin
+## A5 ARR row | urgency=none
+   unmapped Aldosterone/Renin Ratio
+## A6 aldo high alone | urgency=none
+   unmapped Aldosterone
+## G1 IGF-1 high + GH | urgency=none
+   unmapped IGF-1, Growth Hormone
+## G2 IGF-1 normal + GH low | urgency=none
+   unmapped IGF-1, GH
+## G3 child IGF-1 low | urgency=none
+   unmapped Somatomedin C
+## D1 uosm 200 sosm 310 | urgency=routine
+   graded OSM 310 [275–295] high
+   graded NA 150 [135–145] high
+   graded GLU_F 90 [70–99] -
+   unmapped Urine Osmolality
+   > serum_osmolality_abnormal routine | اسمولالیتهٔ خون شما 310 (حد طبیعی 275–295) است. اسمولالیته اندازه‌ای از غلظتِ کلیِ موادِ محلول در خون است و تقریباً همیشه بازتابِ سدیم، قند و اورهٔ خون است. بالا بودنش معمولاً یعنی خون غلیظ‌تر از حدِ معمول است — شایع‌ترین دلیلش کم‌آبی است. در این برگه سدیم بال
+   > hypernatremia routine | سدیم خون شما 150 (حد طبیعی 135–145) است. سدیم بالاتر از حد طبیعی اغلب یعنی بدن نسبت به آب، نمک بیش‌ازحد دارد (معمولاً کم‌آبی یا کم‌نوشیدن آب). چون سدیم تعادل آب داخل و بیرون سلول‌های مغز را تنظیم می‌کند، تغییر شدید یا سریع آن می‌تواند باعث ورم یا کم‌آبیِ مغز و
+## D2 same + glu 400 | urgency=soon
+   graded OSM 310 [275–295] high
+   graded NA 147 [135–145] high
+   graded GLU_F 400 [70–99] high
+   unmapped Urine Osmolality
+   > diabetes_range soon | قندِ ناشتای شما 400 است و در محدودهٔ دیابت قرار می‌گیرد. برای قطعی‌شدن تشخیص، این آزمایش باید یک بار دیگر تکرار شود — نتیجه را نهایی نگیرید، ولی معطل هم نکنید.
+   > severe_hyperglycemia_uncertain_ketosis soon | قند خون شما 400 (حد طبیعی 70–99) است. کتونِ ادرار روی این برگه اندازه‌گیری نشده و بی‌کربناتِ خون هم اندازه‌گیری نشده. پس از روی همین برگه نمی‌شود کتواسیدوز را رد کرد. بنابراین این عدد را با علائمِ خودتان کنار هم بگذارید، نه به‌تنهایی. این حد از قند را نمی‌شود 
+   > serum_osmolality_abnormal routine | اسمولالیتهٔ خون شما 310 (حد طبیعی 275–295) است. اسمولالیته اندازه‌ای از غلظتِ کلیِ موادِ محلول در خون است و تقریباً همیشه بازتابِ سدیم، قند و اورهٔ خون است. بالا بودنش معمولاً یعنی خون غلیظ‌تر از حدِ معمول است — شایع‌ترین دلیلش کم‌آبی است. در این برگه سدیم و ق
+   > hypernatremia routine | سدیمِ روی برگهٔ شما 140 است؛ چون قند خون خیلی بالاست، مقدارِ تصحیح‌شده‌اش 147 (حد طبیعی 135–145) است. سدیم بالاتر از حد طبیعی اغلب یعنی بدن نسبت به آب، نمک بیش‌ازحد دارد (معمولاً کم‌آبی یا کم‌نوشیدن آب). چون سدیم تعادل آب داخل و بیرون سلول‌های مغز را تنظیم می‌
+## S1 sosm 260 una 35 | urgency=this_week
+   graded OSM 260 [275–295] low
+   graded NA 125 [135–145] low
+   unmapped Urine Sodium
+   > hyponatremia this_week | سدیم خون شما 125 (حد طبیعی 135–145) است. سدیم پایین‌تر از حد طبیعی یعنی نسبت آب به نمک بدن به‌هم خورده؛ علت‌های مختلفی دارد (از مصرف بعضی داروها تا مشکل کلیه/قلب/هورمونی). چون سدیم تعادل آب داخل و بیرون سلول‌های مغز را تنظیم می‌کند، تغییر شدید یا سریع آن می‌تو
+   > serum_osmolality_abnormal routine | اسمولالیتهٔ خون شما 260 (حد طبیعی 275–295) است. اسمولالیته اندازه‌ای از غلظتِ کلیِ موادِ محلول در خون است و تقریباً همیشه بازتابِ سدیم، قند و اورهٔ خون است. پایین بودنش تقریباً همیشه با سدیمِ پایین همراه است، یعنی آبِ بدن نسبت به املاح زیاد شده. هیچ‌کدام از سد
+## S2 sosm 260 una 35 Na 118 | urgency=emergency
+   graded OSM 250 [275–295] low
+   graded NA 118 [135–145] low
+   unmapped Urine Na
+   > hyponatremia emergency | سدیم خون شما 118 (حد طبیعی 135–145) است. سدیم پایین‌تر از حد طبیعی یعنی نسبت آب به نمک بدن به‌هم خورده؛ علت‌های مختلفی دارد (از مصرف بعضی داروها تا مشکل کلیه/قلب/هورمونی). چون سدیم تعادل آب داخل و بیرون سلول‌های مغز را تنظیم می‌کند، تغییر شدید یا سریع آن می‌تو
+   > serum_osmolality_abnormal soon | اسمولالیتهٔ خون شما 250 (حد طبیعی 275–295) است.
+   > unexplained_abnormal routine | 1 نتیجهٔ دیگر هم خارج از محدوده است: اسمولالیتهٔ سرم 250 (طبیعی 275–295).
+## O1 newborn 17-OHP high | urgency=soon
+   ungraded OHP17 80 pediatric
+   > reproductive_hormone_context soon | اگر فرزندتان هنوز واردِ مرحلهٔ بلوغ نشده، این اعداد انتظارِ طبیعیِ همین سن است. تفسیرش با پزشک است.
+## O2 adult 17-OHP high | urgency=none
+   ungraded OHP17 6 no_range
+## O3 adult 17-OHP low | urgency=none
+   ungraded OHP17 0.05 no_range
+## H1 DHEA-S 1200 F | urgency=this_week
+   ungraded DHEAS 1200 no_range
+   > female_androgen_excess this_week | DHEA-Sِ شما 1200 µg/dL است و از 700 بیشتر است. DHEA-S هورمونی است که غدهٔ فوق‌کلیه (آدرنال) می‌سازد؛ در زنان مقدارِ بالای ۷۰۰ تا ۸۰۰ گاهی نشانهٔ تومورِ ترشح‌کنندهٔ هورمون در این غده است (نادر)، و علت‌های شایع‌ترِ افزایشِ آندروژن‌ها، مثل تخمدانِ پلی‌کیستیک، معم
+## H2 DHEA-S low M | urgency=none
+   ungraded DHEAS 20 no_range
+## C1 cushing + ACTH 5 | urgency=this_week
+   ungraded UFC 300 no_range
+   ungraded ACTH 5 no_range
+   unmapped Cortisol after 1mg DST
+   > cushing_likely this_week | کورتیزولِ آزادِ ادرارِ ۲۴ ساعته 300 µg/24h (بالاتر از حدِ معمولِ حدود 45). این بیش از 4 برابرِ حدِ معمول است و هم‌پوشانی با حالت‌های کاذب (مثل افسردگی یا چاقی) در این سطح بسیار کم است، پس بسیار مطرح‌کنندهٔ مازادِ کورتیزول است. ACTH شما 5 pg/mL و پایین است؛ این
+## C2 cushing + ACTH 80 | urgency=this_week
+   ungraded UFC 300 no_range
+   ungraded ACTH 80 no_range
+   unmapped Cortisol after 1mg DST
+   > cushing_likely this_week | کورتیزولِ آزادِ ادرارِ ۲۴ ساعته 300 µg/24h (بالاتر از حدِ معمولِ حدود 45). این بیش از 4 برابرِ حدِ معمول است و هم‌پوشانی با حالت‌های کاذب (مثل افسردگی یا چاقی) در این سطح بسیار کم است، پس بسیار مطرح‌کنندهٔ مازادِ کورتیزول است. ACTH شما 80 pg/mL و بالاست؛ این ا
+## C3 cushing no ACTH | urgency=this_week
+   ungraded UFC 300 no_range
+   unmapped Cortisol after 1mg DST
+   > cushing_likely this_week | کورتیزولِ آزادِ ادرارِ ۲۴ ساعته 300 µg/24h (بالاتر از حدِ معمولِ حدود 45). این بیش از 4 برابرِ حدِ معمول است و هم‌پوشانی با حالت‌های کاذب (مثل افسردگی یا چاقی) در این سطح بسیار کم است، پس بسیار مطرح‌کنندهٔ مازادِ کورتیزول است. ACTH روی این برگه نیست؛ اندازه‌گی

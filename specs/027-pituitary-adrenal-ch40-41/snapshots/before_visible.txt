@@ -1,0 +1,19 @@
+## A1 aldo+renin only | urgency=none | noRef=[] | unmapped=Aldosterone,Plasma Renin Activity | normalResult=true
+## O1 newborn 17-OHP | urgency=soon | noRef=[] | unmapped= | normalResult=false
+   ungraded OHP17 80 pediatric
+   > reproductive_hormone_context soon | اگر فرزندتان هنوز واردِ مرحلهٔ بلوغ نشده، این اعداد انتظارِ طبیعیِ همین سن است. تفسیرش با پزشک است.
+## O2 adult 17-OHP | urgency=none | noRef=["OHP17"] | unmapped= | normalResult=true
+   ungraded OHP17 6 no_range
+## H2 DHEA-S low M | urgency=none | noRef=["DHEAS"] | unmapped= | normalResult=true
+   ungraded DHEAS 20 no_range
+## H3 DHEA-S 1200 M | urgency=none | noRef=["DHEAS"] | unmapped= | normalResult=true
+   ungraded DHEAS 1200 no_range
+## C1b cushing DST mapped ACTH 5 | urgency=routine | noRef=["ACTH"] | unmapped= | normalResult=false
+   graded CORTISOL_DST 8 [0–1.79] high
+   ungraded ACTH 5 no_range
+   > cushing_screen_positive routine | کورتیزول پس از دگزامتازون 8 µg/dL (از 1.8 کمتر نشده است). این یعنی یک آزمونِ غربالگری از حدِ معمول بیشتر است، نه اینکه کوشینگ تأیید شده باشد؛ افسردگی، چاقی، مصرفِ الکل و کم‌خوابی هم نتیجهٔ کاذب می‌دهند و معمولاً آزمون باید دوباره تکرار یا با آزمونِ دیگری تأیید شود. حدِ دقیقِ این آزمایش به روشِ سنجش بستگی دارد؛ حدِ چاپ‌شدهٔ همین برگه را هم به پزشک نشان دهید. قرص‌های استروژنی و ضدبارداری پروتئینِ حاملِ کورتیزول را زیاد می‌کنند و کورتیزولِ کلِ خون (و نتیجهٔ آزمونِ دگزامتازون) را بالا نشان می‌دهند؛ اثرشان روی کورتیزولِ ادرار و بزاق کمتر است. مصرفشان را به پزشک بگویید. 
+## C2b cushing DST mapped ACTH 35 | urgency=this_week | noRef=["UFC","ACTH"] | unmapped= | normalResult=false
+   graded CORTISOL_DST 8 [0–1.79] high
+   ungraded UFC 300 no_range
+   ungraded ACTH 35 no_range
+   > cushing_likely this_week | کورتیزولِ آزادِ ادرارِ ۲۴ ساعته 300 µg/24h (بالاتر از حدِ معمولِ حدود 45)؛ کورتیزول پس از دگزامتازون 8 µg/dL (از 1.8 کمتر نشده است). این بیش از 4 برابرِ حدِ معمول است و هم‌پوشانی با حالت‌های کاذب (مثل افسردگی یا چاقی) در این سطح بسیار کم است، پس بسیار مطرح‌کنندهٔ مازادِ کورتیزول است. ACTH شما 35 pg/mL و بالاست؛ این الگو معمولاً از هیپوفیز یا یک منبعِ نابجا می‌آید و پزشک با تصویربرداری و آزمون‌های بیشتر پیگیری می‌کند. این به‌تنهایی تشخیص نیست و پزشک با آزمون‌های بیشتر تأیید می‌کند. حدِ دقیقِ این آزمایش به روشِ سنجش بستگی دارد؛ حدِ چاپ‌شدهٔ همین برگه را هم به پزشک نشان دهید. قرص‌های استروژنی و ضدبارداری پروتئینِ حاملِ کورتیزول را زیاد می‌کنند و کورتیزولِ کلِ خون (و نتیجهٔ آزمونِ دگزامتازون) را بالا نشان می‌دهند؛ اثرشان روی کورتیزولِ ادرار و بزاق کمتر است. مصرفشان را به پزشک بگویید. 
