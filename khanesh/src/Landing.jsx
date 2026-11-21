@@ -703,8 +703,9 @@ function HowItWorks() {
   );
 }
 
-// لینکِ مستقیمِ APK اندروید. نامِ فایل شمارهٔ نسخه دارد؛ با هر انتشارِ جدید (mobile/README.md) اینجا را هم عوض کن.
-const APP_DOWNLOAD_URL = "https://github.com/behroozk67/khanesh/releases/download/v1.0.3/azmayar-app-1.0.3.apk";
+// APK روی سرورِ خودمان است (/opt/khanesh/downloads/azmayar.apk، بیرون از web تا deploy پاکش نکند؛ بخشِ /downloads/ در deploy/nginx.conf).
+// انتشارِ جدید: فایل را با همین نام روی سرور جایگزین کن؛ کدِ سایت عوض نمی‌شود.
+const APP_DOWNLOAD_URL = "/downloads/azmayar.apk";
 
 function FeaturedGuides() {
   // ⚠️ این سه کارت عمداً لینکِ اختصاصی ندارند. «شمارش کامل خون» و «قند و
