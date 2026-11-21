@@ -647,14 +647,15 @@ for (const p of uniquePaths) {
     ogType = "article";
 
     if (m) {
-      title = `تفسیر آزمایش ${m.label} — رنج نرمال و علل خطا — ${BRAND_FA}`;
+      // «X چیست؟» = عبارتی که کاربر واقعاً جست‌وجو می‌کند (Search Console)؛ همهٔ صفحه‌ها قبلاً یک قالب «تفسیر آزمایش X» بودند.
+      title = `آزمایش ${m.label} چیست؟ رنج نرمال و تفسیر — ${BRAND_FA}`;
       description = cleanDesc(`${m.about || ""} راهنمای کامل خواندن جواب آزمایش ${m.label}، شرایط ناشتایی و تداخلات دارویی در آزمایار اپ.`);
     } else {
       const found = extraBySlug(key);
       const item = found?.item;
       const x = EXTRA_TESTS[key] || {};
       const testName = item?.n || key;
-      title = `تفسیر آزمایش ${testName} — رنج نرمال و علل خطا — ${BRAND_FA}`;
+      title = `آزمایش ${testName} چیست؟ رنج نرمال و تفسیر — ${BRAND_FA}`;
       const firstDesc = item?.d || x.quick?.[0] || x.measures?.[0] || "";
       description = cleanDesc(`${firstDesc} راهنما و کاربرد بالینی آزمایش ${testName} در آزمایار اپ.`);
     }

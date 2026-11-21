@@ -179,7 +179,7 @@ export default function Guide({ c }) {
     isCat
       ? `${c.title} — راهنمای جامع و فهرست آزمایش‌ها`
       : isTest
-        ? `تفسیر آزمایش ${c.title} — رنج نرمال و علل خطا`
+        ? `آزمایش ${c.title} چیست؟ رنج نرمال و تفسیر`
         : c.title
   );
 
