@@ -693,10 +693,14 @@ function HowItWorks() {
 
       <div className="hw-cta">
         <Link to="/app" className="btn btn--primary btn--pill btn--lg">تحلیل نتایج من</Link>
+        <a href={APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill btn--lg" style={{ marginInlineStart: "0.75rem" }}>دانلود اپ آزمایار (اندروید)</a>
       </div>
     </section>
   );
 }
+
+// آخرین انتشارِ اپ (APK اندروید) — مرجع: mobile/README.md
+const APP_DOWNLOAD_URL = "https://github.com/behroozk67/khanesh/releases/latest";
 
 function FeaturedGuides() {
   // ⚠️ این سه کارت عمداً لینکِ اختصاصی ندارند. «شمارش کامل خون» و «قند و
@@ -874,7 +878,8 @@ export function Footer() {
           (کتابخانهٔ ملی پزشکی آمریکا) برگرفته شده است.
         </p>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: '1.25rem' }}>
-          <Link to="/app" className="btn btn--primary btn--pill">تحلیل نتایج من</Link>
+          <Link to="/app" className="btn btn--primary btn--pill">تحلیل نتایج من</Link>{" "}
+          <a href={APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill">دانلود اپ آزمایار</a>
           <a
             referrerPolicy="origin"
             target="_blank"
