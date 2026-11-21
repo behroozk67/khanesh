@@ -627,6 +627,10 @@ function Hero() {
                 <span>{f.q}</span><i aria-hidden="true" />
               </button>
             ))}
+            <a href={APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer"
+               className="lh-acc lh-acc-btn" style={{ textDecoration: "none" }}>
+              <span>دانلود اپ آزمایار (اندروید)</span>
+            </a>
           </div>
 
           <p className="lh-fine">
