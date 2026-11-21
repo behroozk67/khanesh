@@ -258,6 +258,26 @@ function renderCategoryPage(catId) {
 }
 
 // ۴. تولید صفحه تک‌آزمایش (تفسیر، رنج نرمال، علل بالا و پایین)
+// ۸ آزمایشِ بعدیِ همان دسته، حلقه‌وار از جای خودِ صفحه. قبلاً همه‌جا ۸ موردِ اولِ دسته می‌آمد؛
+// پس بقیهٔ صفحه‌ها فقط ۲–۳ لینکِ داخلیِ ورودی داشتند (Search Console: «کشف‌شده/خزیده، ایندکس‌نشده»).
+function relatedRing(items, key, n) {
+  const id = (it) => it.k || it.slug;
+  const at = items.findIndex((it) => id(it) === key || (it.slug || it.k) === key);
+  const rot = at < 0 ? items : [...items.slice(at + 1), ...items.slice(0, at)];
+  return rot.filter((it) => id(it) !== key && (it.slug || it.k) !== key).slice(0, n);
+}
+
+// عنوانِ «آزمایش X چیست؟…» در نتایج گوگل حدودِ ۶۰ نویسه جا دارد؛ اول توضیحِ پرانتزیِ آخر، بعد «رنج نرمال و تفسیر» می‌افتد.
+function testTitle(name) {
+  const MAX = 65;
+  const full = `آزمایش ${name} چیست؟ رنج نرمال و تفسیر — ${BRAND_FA}`;
+  if (full.length <= MAX) return full;
+  const bare = name.replace(/\s*\([^)]*\)\s*$/, "");
+  const t2 = `آزمایش ${bare} چیست؟ رنج نرمال و تفسیر — ${BRAND_FA}`;
+  if (t2.length <= MAX) return t2;
+  return `آزمایش ${bare} چیست؟ — ${BRAND_FA}`;
+}
+
 function renderTestPage(key) {
   const m = REF[key];
   const found = extraBySlug(key);
@@ -370,7 +390,7 @@ function renderTestPage(key) {
       <section style="margin-top:3rem;border-top:1px solid #e2e8f0;padding-top:1.5rem">
         <h2 style="font-size:1.25rem;font-weight:700;color:#0f172a;margin-bottom:1rem">سایر آزمایش‌های مرتبط در دستهٔ ${escapeHtml(cat.t)}</h2>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-          ${cat.items.filter(it => (it.k || it.slug) !== key && (it.slug || it.k) !== key).slice(0, 8).map(it => `
+          ${relatedRing(cat.items, key, 8).map(it => `
             <a href="${it.to || testPath(it.k || item?.slug || it.slug)}" style="padding:0.4rem 0.8rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:0.375rem;font-size:0.875rem;color:#334155;text-decoration:none">${escapeHtml(it.n || it.k)}</a>
           `).join("")}
         </div>
@@ -648,14 +668,14 @@ for (const p of uniquePaths) {
 
     if (m) {
       // «X چیست؟» = عبارتی که کاربر واقعاً جست‌وجو می‌کند (Search Console)؛ همهٔ صفحه‌ها قبلاً یک قالب «تفسیر آزمایش X» بودند.
-      title = `آزمایش ${m.label} چیست؟ رنج نرمال و تفسیر — ${BRAND_FA}`;
+      title = testTitle(m.label);
       description = cleanDesc(`${m.about || ""} راهنمای کامل خواندن جواب آزمایش ${m.label}، شرایط ناشتایی و تداخلات دارویی در آزمایار اپ.`);
     } else {
       const found = extraBySlug(key);
       const item = found?.item;
       const x = EXTRA_TESTS[key] || {};
       const testName = item?.n || key;
-      title = `آزمایش ${testName} چیست؟ رنج نرمال و تفسیر — ${BRAND_FA}`;
+      title = testTitle(testName);
       const firstDesc = item?.d || x.quick?.[0] || x.measures?.[0] || "";
       description = cleanDesc(`${firstDesc} راهنما و کاربرد بالینی آزمایش ${testName} در آزمایار اپ.`);
     }
