@@ -1121,7 +1121,17 @@ test("T52b: قطعیِ شبکه به AvalAI (ECONNRESET) «عکس ناخوانا
 
 test("T39: برگه «مرد»، پروفایل «زن» → با زن سنجیده می‌شود و یک جملهٔ اختلاف در ocr_warnings می‌آید؛ هم‌خوان ⇒ بی‌جمله (FR-017)", async () => {
   const tests = [{ name: "Hemoglobin", value: "12.5", unit: "g/dL", reference: "" }];
-  const r = await analyzePhoto({ sex: "مرد", age: "45" }, { sex: "زن", age: "45 سال" }, tests);
+  // بازبینیِ ۲۰ تفسیرِ سرور (۲۰۲۶-۱۱-۲۲): ناهمخوانیِ جنسیت اول تأیید می‌گیرد (مثلِ گروهِ سنی)؛ با «ادامه بده» همان FR-017.
+  const first = await analyzePhoto({ sex: "مرد", age: "45" }, { sex: "زن", age: "45 سال" }, tests);
+  assert.equal(first.status, 422, JSON.stringify(first.body));
+  assert.equal(first.body.code, "PATIENT_MISMATCH");
+  assert.deepEqual(first.body.detail.sex, { sheet: "مرد", profile: "زن" });
+  llmPayload = { tests, patient: { sex: "مرد", age: "45" }, ...modelSays() };
+  const res = await realFetch(`${baseUrl}/api/analyze`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ imageDataUrls: ["data:image/png;base64,iVBORw0KGgo="], patient: { sex: "زن", age: "45 سال" }, ignorePatientMismatch: true }),
+  });
+  const r = { status: res.status, body: await res.json().catch(() => null) };
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body._engine.context.sex, "زن");
   const w = (r.body.ocr_warnings ?? []).join(" ");

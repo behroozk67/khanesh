@@ -158,6 +158,10 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   glucose: "GLU_F", قند: "GLU_F", قندخون: "GLU_F", گلوکز: "GLU_F", plasmaglucose: "GLU_F",
   "2hpp": "GLU_2H", "2hp": "GLU_2H", bs2hpp: "GLU_2H", "2hppbs": "GLU_2H",
   bs2h: "GLU_2H", glu2h: "GLU_2H", glucose2h: "GLU_2H", "2hourpp": "GLU_2H",
+  // بازبینیِ ۲۰ تفسیرِ آخرِ سرور (۲۰۲۶-۱۱-۲۲): املاها/اختصارهای چاپ‌شده‌ای که unread ماندند (N2). «U.A» عمداً نه: روی برگهٔ ادرار «urinalysis» است (N25).
+  glucose2hrspp: "GLU_2H", glucose2hrpp: "GLU_2H", fastglucose: "GLU_F", fastingglucose: "GLU_F", gluc: "GLU_F",
+  crea: "CREAT", amyl: "AMYLASE", tpro: "TP", choles: "CHOL",
+  ureabun: "UREA",   // «Urea (BUN)» با بازهٔ چاپیِ اوره (۱۵–۴۵): همان اوره است، تبدیل به BUN نمی‌شود
   postprandial: "GLU_2H", postprandialbloodsugar: "GLU_2H",
   "2hourpostprandial": "GLU_2H", قندخوندوساعته: "GLU_2H", قنددوساعته: "GLU_2H",
   // 🔴 N2 (۲۰۲۶-۱۰-۰۶، اندازه‌گیری‌شده): «GTT 2h»، «OGTT 2 hr»، «2-hour glucose»، «PPBS»، «قند خون ۲ ساعته» unmapped بودند.
@@ -1345,7 +1349,7 @@ const QUALITATIVE_PATTERNS = [
   /^hepatitisc/,          // hepatitiscantibody, hepatitiscab
   /^hepatitisbsurface/,   // hepatitisbsurfaceantigen (= HBsAg)
   /^(anti)?hbs$|^antihbs/,// Anti-HBs — کیفی است، ولی نشانهٔ ایمنی/واکسن، نه عفونت
-  /^hbsab|^hepatitisbsurfaceantibody|^hbcab|^hbcantibody|^hepatitisbcore/,   // 2026-10-03: HBsAb/HBcAb — پیش از این به qual نمی‌رسیدند
+  /^hbsab|^hbsantibody|^hepatitisbsurfaceantibody|^hbcab|^hbcantibody|^hepatitisbcore/,   // 2026-10-03: HBsAb/HBcAb — پیش از این به qual نمی‌رسیدند
   /^aso|^antistreptolysin/,
   /^bhydroxybutyrate|^βhydroxybutyrate/,
   /^antihbc/,             // Anti-HBc — عفونتِ گذشته/فعلی، تفسیرش با HBsAg فرق دارد

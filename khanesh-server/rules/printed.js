@@ -59,7 +59,9 @@ export function supplementaryParagraph(patterns) {
     .map((f) => String(f.must_say).trim())
     .map((s) => (/[.؟!]$/.test(s) ? s : `${s}.`));
   if (!items.length) return "";
-  return `موارد دیگرِ این برگه (جدا از دستور اورژانسیِ بالا): ${items.join(" ")}`;
+  // بازبینیِ ۲۰ تفسیر: برگهٔ routine (۱۳ از ۱۳ طبیعی) «جدا از دستور اورژانسیِ بالا» می‌گرفت بی‌آنکه اورژانسی در کار باشد.
+  const urgent = ["emergency", "soon"].includes(patterns?.overall_urgency);
+  return `موارد دیگرِ این برگه${urgent ? " (جدا از دستور اورژانسیِ بالا)" : ""}: ${items.join(" ")}`;
 }
 
 /**

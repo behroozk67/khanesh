@@ -260,6 +260,17 @@ export function ageBandMismatch(sheet, form) {
   return sb && fb && sb !== fb ? { sheet: ageText(s), profile: ageText(f) } : null;
 }
 
+/**
+ * بازبینیِ ۲۰ تفسیرِ آخرِ سرور (۲۰۲۶-۱۱-۲۲): در ۶ تفسیر از ۱۶ تا جنسیتِ چاپ‌شده «مرد» بود و پروفایل «زن» — فقط یک هشدارِ بعد از
+ * واقعه می‌آمد، در حالی که Hct/RBC/کراتینین/HDL با بازهٔ جنسِ اشتباه «غیرطبیعی» می‌شدند. مثلِ اختلافِ گروهِ سنی، اول تأیید.
+ */
+export function sexMismatch(sheet, form) {
+  const s = inferSex({ patient: sheet }), f = inferSex({ patient: form });
+  if (!s || !f || s === f) return null;
+  const fa = (x) => (x === "F" ? "زن" : "مرد");
+  return { sheet: fa(s), profile: fa(f) };
+}
+
 // نمای تخصصی هرگز نباید کلِ پاسخِ بیمار را ۵۰۰ کند: خطا ⇒ null (فرانت «در دسترس نیست» می‌گوید) + لاگ.
 function expertOrNull(engineOut, patternOut, score) {
   try { return buildExpertView(engineOut, patternOut, score); }
@@ -1236,6 +1247,18 @@ const analyzeHandler = async (req, res) => {
             "اگر مطمئنید برگه مالِ خودتان است، «ادامه بده» را بزنید تا با سنِ پروفایل تفسیر شود.",
           code: "PATIENT_MISMATCH",
           detail: { age_band: band },
+        });
+      }
+
+      const sx = sexMismatch(merged.patient, patient);
+      if (sx && !req.body.ignorePatientMismatch) {
+        return res.status(422).json({
+          error:
+            `جنسیتِ چاپ‌شده روی برگه («${sx.sheet}») با جنسیتِ پروفایلِ شما («${sx.profile}») فرق دارد و بازهٔ طبیعیِ بسیاری از آزمایش‌ها برای زن و مرد فرق می‌کند. ` +
+            "اگر این برگه مالِ کسِ دیگری است، «منصرف شدم» را بزنید و پروفایل را درست کنید؛ " +
+            "اگر مطمئنید برگه مالِ خودتان است، «ادامه بده» را بزنید تا با جنسیتِ پروفایل تفسیر شود.",
+          code: "PATIENT_MISMATCH",
+          detail: { sex: sx },
         });
       }
 
