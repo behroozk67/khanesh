@@ -395,7 +395,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   crpquant: "CRP_Q", hscrp: "CRP_Q", crpquantitative: "CRP_Q", crpq: "CRP_Q", quantitativecrp: "CRP_Q", qcrp: "CRP_Q",
   ammonia: "NH3", nh3: "NH3",
   hco3: "HCO3", bicarbonate: "HCO3", co2: "HCO3",
-  ph: "PH",
+  ph: "PH", phpotentialofhydrogen: "PH",   // «PH(Potential of hydrogen)»: پرانتز در norm می‌ماند و نام را از «ph» جدا می‌کرد (N60)
   // ═══ اسمولالیته — عمداً فقط املاهایی که *نمونه* را نام می‌برند ═══
   // ⚠️ `osmolality` / `osmolarity` / `osm`ِ برهنه اینجا نیستند، و این یک
   //    تصمیم است نه فراموشی. برای pH یک گیتِ ارزشی کار می‌کند (adapter پایین‌تر،
@@ -570,6 +570,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   uac: "URIC", uacid: "URIC",
   //  • «Phosphorus.P» و «Mg +2»: نقطه و بارِ یونی بخشی از *نام* تست است، نه شناسه‌اش. norm() نقطه را برمی‌دارد
   //    ولی «+» را نه؛ هر دو صریح نگاشت می‌شوند تا با «P»ِ تنها (=PHOS، NAME_MAP بالا) یا «Mg» قاطی نشوند.
+  phosphorousph: "PHOS", phosphorusph: "PHOS", bunurea214: "UREA_N",
   phosphorusp: "PHOS", phosphorousp: "PHOS", serumphosphorusp: "PHOS", inorganicphosphorusp: "PHOS",
   // برگهٔ واقعیِ ۲۰۲۶-۱۱-۰۸ (N2): «P ( Phosphorus )» (فسفر ۵٫۱ = بالا) و «K ( Potassium )» «تفسیر نشدند» بودند؛ «Ca ( Calcium )» و «Na ( Sodium )» همان برگه نگاشت می‌شدند.
   pphosphorus: "PHOS", kpotassium: "K",
@@ -1156,6 +1157,8 @@ const BLOOD_BIOCHEM_MARKERS = new Set([
 const ABG_MARKERS = new Set([
   "hco3", "bicarbonate", "pco2", "paco2", "po2", "pao2",
   "baseexcess", "be", "abg", "so2", "sao2", "o2sat",
+  // نام‌های چاپیِ «شرح‌دار» (پرانتز در norm می‌ماند): برگهٔ گازِ خونِ وریدیِ ۶ ساله
+  "pco2pressureofcarbondioxide", "po2pressureofoxygen", "o2satoxygensaturation", "baseecf",
 ]);
 
 // کلیدهایی که هم روی برگهٔ خون و هم روی برگهٔ ادرار دیده می‌شوند
