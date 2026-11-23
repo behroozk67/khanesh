@@ -98,3 +98,13 @@ test("P168-4: ائوزینوفیلِ مطلقِ پایین مالک دارد و 
   assert.ok(f, "eosinopenia_isolated");
   assert.ok(!(out.uncovered || []).includes("EOS_ABS"));
 });
+
+test("P169: MCHCِ بالا بی‌مالکِ دیگر ⇒ mchc_high_isolated، نه «توضیح نداریم»؛ میکروسیتوز و اسفروسیتوز کنار می‌روند", () => {
+  const { out, e } = run(cbc(15.5, 5.35, 43.1), CHILD);
+  assert.equal(e.graded.find((g) => g.test === "MCHC")?.abnormal ?? true, true);
+  const withM = run([...cbc(15.5, 5.35, 43.1), r("MCHC", 36, "g/dL", "32-35")], CHILD);
+  const f = find(withM.out, "mchc_high_isolated");
+  assert.ok(f && f.must_say.includes("36"));
+  assert.ok(!(withM.out.uncovered || []).includes("MCHC"), "MCHC نباید بی‌مالک بماند");
+  void out;
+});

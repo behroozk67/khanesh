@@ -69,7 +69,7 @@ const RULE_GROUP_LISTS = {
     folate_deficiency microcytic_anemia normocytic_anemia low_rbc_hct_without_anemia spherocytes_dat spherocytosis_likely
     melena_microcytic_anemia rbc_indices_inconsistent rbc_indices_impossible rbc_indices_implausible neonatal_retic_mild
     iron_deficiency_panel anemia_chronic_disease hemolysis_pattern hemolytic_anemia_possible overt_b12_deficiency borderline_b12_deficiency
-    transferrin_abnormal smear_rbc_size hct_rbc_high iron_markers_high anemia_hb_alone iron_low_alone rdw_high tibc_high tibc_low`),
+    transferrin_abnormal smear_rbc_size hct_rbc_high mchc_high_isolated iron_markers_high anemia_hb_alone iron_low_alone rdw_high tibc_high tibc_low`),
   wbc: T(`extreme_leukocytosis leukocytosis neutrophilia leukopenia severe_neutropenia mild_neutropenia neutrophil_count_missing
     monocytosis monocytopenia lymphopenia eosinopenia_isolated eosinophilia basophilia viral_lymphocytosis differential_without_wbc
     band_neutrophil_discordance bandemia cll_suspicion_nccn cml_suspicion mixed_cells_high`),

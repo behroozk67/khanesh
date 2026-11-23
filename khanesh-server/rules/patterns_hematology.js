@@ -2356,6 +2356,29 @@ export const RULES_HEMATOLOGY = [
     },
   },
 
+  // P169: MCHCِ بالا (Hb ÷ Hct) که هیچ قاعدهٔ دیگری مالکش نیست — پیش‌تر «توضیح نداریم». اسفروسیتوز، عددِ ناممکن (> ۳۶٫۵) و
+  //   کم‌خونیِ میکروسیتیک (microMchcClause) مالک‌های خودشان‌اند و اینجا کنار می‌روند.
+  {
+    id: "mchc_high_isolated",
+    match: (e) => {
+      const m = e.graded.find((g) => g.test === "MCHC");
+      return !!(m?.abnormal && m.dir === "high" && Number(m.value) <= MCHC_ARTEFACT_GDL) && !spherocytosisFires(e) && !indicesImplausible(e) && !e.graded.some((g) => g.test === "MCV" && g.abnormal && g.dir === "low");   // میکروسیتوز: microMchcClause مالک است
+    },
+    build: (e) => {
+      const m = e.graded.find((g) => g.test === "MCHC");
+      return {
+        pattern: "mchc_high_isolated",
+        urgency: "routine",
+        headline: "MCHC کمی بالاتر از حد مرجع است",
+        must_say:
+          `MCHC ${m.value} است (حد طبیعی ${m.range}) و بالاتر از آن است. MCHC یعنی غلظتِ هموگلوبین داخلِ گلبول‌های قرمز و از تقسیمِ هموگلوبین بر هماتوکریت به دست می‌آید. ` +
+          "بالا بودنِ کمِ آن اغلب از خطای اندازه‌گیریِ دستگاه می‌آید (مثلاً چربیِ زیادِ سرم یا همولیزِ نمونه) و به‌تنهایی معنای بیماری ندارد؛ پزشک آن را کنارِ بقیهٔ شاخص‌های گلبول قرمز می‌خواند.",
+        suggest: [],
+        warnings: [],
+        explains: ["MCHC"],
+      };
+    },
+  },
   {
     // P5 — تا acc9cc0 هر چهار رشتهٔ کاربرمحورِ این قاعده انگلیسی بود
     // («Increased Intracellular Hemoglobin Concentration»)، یعنی یک قاعدهٔ
