@@ -396,6 +396,15 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   ammonia: "NH3", nh3: "NH3",
   hco3: "HCO3", bicarbonate: "HCO3", co2: "HCO3",
   ph: "PH", phpotentialofhydrogen: "PH",   // «PH(Potential of hydrogen)»: پرانتز در norm می‌ماند و نام را از «ph» جدا می‌کرد (N60)
+  // P168: گازِ خون (شریانی/وریدی) و کلسیم/کراتینینِ تصادفیِ ادرار — فقط شناخت + سنجش با بازهٔ چاپیِ همان برگه
+  //   (PRINTED_FIRST_BOTH_KEYS)؛ بازهٔ موتوری نداریم چون نمونهٔ وریدی با بازهٔ شریانی غلط سنجیده می‌شود.
+  pco2: "PCO2", paco2: "PCO2", pvco2: "PCO2", pco2pressureofcarbondioxide: "PCO2",
+  po2: "PO2", pao2: "PO2", pvo2: "PO2", po2pressureofoxygen: "PO2",
+  o2sat: "SO2", so2: "SO2", sao2: "SO2", o2saturation: "SO2", oxygensaturation: "SO2", o2satoxygensaturation: "SO2",
+  baseexcess: "BE", baseecf: "BE", beecf: "BE", baseexcessecf: "BE",
+  carcreatininer: "U_CACR", carcreatininerandom: "U_CACR", urinecalciumcreatinineratio: "U_CACR", calciumcreatinineratio: "U_CACR", ucacr: "U_CACR", cacr: "U_CACR",
+  urinecarandum: "U_CA_RANDOM", urinecarandom: "U_CA_RANDOM", urinecalciumrandom: "U_CA_RANDOM", urinecalciumrandum: "U_CA_RANDOM",
+  urinecreatininerandom: "U_CR_RANDOM", urinecreatininerandum: "U_CR_RANDOM", randomurinecreatinine: "U_CR_RANDOM",
   // ═══ اسمولالیته — عمداً فقط املاهایی که *نمونه* را نام می‌برند ═══
   // ⚠️ `osmolality` / `osmolarity` / `osm`ِ برهنه اینجا نیستند، و این یک
   //    تصمیم است نه فراموشی. برای pH یک گیتِ ارزشی کار می‌کند (adapter پایین‌تر،
@@ -1029,14 +1038,17 @@ const P165_UNIT_ON_GRADED = new Set(["ALDO", "RENIN_PRA", "IGF1"]);
 //   که ردیفِ برهنه‌شان روی برگهٔ ۲۴ساعته می‌آید.
 const PER_DAY_NEVER_SERUM = new Set(["NA", "K", "CL", "U_NA", "U_OSM", "CREAT", "UREA", "URIC", "CA", "MG", "PHOS", "ALB", "TP"]);
 const PRINTED_FIRST_BOTH_KEYS = new Set(["INSULIN", "C_PEPTIDE",
+  // P168: گازِ خون و Ca/Crِ تصادفیِ ادرار — فقط بازهٔ چاپی (نمونهٔ وریدی/شریانی و سنِ کودک بازهٔ موتوری را غلط می‌کند).
+  "PCO2", "PO2", "SO2", "BE", "U_CACR", "U_CA_RANDOM", "U_CR_RANDOM",
   // P165: آلدوسترون و فعالیتِ رنین به کیت و وضعیتِ بدن (نشسته/خوابیده) وابسته‌اند؛ بازهٔ موتوری ندارند.
   "ALDO", "RENIN_PRA",
   // P165 (US3): IGF-1 به سن و جنس و کیت وابسته است؛ جدولِ سنیِ موتوری نداریم ⇒ فقط بازهٔ چاپی، هرگز بازهٔ بزرگسال برای کودک (N53).
   "IGF1"]);
 // ۲) سنجه‌هایی که «تخفیفِ» بازهٔ چاپ‌شده هرگز به آن‌ها نمی‌رسد (خطرِ بالا: پتاسیم، سدیم، قند، تروپونین، انعقاد، CBC).
+const P166_KEYS = new Set(["HGB", "HCT", "PLT", "CREAT"]);
 const PRINTED_RELAX_EXEMPT = new Set([
   "K", "NA", "CA", "MG", "PHOS", "GLU_F", "GLU_RANDOM", "TROPONIN_I", "TROPONIN_T", "INR", "PT", "PTT", "D_DIMER",
-  "HGB", "HCT", "PLT", "WBC", "CREAT", "LACTATE", "PH", "DIGOXIN", "LITHIUM", "AMMONIA", "BILI_T",
+  "WBC", "LACTATE", "PH",   // P168 (= P166 تأییدشده): HGB/HCT/PLT/CREAT از فهرست بیرون آمدند؛ نگهبان‌هایشان در حلقهٔ تخفیف است "DIGOXIN", "LITHIUM", "AMMONIA", "BILI_T",
   // URIC: تصمیمِ مستندِ Y24 (review1020) — اسید اوریک روی «سقفِ بازهٔ آزمایشگاه» خودِ قاعده با متنِ
   //   «سقفِ بازهٔ آزمایشگاه» می‌آید و بازهٔ چاپی را نقل می‌کند؛ تخفیفِ عمومی آن یافته را کامل حذف می‌کرد.
   "URIC",
@@ -3701,8 +3713,16 @@ export function runEngine(ocr, opts = {}) {
     const band = getRef(g.test, sex, age ?? 40, { pregnant: pregnantF });
     if (!pr || !band) continue;
     const near = (a, b) => !(a > 0 && b > 0) || (a / b <= 1.5 && b / a <= 1.5);
-    if (pr.hi != null && !near(pr.hi, band[1])) continue;
-    if (pr.lo != null && !near(pr.lo, band[0])) continue;
+    // P168: چهار کلیدِ P166 هرگز تخفیفِ شدید نمی‌گیرند (Hb < 10، PLT < 100، Cr بالای ۱٫۵× سقفِ موتور) و فقط
+    //   در انحرافِ «پایین» هم‌مقیاس‌بودنِ دو بازه شرط نیست (بازهٔ چاپیِ کودک 0.3–0.7 با ردیفِ موتور 0.6–0.9)؛ نگهبان‌های بالا کافی‌اند.
+    const sideOnly = P166_KEYS.has(g.test);
+    if (g.test === "HGB" && g.value < 10) continue;
+    if (g.test === "PLT" && g.value < 100) continue;
+    if (g.test === "CREAT" && g.value > 1.5 * band[1]) continue;
+    if (!(sideOnly && g.dir === "low")) {
+      if (pr.hi != null && !near(pr.hi, band[1])) continue;
+      if (pr.lo != null && !near(pr.lo, band[0])) continue;
+    }
     if (printedVerdict(raw, g.value, sex, age) !== "within") continue;
     Object.assign(g, {
       abnormal: false, dir: null, patient: null, tag: "normal",

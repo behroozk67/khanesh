@@ -3269,6 +3269,8 @@ export const RULES_HEMATOLOGY = [
 //   (هم‌جهت با Hb)؛ بیرون از سورسِ قاعده تا RULE_READS هماتوکریتِ پایین را «پوشش‌داده» نشمارد (M156).
 // برگه خودش اشباعِ اکسیژن را چاپ کرده (مثلاً گازِ خونِ وریدی) ⇒ دوباره درخواست نمی‌شود.
 function o2SatOnSheet(e) {
+  // P168: «O2 sat» حالا کلیدِ SO2 دارد (graded/noRef)؛ unmapped هم برای اسم‌های ناشناخته می‌ماند.
+  if (e.graded?.some((g) => g.test === "SO2") || e.ungraded?.SO2 || (e.noRef || []).includes("SO2")) return true;
   return (e.unmapped || []).some((n) => /o\s*2\s*sat|oxygen\s*sat|spo2|sao2|اشباع\s*اکسیژن/i.test(String(n)));
 }
 

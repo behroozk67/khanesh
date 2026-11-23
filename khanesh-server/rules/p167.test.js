@@ -54,3 +54,47 @@ test("P167-5: اسم‌های چاپیِ شرح‌دار: pH خون، فسفر �
   const un = (e.unmapped || []).join("|");
   for (const n of ["PH(", "Phosphorous", "BUN ("]) assert.ok(!un.includes(n), `«${n}» نباید unmapped بماند`);
 });
+
+// ═══ P168 (اجرای پیشنهادهای بازبینیِ همان برگه) ═══
+const SHEET6 = () => [
+  r("PH(Potential of hydrogen)", 7.38, "", "7.32-7.42"), r("PCO2(pressure of carbon dioxide)", 38.7, "mmHg", "38-52"),
+  r("PO2(pressure of oxygen)", 41, "mmHg", "35-40"), r("HCO3", 22.1, "mmol/L", "19-25"),
+  r("O2 sat(Oxygen saturation)", 75.7, "%", "50-70"), r("Base(Ecf)", -2.4, ""),
+  r("Calcium (Ca)", 10.9, "mg/dL", "8.5-10.5"), r("Ca (R)/Creatinine (R)", 0.05, "mg/mg Cr", "<0.21"),
+  r("Urine Ca (Randum)", 4, "mg/dL", "0.8-30.1"), r("Urine Creatinine Random", 83.61, "mg/dL", "2-149"),
+];
+
+test("P168-1: گازِ خون با بازهٔ چاپی: گرید می‌شود و ردیفِ خارج از بازه مالک دارد", () => {
+  const { e, out } = run(SHEET6(), CHILD);
+  const keys = e.graded.map((g) => g.test);
+  for (const k of ["PCO2", "PO2", "SO2", "U_CACR", "U_CA_RANDOM", "U_CR_RANDOM"]) assert.ok(keys.includes(k), `${k}: ${keys}`);
+  const f = find(out, "blood_gas_printed_only");
+  assert.ok(f, "blood_gas_printed_only");
+  assert.match(f.must_say, /41/); assert.match(f.must_say, /75\.7/);
+  assert.ok(!(out.uncovered || []).some((k) => ["PO2", "SO2"].includes(k)), "PO2/SO2 نباید بی‌مالک بمانند");
+});
+
+test("P168-2: Ca/Cr ادرار کنارِ کلسیمِ بالا گفته می‌شود (سه‌حالته)", () => {
+  const normal = find(run(SHEET6(), CHILD).out, "hypercalcemia");
+  assert.ok(normal && normal.must_say.includes("0.05") && normal.must_say.includes("زیاد نیست"));
+  const hi = SHEET6().map((t) => (t.name.startsWith("Ca (R)") ? r(t.name, 0.4, "mg/mg Cr", "<0.21") : t));
+  assert.ok(find(run(hi, CHILD).out, "hypercalcemia").must_say.includes("بالاتر است"));
+  const none = SHEET6().filter((t) => !t.name.startsWith("Ca (R)"));
+  assert.ok(!find(run(none, CHILD).out, "hypercalcemia").must_say.includes("نسبت کلسیم به کراتینین"));
+});
+
+test("P168-3 (= P166): کراتینینِ کودک 0.59 با بازهٔ چاپیِ 0.3–0.7 طبیعی است؛ شدید تخفیف نمی‌گیرد", () => {
+  const ok = run([r("Creatinine (Cr)", 0.59, "mg/dL", "0.3-0.7")], CHILD);
+  assert.equal(ok.e.graded.find((g) => g.test === "CREAT").abnormal, false);
+  const hbLow = run([r("Hemoglobin", 9.5, "g/dL", "9-15")], { age: 40, sex: "M" });
+  assert.equal(hbLow.e.graded.find((g) => g.test === "HGB").abnormal, true, "Hb < 10 تخفیف نمی‌گیرد");
+  const crHigh = run([r("Creatinine (Cr)", 3.0, "mg/dL", "0.5-3.5")], { age: 40, sex: "M" });
+  assert.equal(crHigh.e.graded.find((g) => g.test === "CREAT").abnormal, true, "Cr > 1.5× سقف تخفیف نمی‌گیرد");
+});
+
+test("P168-4: ائوزینوفیلِ مطلقِ پایین مالک دارد و «توضیح نداریم» نمی‌شود", () => {
+  const { out } = run([r("WBC", 8.6, "10^3/µl", "4.4-12"), r("Eosinophil %", 1, "%", "0-4"), r("Neutrophil %", 48, "%", "42-75"), r("Lymphocyte %", 50, "%", "20-51")], CHILD);
+  const f = find(out, "eosinopenia_isolated");
+  assert.ok(f, "eosinopenia_isolated");
+  assert.ok(!(out.uncovered || []).includes("EOS_ABS"));
+});

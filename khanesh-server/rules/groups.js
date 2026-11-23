@@ -71,7 +71,7 @@ const RULE_GROUP_LISTS = {
     iron_deficiency_panel anemia_chronic_disease hemolysis_pattern hemolytic_anemia_possible overt_b12_deficiency borderline_b12_deficiency
     transferrin_abnormal smear_rbc_size hct_rbc_high iron_markers_high anemia_hb_alone iron_low_alone rdw_high tibc_high tibc_low`),
   wbc: T(`extreme_leukocytosis leukocytosis neutrophilia leukopenia severe_neutropenia mild_neutropenia neutrophil_count_missing
-    monocytosis monocytopenia lymphopenia eosinophilia basophilia viral_lymphocytosis differential_without_wbc
+    monocytosis monocytopenia lymphopenia eosinopenia_isolated eosinophilia basophilia viral_lymphocytosis differential_without_wbc
     band_neutrophil_discordance bandemia cll_suspicion_nccn cml_suspicion mixed_cells_high`),
   plt: T(`platelet_indices_context severe_thrombocytopenia thrombocytopenia thrombocytosis mpv_abnormal isolated_thrombocytopenia`),
   coag: T(`dic_pattern dic_isth_score d_dimer_elevated coagulation_abnormal coag_other_direction fibrinogen_pregnancy_low
@@ -87,7 +87,7 @@ const RULE_GROUP_LISTS = {
     albumin_high_alone ammonia_mild_high bilirubin_direct_high bilirubin_indirect_high neonatal_bilirubin_hour_chart
     pregnancy_hellp_severe_features`),
   electrolyte: T(`severe_acidosis high_anion_gap osmolal_gap_high serum_osmolality_abnormal water_balance_pattern lactate_elevated normal_ag_acidosis
-    metabolic_alkalosis potassium_critical sodium_critical bicarbonate_low_moderate blood_ph_abnormal`),
+    metabolic_alkalosis potassium_critical sodium_critical bicarbonate_low_moderate blood_ph_abnormal blood_gas_printed_only`),
   mineral: T(`calcium_abnormal magnesium_depletion magnesium_abnormal vitamin_d_abnormal hpt_primary fhh_pattern
     hypercalcemia_pth_independent hypercalcemia_pth_indeterminate hypoparathyroidism hpt_secondary_renal hpt_secondary_nonrenal
     hypocalcemia_pth_indeterminate hpt_renal_advanced pth_isolated_abnormal hypophosphatemia_severe phosphate_abnormal`),

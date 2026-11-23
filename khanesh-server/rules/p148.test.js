@@ -140,7 +140,8 @@ test("P148-9: کم‌خونیِ میکروسیتیکِ زنِ ۳۴ ساله — 
   assert.ok(!f.suggest.some((s) => /FOBT/.test(s)), f.suggest.join(" | "));
   assert.doesNotMatch(f.action, /خونریزی پنهان گوارشی/);
   assert.match(byId(run(GRAVES).p, "microcytic_anemia").must_say, /پرکاری تیروئید \(که روی همین برگه هست\) هم ممکن است اندازهٔ گلبول‌ها/);
-  const m = byId(run(swap(EUTHYROID, "Hemoglobin", { value: "12.8" }), { age: 34, sex: "M" }).p, "microcytic_anemia");
+  // P168 (= P166): مردِ ۳۴ ساله با Hb 12.8 و بازهٔ چاپیِ 12–16 دیگر کم‌خونی نمی‌گیرد؛ 11.9 زیرِ بازهٔ چاپی است.
+  const m = byId(run(swap(EUTHYROID, "Hemoglobin", { value: "11.9" }), { age: 34, sex: "M" }).p, "microcytic_anemia");
   assert.doesNotMatch(m.must_say, /خونریزیِ ماهانه/);
   assert.ok(m.suggest.some((s) => /FOBT/.test(s)));
   const w47 = byId(run(EUTHYROID, { age: 47, sex: "F" }).p, "microcytic_anemia");
