@@ -35,18 +35,29 @@ const slug = (prefix, i) => `${prefix}-${i}`;
 // رنگِ بلوکِ کارت‌های «انواع آزمایش»، به ترتیبِ جایگاه: یکی پُر، بقیه کم‌رنگ.
 const TONES = ["deep", "soft", "warm"];
 
+/* ---------- عدد + واحدِ لاتین در متنِ راست‌به‌چپ ----------
+   «۱۵۰ mg/dL (۱٫۷ mmol/L)» در یک بندِ RTL جابه‌جا می‌شد («mg/dL ۱۵۰»، پرانتزِ وارونه).
+   هر مقدارِ عدد+واحد (با پرانتزِ دورش، بازه و <، >) یک جزیرهٔ LTR می‌شود؛ بقیهٔ متن دست‌نخورده. */
+const NUM = "[<>≥≤]?[\\d۰-۹]+(?:[٫.,][\\d۰-۹]+)*(?:\\s?[–-]\\s?[\\d۰-۹]+(?:[٫.,][\\d۰-۹]+)*)?";
+const UNIT = "(?:[A-Za-zµμ%][A-Za-z0-9µμ%·²³^]*(?:/[A-Za-zµμ0-9]+)*)";
+const QTY = `\\(${NUM}\\s?${UNIT}\\)|${NUM}\\s?${UNIT}`;
+const QTY_RE = new RegExp(`(${QTY})`, "g");
+const bidi = (t) =>
+  typeof t !== "string" ? t
+    : t.split(QTY_RE).map((s, i) => (i % 2 ? <bdi dir="ltr" key={i}>{s}</bdi> : s));
+
 /* ---------- یک بند/فهرست/جدول ---------- */
 function Block({ b, id }) {
   return (
     <div className="site-art-block">
       {b.h2 && <h2 className="site-art-h2" id={id}>{b.h2}</h2>}
       {b.h3 && <h3 className="site-art-h3" id={id}>{b.h3}</h3>}
-      {b.p?.map((t, i) => <p className="site-art-p" key={i}>{t}</p>)}
+      {b.p?.map((t, i) => <p className="site-art-p" key={i}>{bidi(t)}</p>)}
       {b.ul && (
         <ul className="site-art-ul">
           {b.ul.map((it, i) => (
             <li key={i}>
-              {typeof it === "string" ? it : (<><b>{it.b}</b> {it.t}</>)}
+              {typeof it === "string" ? bidi(it) : (<><b>{it.b}</b> {bidi(it.t)}</>)}
             </li>
           ))}
         </ul>
@@ -59,13 +70,13 @@ function Block({ b, id }) {
             </thead>
             <tbody>
               {b.table.rows.map((r, i) => (
-                <tr key={i}>{r.map((cell, j) => <td key={j}>{cell}</td>)}</tr>
+                <tr key={i}>{r.map((cell, j) => <td key={j}>{bidi(cell)}</td>)}</tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {b.note && <p className="site-art-note">{b.note}</p>}
+      {b.note && <p className="site-art-note">{bidi(b.note)}</p>}
     </div>
   );
 }
