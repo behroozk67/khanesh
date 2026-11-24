@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { runEngine } from "./adapter.js";
 import { runPatterns, RULES } from "./patterns.js";
 import { buildEngineFallbackResult, buildEnginePrompt } from "./prompt.js";
-import { GroupedText, INTERP_GROUPS, RULE_GROUP, groupOf, orderFindings } from "./groups.js";
+import { GroupedText, INTERP_GROUPS, RULE_GROUP, groupOf, orderFindings, renderGroupedMustSay } from "./groups.js";
 
 // CRP+ESR بالا، Hb پایین + فریتین پایین + TIBC بالا (واحدِ آهن و TIBC چاپ شده، وگرنه unit_unknown_values می‌شوند و به گروهِ کم‌خونی نمی‌رسند)
 export const PANEL = {
@@ -118,4 +118,47 @@ test("GR8: payload مدل — findings به ترتیبِ گروه، هر کدا�
   assert.deepEqual(payload.groups.map((g) => g.title), ["کم‌خونی و آهن", "التهاب"]);
   const seq = payload.findings.map((f) => f.group);
   assert.deepEqual(seq, [...seq].sort((a, b) => INTERP_GROUPS.findIndex((g) => g.id === a) - INTERP_GROUPS.findIndex((g) => g.id === b)));
+});
+
+test("GR8: بخشِ محوری — کم‌کاریِ شدیدِ تیروئید با چربی/CK هم‌فوریت اول می‌آید؛ بدونِ آن ترتیبِ ثابت؛ general آخر", async () => {
+  const { runEngine } = await import("./adapter.js");
+  const { runPatterns } = await import("./patterns.js");
+  const { groupOrder, renderGroupedMustSay } = await import("./groups.js");
+  const r = (name, value, unit, reference) => ({ name, value: String(value), unit, ...(reference ? { reference } : {}) });
+  const run = (tests) => runPatterns(runEngine({ tests, patient: { age: 45, sex: "F" } }));
+  const hypo = run([r("TSH", 85, "mIU/L", "0.4-4.0"), r("Free T4", 0.3, "ng/dL", "0.8-1.8"), r("Cholesterol", 290, "mg/dL"),
+    r("Triglyceride", 420, "mg/dL"), r("LDL", 190, "mg/dL"), r("CPK", 900, "U/L", "24-195"), r("Hb", 11, "g/dL")]);
+  assert.equal(groupOrder(hypo.findings)[0], "thyroid");
+  const ps = renderGroupedMustSay(hypo.findings).split(/\n\n/);
+  assert.ok(ps[0].includes("TSH"), "پاراگرافِ اول باید تیروئید باشد");
+  const plain = run([r("Hb", 11, "g/dL"), r("Cholesterol", 290, "mg/dL")]);
+  assert.notEqual(groupOrder(plain.findings)[0], "thyroid");
+  assert.equal(groupOrder(plain.findings).at(-1), "general");
+});
+
+test("GR9: ارجاعِ کم‌کاریِ آشکار به چربی و CK — سه حالت (هر دو / فقط TSH / جهتِ مخالف)", async () => {
+  const r = (name, value, unit, reference) => ({ name, value: String(value), unit, ...(reference ? { reference } : {}) });
+  const run = (tests) => runPatterns(runEngine({ tests, patient: { age: 45, sex: "F" } }));
+  const lipidsCk = [r("Cholesterol", 290, "mg/dL"), r("Triglyceride", 420, "mg/dL"), r("LDL", 190, "mg/dL"), r("CPK", 600, "U/L", "24-195")];
+  const text = (o) => renderGroupedMustSay(o.findings);
+  const both = text(run([r("TSH", 85, "mIU/L", "0.4-4.0"), r("Free T4", 0.3, "ng/dL", "0.8-1.8"), ...lipidsCk]));
+  assert.match(both, /علت‌های شناخته‌شدهٔ بالا رفتنِ کلسترول/);
+  assert.match(both, /بالا رفتنِ CK/);
+  // فقط TSH بالا (FT4 طبیعی) = زیربالینی ⇒ ارجاع نه
+  const subclin = text(run([r("TSH", 7, "mIU/L", "0.4-4.0"), r("Free T4", 1.2, "ng/dL", "0.8-1.8"), ...lipidsCk]));
+  assert.doesNotMatch(subclin, /علت‌های شناخته‌شدهٔ بالا رفتنِ/);
+  // کم‌کاری هست ولی چربی/CK طبیعی ⇒ جملهٔ ارجاع نه
+  const noEffect = text(run([r("TSH", 85, "mIU/L", "0.4-4.0"), r("Free T4", 0.3, "ng/dL", "0.8-1.8"), r("Cholesterol", 150, "mg/dL")]));
+  assert.doesNotMatch(noEffect, /علت‌های شناخته‌شدهٔ بالا رفتنِ/);
+  // فوریت دست نخورده
+  assert.equal(run([r("TSH", 85, "mIU/L", "0.4-4.0"), r("Free T4", 0.3, "ng/dL", "0.8-1.8"), ...lipidsCk]).overall_urgency, "this_week");
+});
+
+test("GR10: ارجاعِ کم‌کاریِ آشکار به کم‌خونی — با Hb پایین می‌آید، با Hb طبیعی یا بدونِ FT4 پایین نه", async () => {
+  const r = (name, value, unit, reference) => ({ name, value: String(value), unit, ...(reference ? { reference } : {}) });
+  const run = (tests) => renderGroupedMustSay(runPatterns(runEngine({ tests, patient: { age: 45, sex: "F" } })).findings);
+  const hypo = [r("TSH", 85, "mIU/L", "0.4-4.0"), r("Free T4", 0.3, "ng/dL", "0.8-1.8")];
+  assert.match(run([...hypo, r("Hb", 10.5, "g/dL")]), /علت‌های شناخته‌شدهٔ کم‌خونی/);
+  assert.doesNotMatch(run([...hypo, r("Hb", 14, "g/dL")]), /علت‌های شناخته‌شدهٔ کم‌خونی/);
+  assert.doesNotMatch(run([r("TSH", 7, "mIU/L", "0.4-4.0"), r("Free T4", 1.2, "ng/dL", "0.8-1.8"), r("Hb", 10.5, "g/dL")]), /علت‌های شناخته‌شدهٔ کم‌خونی/);
 });

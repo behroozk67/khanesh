@@ -1746,5 +1746,5 @@ test("T65c: اورژانس + کم‌خونی — ترتیبِ گروه‌ها ث
   const k = patterns.findings.find((f) => f.rule_id === "potassium_critical");
   for (const s of k.must_say.split(/(?<=[.؟!])\s/)) assert.ok(body.interpretation.includes(s.trim().replace(/[.؟!]$/, "")), `جملهٔ اورژانسی افتاد: ${s}`);
   const ps = paragraphsOf(body.interpretation);
-  assert.ok(ps.findIndex((p) => p.includes("هموگلوبین")) < ps.findIndex((p) => p.includes("پتاسیم")), "ترتیبِ ثابتِ کاربر: هماتولوژی پیش از بیوشیمی");
+  assert.ok(ps.findIndex((p) => p.includes("پتاسیم")) < ps.findIndex((p) => p.includes("هموگلوبین")), "بخشِ محوری (اورژانس) اول؛ بقیه به ترتیبِ ثابت");
 });

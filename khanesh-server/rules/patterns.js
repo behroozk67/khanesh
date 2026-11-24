@@ -1,3 +1,4 @@
+import { applyCauseLinks } from "./links.js";
 import { RULES_INFECTIOUS } from "./patterns_infectious.js";
 import { RULES_NEPHROLOGY, RULES_NEPHROLOGY_NEW, onDialysis, DIALYSIS_SILENCED_KEYS } from "./patterns_nephrology.js";
 import { RULES_HEMATOLOGY } from "./patterns_hematology.js";
@@ -948,6 +949,7 @@ export function runPatterns(engineOut) {
   // به‌عنوان هشدارِ عمومی برمی‌گردد و گم نمی‌شود.
   // ⚠️ هیچ‌کدام از این‌ها فوریت را تغییر نمی‌دهند — فقط متن اضافه می‌کنند.
   const preanalytical = attachPreanalytical(shown, preanalyticalCaveats(engineOut));
+  applyCauseLinks(shown, engineOut);
 
   const result = {
     findings: shown,

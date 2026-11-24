@@ -127,11 +127,33 @@ export const RULE_GROUP = Object.freeze(Object.fromEntries(
 /** گروهِ یک یافته. یافتهٔ ناشناخته (مثلاً تورهای unmatched/unexplained) ⇒ general، یعنی آخر. */
 export const groupOf = (f) => RULE_GROUP[f?.rule_id] ?? "general";
 
-/** ترتیبِ ثابتِ گروه‌ها؛ درونِ گروه ترتیبِ ورودی (فوریت) حفظ می‌شود. */
+// «بخشِ محوری»: مهم‌ترین گروه اول می‌آید و بقیه به ترتیبِ ثابت. معیار: بالاترین فوریتِ یافته‌های گروه؛ در تساوی، گروهِ علتِ
+// سیستمیک (تیروئید، قند، هیپوفیز/فوق‌کلیه، شمارشِ خون) که علتِ یافته‌های گروه‌های دیگر است؛ بعد ترتیبِ ثابت. «general» هرگز محوری نیست.
+const URG_RANK = { emergency: 5, soon: 4, this_week: 3, routine: 2, none: 1 };
+const ROOT_GROUPS = new Set(["thyroid", "glucose", "adrenal", "marrow"]);
+export function groupOrder(findings = []) {
+  const best = new Map();
+  for (const f of findings) {
+    if (f.supplementary || f.minor) continue;
+    const g = groupOf(f);
+    best.set(g, Math.max(best.get(g) ?? 0, URG_RANK[f.urgency] ?? 0));
+  }
+  let pivot = null;
+  for (const [g, r] of best) {
+    if (g === "general") continue;
+    const key = (x, rr) => [rr, ROOT_GROUPS.has(x) ? 1 : 0, -ORDER.indexOf(x)];
+    const a = key(g, r), b = pivot && key(pivot, best.get(pivot));
+    if (!pivot || a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])))) pivot = g;
+  }
+  return pivot ? [pivot, ...ORDER.filter((g) => g !== pivot)] : ORDER;
+}
+
+/** ترتیبِ گروه‌ها (groupOrder)؛ درونِ گروه ترتیبِ ورودی (فوریت) حفظ می‌شود. */
 export function orderFindings(findings = []) {
+  const order = groupOrder(findings);
   return findings
     .map((f, i) => [f, i])
-    .sort((a, b) => ORDER.indexOf(groupOf(a[0])) - ORDER.indexOf(groupOf(b[0])) || a[1] - b[1])
+    .sort((a, b) => order.indexOf(groupOf(a[0])) - order.indexOf(groupOf(b[0])) || a[1] - b[1])
     .map(([f]) => f);
 }
 
@@ -166,6 +188,7 @@ export class GroupedText {
   constructor(findings = []) {
     this.findings = findings.filter((f) => !f.supplementary && !f.minor && f.must_say);
     this.active = new Set(this.findings.map(groupOf));
+    this.order = groupOrder(this.findings);
     this.texts = Object.fromEntries(ORDER.map((g) => [g, ""]));
     this.closing = "";
     this.meta = { filled: [], ignored: [], relocated: 0 };
@@ -242,7 +265,7 @@ export class GroupedText {
   render() {
     const seen = new Set();
     const out = [];
-    for (const g of ORDER) {
+    for (const g of this.order) {
       let t = this.texts[g];
       if (!t) continue;
       // جملهٔ عیناً تکراری (در همین یا گروهِ پیشین) یک بار می‌ماند.
