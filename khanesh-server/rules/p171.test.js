@@ -92,3 +92,46 @@ test("P171-7: بدونِ pH و PCO2، یا با pHِ تأییدکننده ⇒ م
   assert.match(get(run({ hco3: 12 }), "severe_acidosis").must_say, /بیش از حد اسیدی/);
   assert.match(get(run({ ph: 7.1, pco2: 25, hco3: 10 }), "severe_acidosis").must_say, /دیابت/);
 });
+
+// ── P171-ب: جملهٔ پتاسیم و تکرارِ کارتِ گازِ خون ──
+const panel = (rows) => runPatterns(runEngine({ patient: { age: 55, sex: "M" }, tests: rows }));
+const GAS = (ph, pco2, hco3) => [r("pH", ph, "", "7.35-7.45"), r("PCO2", pco2, "mmHg", "35-45"), r("HCO3", hco3, "mmol/L", "22-29")];
+const KSENT = /پتاسیمِ پایین خودش/;
+const SAMPLE = /وریدی یا شریانی/;
+const shownText = (out) => out.findings.map((f) => text(f)).join(" ");
+
+test("P171-8: جملهٔ پتاسیم فقط با پتاسیمِ پایینِ روی برگه (N4)", () => {
+  const al = (extra) => get(panel([r("HCO3", 34, "mmol/L", "22-29"), ...extra]), "metabolic_alkalosis");
+  assert.doesNotMatch(al([]).must_say, KSENT);
+  assert.doesNotMatch(al([r("Potassium", 4.2, "mmol/L")]).must_say, KSENT);
+  assert.match(al([r("Potassium", 3.0, "mmol/L")]).must_say, KSENT);
+});
+
+test("P171-9: مالکِ اسید-باز PCO2 را گفته ⇒ کارتِ تکراریِ گازِ خون نیست و هشدارِ نوعِ نمونه در متنِ مالک است", () => {
+  for (const [rows, id] of [[GAS(7.38, 60, 34), "metabolic_alkalosis"], [GAS(7.2, 75, 28), "severe_acidosis"], [GAS(7.4, 22, 17), "bicarbonate_low_moderate"]]) {
+    const out = panel(rows);
+    const f = get(out, id);
+    assert.match(f.must_say, SAMPLE, id);
+    assert.ok(!out.findings.some((x) => x.rule_id === "blood_gas_printed_only"), id);
+    assert.ok(!out.findings.some((x) => x.rule_id === "unexplained_abnormal"), id);
+  }
+});
+
+test("P171-10: PO2ِ غیرطبیعی می‌ماند، بی‌تکرارِ PCO2 و pH", () => {
+  for (const rows of [GAS(7.38, 60, 34), GAS(7.2, 75, 28)]) {
+    const f = get(panel([...rows, r("PO2", 55, "mmHg", "80-100")]), "blood_gas_printed_only");
+    assert.ok(f.must_say.includes("55"));
+    assert.doesNotMatch(f.must_say, /PCO2|pH/);
+    if (!f.supplementary) assert.match(f.must_say, /این عدد را/);   // کارتِ تکمیلی فقط جملهٔ اول را دارد
+  }
+  const two = get(panel([...GAS(7.38, 60, 34), r("PO2", 55, "mmHg", "80-100"), r("O2 sat", 80, "%", "95-100")]), "blood_gas_printed_only");
+  assert.match(two.must_say, /این اعداد را/);
+});
+
+test("P171-11: بی‌مالک (بی‌کربناتِ طبیعی) یا مالکِ پنهان زیرِ اورژانس ⇒ PCO2 گم نمی‌شود", () => {
+  const alone = get(panel(GAS(7.4, 60, 24)), "blood_gas_printed_only");
+  assert.ok(alone.must_say.includes("60"));
+  const hidden = panel([...GAS(7.38, 60, 34), r("Potassium", 7.1, "mmol/L")]);
+  assert.ok(hidden.findings.some((f) => f.rule_id === "potassium_critical"));
+  assert.match(shownText(hidden), /(^|[^0-9.])60($|[^0-9])/);
+});

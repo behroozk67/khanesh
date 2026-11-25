@@ -1629,6 +1629,8 @@ export function acidBaseDoubt(e) {
   return Boolean(p?.abnormal && p.dir === dir);
 }
 
+export const SAMPLE_TYPE_FA = "تفسیرِ این اعداد به نوعِ نمونه (وریدی یا شریانی) هم بستگی دارد.";
+
 export function pco2QuoteFa(p) {
   if (!p) return "";
   return `فشارِ دی‌اکسیدِ کربن (PCO2) ${p.value}${p.range ? ` (بازهٔ چاپ‌شدهٔ برگه ${p.range})` : ""} ${p.abnormal ? `${sideFa(p.dir)} از حد طبیعی است` : "در محدوده است"}. `;
@@ -1657,7 +1659,8 @@ export function acidBaseNeutralFa(e) {
     : same
     ? `${one}این ترکیب می‌تواند از یک علتِ تنفسی باشد که بدن با تغییرِ بی‌کربنات جبرانش کرده، یا از یک علتِ متابولیک، یا هر دو؛ تفکیکِ این‌ها با پزشک است.`
     : `${one}این ترکیب می‌تواند یعنی بدن تغییر را جبران کرده یا بیش از یک اختلال هم‌زمان هست؛ تفکیکِ این‌ها با پزشک است.`;
-  return `بی‌کربنات خون شما ${h.value} (حد طبیعی ${h.range}) ${sideFa(h.dir)} از حد طبیعی است. ` + phTxt + pco2QuoteFa(p) + why;
+  return `بی‌کربنات خون شما ${h.value} (حد طبیعی ${h.range}) ${sideFa(h.dir)} از حد طبیعی است. ` + phTxt + pco2QuoteFa(p) + why +
+    (p ? ` ${SAMPLE_TYPE_FA}` : "");
 }
 
 export const ACID_BASE_TAIL_FA = "اگر تنگیِ نفس، خواب‌آلودگیِ غیرعادی یا گیجی دارید، زودتر مراجعه کنید.";

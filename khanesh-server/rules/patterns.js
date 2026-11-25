@@ -4,6 +4,7 @@ import { RULES_NEPHROLOGY, RULES_NEPHROLOGY_NEW, onDialysis, DIALYSIS_SILENCED_K
 import { RULES_HEMATOLOGY } from "./patterns_hematology.js";
 import { RULES_BIOCHEM, RULES_BIOCHEM_NEW } from "./patterns_biochem.js";
 import { levelGrade } from "./patterns_utils.js";
+import { pco2Row, pco2QuoteFa } from "./patterns_utils.js";
 import { RULES_ENDOCRINE_RHEUM, RULES_ENDOCRINE_NEW } from "./patterns_endocrine_rheum.js";
 import { RULES_MALIGNANCY } from "./patterns_malignancy.js";
 import { RULES_MINERAL_BONE } from "./patterns_mineral_bone.js";
@@ -533,6 +534,24 @@ function applyPhCitation(findings, e) {
 const FLOOR_CAP_THIS_WEEK = new Set(["CHOL", "LDL", "TG"]);
 const HB_SOON_MAX = 8.5;   // P107h: تصمیمِ کاربر (بی‌منبع؛ AABB آستانهٔ انتقالِ خون را ۷ می‌گذارد)
 
+// P171 (specs/028 FR-009): وقتی قاعدهٔ اسید-بازِ *نمایشی* PCO2 را نقل کرده، کارتِ گازِ خون آن را (و pH/بی‌کربنات را) تکرار نمی‌کند.
+//   مالکِ پنهان زیرِ blocker حساب نیست، وگرنه عدد گم می‌شود. ملاک متنِ خودِ مالک است، نه فهرستِ شرط‌ها (N18).
+const ACID_BASE_OWNERS = new Set(["severe_acidosis", "normal_ag_acidosis", "metabolic_alkalosis", "bicarbonate_low_moderate"]);
+function applyGasOwner(findings, e) {
+  const i = findings.findIndex((f) => f.rule_id === "blood_gas_printed_only");
+  const p = pco2Row(e ?? {});
+  if (i < 0 || !p) return;
+  const quote = pco2QuoteFa(p).trim();
+  const br = blockerRankOf(findings);
+  const owned = findings.some((f) => ACID_BASE_OWNERS.has(f.rule_id) && String(f.must_say ?? "").includes(quote)
+    && !(Number.isFinite(br) && rank(f.urgency) > br));
+  if (!owned) return;
+  const rest = RULES.find((r) => r?.id === "blood_gas_printed_only").build(e, ["PCO2"]);
+  // omit_keys: عددهایی که مالک می‌گوید (pH را applyPhCitation بعداً می‌افزاید)؛ جملهٔ تکمیلیِ کارت دوباره نمی‌آوردشان.
+  if (rest) findings[i] = { ...findings[i], ...rest, omit_keys: ["PCO2", "PH", "HCO3"] };
+  else findings.splice(i, 1);
+}
+
 export function runPatterns(engineOut) {
   const findings = [];
   // یافته‌های کم‌فوریتی که زیرِ blocker پنهان می‌شدند ولی عددی را توضیح می‌دهند که هیچ متنِ نمایشی نمی‌گوید —
@@ -581,6 +600,8 @@ export function runPatterns(engineOut) {
       f.suggest = f.suggest.filter((s) => !alreadyMeasured(s, measured));
     }
   }
+
+  applyGasOwner(findings, engineOut);   // پیش از تورهای ایمنی، تا پوشش از متنِ نهایی حساب شود
 
   // ═══ تور ایمنی ═══
   // 🔴 باگ واقعی: WBC=258 هیچ قاعده‌ای نداشت → findings خالی →
@@ -700,7 +721,7 @@ export function runPatterns(engineOut) {
         // یافتهٔ فنی (خطای نمونه/دستگاه) یا آن‌که خودش کنار گذاشته، تکمیلی نمی‌شود؛ کلیدش به خطِ صادقانهٔ «توضیح داده نشدند» می‌رود.
         if (f.technical || f.no_supplementary || NO_SUPPLEMENTARY_IDS.has(f.rule_id)) continue;
         // خواندنِ کلید هم بس است: compactText عددِ برگه را خودش به جملهٔ فشرده می‌افزاید (hypoglycemia نامِ «قند ناشتا» را نمی‌برد).
-        const named = unnamed.filter((a) => textNamesTest(seen(f), a.test) || RULE_READS.get(f.rule_id)?.has(a.test));
+        const named = unnamed.filter((a) => !f.omit_keys?.includes(a.test) && (textNamesTest(seen(f), a.test) || RULE_READS.get(f.rule_id)?.has(a.test)));
         // معیارِ برگشت فقط عددِ *تازه* است؛ ولی جملهٔ فشرده هر عددی را که نام می‌برد با مقدارش می‌گوید (M241g).
         if (named.some((a) => left.includes(a))) { rescued.set(f, named); left = left.filter((a) => !named.includes(a)); }
       }

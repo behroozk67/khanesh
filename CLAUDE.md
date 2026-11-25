@@ -195,6 +195,7 @@ adult rows must be explicit. Before a range-decided unit, list every unit labs p
 
 **N4 — Telling the patient about a test they didn't have.** `!low` is not "normal": three-way (high/normal/absent), four with
 direction. "Absent" means absent from `graded` *and* `ungraded` (`ungradedFa`, `missingFa`). Device placeholders are missing, not qualitative.
+Repeated in P171: «پتاسیمِ پایین خودش قلیایی‌شدنِ خون را نگه می‌دارد» was appended to every high bicarbonate, with potassium normal or not on the sheet.
 
 **N5 — Printing a derived number as if on the sheet.** Corrected Ca/Na, eGFR (invalid in rhabdo). Say measured vs corrected; quote what's printed.
 

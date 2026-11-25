@@ -7,7 +7,7 @@ import { mineralAxis, caCritical } from "./patterns_mineral_bone.js";
 import { isNeonate } from "./neonatal.js";
 import { SURVIVAL_LIMITS, parseReference } from "./units.js";
 import { THYROTOX_RECHECK_FA } from "./patterns_utils.js";
-import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, ACID_BASE_TAIL_FA } from "./patterns_utils.js";
+import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_TAIL_FA } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa } from "./patterns_utils.js";
 import { hemolysisRuleFires, hemolyticAnemiaFires } from "./patterns_hematology.js";   // P105 (M7): ژیلبرِ «بی‌خطرترین» کنارِ همولیزِ فعال گفته نمی‌شود
@@ -416,19 +416,23 @@ export const RULES_BIOCHEM = [
   {
     id: "blood_gas_printed_only",
     match: (e) => ["PCO2", "PO2", "SO2", "BE"].some((k) => { const g = e.graded.find((x) => x.test === k); return !!g?.abnormal; }),
-    build: (e) => {
-      const rows = ["PCO2", "PO2", "SO2", "BE"].map((k) => e.graded.find((x) => x.test === k)).filter((g) => g?.abnormal);
+    // P171: quoted = کلیدهایی که مالکِ اسید-باز همین‌جا نقل کرده (patterns.js، applyGasOwner)؛ دوباره گفته نمی‌شوند.
+    build: (e, quoted = []) => {
+      const rows = ["PCO2", "PO2", "SO2", "BE"].filter((k) => !quoted.includes(k)).map((k) => e.graded.find((x) => x.test === k)).filter((g) => g?.abnormal);
+      if (!rows.length) return null;
       const dirFa = (g) => (g.dir === "high" ? "بالاتر" : "پایین‌تر");
       const parts = rows.map((g) => `${faName(g.test)} ${g.value} (بازهٔ چاپ‌شدهٔ برگه ${g.range}) ${dirFa(g)} از آن است`);
-      const ok = ["PH", "HCO3"].map((k) => e.graded.find((x) => x.test === k)).filter((g) => g && !g.abnormal);
+      const ok = quoted.length ? [] : ["PH", "HCO3"].map((k) => e.graded.find((x) => x.test === k)).filter((g) => g && !g.abnormal);
       const okTxt = ok.length ? ` ${ok.map((g) => `${faName(g.test)} ${g.value}`).join(" و ")} در محدوده است.` : "";
       return {
         pattern: "blood_gas_printed_only",
         urgency: "routine",
         headline: "برخی اعدادِ گازِ خون خارج از بازهٔ چاپ‌شدهٔ برگه است",
         must_say:
-          `${parts.join("؛ ")}.${okTxt} تفسیرِ گازِ خون به نوعِ نمونه (وریدی یا شریانی)، شرایطِ نمونه‌گیری و حالِ بالینی بستگی دارد و این سامانه آن را خودش نمی‌سنجد؛ ` +
-          "فقط بازهٔ همین برگه را نقل می‌کنیم و پزشک آن را با شرایطِ نمونه‌گیری و حالِ بیمار می‌سنجد.",
+          `${parts.join("؛ ")}.${okTxt} ` + (quoted.length
+            ? `${rows.length > 1 ? "این اعداد را فقط با بازهٔ همین برگه نقل می‌کنیم و پزشک آن‌ها را" : "این عدد را فقط با بازهٔ همین برگه نقل می‌کنیم و پزشک آن را"} با شرایطِ نمونه‌گیری و حالِ بیمار می‌سنجد.`
+            : "تفسیرِ گازِ خون به نوعِ نمونه (وریدی یا شریانی)، شرایطِ نمونه‌گیری و حالِ بالینی بستگی دارد و این سامانه آن را خودش نمی‌سنجد؛ " +
+              "فقط بازهٔ همین برگه را نقل می‌کنیم و پزشک آن را با شرایطِ نمونه‌گیری و حالِ بیمار می‌سنجد."),
         action: "در نوبتِ عادی با پزشک مطرح کنید.",
         suggest: [],
         warnings: [],
@@ -844,7 +848,7 @@ export const RULES_BIOCHEM = [
           `بی‌کربنات خون شما ${v}${rangeTxt} است و بالاتر از حد طبیعی؛ یعنی خون به سمتِ قلیایی رفته است. ` +
           "بی‌کربنات همان چیزی است که اسیدِ خون را خنثی می‌کند، پس زیاد بودنش یعنی یا اسیدی از بدن بیرون رفته یا قلیای اضافه‌ای وارد شده. " +
           causeTxt +
-          " پتاسیمِ پایین خودش قلیایی‌شدنِ خون را نگه می‌دارد و قلیایی‌شدن هم پتاسیم را پایین‌تر می‌برد؛ به همین دلیل پزشک معمولاً هر دو را با هم اصلاح می‌کند.",
+          (kLow ? " پتاسیمِ پایین خودش قلیایی‌شدنِ خون را نگه می‌دارد و قلیایی‌شدن هم پتاسیم را پایین‌تر می‌برد؛ به همین دلیل پزشک معمولاً هر دو را با هم اصلاح می‌کند." : ""),
         action: urgency === "this_week"
           ? "این هفته با پزشک مطرح کنید. اگر استفراغِ مکرر دارید یا داروی ادرارآور مصرف می‌کنید، حتماً به آن اشاره کنید."
           : "نتیجه را با پزشک خود در میان بگذارید تا علت بررسی شود.",
@@ -3457,7 +3461,7 @@ function severeAcidosisSay(e) {
       : hLow ? `بی‌کربنات خون هم ${h.value} (حد طبیعی ${h.range}) و پایین است، پس یک علتِ غیرتنفسی (متابولیک) هم می‌تواند هم‌زمان باشد. `
       : `بی‌کربنات خون ${h.value} (حد طبیعی ${h.range}) پایین نیست. `;
     return "خون شما بیش از حد اسیدی شده است. " + pco2QuoteFa(p) +
-      "یعنی ممکن است دی‌اکسیدِ کربن با تنفس به‌اندازهٔ کافی دفع نشود (علتِ تنفسی). " + hTxt + "این وضعیت نیاز به رسیدگی فوری دارد.";
+      "یعنی ممکن است دی‌اکسیدِ کربن با تنفس به‌اندازهٔ کافی دفع نشود (علتِ تنفسی). " + hTxt + `${SAMPLE_TYPE_FA} این وضعیت نیاز به رسیدگی فوری دارد.`;
   }
   // فقط با HCO3 < ۱۵ به اینجا می‌رسد: pH در محدوده یا بالا.
   if (ph && !(ph.abnormal && ph.dir === "low") && h) {
