@@ -1670,4 +1670,4 @@ export function bloodNotAcid(e) {
   return Boolean(ph && !(ph.abnormal && ph.dir === "low"));
 }
 
-export const ACID_BASE_WARNING_FA = "اگر تنگیِ نفس، خواب‌آلودگیِ غیرعادی یا گیجی دارید، همان لحظه به اورژانس بروید.";
+export const ACID_BASE_WARNING_FA = "اگر تنگیِ نفس، خواب‌آلودگیِ غیرعادی یا گیجی پیدا شد، همان لحظه به اورژانس بروید.";

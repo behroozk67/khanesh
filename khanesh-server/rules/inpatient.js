@@ -23,6 +23,8 @@ const SENT = /(?<=[.؟!؛])\s+/;
 const CONDITIONAL = /^(اگر|مگر|چنانچه|در صورتِ?)\s/;
 const SYMPTOM_ALARM = /^(علائم|علامت‌های|نشانه‌های)\s/;   // فقط جمله‌ای که *فهرستِ* علائم است، نه «… می‌تواند نشانهٔ X باشد»
 const URGENT_WORD = /اورژانس|۱۱۵|همین حالا|فوراً|فورا/;
+// P171-د: برش پیش از واژهٔ کجا/کی حرفِ اضافه یا زمانِ بی‌جمله می‌گذاشت («… گیجی دارید، همان لحظه به، همین حالا به پرستارِ بخش …»؛ ۱۶ متن).
+const DANGLING_TAIL = /(?:[ ،—]+(?:دیر نکنید|همان (?:لحظه|موقع)|به|در|و|هم))+$/;
 const split = (s) => String(s).split(SENT).map((x) => x.trim()).filter(Boolean);
 
 /** هشدارِ شرطیِ «اگر X، به اورژانس بروید» ⇒ «اگر X، همین حالا به پرستارِ بخش اطلاع دهید»؛ غیرشرطیِ کجا/کی ⇒ حذف. */
@@ -50,7 +52,7 @@ export function inpatientWarning(w) {
       const m = core.slice(bounds[k], end).search(WHERE_WHEN);
       if (m >= 0) cut = bounds[k] + m;
     }
-    const cond = cut > 0 ? core.slice(0, cut).replace(/[ ،—]+$/, "").trim() : "";
+    const cond = cut > 0 ? core.slice(0, cut).replace(/[ ،—]+$/, "").replace(DANGLING_TAIL, "").replace(/[ ،—]+$/, "").trim() : "";
     if (alarmList) {
       if (cond) out.push(`${cond}، همین حالا به پرستارِ بخش اطلاع دهید.`);
       continue;

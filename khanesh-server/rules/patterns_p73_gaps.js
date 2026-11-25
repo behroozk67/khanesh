@@ -400,7 +400,7 @@ function bicarbUrgency(e, h) {
   const adult = e.age == null || e.age >= 16;
   return adult && h.value < 18 ? "this_week" : "routine";
 }
-const BICARB_WARNING = "اگر تنفسِ تند و عمیق، تهوع و استفراغِ مداوم، خواب‌آلودگیِ غیرعادی یا گیجی دارید، همان لحظه به اورژانس بروید.";
+const BICARB_WARNING = "اگر تنفسِ تند و عمیق، تهوع و استفراغِ مداوم، خواب‌آلودگیِ غیرعادی یا گیجی پیدا شد، همان لحظه به اورژانس بروید.";
 const bicarbonateLow = {
   id: "bicarbonate_low_moderate",
   // P107 (L13): کنارِ pHِ خونِ بالا، بی‌کربناتِ پایین جبران است نه «اسیدوزِ متابولیک»؛ blood_ph_abnormal عددش را نقل می‌کند.

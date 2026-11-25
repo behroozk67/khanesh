@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { runEngine } from "./adapter.js";
 import { runPatterns } from "./patterns.js";
+import { inpatientWarning } from "./inpatient.js";
 
 const r = (name, value, unit, reference) => ({ name, value: String(value), ...(unit ? { unit } : {}), ...(reference ? { reference } : {}) });
 const run = ({ ph, pco2, hco3, cl }) => runPatterns(runEngine({
@@ -189,4 +190,35 @@ test("P171-17: علت‌ها و جهتِ بی‌کربنات، هشدارِ عل
     assert.match(get(all(rows), id).warnings.join(" "), /گیجی[^.]*همان لحظه به اورژانس/, id);
   }
   assert.match(get(all([...GAS(7.4, 50, 34), r("Chloride", 88, "mmol/L"), r("Potassium", 3.0, "mmol/L")]), "metabolic_alkalosis").must_say, /پایین‌اند/);
+});
+
+// ── P171-د: لحنِ بستری و کودک برای هشدارهای اسید-باز ──
+const OWNER_PANELS = [GAS(7.38, 60, 34), [...GAS(7.38, 60, 34), r("Potassium", 3.0, "mmol/L")], GAS(7.4, 40, 17), [r("HCO3", 17, "mmol/L", "22-29")],
+  [...GAS(7.48, 25, 18), r("Sodium", 140, "mmol/L"), r("Chloride", 112, "mmol/L")], [r("HCO3", 34, "mmol/L", "22-29"), r("Potassium", 3.0, "mmol/L")]];
+const ownerWarnings = (rows, patient) => all(rows, patient).findings
+  .filter((f) => /metabolic_alkalosis|normal_ag_acidosis|bicarbonate_low_moderate/.test(f.rule_id)).flatMap((f) => f.warnings ?? []);
+
+test("P171-18: بستری ⇒ جملهٔ هشدار سالم است («به، همین حالا» نیست)", () => {
+  for (const rows of OWNER_PANELS) {
+    const w = ownerWarnings(rows, { age: 55, sex: "M", conditions: ["hospitalized"] });
+    assert.ok(w.length);
+    assert.doesNotMatch(w.join(" "), /(به|و|در)، همین حالا|اورژانس/);
+    assert.match(w.join(" "), /پیدا شد، همین حالا به پرستارِ بخش اطلاع دهید\./);
+  }
+});
+
+test("P171-19: inpatientWarning حرفِ اضافه و زمانِ آویزان را برمی‌دارد", () => {
+  for (const s of ["اگر تب دارید، به اورژانس بروید.", "اگر گیجی دارید، همان لحظه به اورژانس بروید.", "اگر درد دارید، همان موقع به اورژانس بروید.",
+    "اگر تب دارید، دیر نکنید و همین حالا مراجعه کنید.", "اگر تب دارید، در اسرع وقت مراجعه کنید."]) {
+    assert.match(inpatientWarning(s), /^اگر (تب|گیجی|درد) دارید، همین حالا به پرستارِ بخش اطلاع دهید\.$/, s);
+  }
+});
+
+test("P171-20: کودک و نوزاد ⇒ هشدارِ علامت خطابِ «دارید» به والد نیست", () => {
+  for (const patient of [{ age: 6, sex: "M" }, { age: 5 / 365, sex: "M" }, { age: 55, sex: "M" }]) {
+    for (const rows of OWNER_PANELS) {
+      const w = ownerWarnings(rows, patient).filter((x) => /گیجی|تپش قلب/.test(x));
+      assert.doesNotMatch(w.join(" "), /دارید/, String(patient.age));
+    }
+  }
 });

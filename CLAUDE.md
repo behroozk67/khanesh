@@ -227,6 +227,8 @@ Second review, before deploy (my own tests were green): a newborn's normal HCO3 
 said with PCO2 in range or moved the wrong way; `dka_pattern` still said «اسیدی شدن خون» beside the new «نمی‌شود گفت خون اسیدی شده»; quoting HCO3
 in the new text silently removed the hidden anion-gap card. **A sentence rewritten in one owner is re-read beside every other card of the same
 panel, with glucose and ions on it; quoting a number changes what the rescue net brings back.**
+After deploy: the new ER warning reached an inpatient as «… همان لحظه به، همین حالا به پرستارِ بخش …» and a child's parent as «دارید».
+**Every new action or warning sentence is run through the inpatient, child and newborn voices before it ships; read the output, not the rule.**
 
 **N13 — Never give OCR raw data to diagnostic LLMs** (models ignore "ignore these ranges"). Why `USE_GRAPH` is off.
 
