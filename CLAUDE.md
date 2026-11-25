@@ -229,6 +229,7 @@ in the new text silently removed the hidden anion-gap card. **A sentence rewritt
 panel, with glucose and ions on it; quoting a number changes what the rescue net brings back.**
 After deploy: the new ER warning reached an inpatient as «… همان لحظه به، همین حالا به پرستارِ بخش …» and a child's parent as «دارید».
 **Every new action or warning sentence is run through the inpatient, child and newborn voices before it ships; read the output, not the rule.**
+P172 review: the third-person converter turned a syphilis screen's «اگر تماسِ پرخطر… دارید» into «اگر نوزاد تماسِ پرخطر… دارد», dropping the mother's exposure. **Changing the voice changes whom a question is about; an exposure or history question for an infant is about the mother.** The same review showed my «ویلسون/ادرار» inpatient fix came from a per-string snapshot and changed no composed report. **Show a voice defect in a composed report before calling it fixed.**
 
 **N13 — Never give OCR raw data to diagnostic LLMs** (models ignore "ignore these ranges"). Why `USE_GRAPH` is off.
 
