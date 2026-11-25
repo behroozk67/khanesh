@@ -25,6 +25,12 @@ const SYMPTOM_ALARM = /^(علائم|علامت‌های|نشانه‌های)\s/;
 const URGENT_WORD = /اورژانس|۱۱۵|همین حالا|فوراً|فورا/;
 // P171-د: برش پیش از واژهٔ کجا/کی حرفِ اضافه یا زمانِ بی‌جمله می‌گذاشت («… گیجی دارید، همان لحظه به، همین حالا به پرستارِ بخش …»؛ ۱۶ متن).
 const DANGLING_TAIL = /(?:[ ،—]+(?:دیر نکنید|همان (?:لحظه|موقع)|به|در|و|هم))+$/;
+const ROUTINE_WHEN = /در نوبتِ?\s*عادی|در ویزیتِ? بعدی/;
+const URGENT_ANY = /اورژانس|۱۱۵|همین حالا|فوراً|فورا|همان (?:روز|لحظه|موقع)|همین امروز|اسرع وقت|زودتر|منتظر|دیر نکنید/;
+// P172: جمله‌ای که *فقط* می‌گوید «با پزشک در میان بگذارید» کنارِ دستورِ بخش تکرار است. دنبالهٔ «تا …»ِ دارای محتوا به دستورِ بخش می‌چسبد؛
+//   دنبالهٔ عمومی نه — دو دنبالهٔ متفاوت دو سطرِ تقریباً تکراریِ «… مطرح کنید تا …» در فهرستِ توصیه‌ها می‌ساخت.
+const GENERIC_TAIL = /^ تا (?:علت بررسی شود|آزمایش‌های بالا درخواست شود)$/;
+const PURE_REFERRAL = /^(?:(?:برای اطمینان|در (?:فرصتِ? مناسب و )?(?:در )?(?:اولین ویزیت|ویزیتِ? بعدی)|در نوبتِ پیگیریِ خود) )?(?:(?:این )?(?:نتیجه|نتایج) را )?(?:در ویزیتِ? بعدی )?(?:با|به) پزشک(?:ِ? ?(?:خود|معالج))? (?:در میان بگذارید|مطرح کنید|مشورت کنید|نشان دهید)( تا [^.؛]+)?[.؛]?$/;
 const split = (s) => String(s).split(SENT).map((x) => x.trim()).filter(Boolean);
 
 /** هشدارِ شرطیِ «اگر X، به اورژانس بروید» ⇒ «اگر X، همین حالا به پرستارِ بخش اطلاع دهید»؛ غیرشرطیِ کجا/کی ⇒ حذف. */
@@ -58,7 +64,10 @@ export function inpatientWarning(w) {
       continue;
     }
     const head = cond && CONDITIONAL.test(cond) ? cond : "اگر نشانهٔ تازه یا بدترشدنی پیدا شد";
-    out.push(`${head}، همین حالا به پرستارِ بخش اطلاع دهید.`);
+    // P172: «اگر …، در نوبتِ عادی مطرح کنید» هشدارِ فوری نیست؛ «همین حالا به پرستار» تشدیدِ ساختگی بود (ویلسون، ادرار).
+    out.push(ROUTINE_WHEN.test(s) && !URGENT_ANY.test(s)
+      ? `${head}، این را در ویزیتِ بعدیِ پزشکِ معالج مطرح کنید.`
+      : `${head}، همین حالا به پرستارِ بخش اطلاع دهید.`);
   }
   return out.join(" ");
 }
@@ -68,8 +77,14 @@ export function applyInpatientVoice(findings, engineOut) {
   for (const f of findings) {
     let changed = false;
     if (typeof f.action === "string" && f.action.trim()) {
-      const keep = split(f.action).filter((s) => !WHERE_WHEN.test(s));
-      const head = f.urgency === "emergency" || f.urgency === "soon" ? INPATIENT_NOW_ACTION : INPATIENT_ROUND_ACTION;
+      let head = f.urgency === "emergency" || f.urgency === "soon" ? INPATIENT_NOW_ACTION : INPATIENT_ROUND_ACTION;
+      const keep = [];
+      for (const s of split(f.action)) {
+        if (s === head) continue;
+        const ref = s.match(PURE_REFERRAL);
+        if (ref) { if (ref[1] && !GENERIC_TAIL.test(ref[1]) && !head.includes(ref[1])) head = `${head.replace(/\.$/, "")}${ref[1]}.`; continue; }
+        if (!WHERE_WHEN.test(s)) keep.push(s);
+      }
       const next = [head, ...keep].join(" ");
       if (next !== f.action) { f.action = next; changed = true; }
     }
