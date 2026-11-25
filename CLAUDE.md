@@ -217,6 +217,11 @@ new surfaces (`unitConversions`, `noRef`). Everything through `faName()`; sugges
 
 **N12 — Severity and direction are two axes.** `crit` doesn't say which end. Derive direction from `graded.dir`, never from a severity cutoff
 or `?.abnormal`; an index that two opposite states can produce (anion gap) needs its direction-supplying measurement as a gate; a sentence quoting an index must agree with it; a converted value must not be compared to a printed range.
+Repeated in P171 (`721b63f`): three owners claimed the blood's direction from HCO3 alone, against the sheet's own pH. pH 7.38 / PCO2 60 / HCO3 34
+read «خون به سمتِ قلیایی رفته»; pH 7.48 / HCO3 18 read «خون کمی اسیدی شده»; `severe_acidosis` named only metabolic causes beside PCO2 75.
+My first neutral text still offered «یا از یک علتِ متابولیک» as an alternative while pH sat on the opposite side (caught in review). It hid because
+M51/M52 had no pH or PCO2. **A claim about blood direction is gated on the graded pH. With pH abnormal on the opposite side, the partner process
+is a second disorder, never an alternative explanation: compensation does not carry pH past normal.**
 
 **N13 — Never give OCR raw data to diagnostic LLMs** (models ignore "ignore these ranges"). Why `USE_GRAPH` is off.
 
