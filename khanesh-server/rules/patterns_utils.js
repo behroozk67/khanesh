@@ -1611,3 +1611,53 @@ export function bloodGlucoseHigh250(e) {
   const t = val(e);
   return (t.GLU_F ?? 0) >= 250 || (t.GLU_RANDOM ?? 0) >= 250;
 }
+
+// ═══ P171 (specs/028 US1): ادعای «خون اسیدی/قلیایی شده» از روی بی‌کربنات، فقط وقتی برگه خلافش را نمی‌گوید ═══
+// عمداً بیرون از بدنهٔ قاعده‌ها: RULE_READS سورسِ قاعده را برای نامِ کلید می‌خواند و PCO2 فقط در شاخه‌ای نقل می‌شود که تردید هست (N18/N56).
+// جهت فقط از graded.dir (N12/N20)؛ هیچ آستانهٔ تازه‌ای نیست. PCO2 بازهٔ موتوری ندارد، پس بدونِ بازهٔ چاپی «غایب» است.
+const gradedRow = (e, key) => e.graded?.find((g) => g.test === key) ?? null;
+const sideFa = (dir) => (dir === "high" ? "بالاتر" : "پایین‌تر");
+
+export function pco2Row(e) { return gradedRow(e, "PCO2"); }
+
+/** جهت از خودِ بی‌کربنات. pHِ هم‌جهتِ غیرطبیعی ⇒ تأیید؛ pHِ طبیعی یا مخالف ⇒ تردید؛ بی‌pH ⇒ تردید فقط با PCO2ِ هم‌جهت. */
+export function acidBaseDoubt(e) {
+  const dir = gradedRow(e, "HCO3")?.dir;
+  const ph = gradedRow(e, "PH");
+  if (ph) return !(ph.abnormal && ph.dir === dir);
+  const p = pco2Row(e);
+  return Boolean(p?.abnormal && p.dir === dir);
+}
+
+export function pco2QuoteFa(p) {
+  if (!p) return "";
+  return `فشارِ دی‌اکسیدِ کربن (PCO2) ${p.value}${p.range ? ` (بازهٔ چاپ‌شدهٔ برگه ${p.range})` : ""} ${p.abnormal ? `${sideFa(p.dir)} از حد طبیعی است` : "در محدوده است"}. `;
+}
+
+/** متنِ بی‌ادعای جهت. عددِ pHِ غیرطبیعی را patterns.js (applyPhCitation) می‌افزاید، پس اینجا فقط pHِ در محدوده نقل می‌شود. */
+export function acidBaseNeutralFa(e) {
+  const h = gradedRow(e, "HCO3");
+  const dir = h.dir;
+  const ph = gradedRow(e, "PH");
+  const p = pco2Row(e);
+  const claim = dir === "high" ? "قلیایی" : "اسیدی";
+  const phTxt = !ph ? ""
+    : !ph.abnormal ? `pHِ خون ${ph.value} (حد طبیعی ${ph.range}) در محدوده است، پس از این اعداد نمی‌شود گفت خون ${claim} شده. `
+    : `pHِ همین برگه ${sideFa(ph.dir)} از حد طبیعی است، یعنی خون در مجموع ${ph.dir === "high" ? "قلیایی‌تر" : "اسیدی‌تر"} است، نه ${claim}‌تر. `;
+  const same = Boolean(p?.abnormal && p.dir === dir);
+  // pHِ غیرطبیعیِ مخالف: جبران pH را از طبیعی رد نمی‌کند، پس «متابولیک» توضیحِ جایگزین نیست (فقط می‌تواند اختلالِ دوم باشد).
+  const opposite = Boolean(ph?.abnormal);
+  const one = "اگر این اعداد از یک نمونهٔ خون باشند، ";
+  const why = opposite && same
+    ? `${one}pH نشان می‌دهد محرکِ اصلی احتمالاً تنفسی (دی‌اکسیدِ کربن) است و تغییرِ بی‌کربنات می‌تواند واکنشِ بدن به آن، یا یک اختلالِ دوم در کنارش، باشد؛ تفکیکِ این‌ها با پزشک است.`
+    : opposite && p
+    ? "این سه عدد با هم جور درنمی‌آیند؛ پزشک باید بررسی کند که از یک نمونهٔ خون و یک زمان‌اند یا نه."
+    : opposite
+    ? "برای روشن شدنِ علت، فشارِ دی‌اکسیدِ کربنِ همان نمونه (با بازهٔ مرجعش) لازم است؛ تفکیک با پزشک است."
+    : same
+    ? `${one}این ترکیب می‌تواند از یک علتِ تنفسی باشد که بدن با تغییرِ بی‌کربنات جبرانش کرده، یا از یک علتِ متابولیک، یا هر دو؛ تفکیکِ این‌ها با پزشک است.`
+    : `${one}این ترکیب می‌تواند یعنی بدن تغییر را جبران کرده یا بیش از یک اختلال هم‌زمان هست؛ تفکیکِ این‌ها با پزشک است.`;
+  return `بی‌کربنات خون شما ${h.value} (حد طبیعی ${h.range}) ${sideFa(h.dir)} از حد طبیعی است. ` + phTxt + pco2QuoteFa(p) + why;
+}
+
+export const ACID_BASE_TAIL_FA = "اگر تنگیِ نفس، خواب‌آلودگیِ غیرعادی یا گیجی دارید، زودتر مراجعه کنید.";

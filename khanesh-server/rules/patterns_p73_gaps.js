@@ -10,7 +10,7 @@
 //    مالک‌ها صریحاً فهرست شده‌اند، نه با «قاعده این کلید را خواند» (N18: خواندن ≠ گفتن) — `M313` وجودشان را می‌سنجد.
 // ⚠️ هر جمله‌ای که از آزمایشِ دیگر حرف می‌زند سه‌حالته است (بالا/پایین/طبیعی/غایب) — `comp()` (N4، M156).
 // ============================================================
-import { levelGrade, anemiaInflammationFa, anemiaInflammationSuggest, anemiaSeverityFa, infantAnemiaNoGrade, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ungradedFa } from "./patterns_utils.js";
+import { acidBaseDoubt, acidBaseNeutralFa, levelGrade, anemiaInflammationFa, anemiaInflammationSuggest, anemiaSeverityFa, infantAnemiaNoGrade, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ungradedFa } from "./patterns_utils.js";
 import { isNeonate } from "./neonatal.js";
 import { faName } from "./names.js";
 
@@ -408,6 +408,21 @@ const bicarbonateLow = {
   build: (e) => {
     const h = g(e, "HCO3");
     const urgency = bicarbUrgency(e, h);
+    // P171: pHِ در محدوده (یا PCO2ِ پایین بی‌pH) ⇒ «اسیدوزِ متابولیک» گفته نمی‌شود و pHِ روی برگه دوباره خواسته نمی‌شود (N8).
+    if (acidBaseDoubt(e)) {
+      return {
+        pattern: "bicarbonate_low_moderate",
+        urgency,
+        headline: "بی‌کربناتِ خونِ شما پایین‌تر از حد طبیعی است",
+        must_say:
+          `${acidBaseNeutralFa(e)} نمونه‌ای که دیر به آزمایشگاه برسد هم بی‌کربنات را کمی پایین نشان می‌دهد. ` +
+          "برای معلوم‌شدنِ علت، پزشک معمولاً سدیم و کلر (برای شکافِ آنیونی)، کراتینین و قند و کتون را هم می‌سنجد. " +
+          comp(e, K.CREAT, "کراتینین"),
+        action: ACT[urgency],
+        suggest: ["الکترولیت‌ها", "کراتینین و eGFR"],
+        warnings: [BICARB_WARNING],
+      };
+    }
     return {
       pattern: "bicarbonate_low_moderate",
       urgency,

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-25
 
-**Status**: Draft — scaffold. The chapter-36 extraction output has not been supplied.
+**Status**: User Story 1 implemented (P171, reviewer approval pending). Stories 2–4 wait for the chapter-36 extraction output. The table below shows the behaviour before P171.
 
 **Input**: A Persian extraction prompt for Tietz chapter 36 (acid-base disorders, blood gases, electrolytes). It asks a source-bound extractor for tables and formulas (sections A to I), forbids anything not in the uploaded chapter, and lists what the engine already has (section 0). It states that the engine does not assess mixed disorders or compensation. The input holds instructions only: no chapter text, no table, no number from the chapter.
 
@@ -70,6 +70,9 @@ A patient with a gas report is not told the blood has turned acid or alkaline wh
 2. **Given** high pH and low bicarbonate, **When** interpreted, **Then** the text does not say the blood has turned acid.
 3. **Given** low pH, high PCO2 and bicarbonate in range, **When** interpreted, **Then** the emergency stays, the finding names PCO2, and it does not call bicarbonate low or list metabolic causes alone.
 4. **Given** no pH and no PCO2, **When** interpreted, **Then** the output is identical to today's.
+5. **Given** pH in range and low bicarbonate, with or without sodium and chloride, **When** interpreted, **Then** neither low-bicarbonate finding says the blood has turned acid.
+
+Baseline and result for 160 pH, PCO2 and bicarbonate combinations: `snapshots/matrix_before.txt`, `snapshots/matrix_after.txt`. Isolated high chloride has no owner in both; out of scope.
 
 ---
 

@@ -7,6 +7,7 @@ import { mineralAxis, caCritical } from "./patterns_mineral_bone.js";
 import { isNeonate } from "./neonatal.js";
 import { SURVIVAL_LIMITS, parseReference } from "./units.js";
 import { THYROTOX_RECHECK_FA } from "./patterns_utils.js";
+import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, ACID_BASE_TAIL_FA } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa } from "./patterns_utils.js";
 import { hemolysisRuleFires, hemolyticAnemiaFires } from "./patterns_hematology.js";   // P105 (M7): ژیلبرِ «بی‌خطرترین» کنارِ همولیزِ فعال گفته نمی‌شود
@@ -449,12 +450,11 @@ export const RULES_BIOCHEM = [
       if (gluHigh && ketone) return false;
       return true;
     },
-    build: () => ({
+    build: (e) => ({
       pattern: "severe_acidosis",
       urgency: "emergency",
       headline: "تعادل اسید و باز خون شما به‌هم خورده است",
-      must_say:
-        "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). این می‌تواند از دیابت کنترل‌نشده، مشکل کلیه، یا کاهش اکسیژن‌رسانی به بافت‌ها باشد و نیاز به رسیدگی فوری دارد.",
+      must_say: severeAcidosisSay(e),
       action: "همین حالا به اورژانس مراجعه کنید.",
       suggest: [],
       warnings: [],
@@ -744,6 +744,21 @@ export const RULES_BIOCHEM = [
         ? ` کلرِ شما هم بالاست (${cl.value})، که با همین الگو جور درمی‌آید.`
         : "";
       const rangeTxt = hco3?.range ? ` (حد طبیعی ${hco3.range})` : "";
+      // P171: pHِ طبیعی یا مخالف (یا PCO2ِ هم‌جهت بی‌pH) ⇒ همان مالک و همان فوریت، بی‌ادعای «اسیدی شده».
+      if (acidBaseDoubt(e)) {
+        return {
+          pattern: "normal_ag_acidosis",
+          urgency: "this_week",
+          key_number: v,
+          headline: "بی‌کربناتِ خونِ شما پایین‌تر از حد طبیعی است",
+          must_say:
+            acidBaseNeutralFa(e) + " شکافِ آنیونی (محاسبه‌ای از روی املاحِ همین برگه) طبیعی است." +
+            (cl?.abnormal && cl.dir === "high" ? ` کلرِ شما هم بالاست (${cl.value}).` : ""),
+          action: `این هفته با پزشک مطرح کنید. ${ACID_BASE_TAIL_FA}`,
+          suggest: ["بررسی توسط پزشک", "تکرار الکترولیت‌ها و بی‌کربنات", "عملکرد کلیه"],
+          warnings: [],
+        };
+      }
       return {
         pattern: "normal_ag_acidosis",
         urgency: "this_week",
@@ -800,6 +815,25 @@ export const RULES_BIOCHEM = [
           : clLow
             ? "کلرِ شما هم پایین است، که بیشتر با از دست رفتنِ اسیدِ معده (استفراغِ مکرر) یا مصرفِ داروی ادرارآور جور درمی‌آید."
             : "از علت‌های شایع: استفراغِ مکرر، داروهای ادرارآور، پتاسیمِ پایین، مصرفِ زیادِ جوش‌شیرین یا شربت‌های ضداسید، و بعضی اختلالاتِ هورمونیِ غدهٔ فوق‌کلیه.";
+
+      // P171: pHِ طبیعی (یا PCO2ِ هم‌جهت بی‌pH) ⇒ همان مالک و همان فوریت، بی‌ادعای «قلیایی شده» و بی‌فهرستِ علتِ فقط‌متابولیک.
+      if (acidBaseDoubt(e)) {
+        const low = [clLow ? "کلر" : null, kLow ? "پتاسیم" : null].filter(Boolean);
+        return {
+          pattern: "metabolic_alkalosis",
+          urgency,
+          key_number: v,
+          headline: "بی‌کربناتِ خونِ شما بالاتر از حد طبیعی است",
+          must_say: acidBaseNeutralFa(e) + (low.length ? ` ${low.join(" و ")}ِ شما هم پایین است.` : ""),
+          action: urgency === "this_week"
+            ? `این هفته با پزشک مطرح کنید. ${ACID_BASE_TAIL_FA}`
+            : `نتیجه را با پزشک خود در میان بگذارید تا علت بررسی شود. ${ACID_BASE_TAIL_FA}`,
+          suggest: ["الکترولیت‌ها", "تکرار بی‌کربنات", "بررسی توسط پزشک"],
+          warnings: kLow
+            ? ["پایین بودنِ پتاسیم خطرِ بی‌نظمیِ ضربان قلب را بالا می‌برد؛ اگر تپش قلب یا ضعفِ شدید دارید زودتر مراجعه کنید."]
+            : [],
+        };
+      }
 
       return {
         pattern: "metabolic_alkalosis",
@@ -3410,4 +3444,24 @@ function liverPro(e, { ckHigh, stage, ckFold }) {
       "افزایشِ پایدار و بی‌علت (مرحلهٔ ۲): ANA و IgG، سرولوپلاسمین",
     ];
   return { cautions, differential, workup, sources: ["ACG_LIVER", "AASLD"] };
+}
+
+// P171: متنِ severe_acidosis. فوریت و شرطِ فعال‌شدن دست نمی‌خورد؛ فقط وقتی برگه خلافِ متنِ قبلی را می‌گوید جمله عوض می‌شود.
+//   تابع عمداً بیرون از build است (RULE_READS، N56). عددِ pHِ غیرطبیعی را applyPhCitation می‌افزاید.
+function severeAcidosisSay(e) {
+  const row = (k) => e.graded.find((g) => g.test === k);
+  const ph = row("PH"), h = row("HCO3"), p = pco2Row(e);
+  const hLow = h?.abnormal && h.dir === "low";
+  if (ph?.abnormal && ph.dir === "low" && p?.abnormal && p.dir === "high") {
+    const hTxt = !h ? ""
+      : hLow ? `بی‌کربنات خون هم ${h.value} (حد طبیعی ${h.range}) و پایین است، پس یک علتِ غیرتنفسی (متابولیک) هم می‌تواند هم‌زمان باشد. `
+      : `بی‌کربنات خون ${h.value} (حد طبیعی ${h.range}) پایین نیست. `;
+    return "خون شما بیش از حد اسیدی شده است. " + pco2QuoteFa(p) +
+      "یعنی ممکن است دی‌اکسیدِ کربن با تنفس به‌اندازهٔ کافی دفع نشود (علتِ تنفسی). " + hTxt + "این وضعیت نیاز به رسیدگی فوری دارد.";
+  }
+  // فقط با HCO3 < ۱۵ به اینجا می‌رسد: pH در محدوده یا بالا.
+  if (ph && !(ph.abnormal && ph.dir === "low") && h) {
+    return acidBaseNeutralFa(e) + " بی‌کربناتِ خیلی پایین نیاز به رسیدگی فوری دارد.";
+  }
+  return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). این می‌تواند از دیابت کنترل‌نشده، مشکل کلیه، یا کاهش اکسیژن‌رسانی به بافت‌ها باشد و نیاز به رسیدگی فوری دارد.";
 }

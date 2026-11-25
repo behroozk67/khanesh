@@ -1,0 +1,94 @@
+// P171 (specs/028 US1): متنِ اسید-باز خلافِ pH یا PCO2ِ همان برگه حرف نمی‌زند. فوریت و مالکیت دست نمی‌خورد.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runEngine } from "./adapter.js";
+import { runPatterns } from "./patterns.js";
+
+const r = (name, value, unit, reference) => ({ name, value: String(value), ...(unit ? { unit } : {}), ...(reference ? { reference } : {}) });
+const run = ({ ph, pco2, hco3, cl }) => runPatterns(runEngine({
+  patient: { age: 55, sex: "M" },
+  tests: [
+    ph != null && r("pH", ph, "", "7.35-7.45"),
+    pco2 != null && r("PCO2", pco2, "mmHg", "35-45"),
+    r("HCO3", hco3, "mmol/L", "22-29"),
+    cl != null && r("Sodium", 140, "mmol/L"),
+    cl != null && r("Chloride", cl, "mmol/L"),
+  ].filter(Boolean),
+}));
+const get = (out, id) => { const f = out.findings.find((x) => x.rule_id === id); assert.ok(f, `${id}: ${out.findings.map((x) => x.rule_id)}`); return f; };
+const text = (f) => [f.headline, f.must_say, f.action, ...(f.warnings ?? [])].join(" ");
+const count = (s, re) => (s.match(re) ?? []).length;
+
+const ALKALI = /به سمتِ قلیایی|به سمت قلیایی/;
+const ACID = /به سمت اسیدی|کمی اسیدی شده|اسیدِ اضافه|اسیدوزِ متابولیک\)/;
+const METABOLIC_ONLY_HI = /استفراغ|ادرارآور/;
+
+test("P171-1: pH در محدوده، PCO2 و بی‌کربنات بالا ⇒ «خون قلیایی شده» گفته نمی‌شود", () => {
+  const f = get(run({ ph: 7.38, pco2: 60, hco3: 34, cl: 98 }), "metabolic_alkalosis");
+  assert.doesNotMatch(text(f), ALKALI);
+  assert.doesNotMatch(text(f), METABOLIC_ONLY_HI);
+  assert.doesNotMatch(text(f), /پتاسیم/);          // پتاسیم روی برگه نیست
+  for (const n of ["34", "60", "7.38"]) assert.ok(f.must_say.includes(n), n);
+  assert.match(f.must_say, /تنفسی/);
+  assert.equal(f.urgency, "routine");
+});
+
+test("P171-2: pH بالا و بی‌کربنات پایین ⇒ «اسیدی شده» گفته نمی‌شود؛ فوریت و کلر می‌ماند", () => {
+  const f = get(run({ ph: 7.48, pco2: 25, hco3: 18, cl: 110 }), "normal_ag_acidosis");
+  assert.doesNotMatch(text(f), ACID);
+  assert.match(f.must_say, /قلیایی‌تر/);
+  assert.doesNotMatch(f.must_say, /یا از یک علتِ متابولیک/);   // جبران pH را به سمتِ مخالف نمی‌برد
+  assert.match(f.must_say, /از یک نمونهٔ خون/);
+  for (const n of ["18", "25", "110", "7.48"]) assert.ok(f.must_say.includes(n), n);
+  assert.equal(count(f.must_say, /7\.48/g), 1, "pH یک بار");
+  assert.equal(f.urgency, "this_week");
+});
+
+test("P171-3: pH در محدوده و بی‌کربنات پایین ⇒ هر دو مالک بی‌ادعای اسیدی‌شدن", () => {
+  const a = get(run({ ph: 7.4, pco2: 22, hco3: 18, cl: 114 }), "normal_ag_acidosis");
+  assert.doesNotMatch(text(a), ACID);
+  assert.equal(a.urgency, "this_week");
+  const b = get(run({ ph: 7.4, pco2: 22, hco3: 17 }), "bicarbonate_low_moderate");
+  assert.doesNotMatch(text(b), ACID);
+  assert.doesNotMatch(b.must_say, /معمولاً pHِ خون/);   // pH روی همین برگه است (N8)
+  assert.ok(b.must_say.includes("22") && b.must_say.includes("7.4"));
+  assert.equal(b.urgency, "this_week");
+});
+
+test("P171-4: pH پایین و PCO2 بالا ⇒ اورژانس می‌ماند، PCO2 نام برده می‌شود، بی‌کربناتِ طبیعی «پایین» خوانده نمی‌شود", () => {
+  const out = run({ ph: 7.2, pco2: 75, hco3: 28, cl: 100 });
+  const f = get(out, "severe_acidosis");
+  assert.equal(f.urgency, "emergency");
+  assert.ok(f.must_say.includes("75"));
+  assert.match(f.must_say, /تنفسی/);
+  assert.doesNotMatch(f.must_say, /بی‌کربنات خیلی پایین|دیابت/);
+  assert.equal(count(f.must_say, /pHِ خونِ شما 7\.2/g), 1);
+  assert.match(f.action, /اورژانس/);
+});
+
+test("P171-5: بی‌کربناتِ خیلی پایین با pH بالا ⇒ اورژانس، بی «خون اسیدی شده»", () => {
+  const f = get(run({ ph: 7.5, pco2: 18, hco3: 14, cl: 112 }), "severe_acidosis");
+  assert.equal(f.urgency, "emergency");
+  assert.doesNotMatch(f.must_say, /بیش از حد اسیدی/);
+  assert.ok(f.must_say.includes("14"));
+  assert.match(f.must_say, /قلیایی‌تر/);
+  assert.doesNotMatch(f.must_say, /یا از یک علتِ متابولیک/);
+  const g = get(run({ ph: 7.5, pco2: 40, hco3: 18, cl: 112 }), "normal_ag_acidosis");
+  assert.match(g.must_say, /جور درنمی‌آیند/);
+  assert.doesNotMatch(g.must_say, /جبران/);
+});
+
+test("P171-6: بدونِ pH، PCO2ِ هم‌جهت با بی‌کربنات ⇒ ادعای جهت نمی‌شود", () => {
+  assert.doesNotMatch(text(get(run({ pco2: 60, hco3: 34 }), "metabolic_alkalosis")), ALKALI);
+  assert.doesNotMatch(text(get(run({ pco2: 25, hco3: 18, cl: 112 }), "normal_ag_acidosis")), ACID);
+});
+
+test("P171-7: بدونِ pH و PCO2، یا با pHِ تأییدکننده ⇒ متنِ قبلی", () => {
+  assert.match(get(run({ hco3: 34 }), "metabolic_alkalosis").must_say, ALKALI);
+  assert.match(get(run({ ph: 7.5, pco2: 48, hco3: 34 }), "metabolic_alkalosis").must_say, METABOLIC_ONLY_HI);
+  assert.match(get(run({ hco3: 18, cl: 112 }), "normal_ag_acidosis").must_say, /کمی اسیدی شده/);
+  assert.match(get(run({ ph: 7.3, pco2: 30, hco3: 18, cl: 112 }), "normal_ag_acidosis").must_say, /کمی اسیدی شده/);
+  assert.match(get(run({ hco3: 18 }), "bicarbonate_low_moderate").must_say, /اسیدوزِ متابولیک/);
+  assert.match(get(run({ hco3: 12 }), "severe_acidosis").must_say, /بیش از حد اسیدی/);
+  assert.match(get(run({ ph: 7.1, pco2: 25, hco3: 10 }), "severe_acidosis").must_say, /دیابت/);
+});
