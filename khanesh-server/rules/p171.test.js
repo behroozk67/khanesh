@@ -135,3 +135,58 @@ test("P171-11: بی‌مالک (بی‌کربناتِ طبیعی) یا مالک�
   assert.ok(hidden.findings.some((f) => f.rule_id === "potassium_critical"));
   assert.match(shownText(hidden), /(^|[^0-9.])60($|[^0-9])/);
 });
+
+// ── P171-ج: یافته‌های دو بازبینیِ پیش از استقرار ──
+const all = (rows, patient = { age: 55, sex: "M" }) => runPatterns(runEngine({ patient, tests: rows }));
+const says = (out) => out.findings.map((f) => f.must_say).join(" ");
+const COMPENSATED = /جبران کرده|جبرانش کرده/;
+
+test("P171-12: بی‌کربناتِ طبیعی برای سنِ نوزاد «پایین» خوانده نمی‌شود", () => {
+  const f = get(all([r("pH", 7.4, ""), r("HCO3", 14.2, "mmol/L")], { age: 5 / 365, sex: "M" }), "severe_acidosis");
+  assert.doesNotMatch(f.must_say, /پایین‌تر از حد طبیعی|خیلی پایین نیاز/);
+  assert.equal(f.urgency, "emergency");
+});
+
+test("P171-13: pHِ غیرپایین ⇒ کارتِ DKA و پتاسیم هم «خون اسیدی شده» نمی‌گویند؛ بی‌pH مثلِ قبل", () => {
+  const out = all([r("FBS", 400, "mg/dL"), ...GAS(7.36, 22, 12), r("Potassium", 6.0, "mmol/L")]);
+  get(out, "dka_pattern");
+  assert.doesNotMatch(says(out), /و اسیدی شدن خون|اسیدی‌شدنِ خون پتاسیم/);
+  const noPh = all([r("FBS", 400, "mg/dL"), r("HCO3", 12, "mmol/L", "22-29"), r("Potassium", 6.0, "mmol/L")]);
+  assert.match(says(noPh), /و اسیدی شدن خون/);
+  assert.match(says(noPh), /اسیدی‌شدنِ خون پتاسیم/);
+  const mild = all([r("FBS", 300, "mg/dL"), ...GAS(7.4, 30, 20)]);
+  assert.doesNotMatch(says(mild), /خون به سمتِ اسیدی رفته/);
+});
+
+test("P171-14: PCO2ِ هم‌جهت‌نشده ⇒ ادعای جبران نیست؛ بی‌PCO2 ⇒ همان لازم گفته می‌شود", () => {
+  for (const rows of [GAS(7.4, 40, 18), GAS(7.4, 52, 18), GAS(7.4, 30, 34)]) {
+    const s = says(all(rows));
+    assert.doesNotMatch(s, COMPENSATED);
+    assert.match(s, /جبرانِ بدن این ترکیب را توضیح نمی‌دهد/);
+  }
+  const noP = says(all([r("pH", 7.4, "", "7.35-7.45"), r("HCO3", 18, "mmol/L", "22-29")]));
+  assert.match(noP, /فشارِ دی‌اکسیدِ کربنِ همان نمونه/);
+  assert.doesNotMatch(noP, /می‌تواند یعنی/);
+});
+
+test("P171-15: بی‌pH روی برگه ⇒ pHِ خون خواسته می‌شود", () => {
+  const f = get(all([r("PCO2", 30, "mmHg", "35-45"), r("HCO3", 18, "mmol/L", "22-29")]), "bicarbonate_low_moderate");
+  assert.match(f.must_say, /pHِ خونِ همین نمونه هم لازم است/);
+});
+
+test("P171-16: متنِ تازهٔ severe_acidosis کارت‌های زیرِ اورژانس (شکافِ آنیونی، کتون) را حذف نمی‌کند", () => {
+  const ag = all([...GAS(7.2, 75, 18), r("Sodium", 140, "mmol/L"), r("Chloride", 100, "mmol/L")]);
+  assert.match(says(ag), /شکاف آنیونی/);
+  const glu = all([...GAS(7.2, 60, 18), r("FBS", 450, "mg/dL")]);
+  get(glu, "severe_hyperglycemia_uncertain_ketosis");
+});
+
+test("P171-17: علت‌ها و جهتِ بی‌کربنات، هشدارِ علامت، جمعِ فارسی", () => {
+  assert.match(get(all(GAS(6.95, 60, 8)), "severe_acidosis").must_say, /دیابت/);
+  assert.match(get(all(GAS(7.4, 22, 12)), "severe_acidosis").must_say, /دیابت/);
+  assert.match(get(all(GAS(7.2, 90, 34)), "severe_acidosis").must_say, /34[^.]*بالاتر از حد طبیعی/);
+  for (const [rows, id] of [[GAS(7.38, 75, 36), "metabolic_alkalosis"], [[...GAS(7.4, 22, 18), r("Sodium", 140, "mmol/L"), r("Chloride", 114, "mmol/L")], "normal_ag_acidosis"]]) {
+    assert.match(get(all(rows), id).warnings.join(" "), /گیجی[^.]*همان لحظه به اورژانس/, id);
+  }
+  assert.match(get(all([...GAS(7.4, 50, 34), r("Chloride", 88, "mmol/L"), r("Potassium", 3.0, "mmol/L")]), "metabolic_alkalosis").must_say, /پایین‌اند/);
+});

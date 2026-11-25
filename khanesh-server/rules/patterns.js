@@ -706,7 +706,7 @@ export function runPatterns(engineOut) {
       ? [f.headline, f.brief, (f.brief_warnings ?? []).join(" ")].join(" ")
       : [f.headline, f.must_say, (f.warnings ?? []).join(" ")].join(" ");
     const quoted = (a) => a.value != null && findings.some((f) => {
-      if (hidden.has(f)) return false;
+      if (hidden.has(f) || f.rescue_ignores?.includes(a.test)) return false;
       const t = shownText(f);
       return (RULE_READS.get(f.rule_id)?.has(a.test) || textNamesTest(t, a.test))
         && new RegExp(`(^|[^0-9.])${escN(a.value)}($|[^0-9])`).test(t);

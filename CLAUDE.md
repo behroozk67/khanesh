@@ -223,6 +223,10 @@ read «خون به سمتِ قلیایی رفته»; pH 7.48 / HCO3 18 read «خ
 My first neutral text still offered «یا از یک علتِ متابولیک» as an alternative while pH sat on the opposite side (caught in review). It hid because
 M51/M52 had no pH or PCO2. **A claim about blood direction is gated on the graded pH. With pH abnormal on the opposite side, the partner process
 is a second disorder, never an alternative explanation: compensation does not carry pH past normal.**
+Second review, before deploy (my own tests were green): a newborn's normal HCO3 14.2 read «پایین‌تر» (`sideFa(undefined)`); «بدن جبران کرده» was
+said with PCO2 in range or moved the wrong way; `dka_pattern` still said «اسیدی شدن خون» beside the new «نمی‌شود گفت خون اسیدی شده»; quoting HCO3
+in the new text silently removed the hidden anion-gap card. **A sentence rewritten in one owner is re-read beside every other card of the same
+panel, with glucose and ions on it; quoting a number changes what the rescue net brings back.**
 
 **N13 — Never give OCR raw data to diagnostic LLMs** (models ignore "ignore these ranges"). Why `USE_GRAPH` is off.
 

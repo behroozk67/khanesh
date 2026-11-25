@@ -7,7 +7,7 @@ import { mineralAxis, caCritical } from "./patterns_mineral_bone.js";
 import { isNeonate } from "./neonatal.js";
 import { SURVIVAL_LIMITS, parseReference } from "./units.js";
 import { THYROTOX_RECHECK_FA } from "./patterns_utils.js";
-import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_TAIL_FA } from "./patterns_utils.js";
+import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa } from "./patterns_utils.js";
 import { hemolysisRuleFires, hemolyticAnemiaFires } from "./patterns_hematology.js";   // P105 (M7): ژیلبرِ «بی‌خطرترین» کنارِ همولیزِ فعال گفته نمی‌شود
@@ -459,6 +459,8 @@ export const RULES_BIOCHEM = [
       urgency: "emergency",
       headline: "تعادل اسید و باز خون شما به‌هم خورده است",
       must_say: severeAcidosisSay(e),
+      // P171: نقلِ بی‌کربنات در این متن نباید کارتِ پنهانی (شکافِ آنیونی، کتون) را که با همین عدد برمی‌گشت حذف کند.
+      rescue_ignores: ["HCO3"],
       action: "همین حالا به اورژانس مراجعه کنید.",
       suggest: [],
       warnings: [],
@@ -758,9 +760,9 @@ export const RULES_BIOCHEM = [
           must_say:
             acidBaseNeutralFa(e) + " شکافِ آنیونی (محاسبه‌ای از روی املاحِ همین برگه) طبیعی است." +
             (cl?.abnormal && cl.dir === "high" ? ` کلرِ شما هم بالاست (${cl.value}).` : ""),
-          action: `این هفته با پزشک مطرح کنید. ${ACID_BASE_TAIL_FA}`,
+          action: "این هفته با پزشک مطرح کنید.",
           suggest: ["بررسی توسط پزشک", "تکرار الکترولیت‌ها و بی‌کربنات", "عملکرد کلیه"],
-          warnings: [],
+          warnings: [ACID_BASE_WARNING_FA],
         };
       }
       return {
@@ -828,14 +830,15 @@ export const RULES_BIOCHEM = [
           urgency,
           key_number: v,
           headline: "بی‌کربناتِ خونِ شما بالاتر از حد طبیعی است",
-          must_say: acidBaseNeutralFa(e) + (low.length ? ` ${low.join(" و ")}ِ شما هم پایین است.` : ""),
+          must_say: acidBaseNeutralFa(e) + (low.length ? ` ${low.join(" و ")}ِ شما هم ${low.length > 1 ? "پایین‌اند" : "پایین است"}.` : ""),
           action: urgency === "this_week"
-            ? `این هفته با پزشک مطرح کنید. ${ACID_BASE_TAIL_FA}`
-            : `نتیجه را با پزشک خود در میان بگذارید تا علت بررسی شود. ${ACID_BASE_TAIL_FA}`,
+            ? "این هفته با پزشک مطرح کنید."
+            : "نتیجه را با پزشک خود در میان بگذارید تا علت بررسی شود.",
           suggest: ["الکترولیت‌ها", "تکرار بی‌کربنات", "بررسی توسط پزشک"],
-          warnings: kLow
-            ? ["پایین بودنِ پتاسیم خطرِ بی‌نظمیِ ضربان قلب را بالا می‌برد؛ اگر تپش قلب یا ضعفِ شدید دارید زودتر مراجعه کنید."]
-            : [],
+          warnings: [
+            ACID_BASE_WARNING_FA,
+            ...(kLow ? ["پایین بودنِ پتاسیم خطرِ بی‌نظمیِ ضربان قلب را بالا می‌برد؛ اگر تپش قلب یا ضعفِ شدید دارید زودتر مراجعه کنید."] : []),
+          ],
         };
       }
 
@@ -896,7 +899,7 @@ export const RULES_BIOCHEM = [
       const gluEmergency = dkaOwns(e) || hhsOwns(e);
       const dkaCtx = high && gluEmergency;
       const dkaK = dkaCtx && !critical;
-      const DKA_K_FA = (dkaOwns(e) ? " در کتواسیدوز، کمبودِ انسولین و اسیدی‌شدنِ خون" : " در قندِ بسیار بالا، کمبودِ انسولین") + " پتاسیم را از سلول‌ها به خون می‌آورد، پس این عدد را کاذب فرض نکنید؛ در اورژانس پتاسیم را با آزمایشِ تکراری و نوار قلب پایش می‌کنند، چون با درمان ممکن است سریع تغییر کند.";
+      const DKA_K_FA = (dkaOwns(e) ? (bloodNotAcid(e) ? " در کتواسیدوز، کمبودِ انسولین" : " در کتواسیدوز، کمبودِ انسولین و اسیدی‌شدنِ خون") : " در قندِ بسیار بالا، کمبودِ انسولین") + " پتاسیم را از سلول‌ها به خون می‌آورد، پس این عدد را کاذب فرض نکنید؛ در اورژانس پتاسیم را با آزمایشِ تکراری و نوار قلب پایش می‌کنند، چون با درمان ممکن است سریع تغییر کند.";
 
       // منیزیمِ پایین از علل شایعِ پتاسیمِ پایینِ مقاوم است، ولی سه‌حالته (N4):
       // اگر منیزیم هم پایین باشد، magnesium_depletion صاحبِ این پیام است.
@@ -1338,7 +1341,7 @@ export const RULES_BIOCHEM = [
           (glu ? `قند خون شما ${glu.value} است (حد طبیعی ${glu.range}). ` : "") +
           "ترکیب قند خون بسیار بالا" +
           (ketone ? "، وجود کتون" : "") +
-          (hco3Low ? "، و اسیدی شدن خون" : "") +
+          (hco3Low ? (bloodNotAcid(e) ? "، و بی‌کربناتِ پایین" : "، و اسیدی شدن خون") : "") +
           " می‌تواند نشانه‌ی وضعیتی به نام «کتواسیدوز دیابتی» باشد که نیاز به رسیدگی فوری پزشکی دارد. " +
           "این وضعیت به‌خصوص در افراد دیابتی و هنگام بیماری یا نرسیدن انسولین رخ می‌دهد." +
           dkaCompanionTail(e),
@@ -3110,7 +3113,7 @@ export const RULES_BIOCHEM_NEW = [
           "برای کنار گذاشتنِ کتواسیدوز، کتونِ خون یا ادرار باید اندازه‌گیری شود.";
       } else if (bic === "low") {
         evidence =
-          "بی‌کربناتِ خونِ شما پایین است، یعنی خون به سمتِ اسیدی رفته. این کنارِ قندِ بالا مطرح‌کنندهٔ کتواسیدوز است، حتی اگر کتون اندازه‌گیری نشده باشد.";
+          `بی‌کربناتِ خونِ شما پایین است${bloodNotAcid(e) ? "" : "، یعنی خون به سمتِ اسیدی رفته"}. این کنارِ قندِ بالا مطرح‌کنندهٔ کتواسیدوز است، حتی اگر کتون اندازه‌گیری نشده باشد.`;
       } else {
         // هیچ شاهدی به نفعِ کتواسیدوز نیست. اینجا دقیقاً همان جایی است که
         // یک جملهٔ آرام‌بخشِ بی‌قید، خطرناک می‌شود.
@@ -3453,19 +3456,21 @@ function liverPro(e, { ckHigh, stage, ckFold }) {
 // P171: متنِ severe_acidosis. فوریت و شرطِ فعال‌شدن دست نمی‌خورد؛ فقط وقتی برگه خلافِ متنِ قبلی را می‌گوید جمله عوض می‌شود.
 //   تابع عمداً بیرون از build است (RULE_READS، N56). عددِ pHِ غیرطبیعی را applyPhCitation می‌افزاید.
 function severeAcidosisSay(e) {
+  const METABOLIC_CAUSES_FA = "مثلاً دیابتِ کنترل‌نشده، مشکلِ کلیه یا کاهشِ اکسیژن‌رسانی به بافت‌ها";
   const row = (k) => e.graded.find((g) => g.test === k);
   const ph = row("PH"), h = row("HCO3"), p = pco2Row(e);
   const hLow = h?.abnormal && h.dir === "low";
   if (ph?.abnormal && ph.dir === "low" && p?.abnormal && p.dir === "high") {
     const hTxt = !h ? ""
-      : hLow ? `بی‌کربنات خون هم ${h.value} (حد طبیعی ${h.range}) و پایین است، پس یک علتِ غیرتنفسی (متابولیک) هم می‌تواند هم‌زمان باشد. `
-      : `بی‌کربنات خون ${h.value} (حد طبیعی ${h.range}) پایین نیست. `;
+      : hLow ? `بی‌کربنات خون هم ${h.value} (حد طبیعی ${h.range}) و پایین است، پس یک علتِ غیرتنفسی (متابولیک؛ ${METABOLIC_CAUSES_FA}) هم می‌تواند هم‌زمان باشد. `
+      : `بی‌کربنات خون ${h.value} (حد طبیعی ${h.range}) ${h.abnormal && h.dir === "high" ? "بالاتر از حد طبیعی است" : "در محدوده است"}. `;
     return "خون شما بیش از حد اسیدی شده است. " + pco2QuoteFa(p) +
       "یعنی ممکن است دی‌اکسیدِ کربن با تنفس به‌اندازهٔ کافی دفع نشود (علتِ تنفسی). " + hTxt + `${SAMPLE_TYPE_FA} این وضعیت نیاز به رسیدگی فوری دارد.`;
   }
   // فقط با HCO3 < ۱۵ به اینجا می‌رسد: pH در محدوده یا بالا.
-  if (ph && !(ph.abnormal && ph.dir === "low") && h) {
-    return acidBaseNeutralFa(e) + " بی‌کربناتِ خیلی پایین نیاز به رسیدگی فوری دارد.";
+  // بی‌کربناتِ طبیعی برای سن (نوزاد، بازهٔ ۱۴ تا ۲۸) «پایین» خوانده نمی‌شود؛ آن‌جا متنِ قبلی می‌ماند.
+  if (ph && !(ph.abnormal && ph.dir === "low") && hLow) {
+    return acidBaseNeutralFa(e) + ` بی‌کربناتِ این‌قدر پایین می‌تواند از اسیدوزِ متابولیک باشد (${METABOLIC_CAUSES_FA}) و نیاز به رسیدگی فوری دارد.`;
   }
   return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). این می‌تواند از دیابت کنترل‌نشده، مشکل کلیه، یا کاهش اکسیژن‌رسانی به بافت‌ها باشد و نیاز به رسیدگی فوری دارد.";
 }
