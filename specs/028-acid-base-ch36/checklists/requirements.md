@@ -31,4 +31,4 @@
 
 ## Notes
 
-- Blocker: the chapter-36 extraction output is missing. Not ready for `/speckit-plan`.
+- Blocker: the chapter-36 extraction output is missing. Only User Story 1 (FR-014) is ready for `/speckit-plan`.

@@ -10,7 +10,15 @@
 
 ## Current Behaviour
 
-Read from the working tree at `HEAD` `87495c9` (modified files are documentation, sitemap and notes only). Code was read, not probed with panels; the first step of planning is a probe.
+Measured on the working tree with the code of `HEAD` `87495c9` (modified files are documentation, sitemap and notes only). Panels: `snapshots/probe_gas.mjs`; output: `snapshots/before.txt`. Man, 55 years; printed ranges pH 7.35–7.45, PCO2 35–45 mmHg, HCO3 22–29 mmol/L.
+
+**Defects: existing owners speak wrongly on respiratory and compensated panels.**
+
+| Panel (pH / PCO2 / HCO3) | What the patient reads today | Problem |
+|---|---|---|
+| G1: 7.38 / 60 / 34 | `metabolic_alkalosis`: «خون به سمتِ قلیایی رفته است»; causes are vomiting, diuretics, antacids; adds a low-potassium sentence | pH is in range and PCO2 is high; no potassium on the sheet |
+| G2: 7.48 / 25 / 18 | `normal_ag_acidosis` (this week): «خون کمی اسیدی شده»; causes are diarrhoea, fluids, kidney; the same paragraph ends with pH 7.48 | The measured pH is high, the opposite of the claim |
+| G3: 7.20 / 75 / 28 | `severe_acidosis` (emergency): causes are diabetes, kidney, poor oxygen delivery; «بی‌کربنات خیلی پایین یا pH پایین» | Bicarbonate is normal and no respiratory cause is named. PCO2 75 survives only as a separate compact supplementary line |
 
 **Source premise.** No chapter text or extraction output exists in the repository, and a filename search of the user's Desktop, Documents and Downloads found none. No threshold, formula or band below comes from chapter 36. Every number this feature will need is empty until the extraction output is supplied, and then goes to the reviewer under **P171** (`MEDICAL_RULES.md` ends at P170). A secondary extraction is not cited as a read source and its quotes are not treated as verbatim (N39, N46).
 
@@ -36,7 +44,7 @@ Read from the working tree at `HEAD` `87495c9` (modified files are documentation
 
 1. **Expected compensation.** Nothing compares measured PCO2 with the value expected for the HCO3, or HCO3 with the value expected for an acute or chronic respiratory change.
 2. **Respiratory primary disorders.** An abnormal PCO2 is quoted with its printed range; no finding names respiratory acidosis or alkalosis.
-3. **Urine anion gap.** No calculation exists.
+3. **Urine anion gap.** No calculation exists. Urine potassium and urine chloride are unmapped (panel U1; urine sodium is read, without a range).
 
 Everything else in sections C to I of the input is undetermined until the extraction output is compared with the engine.
 
@@ -48,7 +56,24 @@ Compensation formulas assume a matched blood-gas set from one sample, usually ar
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - A second acid-base disturbance is pointed out (Priority: P1)
+### User Story 1 - No claim that the sheet's own pH or PCO2 contradicts (Priority: P1)
+
+A patient with a gas report is not told the blood has turned acid or alkaline when the measured pH says otherwise, and is not given only metabolic causes when PCO2 is the abnormal driver. This story needs no chapter-36 number: it uses only the verdicts already given to the printed values.
+
+**Why this priority**: This is wrong output today, not a missing feature.
+
+**Independent Test**: Panels G1 to G3, plus the same panels without PCO2 and without pH.
+
+**Acceptance Scenarios**:
+
+1. **Given** pH in range, high PCO2 and high bicarbonate, **When** interpreted, **Then** the text does not say the blood has turned alkaline, and quotes both values.
+2. **Given** high pH and low bicarbonate, **When** interpreted, **Then** the text does not say the blood has turned acid.
+3. **Given** low pH, high PCO2 and bicarbonate in range, **When** interpreted, **Then** the emergency stays, the finding names PCO2, and it does not call bicarbonate low or list metabolic causes alone.
+4. **Given** no pH and no PCO2, **When** interpreted, **Then** the output is identical to today's.
+
+---
+
+### User Story 2 - A second acid-base disturbance is pointed out (Priority: P2)
 
 A patient's gas report shows pH, PCO2 and bicarbonate. The change in one does not match what the other should produce on its own. Today the patient reads about one disturbance, or only that PCO2 is outside the printed range.
 
@@ -63,7 +88,7 @@ A patient's gas report shows pH, PCO2 and bicarbonate. The change in one does no
 3. **Given** any one of the three values missing, **When** interpreted, **Then** no compensation statement appears and the missing value is not described as normal.
 4. **Given** a delta-ratio warning already on the sheet, **When** compensation also flags it, **Then** the patient reads one consistent statement, not two.
 
-### User Story 2 - The primary disturbance is named as a pattern (Priority: P2)
+### User Story 3 - The primary disturbance is named as a pattern (Priority: P3)
 
 pH and PCO2 or bicarbonate point to a metabolic or respiratory primary change. The patient gets the pattern and the next step, without a diagnosis.
 
@@ -77,9 +102,9 @@ pH and PCO2 or bicarbonate point to a metabolic or respiratory primary change. T
 2. **Given** a pH direction that contradicts the partner values, **When** interpreted, **Then** no primary disorder is claimed.
 3. **Given** an existing emergency owner for the same numbers, **When** interpreted, **Then** that owner's urgency and instruction stand and nothing contradicts them.
 
-### User Story 3 - A normal-gap acidosis gets a urine clue when the sheet has it (Priority: P3)
+### User Story 4 - A normal-gap acidosis gets a urine clue when the sheet has it (Priority: P4)
 
-A sheet with normal-gap acidosis also prints urine sodium, potassium and chloride.
+A sheet with normal-gap acidosis also prints urine sodium, potassium and chloride. Urine potassium and chloride must first become readable analytes, each with Persian name and an explanation for every direction (N1, N2).
 
 **Why this priority**: Urine chloride is rarely on a routine sheet.
 
@@ -118,6 +143,7 @@ A sheet with normal-gap acidosis also prints urine sodium, potassium and chlorid
 - **FR-011**: Newborns, children under 16 and pregnancy MUST get no adult compensation band unless the extraction states it applies to them.
 - **FR-012**: Every new pattern rule MUST have tests that fail on the current code, and the score of a clean sheet MUST be unchanged.
 - **FR-013**: All patient text MUST be Persian and use Persian analyte names.
+- **FR-014**: An acid-base direction or cause statement MUST NOT contradict the graded direction of pH or PCO2 on the same sheet. Withdrawing or rewording it MUST NOT lower urgency or leave any abnormal value unexplained (N29), and is recorded under P171. FR-003 to FR-005 do not block it.
 
 ### Key Entities
 
@@ -137,7 +163,7 @@ A sheet with normal-gap acidosis also prints urine sodium, potassium and chlorid
 
 ## Assumptions
 
-- The extraction prompt will be run against the chapter and its output supplied before planning. Without it, none of the stories can be implemented.
+- The extraction prompt will be run against the chapter and its output supplied. Without it, only User Story 1 can be planned.
 - Defaults pending reviewer decision: unlabelled samples are evaluated with the caveat in FR-005; urgency is untouched; the doctor is asked to confirm.
 - The delta ratio bases (12 and 24) and bands stay as they are (P15) unless the reviewer changes them.
 - Oxygenation indices (alveolar-arterial gradient, P/F ratio), temperature correction and a new ketone or ionised-calcium path are out of scope until the extraction shows what the chapter states.
