@@ -64,6 +64,13 @@ const P = [
   ["BHB hyphen 0.3 lone", [r("Beta-hydroxybutyrate", 0.3, "mmol/L")]],
   ["BHB space 0.1 lone", [r("Beta Hydroxybutyrate", 0.1, "mmol/L")]],
   ["CO2 chemistry name", [r("CO2", 18, "mmol/L", "22-29")]],
+  ["FBS 300 + HCO3 24 + hydroxybutyrate 4 + K 5.8", [r("FBS", 300, "mg/dL"), HCO(24), r("Beta-hydroxybutyrate", 4, "mmol/L"), K(5.8)]],
+  ["FBS 300 + HCO3 24 + BHB 4", [r("FBS", 300, "mg/dL"), HCO(24), r("BHB", 4, "mmol/L")]],
+  ["FBS 650 + HCO3 24 + BHB 4", [r("FBS", 650, "mg/dL"), HCO(24), r("BHB", 4, "mmol/L")]],
+  ["BHB 4 + HCO3 16", [HCO(16), r("BHB", 4, "mmol/L")]],
+  ["Ketone 0.1 no unit + HCO3 16", [HCO(16), r("Ketone", 0.1)]],
+  ["hydroxybutyrate 3.5 no unit + HCO3 16", [HCO(16), r("Beta-hydroxybutyrate", 3.5)]],
+  ["urine ketone 5 mg/dL + HCO3 16", [HCO(16), r("Urine Ketone", "5 mg/dL")]],
 ];
 for (const [label, tests, patient] of P) {
   const e = runEngine({ tests, patient: patient ?? { age: 55, sex: "M" } });
