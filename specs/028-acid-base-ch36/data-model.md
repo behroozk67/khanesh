@@ -14,7 +14,7 @@ Readers: `severe_acidosis`, `dka_pattern`, `hhs_pattern`, severe-glucose finding
 
 ## Glucose state in `dka_pattern` text (Phase A)
 
-`high` (fasting or random ≥ 250) · `not_high` (any glucose on the sheet below that) · `absent`. One sentence set per state (contract).
+`high` (highest glucose on the sheet, fasting, random or 2-hour, ≥ 250) · `not_high` (every glucose present is below 250) · `absent`. One sentence set per state (contract).
 
 ## BloodRangePh (Phase A)
 
