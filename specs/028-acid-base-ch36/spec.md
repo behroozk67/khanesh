@@ -16,17 +16,19 @@ The extraction is secondary output. The chapter text was not opened. Its quotes 
 
 ## Current Behaviour
 
-Measured on `HEAD` `a6bb821` (engine code identical to the deployed version) with synthetic names and values: `snapshots/probe_ch36.mjs`, output `snapshots/ch36_before.txt` (55-year-old man unless stated). Engine output only; the server response and real sheet spellings were not checked. Panels for Story 1: `snapshots/probe_gas.mjs`, `before.txt`, `matrix_*.txt`.
+Measured on `HEAD` `a6bb821` (engine code identical to the last deployment) with synthetic names and values: `snapshots/probe_ch36.mjs`, output `snapshots/ch36_before.txt` (55-year-old man unless stated). The local server response was checked for two sheets only (`snapshots/probe_ch36_server.mjs`, `ch36_server.txt`). Production and real sheet spellings were not checked. Panels for Story 1: `snapshots/probe_gas.mjs`, `before.txt`, `matrix_*.txt`.
+
+A row the engine does not recognise is not hidden: the result screen lists it as not interpreted and asks the patient to check it with a doctor, and a sheet with nothing else reads «این برگه تفسیر نشد». It gets no finding and no urgency.
 
 ### Wrong output today
 
 | # | Sheet | What happens | Problem |
 |---|---|---|---|
-| W1 | Beta Hydroxybutyrate 0.1 mmol/L (normal), HCO3 20, no glucose | **Emergency** «ترکیب قند خون بسیار بالا، وجود کتون، و اسیدی شدن خون می‌تواند نشانه‌ی وضعیتی به نام «کتواسیدوز دیابتی» باشد…» | Ketones are normal, glucose was never measured, bicarbonate is barely low. Any number above zero counts as a positive ketone. The same ketone written «BHB» is read correctly by its own owner |
+| W1 | Beta-hydroxybutyrate 0.1 or 0.3 mmol/L (either spelling), HCO3 20, no glucose | **Emergency** «ترکیب قند خون بسیار بالا، وجود کتون، و اسیدی شدن خون می‌تواند نشانه‌ی وضعیتی به نام «کتواسیدوز دیابتی» باشد…» | Ketones are normal, glucose was never measured, bicarbonate is barely low. The ketoacidosis rule reads any number above zero as a positive ketone; alone, the same row reads «در حدِ معمول است» |
 | W2 | Urine ketone 1+, FBS 70, HCO3 19 | Same emergency text | «قند خون بسیار بالا» beside a glucose of 70 |
-| W3 | pH 7.10 or 7.58 alone, printed range 7.35–7.45 | No finding, urgency «none»; the value is filed as urine pH | A blood-range pH gets no word. The urine reading for a lone pH is a recorded decision (P107j), taken without the printed-range clue |
-| W4 | «Blood pH» 7.10; «Venous pH», «VBG pH», «pCO2 (Venous)»; «Total CO2» / «TCO2» 15 | Unrecognised: no finding for these rows | A dangerous value is only an unread row. The input states total CO2 is what is reported as serum bicarbonate |
-| W5 | «Ionized Calcium» / «Ca++» 0.9 mmol/L (range 1.15–1.35); Salicylate 45 mg/dL | Unrecognised, urgency «none» | Low ionised calcium and a salicylate level above the input's 30 mg/dL get no word |
+| W3 | pH 7.10 alone, printed range 7.35–7.45 | Filed as urine pH. Server: «همهٔ ردیف‌های خوانده‌شدهٔ این برگه منفی‌اند یا یافتهٔ غیرعادی نشان نمی‌دهند.» and «نتایج را در پرونده خود نگه دارید.» | A severe blood acidity is reported as nothing abnormal. 7.58 is filed the same way (engine only). The urine reading for a lone pH is a recorded decision (P107j), taken without the printed-range clue |
+| W4 | «Blood pH» 7.10; «Venous pH», «VBG pH», «pCO2 (Venous)»; «Total CO2» / «TCO2» | Unrecognised: no finding, no urgency | Listed as not interpreted only. The input states total CO2 is what is reported as serum bicarbonate; «CO2» and «HCO3» are already read that way |
+| W5 | «Ionized Calcium» / «Ca++» 0.9 mmol/L (range 1.15–1.35); Salicylate 45 mg/dL | Unrecognised: no finding, no urgency | Low ionised calcium and a salicylate level above the input's 30 mg/dL get no caution beyond the unread list. «Ca++» is unmapped by decision (M27; `MEDICAL_RULES.md`: ionised calcium needs its own rule with pH and tourniquet caveats) |
 | W6 | AG 24 with glucose 90, creatinine 0.9, lactate 1.0 | «از علل شایع آن قند خیلی بالا (کتواسیدوز)، کاهش کار کلیه، یا اسید لاکتیک است» | All three are on the sheet and normal; none is mentioned (N21) |
 
 ### Missing rules
@@ -105,8 +107,9 @@ Blood direction and cause statements follow the graded pH and PCO2.
 
 1. **Given** pH in range, high PCO2 and high bicarbonate, **When** interpreted, **Then** the text does not say the blood has turned alkaline, and quotes both values.
 2. **Given** high pH and low bicarbonate, **When** interpreted, **Then** the text does not say the blood has turned acid.
-3. **Given** low pH, high PCO2 and bicarbonate in range, **When** interpreted, **Then** the emergency stays and the finding names PCO2.
-4. **Given** no pH and no PCO2, **When** interpreted, **Then** the output is unchanged.
+3. **Given** low pH, high PCO2 and bicarbonate in range, **When** interpreted, **Then** the emergency stays, the finding names PCO2, and it does not call bicarbonate low or list metabolic causes alone.
+4. **Given** no pH and no PCO2, **When** interpreted, **Then** the output is identical to the output before P171.
+5. **Given** pH in range and low bicarbonate, with or without sodium and chloride, **When** interpreted, **Then** neither low-bicarbonate finding says the blood has turned acid.
 
 ---
 
@@ -129,17 +132,17 @@ A patient is not sent to emergency for diabetic ketoacidosis because a normal ke
 
 ---
 
-### User Story 3 - A dangerous gas or ion row is never left without a word (Priority: P1)
+### User Story 3 - A dangerous gas or ion value is never reassured or left unjudged (Priority: P1)
 
-A blood pH, total CO2, venous gas value, ionised calcium or salicylate level printed on the sheet is read, or the patient is told clearly that it was not interpreted and must be shown to a doctor.
+A blood pH is never reported as nothing abnormal. Total CO2, venous gas values, ionised calcium and salicylate are judged where a safe basis exists, and otherwise stay clearly marked as not interpreted.
 
-**Why this priority**: Deployed silence on potentially urgent values (W3–W5).
+**Why this priority**: A deployed false reassurance (W3) and potentially urgent values with no urgency (W4, W5).
 
 **Independent Test**: Each row alone, abnormal and normal, with and without a printed range, plus urine pH controls.
 
 **Acceptance Scenarios**:
 
-1. **Given** a lone pH whose printed range is a blood range, **When** interpreted, **Then** it is not silently treated as normal urine pH.
+1. **Given** a lone pH whose printed range is a blood range, **When** interpreted, **Then** it is not treated as normal urine pH and the result does not say nothing is abnormal.
 2. **Given** a urine pH, with a urine range or urine context, **When** interpreted, **Then** the output is unchanged.
 3. **Given** total CO2 under its printed names, **When** interpreted, **Then** it is handled as serum bicarbonate and is not confused with PCO2.
 4. **Given** a venous-labelled gas row, **When** interpreted, **Then** it is judged only against its own printed range.
@@ -191,7 +194,7 @@ For metabolic primary disorders only: measured PCO2 against the expected value.
 **Acceptance Scenarios**:
 
 1. **Given** low pH and low bicarbonate with PCO2 outside 1.5 × HCO3 + 8 ± 2 mm Hg (Table 36.3, p. 693), **When** interpreted, **Then** the text says more than one disturbance may be present, quotes the values and asks for review.
-2. **Given** high pH and high bicarbonate with PCO2 below its printed range, or above 55 mm Hg (p. 695), **When** interpreted, **Then** the same statement appears. The 6-per-10 rise has no tolerance in the input and defines no band.
+2. **Given** high pH and high bicarbonate with PCO2 below its printed range, or above 55 mm Hg (p. 695), **When** interpreted, **Then** the same statement appears. The 6-per-10 rise has no tolerance in the input and defines no band. Deviation for the reviewer: the input says «PCO2 < 40»; the printed lower bound is proposed instead because 40 is an arterial mean.
 3. **Given** abnormal pH with PCO2 and bicarbonate both pushing that way, **When** interpreted, **Then** both processes are named, without any formula.
 4. **Given** PCO2 inside the band, or any value missing, **When** interpreted, **Then** nothing is said about compensation.
 5. **Given** a delta-ratio warning on the same sheet, **When** both fire, **Then** the patient reads one consistent statement.
@@ -290,7 +293,7 @@ Urine chloride and potassium become readable; urine sodium and osmolality are us
 
 - **SC-001**: 100% of numbers used by new statements trace to a chapter reference and an approved register entry.
 - **SC-002**: Zero probe panels claim high glucose without a high glucose on the sheet, or claim ketones from a normal ketone value.
-- **SC-003**: Zero probe panels with a row listed in W3–W5 end without a word about that row.
+- **SC-003**: Zero probe panels with a blood-range pH say nothing is abnormal, and every row listed in W4–W5 ends with a judgment or an explicit «not interpreted».
 - **SC-004**: Every approved mixed-picture panel gets a statement; every panel inside its band or missing a value gets none.
 - **SC-005**: Zero probe panels show two statements that disagree.
 - **SC-006**: Panels for Stories 4–9 keep the urgency they have today.

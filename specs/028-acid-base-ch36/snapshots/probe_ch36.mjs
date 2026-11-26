@@ -60,6 +60,10 @@ const P = [
   ["child ketone 1+ HCO3 19 FBS 70", [HCO(19), r("Urine Ketone", "1+"), r("FBS", 70, "mg/dL")]],
   ["TCO2 name", [r("Total CO2", 15, "mmol/L", "22-29")]],
   ["TCO2 short", [r("TCO2", 15, "mmol/L", "22-29")]],
+  ["BHB hyphen 0.3 + HCO3 20", [HCO(20), r("Beta-hydroxybutyrate", 0.3, "mmol/L")]],
+  ["BHB hyphen 0.3 lone", [r("Beta-hydroxybutyrate", 0.3, "mmol/L")]],
+  ["BHB space 0.1 lone", [r("Beta Hydroxybutyrate", 0.1, "mmol/L")]],
+  ["CO2 chemistry name", [r("CO2", 18, "mmol/L", "22-29")]],
 ];
 for (const [label, tests, patient] of P) {
   const e = runEngine({ tests, patient: patient ?? { age: 55, sex: "M" } });
