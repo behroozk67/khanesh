@@ -87,7 +87,7 @@ const RULE_GROUP_LISTS = {
     albumin_high_alone ammonia_mild_high bilirubin_direct_high bilirubin_indirect_high neonatal_bilirubin_hour_chart
     pregnancy_hellp_severe_features`),
   electrolyte: T(`severe_acidosis high_anion_gap osmolal_gap_high serum_osmolality_abnormal water_balance_pattern lactate_elevated normal_ag_acidosis
-    metabolic_alkalosis potassium_critical sodium_critical bicarbonate_low_moderate blood_ph_abnormal blood_gas_printed_only`),
+    metabolic_alkalosis potassium_critical sodium_critical bicarbonate_low_moderate blood_ph_abnormal blood_gas_printed_only chloride_abnormal_alone`),
   mineral: T(`calcium_abnormal magnesium_depletion magnesium_abnormal vitamin_d_abnormal hpt_primary fhh_pattern
     hypercalcemia_pth_independent hypercalcemia_pth_indeterminate hypoparathyroidism hpt_secondary_renal hpt_secondary_nonrenal
     hypocalcemia_pth_indeterminate hpt_renal_advanced pth_isolated_abnormal hypophosphatemia_severe phosphate_abnormal`),

@@ -3784,16 +3784,17 @@ test("M58c: تور دوم هیچ‌وقت blocks_others نمی‌شود", () => 
     tests: [
       { name: "Creatinine", value: "2.4", unit: "mg/dL" }, { name: "Urea", value: "95", unit: "mg/dL" },
       { name: "Uric acid", value: "12", unit: "mg/dL" }, { name: "Potassium", value: "5.9" },
-      // specs/021 (G2): اورهٔ ۹۵ کنارِ کراتینینِ بالا حالا در متنِ kidney می‌آید؛ نمونهٔ بی‌قاعدهٔ این تست کلرِ ۱۱۵ است.
-      { name: "Chloride", value: "115", unit: "mmol/L" },
+      // specs/021 (G2): اورهٔ ۹۵ کنارِ کراتینینِ بالا حالا در متنِ kidney می‌آید. specs/028 (US5): کلر هم مالک دارد
+      //   (chloride_abnormal_alone)؛ نمونهٔ بی‌قاعدهٔ این تست هاپتوگلوبینِ ۱۰ است.
+      { name: "Haptoglobin", value: "10", unit: "mg/dL" },
     ],
   });
   const p = runPatterns(e);
   const f = p.findings.find((x) => x.rule_id === "unexplained_abnormal");
   assert.ok(f, `تور باید روشن می‌شد؛ الگوها: ${p.findings.map((x) => x.rule_id).join("، ")}`);
   assert.equal(f.blocks_others, false);
-  // ⚠️ اسید اوریک از ۲۰۲۶-۱۰-۰۱ مالک دارد (hyperuricemia، M276)؛ اوره از specs/021 (kidney). کلر هنوز بی‌قاعده است.
-  assert.ok(f.must_say.includes("کلر"), "کلرِ بی‌قاعده باید نام برده شود");
+  // ⚠️ اسید اوریک از ۲۰۲۶-۱۰-۰۱ مالک دارد (hyperuricemia، M276)؛ اوره از specs/021 (kidney)؛ کلر از specs/028. هاپتوگلوبین هنوز بی‌قاعده است.
+  assert.ok(f.must_say.includes("هاپتوگلوبین"), "ردیفِ بی‌قاعده باید نام برده شود");
   assert.ok(!f.must_say.includes("اوره"), "اوره دیگر بی‌قاعده نیست (G2)");
   assert.ok(!f.must_say.includes("اسید اوریک"), "اسید اوریک دیگر بی‌قاعده نیست");
 });
@@ -10093,10 +10094,11 @@ test("M191c: RDW-SD و RDW-CV دو نامِ جدا دارند؛ اقدامِ ت�
   assert.notEqual(faName("RDW_SD"), faName("RDW_CV"));
   // P108 (۲۰۲۶-۱۰-۱۶): MCHِ پایین حالا جملهٔ microcytosis_no_anemia را دارد؛ موضوعِ آزمون (عبارتِ اقدامِ تور) با ردیفی بی‌قاعده سنجیده می‌شود.
   // P110 (۲۰۲۶-۱۰-۱۶): آلبومینِ بالا حالا قاعدهٔ خودش را دارد (albumin_high_alone)؛ ردیفِ بی‌قاعدهٔ آزمون کلر شد.
-  const p = uuuRun([["MCV", "72", null, "fL"], ["Chloride", "112", null, "mmol/L"]], M40);
+  // specs/028 (US5): کلر هم مالک دارد (chloride_abnormal_alone)؛ ردیفِ بی‌قاعده هاپتوگلوبین شد.
+  const p = uuuRun([["MCV", "72", null, "fL"], ["Haptoglobin", "10", null, "mg/dL"]], M40);
   const un = findPat(p, "unexplained_abnormal");
   assert.equal(un?.urgency, "routine");
-  assert.match(un.action, /کلر/);
+  assert.match(un.action, /هاپتوگلوبین/);
   assert.doesNotMatch(un.action, /این موارد/);
 });
 
@@ -13774,4 +13776,39 @@ test("S28-U3d: pHِ مایعِ بدن و مدفوع با بازهٔ داخلِ �
   }
   // کنترلِ جهتِ دیگر: همان pH تنها روی برگهٔ خون، pHِ خون است.
   assert.ok(s28([s28row("pH", "7.10", "", "7.35-7.45")]).e.graded.some((g) => g.test === "PH"));
+});
+
+// ═══ specs/028 مرحلهٔ B: US5 — کلرِ غیرطبیعی توضیح دارد ═══
+test("S28-U5: کلرِ بالا یا پایینِ تنها یک یافتهٔ توضیحی دارد، نه «توضیح آماده‌ای نداریم» (specs/028 US5، N1)", async () => {
+  const { healthScore } = await import("./score.js");
+  const C = (v) => s28row("Chloride", v, "mmol/L", "98-107"), N = (v) => s28row("Sodium", v, "mmol/L", "136-145");
+  // پس‌زمینهٔ طبیعی تا امتیاز ساخته شود؛ امتیازها روی درختِ 763c72a اندازه گرفته شدند (N57: یافتهٔ تازه امتیاز را عوض نمی‌کند).
+  const BG = [s28row("Hb", "15", "g/dL", "13.5-17.5"), s28row("WBC", "7", "10^3/uL", "4-11"), s28row("PLT", "250", "10^3/uL", "150-450"),
+    s28row("Creatinine", "0.9", "mg/dL", "0.7-1.3"), s28G(90), s28row("ALT", "20", "U/L", "0-41"), s28row("TSH", "2", "mIU/L", "0.4-4.5"), s28row("Cholesterol", "170", "mg/dL", "<200")];
+  const cases = [
+    ["کلرِ ۱۱۵ تنها", [C(115)], "chloride_abnormal_alone", 61],
+    ["کلرِ ۸۸ تنها", [C(88)], "chloride_abnormal_alone", 87],
+    ["کلرِ ۱۱۵ با سدیم و بی‌کربناتِ طبیعی", [C(115), N(140), s28H(25)], "chloride_abnormal_alone", 91],
+    ["کلرِ ۸۸ با سدیم و بی‌کربناتِ طبیعی", [C(88), N(140), s28H(25)], "chloride_abnormal_alone", 75],
+    ["اسیدوزِ با شکافِ طبیعی", [C(115), N(140), s28H(16)], "normal_ag_acidosis", 82],
+    ["آلکالوزِ متابولیک", [C(88), N(140), s28H(34)], "metabolic_alkalosis", 95],
+    ["شکافِ آنیونیِ بالا با کلرِ بالا", [C(110), N(150), s28H(18)], "chloride_abnormal_alone", 92],
+  ];
+  for (const [label, tests, owner, score] of cases) {
+    const cl = tests[0].value;
+    const { e, p } = s28([...tests, ...BG]);
+    const ids = s28ids(p);
+    assert.ok(!ids.includes("unmatched_abnormal") && !ids.includes("unexplained_abnormal"), `${label}: ${ids.join("، ")}`);
+    const f = p.findings.find((x) => x.rule_id === owner);
+    assert.ok(f && f.must_say.includes(cl), `${label}: ${owner} عددِ کلر را نقل نکرد: ${f?.must_say ?? ids.join("، ")}`);
+    assert.equal(ids.filter((id) => id === "chloride_abnormal_alone").length, owner === "chloride_abnormal_alone" ? 1 : 0, label);
+    const h = healthScore(e, p);
+    assert.equal(typeof h.value, "number", `${label}: امتیاز ساخته نشد (${h.reason})`);
+    assert.equal(h.value, score, label);
+  }
+  const both = s28([C(115), N(140), s28H(25)]).p.findings.find((x) => x.rule_id === "chloride_abnormal_alone");
+  assert.ok(both.must_say.includes("140") && both.must_say.includes("25"), both.must_say);
+  const none = s28([C(115)]).p.findings.find((x) => x.rule_id === "chloride_abnormal_alone");
+  assert.match(none.must_say, /سدیم روی این برگه نیست/);
+  assert.doesNotMatch(none.must_say, /در محدوده/);
 });

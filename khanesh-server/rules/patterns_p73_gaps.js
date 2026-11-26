@@ -411,6 +411,47 @@ function bicarbKetoneTail(e) {
   const c = bicarbKetoneClauseFa(ketoneReading(e));
   return c ? c + " " : "";
 }
+// ── specs/028 US5: کلرِ غیرطبیعیِ بی‌مالک — پیش‌تر «توضیح آماده‌ای نداریم» (N1/N18). فوریت = کفِ تور (N29). ──
+// متن‌ها: specs/028-acid-base-ch36/contracts/findings.md. همراه‌ها بیرون از build (RULE_READS، N56)، سه‌حالته (N4).
+const CL_PARTNERS = [["NA", "سدیم"], ["HCO3", "بی‌کربنات"]];
+function clPartnersFa(e) {
+  return CL_PARTNERS.map(([k, fa]) => {
+    const x = g(e, k);
+    if (!x) return `${fa} روی این برگه نیست`;
+    return x.abnormal ? `${fa} ${x.value} ${x.dir === "high" ? "بالاتر" : "پایین‌تر"} از حد طبیعی است` : `${fa} ${x.value} در محدوده است`;
+  }).join(" و ");
+}
+// مالک‌هایی که کلر را در متنِ خودشان نقل می‌کنند: اسیدوزِ با شکافِ طبیعی (کلرِ بالا) و آلکالوزِ متابولیک (کلرِ پایین).
+const chlorideAlone = {
+  id: "chloride_abnormal_alone",
+  match: (e) => {
+    const cl = g(e, "CL");
+    if (!cl?.abnormal) return false;
+    return !(hi(cl) && anyFires(e, ["normal_ag_acidosis"])) && !(lo(cl) && anyFires(e, ["metabolic_alkalosis"]));
+  },
+  build: (e) => {
+    const cl = g(e, "CL");
+    const urgency = netUrgency(e, cl);
+    const high = cl.dir === "high";
+    return {
+      pattern: "chloride_abnormal_alone",
+      urgency,
+      headline: high ? "کلرِ خونِ شما بالاتر از حد طبیعی است" : "کلرِ خونِ شما پایین‌تر از حد طبیعی است",
+      must_say:
+        `کلرِ خون شما ${cl.value} است (حد طبیعی ${cl.range}) و ${high ? "بالاتر" : "پایین‌تر"} از حد طبیعی. ` +
+        (high
+          ? "از علت‌های آن کم‌آبی، اسهال، دریافتِ سرمِ نمکی، دیابتِ بی‌مزه و تنفسِ بیش از حد است. "
+          : "از علت‌های آن استفراغِ طولانی، تخلیهٔ معده با سوند، دفع از راهِ کلیه و جبرانِ یک مشکلِ تنفسی است. ") +
+        "این عدد به‌تنهایی تشخیصی نمی‌دهد. " +
+        `کلر همراهِ سدیم و بی‌کربنات معنا پیدا می‌کند؛ ${clPartnersFa(e)}.`,
+      action: ACT[urgency],
+      suggest: [],
+      warnings: [],
+      explains: ["CL"],
+    };
+  },
+};
+
 const BICARB_WARNING = "اگر تنفسِ تند و عمیق، تهوع و استفراغِ مداوم، خواب‌آلودگیِ غیرعادی یا گیجی پیدا شد، همان لحظه به اورژانس بروید.";
 const bicarbonateLow = {
   id: "bicarbonate_low_moderate",
@@ -742,5 +783,5 @@ const mixedCellsHigh = {
 export const RULES_P73_GAPS = [
   hctRbcHigh, bilirubinTotalAlone, ckElevatedAlone, albuminLowAlone, albuminHighAlone, ironMarkersHigh,
   totalT4Abnormal, bicarbonateLow, pctIntermediate, ammoniaMildHigh, anemiaHbAlone, ironLowAlone,
-  rdwHigh, tibcHigh, tibcLow, biliDirectHigh, biliIndirectHigh, bloodPhAbnormal, mixedCellsHigh,
+  rdwHigh, tibcHigh, tibcLow, biliDirectHigh, biliIndirectHigh, bloodPhAbnormal, mixedCellsHigh, chlorideAlone,
 ];

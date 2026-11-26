@@ -1,0 +1,160 @@
+## pH null PCO2 null HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH null PCO2 null HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH null PCO2 null HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH null PCO2 null HCO3 18 ions false | routine | bicarbonate_low_moderate:routine
+## pH null PCO2 null HCO3 24 ions true | routine | chloride_abnormal_alone:routine
+## pH null PCO2 null HCO3 24 ions false | none | 
+## pH null PCO2 null HCO3 33 ions true | routine | metabolic_alkalosis:routine
+## pH null PCO2 null HCO3 33 ions false | routine | metabolic_alkalosis:routine
+## pH null PCO2 22 HCO3 12 ions true | emergency | severe_acidosis:emergency blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH null PCO2 22 HCO3 12 ions false | emergency | severe_acidosis:emergency blood_gas_printed_only:routine
+## pH null PCO2 22 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH null PCO2 22 HCO3 18 ions false | routine | bicarbonate_low_moderate:routine
+## pH null PCO2 22 HCO3 24 ions true | routine | blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH null PCO2 22 HCO3 24 ions false | routine | blood_gas_printed_only:routine
+## pH null PCO2 22 HCO3 33 ions true | routine | blood_gas_printed_only:routine metabolic_alkalosis:routine
+## pH null PCO2 22 HCO3 33 ions false | routine | blood_gas_printed_only:routine metabolic_alkalosis:routine
+## pH null PCO2 40 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH null PCO2 40 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH null PCO2 40 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH null PCO2 40 HCO3 18 ions false | routine | bicarbonate_low_moderate:routine
+## pH null PCO2 40 HCO3 24 ions true | routine | chloride_abnormal_alone:routine
+## pH null PCO2 40 HCO3 24 ions false | none | 
+## pH null PCO2 40 HCO3 33 ions true | routine | metabolic_alkalosis:routine
+## pH null PCO2 40 HCO3 33 ions false | routine | metabolic_alkalosis:routine
+## pH null PCO2 70 HCO3 12 ions true | emergency | severe_acidosis:emergency blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH null PCO2 70 HCO3 12 ions false | emergency | severe_acidosis:emergency blood_gas_printed_only:routine
+## pH null PCO2 70 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week blood_gas_printed_only:routine
+## pH null PCO2 70 HCO3 18 ions false | routine | blood_gas_printed_only:routine bicarbonate_low_moderate:routine
+## pH null PCO2 70 HCO3 24 ions true | routine | blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH null PCO2 70 HCO3 24 ions false | routine | blood_gas_printed_only:routine
+## pH null PCO2 70 HCO3 33 ions true | routine | metabolic_alkalosis:routine
+## pH null PCO2 70 HCO3 33 ions false | routine | metabolic_alkalosis:routine
+## pH 7.2 PCO2 null HCO3 12 ions true | emergency | severe_acidosis:emergency ph_type_ambiguous:soon chloride_abnormal_alone:routine
+## pH 7.2 PCO2 null HCO3 12 ions false | emergency | severe_acidosis:emergency ph_type_ambiguous:soon
+## pH 7.2 PCO2 null HCO3 18 ions true | soon | ph_type_ambiguous:soon normal_ag_acidosis:this_week
+## pH 7.2 PCO2 null HCO3 18 ions false | soon | ph_type_ambiguous:soon bicarbonate_low_moderate:routine
+## pH 7.2 PCO2 null HCO3 24 ions true | soon | ph_type_ambiguous:soon chloride_abnormal_alone:routine
+## pH 7.2 PCO2 null HCO3 24 ions false | soon | ph_type_ambiguous:soon
+## pH 7.2 PCO2 null HCO3 33 ions true | soon | ph_type_ambiguous:soon metabolic_alkalosis:routine
+## pH 7.2 PCO2 null HCO3 33 ions false | soon | ph_type_ambiguous:soon metabolic_alkalosis:routine
+## pH 7.2 PCO2 22 HCO3 12 ions true | emergency | severe_acidosis:emergency blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH 7.2 PCO2 22 HCO3 12 ions false | emergency | severe_acidosis:emergency blood_gas_printed_only:routine
+## pH 7.2 PCO2 22 HCO3 18 ions true | emergency | severe_acidosis:emergency blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH 7.2 PCO2 22 HCO3 18 ions false | emergency | severe_acidosis:emergency blood_gas_printed_only:routine
+## pH 7.2 PCO2 22 HCO3 24 ions true | emergency | severe_acidosis:emergency blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH 7.2 PCO2 22 HCO3 24 ions false | emergency | severe_acidosis:emergency blood_gas_printed_only:routine
+## pH 7.2 PCO2 22 HCO3 33 ions true | emergency | severe_acidosis:emergency blood_gas_printed_only:routine
+## pH 7.2 PCO2 22 HCO3 33 ions false | emergency | severe_acidosis:emergency blood_gas_printed_only:routine
+## pH 7.2 PCO2 40 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.2 PCO2 40 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.2 PCO2 40 HCO3 18 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.2 PCO2 40 HCO3 18 ions false | emergency | severe_acidosis:emergency
+## pH 7.2 PCO2 40 HCO3 24 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.2 PCO2 40 HCO3 24 ions false | emergency | severe_acidosis:emergency
+## pH 7.2 PCO2 40 HCO3 33 ions true | emergency | severe_acidosis:emergency
+## pH 7.2 PCO2 40 HCO3 33 ions false | emergency | severe_acidosis:emergency
+## pH 7.2 PCO2 70 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.2 PCO2 70 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.2 PCO2 70 HCO3 18 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.2 PCO2 70 HCO3 18 ions false | emergency | severe_acidosis:emergency
+## pH 7.2 PCO2 70 HCO3 24 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.2 PCO2 70 HCO3 24 ions false | emergency | severe_acidosis:emergency
+## pH 7.2 PCO2 70 HCO3 33 ions true | emergency | severe_acidosis:emergency
+## pH 7.2 PCO2 70 HCO3 33 ions false | emergency | severe_acidosis:emergency
+## pH 7.3 PCO2 null HCO3 12 ions true | emergency | severe_acidosis:emergency ph_type_ambiguous:soon chloride_abnormal_alone:routine
+## pH 7.3 PCO2 null HCO3 12 ions false | emergency | severe_acidosis:emergency ph_type_ambiguous:soon
+## pH 7.3 PCO2 null HCO3 18 ions true | soon | ph_type_ambiguous:soon normal_ag_acidosis:this_week
+## pH 7.3 PCO2 null HCO3 18 ions false | soon | ph_type_ambiguous:soon bicarbonate_low_moderate:routine
+## pH 7.3 PCO2 null HCO3 24 ions true | soon | ph_type_ambiguous:soon chloride_abnormal_alone:routine
+## pH 7.3 PCO2 null HCO3 24 ions false | soon | ph_type_ambiguous:soon
+## pH 7.3 PCO2 null HCO3 33 ions true | soon | ph_type_ambiguous:soon metabolic_alkalosis:routine
+## pH 7.3 PCO2 null HCO3 33 ions false | soon | ph_type_ambiguous:soon metabolic_alkalosis:routine
+## pH 7.3 PCO2 22 HCO3 12 ions true | emergency | severe_acidosis:emergency blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH 7.3 PCO2 22 HCO3 12 ions false | emergency | severe_acidosis:emergency blood_gas_printed_only:routine
+## pH 7.3 PCO2 22 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week blood_gas_printed_only:routine
+## pH 7.3 PCO2 22 HCO3 18 ions false | routine | blood_gas_printed_only:routine bicarbonate_low_moderate:routine
+## pH 7.3 PCO2 22 HCO3 24 ions true | routine | blood_gas_printed_only:routine chloride_abnormal_alone:routine blood_ph_abnormal:routine
+## pH 7.3 PCO2 22 HCO3 24 ions false | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.3 PCO2 22 HCO3 33 ions true | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.3 PCO2 22 HCO3 33 ions false | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.3 PCO2 40 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.3 PCO2 40 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.3 PCO2 40 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH 7.3 PCO2 40 HCO3 18 ions false | routine | bicarbonate_low_moderate:routine
+## pH 7.3 PCO2 40 HCO3 24 ions true | routine | chloride_abnormal_alone:routine blood_ph_abnormal:routine
+## pH 7.3 PCO2 40 HCO3 24 ions false | routine | blood_ph_abnormal:routine
+## pH 7.3 PCO2 40 HCO3 33 ions true | routine | blood_ph_abnormal:routine
+## pH 7.3 PCO2 40 HCO3 33 ions false | routine | blood_ph_abnormal:routine
+## pH 7.3 PCO2 70 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.3 PCO2 70 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.3 PCO2 70 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week blood_gas_printed_only:routine
+## pH 7.3 PCO2 70 HCO3 18 ions false | routine | blood_gas_printed_only:routine bicarbonate_low_moderate:routine
+## pH 7.3 PCO2 70 HCO3 24 ions true | routine | blood_gas_printed_only:routine chloride_abnormal_alone:routine blood_ph_abnormal:routine
+## pH 7.3 PCO2 70 HCO3 24 ions false | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.3 PCO2 70 HCO3 33 ions true | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.3 PCO2 70 HCO3 33 ions false | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.4 PCO2 null HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.4 PCO2 null HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.4 PCO2 null HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH 7.4 PCO2 null HCO3 18 ions false | routine | bicarbonate_low_moderate:routine
+## pH 7.4 PCO2 null HCO3 24 ions true | routine | chloride_abnormal_alone:routine
+## pH 7.4 PCO2 null HCO3 24 ions false | none | 
+## pH 7.4 PCO2 null HCO3 33 ions true | routine | metabolic_alkalosis:routine
+## pH 7.4 PCO2 null HCO3 33 ions false | routine | metabolic_alkalosis:routine
+## pH 7.4 PCO2 22 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.4 PCO2 22 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.4 PCO2 22 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH 7.4 PCO2 22 HCO3 18 ions false | routine | bicarbonate_low_moderate:routine
+## pH 7.4 PCO2 22 HCO3 24 ions true | routine | blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH 7.4 PCO2 22 HCO3 24 ions false | routine | blood_gas_printed_only:routine
+## pH 7.4 PCO2 22 HCO3 33 ions true | routine | metabolic_alkalosis:routine
+## pH 7.4 PCO2 22 HCO3 33 ions false | routine | metabolic_alkalosis:routine
+## pH 7.4 PCO2 40 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.4 PCO2 40 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.4 PCO2 40 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH 7.4 PCO2 40 HCO3 18 ions false | routine | bicarbonate_low_moderate:routine
+## pH 7.4 PCO2 40 HCO3 24 ions true | routine | chloride_abnormal_alone:routine
+## pH 7.4 PCO2 40 HCO3 24 ions false | none | 
+## pH 7.4 PCO2 40 HCO3 33 ions true | routine | metabolic_alkalosis:routine
+## pH 7.4 PCO2 40 HCO3 33 ions false | routine | metabolic_alkalosis:routine
+## pH 7.4 PCO2 70 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.4 PCO2 70 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.4 PCO2 70 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH 7.4 PCO2 70 HCO3 18 ions false | routine | bicarbonate_low_moderate:routine
+## pH 7.4 PCO2 70 HCO3 24 ions true | routine | blood_gas_printed_only:routine chloride_abnormal_alone:routine
+## pH 7.4 PCO2 70 HCO3 24 ions false | routine | blood_gas_printed_only:routine
+## pH 7.4 PCO2 70 HCO3 33 ions true | routine | metabolic_alkalosis:routine
+## pH 7.4 PCO2 70 HCO3 33 ions false | routine | metabolic_alkalosis:routine
+## pH 7.5 PCO2 null HCO3 12 ions true | emergency | severe_acidosis:emergency ph_type_ambiguous:soon chloride_abnormal_alone:routine
+## pH 7.5 PCO2 null HCO3 12 ions false | emergency | severe_acidosis:emergency ph_type_ambiguous:soon
+## pH 7.5 PCO2 null HCO3 18 ions true | soon | ph_type_ambiguous:soon normal_ag_acidosis:this_week
+## pH 7.5 PCO2 null HCO3 18 ions false | soon | ph_type_ambiguous:soon bicarbonate_low_moderate:routine
+## pH 7.5 PCO2 null HCO3 24 ions true | soon | ph_type_ambiguous:soon chloride_abnormal_alone:routine
+## pH 7.5 PCO2 null HCO3 24 ions false | soon | ph_type_ambiguous:soon
+## pH 7.5 PCO2 null HCO3 33 ions true | soon | ph_type_ambiguous:soon metabolic_alkalosis:routine
+## pH 7.5 PCO2 null HCO3 33 ions false | soon | ph_type_ambiguous:soon metabolic_alkalosis:routine
+## pH 7.5 PCO2 22 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.5 PCO2 22 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.5 PCO2 22 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH 7.5 PCO2 22 HCO3 18 ions false | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.5 PCO2 22 HCO3 24 ions true | routine | blood_gas_printed_only:routine chloride_abnormal_alone:routine blood_ph_abnormal:routine
+## pH 7.5 PCO2 22 HCO3 24 ions false | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.5 PCO2 22 HCO3 33 ions true | routine | blood_gas_printed_only:routine metabolic_alkalosis:routine
+## pH 7.5 PCO2 22 HCO3 33 ions false | routine | blood_gas_printed_only:routine metabolic_alkalosis:routine
+## pH 7.5 PCO2 40 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.5 PCO2 40 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.5 PCO2 40 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH 7.5 PCO2 40 HCO3 18 ions false | routine | blood_ph_abnormal:routine
+## pH 7.5 PCO2 40 HCO3 24 ions true | routine | chloride_abnormal_alone:routine blood_ph_abnormal:routine
+## pH 7.5 PCO2 40 HCO3 24 ions false | routine | blood_ph_abnormal:routine
+## pH 7.5 PCO2 40 HCO3 33 ions true | routine | metabolic_alkalosis:routine
+## pH 7.5 PCO2 40 HCO3 33 ions false | routine | metabolic_alkalosis:routine
+## pH 7.5 PCO2 70 HCO3 12 ions true | emergency | severe_acidosis:emergency chloride_abnormal_alone:routine
+## pH 7.5 PCO2 70 HCO3 12 ions false | emergency | severe_acidosis:emergency
+## pH 7.5 PCO2 70 HCO3 18 ions true | this_week | normal_ag_acidosis:this_week
+## pH 7.5 PCO2 70 HCO3 18 ions false | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.5 PCO2 70 HCO3 24 ions true | routine | blood_gas_printed_only:routine chloride_abnormal_alone:routine blood_ph_abnormal:routine
+## pH 7.5 PCO2 70 HCO3 24 ions false | routine | blood_gas_printed_only:routine blood_ph_abnormal:routine
+## pH 7.5 PCO2 70 HCO3 33 ions true | routine | blood_gas_printed_only:routine metabolic_alkalosis:routine
+## pH 7.5 PCO2 70 HCO3 33 ions false | routine | blood_gas_printed_only:routine metabolic_alkalosis:routine
