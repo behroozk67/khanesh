@@ -13888,3 +13888,29 @@ test("S28-U7: pH و PCO2ِ هم‌سو با بی‌کربناتِ ناهم‌س�
   const keep = (await s28Gas("noHCO3")).p.findings.find((x) => x.rule_id === "blood_ph_abnormal");
   assert.match(keep.must_say, /تا معلوم شود علت تنفسی است یا متابولیک/);
 });
+
+// ═══ specs/028 مرحلهٔ B: US8 — سدیمِ کاذبِ پایین با اسمولالیتهٔ طبیعی ═══
+test("S28-U8: سدیمِ ۱۲۸ با اسمولالیتهٔ ۲۸۸ «آبِ بدن زیاد شده» نمی‌گوید و هشدارِ سدیمِ کاذب می‌گیرد (specs/028 US8، N21)", () => {
+  const Na = (v) => s28row("Sodium", v, "mmol/L", "136-145"), O = (v) => s28row("Serum Osmolality", v, "mOsm/kg", "275-295");
+  const CAV = "اسمولالیتهٔ خونِ همین برگه";
+  const txt = (f) => [f.must_say, ...(f.warnings ?? [])].join(" ");
+  const na = (tests) => {
+    const { p } = s28(tests);
+    const f = p.findings.find((x) => x.rule_id === "sodium_critical");
+    assert.ok(f, s28ids(p).join("، "));
+    return { f, p };
+  };
+  const yes = na([Na(128), O(288)]);
+  assert.ok(txt(yes.f).includes(CAV) && txt(yes.f).includes("288"), txt(yes.f));
+  assert.doesNotMatch(yes.f.must_say, /نسبت آب به نمک|آبِ بدن نسبت به نمک/);
+  assert.equal(yes.p.overall_urgency, s28([Na(128)]).p.overall_urgency, "فوریت بی‌تغییر");
+  for (const [label, tests] of [
+    ["سدیمِ ۱۱۸", [Na(118), O(288)]], ["اسمولالیتهٔ ۲۶۸", [Na(128), O(268)]], ["بی‌اسمولالیته", [Na(128)]],
+    ["قندِ ۴۰۰", [Na(128), O(288), s28G(400)]], ["اورهٔ بالا", [Na(128), O(288), s28row("Urea", "90", "mg/dL", "15-45")]],
+    ["تری‌گلیسریدِ ۱۲۰۰", [Na(128), O(288), s28row("TG", "1200", "mg/dL", "<150")]],
+  ]) {
+    // قندِ ۴۰۰ سدیم را تصحیح می‌کند و سدیم دیگر پایین نیست ⇒ هیچ کارتی، هیچ هشداری.
+    const all = s28(tests).p.findings.map((f) => txt(f)).join(" ");
+    assert.ok(!all.includes(CAV), `${label}: ${all}`);
+  }
+});

@@ -1,6 +1,6 @@
 import { serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, levelGrade, albLowMarker, amylaseEmergencyOwns, biliEmergencyOwns , urineBiliSentence , urineBiliState, macroMcvCut, has, BILI_T_EMERGENCY_MGDL } from "./patterns_utils.js";
 import { faName } from "./names.js";
-import { preanalyticalCaveats, attachPreanalytical } from "./preanalytical.js";
+import { preanalyticalCaveats, attachPreanalytical, pseudoHyponaOsm } from "./preanalytical.js";
 import { repeatDeltaFa } from "./biovar.js";
 import { ADULT_REFS } from "./refs.js";
 import { mineralAxis, caCritical } from "./patterns_mineral_bone.js";
@@ -1075,6 +1075,8 @@ export const RULES_BIOCHEM = [
           firstSentence +
           (high
             ? "سدیم بالاتر از حد طبیعی اغلب یعنی بدن نسبت به آب، نمک بیش‌ازحد دارد (معمولاً کم‌آبی یا کم‌نوشیدن آب). "
+            // specs/028 US8: با اسمولالیتهٔ طبیعی، ادعای «آب نسبت به نمک» گفته نمی‌شود؛ هشدارِ سدیمِ کاذب (preanalytical.js) جایش می‌نشیند.
+            : pseudoHyponaOsm(e) ? "سدیم پایین‌تر از حد طبیعی است. "
             : "سدیم پایین‌تر از حد طبیعی یعنی نسبت آب به نمک بدن به‌هم خورده؛ علت‌های مختلفی دارد (از مصرف بعضی داروها تا مشکل کلیه/قلب/هورمونی). ") +
           "چون سدیم تعادل آب داخل و بیرون سلول‌های مغز را تنظیم می‌کند، تغییر شدید یا سریع آن می‌تواند باعث ورم یا کم‌آبیِ مغز و در نتیجه گیجی و تشنج شود" +
           (critical ? " — و در این حد نیاز به رسیدگی فوری دارد." : " و باید بررسی شود.") +
@@ -1083,6 +1085,7 @@ export const RULES_BIOCHEM = [
             ? ""
             : high
               ? " سدیمِ بالا تقریباً همیشه یعنی کمبودِ آب، نه زیادیِ نمک: یا آبِ کافی نرسیده، یا از راهِ ادرار، تعریق یا اسهال بیش‌ازحد رفته است. در سالمندان و کسانی که خودشان نمی‌توانند آب بخواهند شایع‌تر است."
+              : pseudoHyponaOsm(e) ? ""
               : " سدیمِ پایین معمولاً یعنی آبِ بدن نسبت به نمک زیاد شده، نه اینکه نمک کم خورده‌اید. از علت‌های شایع و قابلِ پیگیری: بعضی داروهای ادرارآور (به‌ویژه تیازیدها)، بعضی داروهای ضدافسردگی، کم‌کاری تیروئید، و بیماری‌های قلب، کبد یا کلیه."),
         action: critical
           ? "همین حالا به اورژانس مراجعه کنید. اگر گیجی، سردرد شدید یا تشنج رخ داد، فوری‌تر."

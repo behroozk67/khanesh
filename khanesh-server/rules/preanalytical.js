@@ -37,6 +37,25 @@ export const hemolysisLdhAstSuspected = (e) => isHigh(g(e, 'LDH')) && isHigh(g(e
 // P141 (specs/024، D1): برش‌های شبه‌هیپوناترمی — بی‌منبعِ بازشده، تصمیمِ کاربر (پیش‌فرضِ پیشنهادی)، در انتظارِ بازبین.
 export const PSEUDO_HYPONA_TG_MGDL = 1000;
 export const PSEUDO_HYPONA_TP_GDL = 10;
+const pseudoHyponaLipidProtein = (e) => {
+  const na = g(e, 'NA');
+  if (!(isLow(na) && na.value > 120) || e?.indices?.na_correction_applied) return false;
+  const tg = g(e, 'TG');
+  const tp = g(e, 'TP');
+  return (tg != null && tg.value >= PSEUDO_HYPONA_TG_MGDL) || (tp != null && tp.value >= PSEUDO_HYPONA_TP_GDL);
+};
+/**
+ * specs/028 US8: سدیمِ پایین (> ۱۲۰) با اسمولالیتهٔ سرمِ در محدوده ⇒ شاید سدیمِ کاذب. بی‌عددِ تازه: همان گیتِ ۱۲۰ و بازهٔ چاپیِ اسمولالیته.
+ * قندِ بالا و اورهٔ بالا اسمولالیته را خودشان بالا می‌برند و آن را «شاهدِ سدیمِ کاذب» نمی‌کنند ⇒ بیرون (گیتِ اوره پرسشِ بازبین، P173).
+ * کنارِ هشدارِ چربی/پروتئین تکرار نمی‌شود (یک هشدار).
+ */
+export function pseudoHyponaOsm(e) {
+  const na = g(e, 'NA');
+  if (!(isLow(na) && na.value > 120) || e?.indices?.na_correction_applied) return false;
+  if (!isNormal(g(e, 'OSM'))) return false;
+  if (['GLU_F', 'GLU_RANDOM', 'GLU_2H', 'UREA', 'UREA_N'].some((k) => isHigh(g(e, k)))) return false;
+  return !pseudoHyponaLipidProtein(e);
+}
 
 /**
  * هر قاعده: شرطِ فعال‌شدن + متنِ هشدار + یافته‌هایی که باید به آن‌ها بچسبد.
@@ -211,17 +230,18 @@ export const PREANALYTICAL_RULES = [
     //   رقیق‌کننده (ISEِ غیرمستقیم) سدیم را کم نشان می‌دهد. روشِ آزمایشگاه روی برگه نیست، پس فقط «ممکن است».
     // ⚠️ گیتِ Na > ۱۲۰ همان لبهٔ اورژانسِ sodium_critical (v <= 120) است، به همان دلیلِ K < ۶.۵: سدیمِ خطرناک رقیق نمی‌شود.
     //    سدیمِ تصحیح‌شده با قند علتِ واقعیِ دیگری دارد و این هشدار را نمی‌گیرد.
-    match: (e) => {
-      const na = g(e, 'NA');
-      if (!(isLow(na) && na.value > 120) || e?.indices?.na_correction_applied) return false;
-      const tg = g(e, 'TG');
-      const tp = g(e, 'TP');
-      return (tg != null && tg.value >= PSEUDO_HYPONA_TG_MGDL) || (tp != null && tp.value >= PSEUDO_HYPONA_TP_GDL);
-    },
+    match: pseudoHyponaLipidProtein,
     text:
       'وقتی چربیِ خون (تری‌گلیسرید) یا پروتئینِ خون خیلی بالاست، بعضی روش‌های آزمایشگاهی سدیم را کمتر از مقدارِ واقعی ' +
       'نشان می‌دهند، چون ذراتِ چربی یا پروتئین بخشی از حجمِ نمونه را می‌گیرند. پس این سدیمِ پایین ممکن است واقعی نباشد؛ ' +
       'پیش از هر درمانی، پزشک ممکن است سدیم را با روشِ دیگری یا همراهِ اسمولالیتهٔ سرم دوباره بسنجد.',
+  },
+  {
+    id: 'pseudohyponatremia_osmolality',
+    attachTo: ['sodium_critical'],
+    match: pseudoHyponaOsm,
+    // متن عددِ اسمولالیته را نقل می‌کند (N52)، پس تابع است. «شما» ندارد: هشدارها بعد از لحنِ کودک/نوزاد افزوده می‌شوند.
+    text: (e) => `اسمولالیتهٔ خونِ همین برگه ${g(e, 'OSM').value} در محدوده است، در حالی که سدیم پایین است؛ گاهی این یعنی سدیم به‌خاطرِ چربی یا پروتئینِ زیادِ خون کمتر از مقدارِ واقعی اندازه شده است. پیش از هر درمانی، پزشک ممکن است سدیم را با روشِ دیگری دوباره بسنجد.`,
   },
 ];
 
@@ -234,7 +254,7 @@ export function preanalyticalCaveats(engineOut) {
   for (const r of PREANALYTICAL_RULES) {
     try {
       if (!r.match(engineOut)) continue;
-      out.push({ id: r.id, attachTo: r.attachTo, text: r.text, sources: S, ...(r.supersedes ? { supersedes: r.supersedes } : {}) });
+      out.push({ id: r.id, attachTo: r.attachTo, text: typeof r.text === 'function' ? r.text(engineOut) : r.text, sources: S, ...(r.supersedes ? { supersedes: r.supersedes } : {}) });
     } catch {
       /* یک قاعدهٔ خراب نباید موتور را بخواباند — همان قرارداد runPatterns */
     }
