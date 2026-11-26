@@ -4,7 +4,7 @@ import { childVoice, neonatalVoice } from "../../../khanesh-server/rules/neonata
 import { inpatientWarning } from "../../../khanesh-server/rules/inpatient.js";
 
 const lines = readFileSync(new URL("./findings.md", import.meta.url), "utf8").split(/\r?\n/)
-  .filter((l) => /^- ((warning) )?«/.test(l)).map((l) => ({ s: l.slice(l.indexOf("«") + 1, l.lastIndexOf("»")), warn: l.startsWith("- (warning)") }));
+  .filter((l) => /^- (\(warning\) )?«/.test(l)).map((l) => ({ s: l.slice(l.indexOf("«") + 1, l.lastIndexOf("»")), warn: l.startsWith("- (warning)") }));
 console.log(`strings ${lines.length}`);
 for (const { s, warn } of lines) {
   const out = [["child", childVoice(s)], ["newborn", neonatalVoice(s)], ...(warn ? [["inpatient", inpatientWarning(s)]] : [])].filter(([, o]) => o !== s);
