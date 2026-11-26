@@ -84,9 +84,9 @@
 
 **Independent test**: one panel per measured cause (normal, high, absent).
 
-- [ ] T027 [US4] Add `S28-U4` to `khanesh-server/rules/engine.test.js` (Na 140, Cl 100, HCO3 16): with glucose 90, creatinine 0.9, lactate 1.0 the `high_anion_gap` text contains the three «نیست» sentences and «علت‌های کمتر شایع»; with each cause high it contains that cause's support sentence and value; with none measured it lists them as «روی این برگه نیست» and never «در محدوده»; urgency unchanged; with pH 7.50 no «تجمع اسید» claim. Confirm failure on the base tree.
-- [ ] T028 [US4] In `khanesh-server/rules/patterns_biochem.js`: add a helper outside the rule's `build` that returns the contract US4 sentences from graded glucose, creatinine and lactate (ungraded printed rows via `ungradedFa`); replace the fixed cause sentence in `high_anion_gap` (`:524-527`) with it; omit the acidity sentence when `bloodNotAcid(e)` and pH is graded high; set `rescue_ignores` for keys the helper quotes and compare which hidden cards return on the probe panels.
-- [ ] T029 [US4] `npm test`, composed voices for the new panels, P173 note, commit.
+- [X] T027 [US4] Add `S28-U4` to `khanesh-server/rules/engine.test.js` (Na 140, Cl 100, HCO3 16): with glucose 90, creatinine 0.9, lactate 1.0 the `high_anion_gap` text contains the three «نیست» sentences and «علت‌های کمتر شایع»; with each cause high it contains that cause's support sentence and value; with none measured it lists them as «روی این برگه نیست» and never «در محدوده»; urgency unchanged; with pH 7.50 no «تجمع اسید» claim. Confirm failure on the base tree.
+- [X] T028 [US4] In `khanesh-server/rules/patterns_biochem.js`: add a helper outside the rule's `build` that returns the contract US4 sentences from graded glucose, creatinine and lactate (ungraded printed rows via `ungradedFa`); replace the fixed cause sentence in `high_anion_gap` (`:524-527`) with it; omit the acidity sentence when `bloodNotAcid(e)` and pH is graded high; set `rescue_ignores` for keys the helper quotes and compare which hidden cards return on the probe panels.
+- [X] T029 [US4] `npm test`, composed voices for the new panels, P173 note, commit.
 
 ## Phase 7: User Story 5, abnormal chloride has an explanation (P2)
 

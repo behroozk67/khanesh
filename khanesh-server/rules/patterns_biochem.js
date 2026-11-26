@@ -545,9 +545,7 @@ export const RULES_BIOCHEM = [
         headline: "شکاف آنیونی خون شما بالاتر از حد معمول است",
         ...(ag != null ? { key_number: ag } : {}),
         must_say:
-          `شکاف آنیونی (محاسبه‌ای از روی املاح خون) حدود ${ag} است، بالاتر از حد معمول (~۱۲). ` +
-          "این می‌تواند نشانهٔ تجمع اسید در بدن باشد — از علل شایع آن قند خیلی بالا (کتواسیدوز)، " +
-          "کاهش کار کلیه، یا اسید لاکتیک است. باید توسط پزشک بررسی شود.",
+          `شکاف آنیونی (محاسبه‌ای از روی املاح خون) حدود ${ag} است، بالاتر از حد معمول (~۱۲). ` + agCausesFa(e),
         action: "این هفته با پزشک مطرح کنید. اگر تنفس تند، گیجی یا حال عمومی بد دارید، زودتر مراجعه کنید.",
         suggest: ["بررسی توسط پزشک", "قند خون", "عملکرد کلیه", "لاکتات در صورت صلاحدید"],
         warnings: deltaWarn ? [deltaWarn] : [],
@@ -3473,6 +3471,37 @@ function liverPro(e, { ckHigh, stage, ckFold }) {
       "افزایشِ پایدار و بی‌علت (مرحلهٔ ۲): ANA و IgG، سرولوپلاسمین",
     ];
   return { cautions, differential, workup, sources: ["ACG_LIVER", "AASLD"] };
+}
+
+// specs/028 US4 (N21): علت‌های شایعِ شکافِ آنیونیِ بالا در برابرِ همین برگه — پشتیبان / مخالف / اندازه‌گیری‌نشده؛ غایب «طبیعی» نیست (N4).
+//   پیش‌تر فهرستِ ثابتِ «قند خیلی بالا، کاهش کار کلیه، اسید لاکتیک» کنارِ قند و کراتینین و لاکتاتِ طبیعیِ همین برگه گفته می‌شد.
+//   pHِ بالا ⇒ «تجمعِ اسید» گفته نمی‌شود (N12). بیرون از build است (RULE_READS، N56). متن‌ها: contracts/findings.md.
+function agCausesFa(e) {
+  const row = (k) => e.graded.find((g) => g.test === k);
+  const ph = row("PH");
+  const out = ph?.abnormal && ph.dir === "high" ? [] : ["این می‌تواند نشانهٔ تجمع اسید در بدن باشد."];
+  const missing = [];
+  const glu = topGlucose(e);
+  if (!glu) {
+    const u = ["GLU_F", "GLU_RANDOM"].map((k) => ungradedFa(e, k, "قند خون")).find(Boolean);
+    if (u) out.push(u + "."); else missing.push("قند خون");
+  } else if (glu.abnormal && glu.dir === "high") {
+    out.push(`قند خونِ همین برگه ${glu.value} و بالاست، که کتواسیدوز را هم مطرح می‌کند.`);
+  } else {
+    out.push(`قند خونِ همین برگه ${glu.value} است و بالا نیست، پس کتواسیدوزِ دیابتی کم‌احتمال‌تر است.` +
+      (glu.abnormal ? "" : " قندِ طبیعی کتواسیدوزِ ناشی از گرسنگی یا الکل را رد نمی‌کند."));
+  }
+  for (const [k, fa, hiTxt, notTxt] of [
+    ["CREAT", "کراتینین", "بالاست و کاهشِ کارِ کلیه می‌تواند در این شکاف سهم داشته باشد.", "کاهشِ کارِ کلیه توضیحِ محتملی نیست."],
+    ["LACTATE", "لاکتات", "بالاست و می‌تواند توضیحِ این شکاف باشد.", "اسیدِ لاکتیک توضیحِ محتملی نیست."],
+  ]) {
+    const x = row(k);
+    if (!x) { const u = ungradedFa(e, k, fa); if (u) out.push(u + "."); else missing.push(fa); continue; }
+    out.push(x.abnormal && x.dir === "high" ? `${fa} ${x.value} ${hiTxt}` : `${fa} ${x.value} ${x.abnormal ? "بالا نیست" : "در محدوده است"}، پس ${notTxt}`);
+  }
+  if (missing.length) out.push(`${missing.length > 1 ? missing.slice(0, -1).join("، ") + " و " + missing.at(-1) : missing[0]} روی این برگه نیست.`);
+  out.push("پزشک باید علت‌های کمتر شایع را هم در نظر بگیرد.", "از آن جمله‌اند الکلِ صنعتی یا ضدیخ، مسمومیت با سالیسیلات (آسپرین) و مصرفِ طولانیِ استامینوفن.");
+  return out.join(" ");
 }
 
 // P171: متنِ severe_acidosis. فوریت و شرطِ فعال‌شدن دست نمی‌خورد؛ فقط وقتی برگه خلافِ متنِ قبلی را می‌گوید جمله عوض می‌شود.

@@ -13812,3 +13812,31 @@ test("S28-U5: کلرِ بالا یا پایینِ تنها یک یافتهٔ ت�
   assert.match(none.must_say, /سدیم روی این برگه نیست/);
   assert.doesNotMatch(none.must_say, /در محدوده/);
 });
+
+// ═══ specs/028 مرحلهٔ B: US4 — علت‌های شکافِ آنیونیِ بالا در برابرِ همین برگه (N21) ═══
+test("S28-U4: شکافِ آنیونیِ بالا هر علتی را که برگه دربارهٔ آن حرف دارد می‌سنجد، و غایب را «طبیعی» نمی‌گوید (specs/028 US4، N4/N21)", () => {
+  // 🔴 پیش‌تر «از علل شایع آن قند خیلی بالا (کتواسیدوز)، کاهش کار کلیه، یا اسید لاکتیک است» کنارِ قندِ ۹۰، کراتینینِ ۰٫۹ و لاکتاتِ ۱٫۰ همین برگه.
+  const base = [s28row("Sodium", "140", "mmol/L", "136-145"), s28row("Chloride", "100", "mmol/L", "98-107"), s28H(16)];
+  const Cr = (v) => s28row("Creatinine", v, "mg/dL", "0.7-1.3"), L = (v) => s28row("Lactate", v, "mmol/L", "0.5-2.2");
+  const ag = (tests) => {
+    const { p } = s28([...base, ...tests]);
+    const f = p.findings.find((x) => x.rule_id === "high_anion_gap");
+    assert.ok(f, s28ids(p).join("، "));
+    assert.equal(f.urgency, "this_week");
+    return f.must_say;
+  };
+  const normal = ag([s28G(90), Cr("0.9"), L("1.0")]);
+  for (const s of ["90 است و بالا نیست", "کراتینین 0.9 در محدوده است", "لاکتات 1 در محدوده است", "علت‌های کمتر شایع"]) assert.ok(normal.includes(s), `${s} | ${normal}`);
+  assert.doesNotMatch(normal, /از علل شایع آن قند خیلی بالا/);
+  // هر علت جدا: لاکتاتِ ۴ کنارِ این‌ها sepsis_markers (اورژانس) را روشن می‌کند و این یافته زیرِ آن فشرده می‌شود.
+  for (const [t, want] of [[s28G(200), "قند خونِ همین برگه 200 و بالاست"], [Cr("2.0"), "کراتینین 2 بالاست"], [L("3.0"), "لاکتات 3 بالاست"]]) {
+    const txt = ag([t]);
+    assert.ok(txt.includes(want), `${want} | ${txt}`);
+  }
+  const none = ag([]);
+  assert.match(none, /قند خون، کراتینین و لاکتات روی این برگه نیست/);
+  assert.doesNotMatch(none, /در محدوده/);
+  // pHِ بالا: «تجمعِ اسید» ادعا نمی‌شود (N12).
+  const alk = ag([s28row("pH", "7.50", "", "7.35-7.45"), s28row("pCO2", "22", "mmHg", "35-45")]);
+  assert.doesNotMatch(alk, /تجمع اسید/);
+});
