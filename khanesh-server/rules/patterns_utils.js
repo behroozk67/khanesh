@@ -1675,7 +1675,7 @@ export const ACID_BASE_WARNING_FA = "اگر تنگیِ نفس، خواب‌آل�
 // ═══ P173 (specs/028 US2): یک خوانندهٔ کتون برای همهٔ مالکانِ کتواسیدوز ═══
 // 🔴 پیش‌تر چهار خواننده با هم نمی‌خواندند: urinePositive هر عددِ بزرگ‌تر از صفر را «مثبت» می‌خواند (BHB ۰٫۱ ⇒ اورژانسِ کتواسیدوز)،
 //    ketoneState فقط «ketone|کتون» را می‌دید و هیچ‌کدام «BHB» را. سطوح همان‌اند که bhb_result داشت؛ عددِ تازه‌ای نیست.
-export const KETONE_PRESENT_MMOL = 3.0; // P173 D1: پیش‌فرض تا تصمیمِ بازبین (۰٫۶ یا ۳٫۰)
+export const KETONE_PRESENT_MMOL = 3.0; // P173 D1: مرزِ کتونمیِ DKA (ADA 2024)، تأییدشده ۲۰۲۶-۱۱-۲۶
 export const BHB_MILD_MMOL = 0.6;
 export const BHB_HIGH_MMOL = 3.0;       // اجماعِ ADA 2024: ≥ ۳٫۰ mmol/L در حدِ DKA (سطحِ «بالا»ی bhb_result، مستقل از D1)
 const KETONE_ROW_RE = /ketone|کتون|hydroxybutyrate|بتاهیدروکسی/i;
