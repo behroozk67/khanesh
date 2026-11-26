@@ -106,6 +106,9 @@ export function fluidTypeOf(name, value) {
   return { type: "other", text: String(value).trim().slice(0, 40) };
 }
 
+/** P173: نامِ ردیف یک مایعِ بدن (CSF، پلور، مفصل، آسیت …) را می‌گوید — شاهدِ صفحه برای pHِ غیرخونی. */
+export const fluidNamed = (n) => !!String(n).match(FLUID_TOK);
+
 function fluidByName(n) {
   if (!n.match(FLUID_TOK)) return null;
   // norm() ویرگول را نگه می‌دارد: «Glucose, CSF» ⇒ «glucose,csf» (بازبینیِ کد، LOW).

@@ -13759,3 +13759,19 @@ test("S28-U3c: جملهٔ pH که موتور می‌افزاید برای وال
     assert.doesNotMatch(f.must_say, /pHِ خونِ شما/);
   }
 });
+
+test("S28-U3d: pHِ مایعِ بدن و مدفوع با بازهٔ داخلِ ۶٫۸–۷٫۸ pHِ خون نمی‌شود (P173، N25)", () => {
+  // 🔴 دروازهٔ بازهٔ چاپی (763c72a) فقط صفحهٔ ادرار و نوار را کنار می‌گذاشت: pHِ پلورِ ۷٫۱۰ با بازهٔ ۷٫۶۰–۷٫۶۴ «اسیدوزِ شدید، همین حالا اورژانس» می‌گرفت.
+  for (const [label, tests] of [
+    ["پلور", [s28row("Fluid Type", "Pleural"), s28row("Fluid Protein", "4.0", "g/dL"), s28row("pH", "7.10", "", "7.60-7.64")]],
+    ["CSF", [s28row("CSF Glucose", "60", "mg/dL"), s28row("CSF Protein", "30", "mg/dL"), s28row("pH", "7.20", "", "7.28-7.32")]],
+    ["مفصل", [s28row("Synovial Fluid Glucose", "50", "mg/dL"), s28row("pH", "7.10", "", "7.30-7.40")]],
+    ["مدفوع بی‌سرتیتر", [s28row("Stool Color", "Brown"), s28row("Occult Blood", "Negative"), s28row("pH", "6.9", "", "7.0-7.5")]],
+  ]) {
+    const { e, p } = s28(tests, { age: 40, sex: "male" });
+    assert.ok(!e.graded.some((g) => g.test === "PH"), `${label}: ${e.graded.map((g) => g.test).join(",")}`);
+    assert.ok(!s28ids(p).includes("severe_acidosis") && p.overall_urgency !== "emergency", `${label}: ${s28ids(p).join("، ")}`);
+  }
+  // کنترلِ جهتِ دیگر: همان pH تنها روی برگهٔ خون، pHِ خون است.
+  assert.ok(s28([s28row("pH", "7.10", "", "7.35-7.45")]).e.graded.some((g) => g.test === "PH"));
+});

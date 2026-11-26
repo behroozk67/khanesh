@@ -27,7 +27,7 @@ import { routeSerology, isFecalBloodName } from "./serology.js";
 // P117: کانالِ مشاهده‌های توصیفیِ مدفوع (رنگ/قوام/بقایای غذایی/مخاط/خونِ آشکار/تخم/کیست).
 import { stoolFieldOf } from "./stool.js";
 import { isPrenatalSheet, prenatalClaim, prenatalItem, parseRiskDenominator, parseRiskCategory, parseGaDays } from "./prenatal.js";
-import { specimenSheetEvidence, specimenClaim, BARE_FLUID_LOOKALIKES, UNIT_24H } from "./specimen.js";
+import { specimenSheetEvidence, specimenClaim, BARE_FLUID_LOOKALIKES, UNIT_24H, fluidNamed } from "./specimen.js";
 import { parseSampleDate } from "./sampledate.js";
 import { isCastKey, castRoute, isSgKey, sgValue, SG_KEY, isCrystalKey, crystalRoute, epithelialKind, epithelialRoute,
   urineBiliValueState, urobilValueState, smearRow, mergeSmear, rbcMorphRow, mergeRbcMorph, MCHC_PLAUSIBLE_GDL, MCH_PLAUSIBLE_PG } from "./patterns_utils.js";
@@ -1744,6 +1744,8 @@ export function ocrToEngineInput(ocr) {
   const hco3OnlyPages = detectHco3OnlyPages(ocr?.tests || []);
   let ambiguousPh = null;   // P107j
   const stoolPages = detectStoolPages(ocr?.tests || []);   // P111: صاحبِ «Color»ِ برهنه روی صفحهٔ مدفوع
+  // P173: صفحه‌ای که ردیفِ مایعِ بدن دارد (CSF، پلور، مفصل …)؛ pHِ برهنهٔ آن با بازهٔ «خونی» هم pHِ خون نیست (N25).
+  const fluidPages = new Set((ocr?.tests || []).filter((t) => t?.name && fluidNamed(norm(t.name))).map((t) => t._page ?? 0));
   const dipstickPages = detectDipstickPages(ocr?.tests || []);   // باگِ ۵
   // آنالیزِ منی (P47): ردیف‌های این صفحه‌ها نه ادرارند نه CBC. کانالِ جدا، نه qual (بالا).
   const semenQual = {};
@@ -2213,7 +2215,9 @@ export function ocrToEngineInput(ocr) {
         //   عددِ داخلِ بازهٔ چاپی همان رفتارِ قبلی را دارد (وریدیِ طبیعیِ ۷٫۳۳ با بازهٔ شریانی سنجیده نمی‌شود).
         const pr = t.reference ? parseReference(t.reference, inferSex(ocr)) : null;
         const bloodRange = pr?.lo != null && pr?.hi != null && pr.lo >= BLOOD_PH_MIN && pr.hi <= BLOOD_PH_MAX;
-        if (!(bloodRange && v != null && (v < pr.lo || v > pr.hi) && !onUrinePage && !onStripPage)) {
+        //   بازهٔ pHِ پلور (~۷٫۶)، CSF (~۷٫۳) و مدفوع هم داخلِ ۶٫۸–۷٫۸ است ⇒ صفحهٔ مایعِ بدن یا مدفوع راهِ قبلی را می‌رود.
+        const otherSpecimen = secStool || stoolPages.has(t._page ?? 0) || fluidPages.has(t._page ?? 0);
+        if (!(bloodRange && v != null && (v < pr.lo || v > pr.hi) && !onUrinePage && !onStripPage && !otherSpecimen)) {
           qual["Urine pH"] = String(t.value);
           continue;
         }
