@@ -1208,6 +1208,7 @@ export function sectionKind(section) {
 // P107h (بازبین، ردیف ۱۹): pH بیرون از ۶٫۸–۷٫۸ هرگز pH خون نیست (با زندگی ناسازگار) ⇒ ادرار می‌ماند.
 const BLOOD_PH_MIN = 6.8;
 const BLOOD_PH_MAX = 7.8;
+const BLOOD_PH_RANGE_CENTRE = 7.40;   // P173: میانهٔ بازهٔ ۷٫۳۵–۷٫۴۵؛ گیتِ «بازهٔ چاپی، بازهٔ خون است» (پرسشِ بازبین)
 
 // بازبینی ۲۰۲۶-۱۰-۱۳ (یافتهٔ ۹/۱۷، N25): واحدی که نوارِ ادرار و میکروسکوپیِ ادرار هرگز چاپ نمی‌کنند، شاهدِ خون است.
 //   پیش‌تر برگهٔ بیوشیمیِ کوتاه («Glucose 600 mg/dL · Hb 5.0 g/dL · Creatinine» + نوار) چون هیچ نامی از فهرستِ خون نداشت «ادرارِ خالص»
@@ -2214,7 +2215,9 @@ export function ocrToEngineInput(ocr) {
         //   pHِ ادرار نیست: داخلِ دامنهٔ حیات ⇒ pHِ خون، بیرونِ آن ⇒ «تفسیر نشد». پیش‌تر pHِ ۷٫۱۰ تنها «Urine pH» و برگه «منفی» می‌شد.
         //   عددِ داخلِ بازهٔ چاپی همان رفتارِ قبلی را دارد (وریدیِ طبیعیِ ۷٫۳۳ با بازهٔ شریانی سنجیده نمی‌شود).
         const pr = t.reference ? parseReference(t.reference, inferSex(ocr)) : null;
-        const bloodRange = pr?.lo != null && pr?.hi != null && pr.lo >= BLOOD_PH_MIN && pr.hi <= BLOOD_PH_MAX;
+        // بازبینیِ T041: بازه باید ۷٫۴۰ (میانهٔ بازهٔ ۷٫۳۵–۷٫۴۵ِ خون) را در بر بگیرد؛ بازهٔ پلور (۷٫۶۰–۷٫۶۴) و CSF (۷٫۲۸–۷٫۳۲) هم داخلِ ۶٫۸–۷٫۸اند
+        //   و برگهٔ بی‌نامِ مایع (فقط «Appearance»، «LDH») آن را pHِ خون و اورژانس می‌کرد.
+        const bloodRange = pr?.lo != null && pr?.hi != null && pr.lo >= BLOOD_PH_MIN && pr.hi <= BLOOD_PH_MAX && pr.lo <= BLOOD_PH_RANGE_CENTRE && pr.hi >= BLOOD_PH_RANGE_CENTRE;
         //   بازهٔ pHِ پلور (~۷٫۶)، CSF (~۷٫۳) و مدفوع هم داخلِ ۶٫۸–۷٫۸ است ⇒ صفحهٔ مایعِ بدن یا مدفوع راهِ قبلی را می‌رود.
         const otherSpecimen = secStool || stoolPages.has(t._page ?? 0) || fluidPages.has(t._page ?? 0);
         if (!(bloodRange && v != null && (v < pr.lo || v > pr.hi) && !onUrinePage && !onStripPage && !otherSpecimen)) {
@@ -2506,7 +2509,10 @@ export function ocrToEngineInput(ocr) {
 
     if (isQualitative(key)) {
       // مقدارِ عددیِ این ردیف‌ها بدونِ واحد بی‌معناست (BHB mmol/L یا mg/dL؟ ASO IU/mL؟) — واحد کنارِ مقدار می‌ماند، نه حدس.
-      const uq = /^(aso|antistreptolysin|antihbs|hbsab|betahydroxybutyrate|bhb|bhydroxybutyrate)/.test(key) && String(t.unit ?? "").trim() && /^[<>≥≤]?\s*[\d.,]+$/.test(String(t.value).trim());
+      // P173 (بازبینیِ T041): «Ketone 5.5 mmol/L» هم واحدش را نگه می‌دارد؛ بی‌آن «5.5» بی‌واحد خوانده می‌شد و اورژانسش گم می‌شد.
+      //   فقط mmol/L: «Ketone 15 mg/dL» عددِ نوار است و همان خوانشِ قبلی را دارد.
+      const ketMmol = /^(ketones?|کتون)$/.test(key) && /mmol/i.test(String(t.unit ?? ""));
+      const uq = (ketMmol || /^(aso|antistreptolysin|antihbs|hbsab|betahydroxybutyrate|bhb|bhydroxybutyrate)/.test(key)) && String(t.unit ?? "").trim() && /^[<>≥≤]?\s*[\d.,]+$/.test(String(t.value).trim());
       qual[t.name] = uq ? `${String(t.value).trim()} ${String(t.unit).trim()}` : String(t.value);
       continue;
     }

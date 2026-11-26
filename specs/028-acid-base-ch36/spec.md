@@ -6,7 +6,7 @@
 
 **Updated**: 2026-11-26 (chapter-36 extraction output supplied and compared with the engine)
 
-**Status**: User Story 1 implemented (P171, reviewer approval pending). Stories 2–9 specified, not implemented. Stories 2 and 3 are wrong output in the deployed version.
+**Status**: Stories 1–3 implemented (P171, P173); Story 4, Story 5, Story 6 scenario 3, Story 7 and Story 8 scenario 2 implemented (P173). All await reviewer approval; nothing deployed. Waiting on the reviewer (no code): Story 6 scenarios 1–2 (Winters band), Story 8 scenarios 1 and 3, Story 9, Story 3 scenarios 4–6 (venous pH, ionised calcium, salicylate), and D1 (ketone level, default 3.0 mmol/L).
 
 **Input**: First, a Persian source-bound extraction prompt for Tietz chapter 36. Then (2026-11-26) the extraction output (sections A–I and three closing lists, bracket and page references), with the instruction: add no duplicates, first determine which rules are needed.
 

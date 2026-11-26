@@ -7,7 +7,7 @@ import { mineralAxis, caCritical } from "./patterns_mineral_bone.js";
 import { isNeonate } from "./neonatal.js";
 import { SURVIVAL_LIMITS, parseReference } from "./units.js";
 import { THYROTOX_RECHECK_FA } from "./patterns_utils.js";
-import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid, acidBaseReading, ketoneReading, ketoneSentenceFa, bicarbKetoneClauseFa } from "./patterns_utils.js";
+import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid, acidBaseReading, ketoneReading, ketoneSentenceFa, bicarbKetoneClauseFa, ketoneStripNegative } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa } from "./patterns_utils.js";
 import { hemolysisRuleFires, hemolyticAnemiaFires } from "./patterns_hematology.js";   // P105 (M7): ژیلبرِ «بی‌خطرترین» کنارِ همولیزِ فعال گفته نمی‌شود
@@ -1085,7 +1085,7 @@ export const RULES_BIOCHEM = [
             ? ""
             : high
               ? " سدیمِ بالا تقریباً همیشه یعنی کمبودِ آب، نه زیادیِ نمک: یا آبِ کافی نرسیده، یا از راهِ ادرار، تعریق یا اسهال بیش‌ازحد رفته است. در سالمندان و کسانی که خودشان نمی‌توانند آب بخواهند شایع‌تر است."
-              : pseudoHyponaOsm(e) ? ""
+              : pseudoHyponaOsm(e) ? " اگر سدیم واقعاً پایین باشد، از علت‌های شایع و قابلِ پیگیری: بعضی داروهای ادرارآور (به‌ویژه تیازیدها)، بعضی داروهای ضدافسردگی، کم‌کاری تیروئید، و بیماری‌های قلب، کبد یا کلیه."
               : " سدیمِ پایین معمولاً یعنی آبِ بدن نسبت به نمک زیاد شده، نه اینکه نمک کم خورده‌اید. از علت‌های شایع و قابلِ پیگیری: بعضی داروهای ادرارآور (به‌ویژه تیازیدها)، بعضی داروهای ضدافسردگی، کم‌کاری تیروئید، و بیماری‌های قلب، کبد یا کلیه."),
         action: critical
           ? "همین حالا به اورژانس مراجعه کنید. اگر گیجی، سردرد شدید یا تشنج رخ داد، فوری‌تر."
@@ -1428,8 +1428,8 @@ export const RULES_BIOCHEM = [
       // آیا کتونِ ادرار اصلاً اندازه‌گیری شده؟ (منفی‌بودنش کتواسیدوز را رد نمی‌کند)
       // P173: قیدِ نوارِ ادرار فقط کنارِ کتونِ منفیِ غیرخونی؛ کتونِ خفیف، ناخوانا یا خونیِ طبیعی جملهٔ خودش را با عددِ برگه می‌گیرد.
       const kr = ketoneReading(e);
-      const ketoneTested = kr.state === "absent" && kr.source !== "blood";
-      const ketoneOwn = kr.state === "mild" || kr.state === "unreadable" || (kr.state === "absent" && kr.source === "blood")
+      const ketoneTested = ketoneStripNegative(kr);
+      const ketoneOwn = kr.state === "mild" || kr.state === "unreadable" || (kr.state === "absent" && !ketoneTested)
         ? " " + ketoneSentenceFa(kr, { mildBelowDka: true }) : "";
       return {
         pattern: "hhs_pattern",
@@ -3157,7 +3157,7 @@ export const RULES_BIOCHEM_NEW = [
         evidence =
           `بی‌کربناتِ خونِ شما ${hv} است، کمی پایین‌تر از حدِ طبیعی، ولی به حدی که در کتواسیدوزِ دیابتی دیده می‌شود (زیرِ ۱۸) نرسیده. ` +
           (ket === "absent" ? "برای کنار گذاشتنِ کتواسیدوز، کتونِ خون یا ادرار باید اندازه‌گیری شود."
-            : ket === "negative" && kr.source !== "blood" ? bicarbKetoneClauseFa(kr)
+            : ketoneStripNegative(kr) ? bicarbKetoneClauseFa(kr)
             : ketoneSentenceFa(kr, { mildBelowDka: true }));
       } else if (bic === "low") {
         evidence =
@@ -3167,7 +3167,7 @@ export const RULES_BIOCHEM_NEW = [
         // هیچ شاهدی به نفعِ کتواسیدوز نیست. اینجا دقیقاً همان جایی است که
         // یک جملهٔ آرام‌بخشِ بی‌قید، خطرناک می‌شود.
         // P173: کتونِ خفیف، ناخوانا یا خونی جملهٔ خودش را با عددِ برگه می‌گیرد؛ قیدِ نوارِ ادرار فقط کنارِ منفیِ غیرخونی.
-        const stripNeg = ket === "negative" && kr.source !== "blood";
+        const stripNeg = ketoneStripNegative(kr);
         const ketPart =
           stripNeg
             ? "کتونِ ادرارِ شما منفی است"
@@ -3518,11 +3518,15 @@ function agCausesFa(e) {
   if (!glu) {
     const u = ["GLU_F", "GLU_RANDOM"].map((k) => ungradedFa(e, k, "قند خون")).find(Boolean);
     if (u) out.push(u + "."); else missing.push("قند خون");
-  } else if (glu.abnormal && glu.dir === "high") {
+  } else if (glu.value >= 250) {
+    // بازبینیِ T041: «کتواسیدوز را مطرح می‌کند» فقط از ۲۵۰ (همان مرزِ مالکانِ DKA)؛ ناشتای ۱۱۲ کتواسیدوز را مطرح نمی‌کند.
     out.push(`قند خونِ همین برگه ${glu.value} و بالاست، که کتواسیدوز را هم مطرح می‌کند.`);
   } else {
-    out.push(`قند خونِ همین برگه ${glu.value} است و بالا نیست، پس کتواسیدوزِ دیابتی کم‌احتمال‌تر است.` +
-      (glu.abnormal ? "" : " قندِ طبیعی کتواسیدوزِ ناشی از گرسنگی یا الکل را رد نمی‌کند."));
+    out.push((glu.abnormal && glu.dir === "high"
+      ? `قند خونِ همین برگه ${glu.value} است؛ بالاتر از حد طبیعی، ولی نه در حدی که معمولاً در کتواسیدوزِ دیابتی دیده می‌شود.`
+      : `قند خونِ همین برگه ${glu.value} است و بالا نیست، پس کتواسیدوزِ دیابتی کم‌احتمال‌تر است.`) +
+      // قندِ پایین دقیقاً همان جایی است که کتواسیدوزِ گرسنگی یا الکل محتمل‌تر است، پس این جمله آن‌جا هم می‌ماند.
+      " این قند کتواسیدوزِ ناشی از گرسنگی یا الکل را رد نمی‌کند.");
   }
   for (const [k, fa, hiTxt, notTxt] of [
     ["CREAT", "کراتینین", "بالاست و کاهشِ کارِ کلیه می‌تواند در این شکاف سهم داشته باشد.", "کاهشِ کارِ کلیه توضیحِ محتملی نیست."],

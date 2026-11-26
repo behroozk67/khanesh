@@ -120,8 +120,8 @@
 
 ## Phase 11: Polish
 
-- [ ] T040 Run `quickstart.md` end to end on the final tree; update the «Status» line of `specs/028-acid-base-ch36/spec.md` with what is implemented and what waits.
-- [ ] T041 Independent review of the whole diff against `b1c0b8f` (medical and code) before any deployment is proposed; list findings in `specs/028-acid-base-ch36/review.md`.
+- [X] T040 Run `quickstart.md` end to end on the final tree; update the «Status» line of `specs/028-acid-base-ch36/spec.md` with what is implemented and what waits.
+- [X] T041 Independent review of the whole diff against `b1c0b8f` (medical and code) before any deployment is proposed; list findings in `specs/028-acid-base-ch36/review.md`.
 
 ## Blocked: reviewer (no task IDs on purpose)
 

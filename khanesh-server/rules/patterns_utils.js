@@ -1716,7 +1716,9 @@ export function ketoneReading(e) {
       const state = b.level === "pos" ? "present" : b.level === "neg" || b.level === "normal" ? "absent"
         : b.level === "unknown" || b.level === "unitless" ? "unreadable"
         : b.mm >= KETONE_PRESENT_MMOL ? "present" : "mild";
-      r = { state, source: "blood", shown: st.state === "num" ? raw : b.shown, num: st.state === "num" };   // عددِ چاپی همان‌طور که روی برگه است
+      // نامِ بتاهیدروکسی‌بوتیرات ⇒ خون؛ «Ketone»ِ بی‌نامِ نمونه با mmol/L با همان سطوح خوانده می‌شود ولی نوعِ نمونه ادعا نمی‌شود (N5).
+      const bhbNamed = BHB_KEY_RE.test(ketKey(k)) || /hydroxybutyrate|بتاهیدروکسی/i.test(k);
+      r = { state, source: bhbNamed ? "blood" : "unspecified", shown: st.state === "num" ? raw : b.shown, num: st.state === "num" };   // عددِ چاپی همان‌طور که روی برگه است
     } else if (!urineNamed && st.state === "num" && !st.unit && !Number.isInteger(st.n)) {
       r = { state: "unreadable", source: "unspecified", shown: raw, num: true };
     } else {
@@ -1726,6 +1728,9 @@ export function ketoneReading(e) {
   }
   return best;
 }
+
+/** منفیِ نواری (ادرار یا ردیفِ بی‌نامِ غیرعددی): قیدِ «نوار بتاهیدروکسی‌بوتیرات را نمی‌بیند» فقط برای این. */
+export const ketoneStripNegative = (r) => r?.state === "absent" && (r.source === "urine" || (r.source === "unspecified" && !r.num));
 
 /** جملهٔ کتون که عددِ روی برگه را نقل می‌کند (N52). نوعِ نمونه را فقط وقتی می‌گوید که ردیف بگوید (N5). */
 export function ketoneSentenceFa(r, { mildBelowDka = false } = {}) {

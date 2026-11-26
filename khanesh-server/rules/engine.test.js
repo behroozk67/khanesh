@@ -13829,7 +13829,7 @@ test("S28-U4: شکافِ آنیونیِ بالا هر علتی را که برگ�
   for (const s of ["90 است و بالا نیست", "کراتینین 0.9 در محدوده است", "لاکتات 1 در محدوده است", "علت‌های کمتر شایع"]) assert.ok(normal.includes(s), `${s} | ${normal}`);
   assert.doesNotMatch(normal, /از علل شایع آن قند خیلی بالا/);
   // هر علت جدا: لاکتاتِ ۴ کنارِ این‌ها sepsis_markers (اورژانس) را روشن می‌کند و این یافته زیرِ آن فشرده می‌شود.
-  for (const [t, want] of [[s28G(200), "قند خونِ همین برگه 200 و بالاست"], [Cr("2.0"), "کراتینین 2 بالاست"], [L("3.0"), "لاکتات 3 بالاست"]]) {
+  for (const [t, want] of [[s28G(200), "200 است؛ بالاتر از حد طبیعی، ولی نه در حدی"], [s28G(50), "رد نمی‌کند"], [Cr("2.0"), "کراتینین 2 بالاست"], [L("3.0"), "لاکتات 3 بالاست"]]) {
     const txt = ag([t]);
     assert.ok(txt.includes(want), `${want} | ${txt}`);
   }
@@ -13913,4 +13913,33 @@ test("S28-U8: سدیمِ ۱۲۸ با اسمولالیتهٔ ۲۸۸ «آبِ بد
     const all = s28(tests).p.findings.map((f) => txt(f)).join(" ");
     assert.ok(!all.includes(CAV), `${label}: ${all}`);
   }
+});
+
+// ═══ specs/028 T041: چهار یافتهٔ بازبینیِ مستقل (روی 98186b4 قرمز) ═══
+test("S28-R1: بازبینیِ T041 — کتونِ mmol/L، pHِ پلورِ بی‌نام، هشدارِ سدیمِ کاذب و قندِ کمی بالا (P173)", () => {
+  // ۱) «Ketone 5.5 mmol/L» واحدش را گم می‌کرد و «واحدش خوانا نیست» می‌شد؛ فوریت با بالا رفتنِ عدد پایین می‌آمد.
+  const rank = { none: 0, routine: 1, this_week: 2, soon: 3, emergency: 4 };
+  let prev = -1;
+  for (const v of ["0.1", "1.5", "3.5", "4", "5.5", "8"]) {
+    const { p } = s28([s28row("Ketone", v, "mmol/L"), s28H(15)]);
+    assert.ok(rank[p.overall_urgency] >= prev, `کتونِ ${v}: ${p.overall_urgency}`);
+    prev = rank[p.overall_urgency];
+    assert.ok(!p.findings.some((f) => /واحدش خوانا نیست/.test(f.must_say)), v);
+  }
+  assert.equal(prev, rank.emergency);
+  const k = s28([s28row("Ketone", "5.5", "mmol/L"), s28H(15)]).p.findings.find((f) => f.rule_id === "dka_pattern");
+  assert.ok(k && !/کتونِ خونِ/.test(k.must_say), "نوعِ نمونه ادعا نمی‌شود");
+  // ۲) برگهٔ مایعِ بی‌نام با بازهٔ پلور: pHِ خون نیست.
+  const pl = s28([s28row("Appearance", "Turbid"), s28row("LDH", "900", "U/L"), s28row("pH", "7.10", "", "7.60-7.64")], { age: 6, sex: "male" });
+  assert.ok(!pl.e.graded.some((g) => g.test === "PH") && pl.p.overall_urgency !== "emergency", s28ids(pl.p).join("، "));
+  // ۳) چربی و پروتئینِ طبیعیِ همین برگه علتِ سدیمِ کاذب گفته نمی‌شوند؛ فهرستِ علت‌های سدیمِ واقعاً پایین می‌ماند.
+  const na = s28([s28row("Sodium", "128", "mmol/L", "136-145"), s28row("Serum Osmolality", "288", "mOsm/kg", "275-295"),
+    s28row("TG", "120", "mg/dL", "<150"), s28row("Total Protein", "7.0", "g/dL", "6-8")]).p.findings.find((f) => f.rule_id === "sodium_critical");
+  const t = [na.must_say, ...na.warnings].join(" ");
+  assert.doesNotMatch(t, /به‌خاطرِ چربی|پروتئینِ زیادِ خون/);
+  assert.match(t, /تیازیدها/);
+  // ۴) ناشتای ۱۱۲ کتواسیدوز را «مطرح» نمی‌کند.
+  const ag = s28([s28row("Sodium", "140", "mmol/L", "136-145"), s28row("Chloride", "100", "mmol/L", "98-107"), s28H(18), s28G(112)])
+    .p.findings.find((f) => f.rule_id === "high_anion_gap");
+  assert.ok(ag && !/کتواسیدوز را هم مطرح می‌کند/.test(ag.must_say), ag?.must_say);
 });
