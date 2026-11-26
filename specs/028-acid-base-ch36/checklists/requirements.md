@@ -1,12 +1,12 @@
 # Specification Quality Checklist: Acid-Base, Blood Gases and Electrolytes (Tietz chapter 36)
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-25
+**Created**: 2026-11-25 · **Revalidated**: 2026-11-26
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
-- [x] No implementation details (languages, frameworks, APIs) — rule ids and formulas appear only in "Current Behaviour", as in specs 024 and 027
+- [x] No implementation details (languages, frameworks, APIs) — rule ids and formulas appear only in the current-behaviour, duplicate and conflict tables, as in specs 024 and 027
 - [x] Focused on user value and business needs
 - [ ] Written for non-technical stakeholders — clinical and engine terms, written for the maintainer and the reviewer
 - [x] All mandatory sections completed
@@ -24,11 +24,13 @@
 
 ## Feature Readiness
 
-- [ ] All functional requirements have clear acceptance criteria — the numeric bands do not exist yet
+- [ ] All functional requirements have clear acceptance criteria — salicylate level (US3), white-count level (US8) and urine potassium cut-off (US9) await the reviewer
 - [x] User scenarios cover primary flows
-- [ ] Feature meets measurable outcomes defined in Success Criteria — not testable without the bands
+- [x] Feature meets measurable outcomes defined in Success Criteria
 - [x] No implementation details leak into specification
 
 ## Notes
 
-- Blocker: the chapter-36 extraction output is missing. User Story 1 (FR-014) is implemented in `721b63f` (P171, reviewer approval pending). User Stories 2–4 are blocked on that output.
+- The extraction output was supplied on 2026-11-26. It is secondary: the chapter text was not opened.
+- User Story 1 is implemented (`721b63f`, P171, reviewer approval pending). Stories 2–9 are not implemented.
+- Stories 2 and 3 can be planned now; only US3 scenario 6 needs a number first. Stories 4–7 can be planned with the numbers in the spec, subject to P173 approval.
