@@ -536,7 +536,7 @@ const HB_SOON_MAX = 8.5;   // P107h: تصمیمِ کاربر (بی‌منبع؛ 
 
 // P171 (specs/028 FR-009): وقتی قاعدهٔ اسید-بازِ *نمایشی* PCO2 را نقل کرده، کارتِ گازِ خون آن را (و pH/بی‌کربنات را) تکرار نمی‌کند.
 //   مالکِ پنهان زیرِ blocker حساب نیست، وگرنه عدد گم می‌شود. ملاک متنِ خودِ مالک است، نه فهرستِ شرط‌ها (N18).
-const ACID_BASE_OWNERS = new Set(["severe_acidosis", "normal_ag_acidosis", "metabolic_alkalosis", "bicarbonate_low_moderate"]);
+const ACID_BASE_OWNERS = new Set(["severe_acidosis", "normal_ag_acidosis", "metabolic_alkalosis", "bicarbonate_low_moderate", "acid_base_reading"]);
 function applyGasOwner(findings, e) {
   const i = findings.findIndex((f) => f.rule_id === "blood_gas_printed_only");
   const p = pco2Row(e ?? {});

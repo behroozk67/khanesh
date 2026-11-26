@@ -7,7 +7,7 @@ import { mineralAxis, caCritical } from "./patterns_mineral_bone.js";
 import { isNeonate } from "./neonatal.js";
 import { SURVIVAL_LIMITS, parseReference } from "./units.js";
 import { THYROTOX_RECHECK_FA } from "./patterns_utils.js";
-import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid, ketoneReading, ketoneSentenceFa, bicarbKetoneClauseFa } from "./patterns_utils.js";
+import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid, acidBaseReading, ketoneReading, ketoneSentenceFa, bicarbKetoneClauseFa } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa } from "./patterns_utils.js";
 import { hemolysisRuleFires, hemolyticAnemiaFires } from "./patterns_hematology.js";   // P105 (M7): ژیلبرِ «بی‌خطرترین» کنارِ همولیزِ فعال گفته نمی‌شود
@@ -364,7 +364,37 @@ function uCaCrFa(e) {
   return `نسبت کلسیم به کراتینینِ ادرارِ شما ${r.value} است و داخلِ حدِ چاپ‌شدهٔ برگه (${r.range}) قرار دارد؛ یعنی دفعِ کلسیم در ادرار زیاد نیست. `;
 }
 
+// specs/028 US6/US7: متنِ acid_base_reading؛ عددِ PCO2 فقط از راهِ pco2QuoteFa (applyGasOwner همان جمله را می‌شناسد، FR-009).
+//   بیرون از build است (RULE_READS، N56). متن‌ها: contracts/findings.md.
+function acidBaseReadingSay(e, label) {
+  const row = (k) => e.graded.find((g) => g.test === k);
+  const ph = row("PH"), h = row("HCO3");
+  const body = label === "both_acid" || label === "both_alk"
+    ? `pHِ خون ${ph.value} غیرطبیعی است و بی‌کربنات ${h.value} و فشارِ دی‌اکسیدِ کربن هر دو در جهتی تغییر کرده‌اند که آن را توضیح می‌دهد. پس احتمالاً هم یک علتِ تنفسی و هم یک علتِ غیرتنفسی (متابولیک) در کار است.`
+    : label === "resp_acid"
+      ? `pHِ خون ${ph.value} پایین‌تر از بازهٔ برگه است؛ این الگو اسیدی‌شدنِ خون را بیشتر به سمتِ علتِ تنفسی می‌برد.`
+      : `pHِ خون ${ph.value} بالاتر از بازهٔ برگه است؛ این الگو قلیایی‌شدنِ خون را بیشتر به سمتِ علتِ تنفسی می‌برد.`;
+  return pco2QuoteFa(pco2Row(e)) + body + " این تشخیص نیست؛ پزشک آن را با حالِ شما و نوعِ نمونه (وریدی یا شریانی) می‌سنجد." +
+    (label === "resp_alk" && e.pregnant ? " در بارداری، به‌ویژه سه‌ماههٔ سوم، تندترشدنِ تنفس می‌تواند در این الگو سهم داشته باشد." : "");
+}
+const severeAcidosisFires = (e) => RULES_BIOCHEM.find((r) => r.id === "severe_acidosis").match(e);
+
 export const RULES_BIOCHEM = [
+  {
+    // specs/028 US6/US7: فوریتِ routine، کنارِ blocker هم می‌ماند؛ وقتی severe_acidosis هر دو علت را نام برده، تکرار نمی‌شود.
+    id: "acid_base_reading",
+    match: (e) => acidBaseReading(e) !== "none" && !severeAcidosisFires(e),
+    build: (e) => ({
+      pattern: "acid_base_reading",
+      urgency: "routine",
+      keep_under_blocker: true,
+      headline: "خوانشِ pH، فشارِ دی‌اکسیدِ کربن و بی‌کربنات با هم",
+      must_say: acidBaseReadingSay(e, acidBaseReading(e)),
+      action: "در نوبتِ عادی با پزشک مطرح کنید.",
+      suggest: [],
+      warnings: [],
+    }),
+  },
 
   // ═══════════ پرچم قرمز ═══════════
   {

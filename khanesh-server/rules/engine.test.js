@@ -13840,3 +13840,51 @@ test("S28-U4: شکافِ آنیونیِ بالا هر علتی را که برگ�
   const alk = ag([s28row("pH", "7.50", "", "7.35-7.45"), s28row("pCO2", "22", "mmHg", "35-45")]);
   assert.doesNotMatch(alk, /تجمع اسید/);
 });
+
+// ═══ specs/028 مرحلهٔ B: US6 (هم‌جهت) و US7 (تنفسی) — یک خوانشِ اسید-باز، بی‌فرمولِ جبران ═══
+const S28_GAS = (ph, pco2, hco3) => [ph != null && s28row("pH", ph, "", "7.35-7.45"), pco2 != null && s28row("pCO2", pco2, "mmHg", "35-45"), hco3 != null && s28H(hco3)].filter(Boolean);
+const S28_BG = [s28row("Hb", "15", "g/dL", "13.5-17.5"), s28row("WBC", "7", "10^3/uL", "4-11"), s28row("PLT", "250", "10^3/uL", "150-450"),
+  s28row("Creatinine", "0.9", "mg/dL", "0.7-1.3"), s28G(90), s28row("ALT", "20", "U/L", "0-41"), s28row("TSH", "2", "mIU/L", "0.4-4.5"), s28row("Cholesterol", "170", "mg/dL", "<200")];
+// فوریت و امتیاز روی درختِ 1e5c7cd اندازه گرفته شدند؛ یافتهٔ تازه routine است و هیچ‌کدام را عوض نمی‌کند (N57).
+const S28_GAS_PANELS = {
+  both_alk: [S28_GAS(7.52, 30, 34), "this_week", 62], both_acid: [S28_GAS(7.30, 55, 20), "routine", 96],
+  noHCO3: [S28_GAS(7.52, 30, null), "this_week", 45], phInRange: [S28_GAS(7.40, 30, 34), "routine", 97], opposite: [S28_GAS(7.52, 50, 34), "this_week", 62],
+  resp_acid: [S28_GAS(7.30, 60, 26), "routine", 97], resp_alk: [S28_GAS(7.52, 28, 23), "this_week", 73], sevAcid: [S28_GAS(7.18, 60, 12), "emergency", null],
+};
+async function s28Gas(id, pregnant = false) {
+  const { healthScore } = await import("./score.js");
+  const [t, urg, score] = S28_GAS_PANELS[id];
+  const { e, p } = s28([...t, ...S28_BG], { age: 30, sex: pregnant ? "female" : "male", pregnant });
+  assert.equal(p.overall_urgency, urg, `${id}: فوریت`);
+  const h = healthScore(e, p).value;
+  if (score == null) assert.equal(h, null, id); else { assert.equal(typeof h, "number", id); assert.equal(h, score, `${id}: امتیاز`); }
+  return { p, f: p.findings.find((x) => x.rule_id === "acid_base_reading") };
+}
+
+test("S28-U6: pH، PCO2 و بی‌کربناتِ هر سه هم‌جهت ⇒ «هم تنفسی هم غیرتنفسی»؛ هر داده‌ای کم یا مخالف ⇒ هیچ (specs/028 US6، N12)", async () => {
+  for (const id of ["both_alk", "both_acid"]) {
+    const { p, f } = await s28Gas(id);
+    assert.ok(f, `${id}: ${s28ids(p).join("، ")}`);
+    assert.match(f.must_say, /هم یک علتِ تنفسی و هم یک علتِ غیرتنفسی/);
+    assert.doesNotMatch(f.must_say, /جبران/);
+    // PCO2 یک بار نقل می‌شود (FR-009).
+    const n = p.findings.map((x) => String(x.must_say).split("فشارِ دی‌اکسیدِ کربن (PCO2)").length - 1).reduce((a, b) => a + b, 0);
+    assert.equal(n, 1, `${id}: PCO2 ${n} بار`);
+  }
+  for (const id of ["noHCO3", "phInRange", "opposite", "sevAcid"]) assert.ok(!(await s28Gas(id)).f, id);
+});
+
+test("S28-U7: pH و PCO2ِ هم‌سو با بی‌کربناتِ ناهم‌سو ⇒ «به سمتِ علتِ تنفسی»؛ بارداری جملهٔ خودش (specs/028 US7، N12)", async () => {
+  const a = await s28Gas("resp_acid");
+  assert.ok(a.f && /اسیدی‌شدنِ خون را بیشتر به سمتِ علتِ تنفسی/.test(a.f.must_say), a.f?.must_say);
+  const b = await s28Gas("resp_alk");
+  assert.ok(b.f && /قلیایی‌شدنِ خون را بیشتر به سمتِ علتِ تنفسی/.test(b.f.must_say), b.f?.must_say);
+  assert.doesNotMatch(b.f.must_say, /بارداری/);
+  assert.match((await s28Gas("resp_alk", true)).f.must_say, /در بارداری/);
+  for (const r of [a, b]) {
+    const ph = r.p.findings.find((x) => x.rule_id === "blood_ph_abnormal");
+    assert.ok(ph && !/تا معلوم شود علت تنفسی است یا متابولیک/.test(ph.must_say), ph?.must_say);
+  }
+  const keep = (await s28Gas("noHCO3")).p.findings.find((x) => x.rule_id === "blood_ph_abnormal");
+  assert.match(keep.must_say, /تا معلوم شود علت تنفسی است یا متابولیک/);
+});

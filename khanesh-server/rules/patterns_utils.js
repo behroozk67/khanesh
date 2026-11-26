@@ -1752,3 +1752,16 @@ export function bicarbKetoneClauseFa(r) {
   }
   return ketoneSentenceFa(r, { mildBelowDka: true });
 }
+
+// ═══ specs/028 US6/US7: یک خوانشِ اسید-باز از جهتِ graded (N12)، بی‌فرمولِ جبران (باندِ Winters در انتظارِ بازبین، P173) ═══
+// both_acid | both_alk: هر سه عدد یک جهت را می‌گویند (pH، PCO2، بی‌کربنات) ⇒ دو علتِ هم‌زمان.
+// resp_acid | resp_alk: pH و PCO2 هم‌سو، بی‌کربنات هم‌جهتِ pH نیست ⇒ بیشتر تنفسی. هر عددِ غایب، pHِ طبیعی یا جهتِ ناسازگار ⇒ none.
+export function acidBaseReading(e) {
+  const ph = gradedRow(e, "PH"), p = pco2Row(e), h = gradedRow(e, "HCO3");
+  if (!ph?.abnormal || !p?.abnormal || !h) return "none";
+  const acid = ph.dir === "low";
+  if (p.dir !== (acid ? "high" : "low")) return "none";
+  const hSame = h.abnormal && h.dir === (acid ? "low" : "high");
+  if (hSame) return acid ? "both_acid" : "both_alk";
+  return acid ? "resp_acid" : "resp_alk";
+}

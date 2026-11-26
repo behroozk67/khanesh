@@ -229,6 +229,9 @@ export function healthScore(engineOut, patternOut) {
     if (f.rule_id === 'thyroid' && f.score_neutral) continue;
     // P165: نسبتِ منفی/بی‌حکم، IGF-1ِ طبیعی و GHِ تکی دربارهٔ هیچ دستگاهی حکم نمی‌دهند (کلاسِ N46). مثبت/غیرطبیعی سقف می‌گذارد.
     if (P165_SCORE_NEUTRAL.has(f.rule_id) && f.score_neutral) continue;
+    // specs/028 US6/US7: acid_base_reading فقط جهتِ عددهایی را می‌خواند که کارت‌های دیگر حکمشان را داده‌اند؛ اولین کارتی بود که PCO2 را
+    //   به «الکترولیت» نسبت می‌داد و برگهٔ ۹۷ را ۹۰ می‌کرد (کلاسِ N46/N57). امتیاز با و بی آن یکی است (S28-U6/U7).
+    if (f.rule_id === 'acid_base_reading') continue;
     const keys = findingKeys(f, abnormalKeys);
     if (!keys) { sheetCap = Math.min(sheetCap, URGENCY_CAP[f.urgency]); continue; }
     for (const k of keys) {
