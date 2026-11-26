@@ -395,10 +395,13 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   crpquant: "CRP_Q", hscrp: "CRP_Q", crpquantitative: "CRP_Q", crpq: "CRP_Q", quantitativecrp: "CRP_Q", qcrp: "CRP_Q",
   ammonia: "NH3", nh3: "NH3",
   hco3: "HCO3", bicarbonate: "HCO3", co2: "HCO3",
+  totalco2: "HCO3", tco2: "HCO3",   // P173 (specs/028): همان سابقهٔ «CO2»
+  bloodph: "PH",   // P173: فقط پس از دروازهٔ صفحه و دامنهٔ حیات در حلقهٔ runEngine (N25)
   ph: "PH", phpotentialofhydrogen: "PH",   // «PH(Potential of hydrogen)»: پرانتز در norm می‌ماند و نام را از «ph» جدا می‌کرد (N60)
   // P168: گازِ خون (شریانی/وریدی) و کلسیم/کراتینینِ تصادفیِ ادرار — فقط شناخت + سنجش با بازهٔ چاپیِ همان برگه
   //   (PRINTED_FIRST_BOTH_KEYS)؛ بازهٔ موتوری نداریم چون نمونهٔ وریدی با بازهٔ شریانی غلط سنجیده می‌شود.
   pco2: "PCO2", paco2: "PCO2", pvco2: "PCO2", pco2pressureofcarbondioxide: "PCO2",
+  pco2venous: "PCO2", venouspco2: "PCO2",   // P173: همان سابقهٔ «pvco2»؛ فقط با بازهٔ چاپی سنجیده می‌شود (PRINTED_FIRST_BOTH_KEYS)
   po2: "PO2", pao2: "PO2", pvo2: "PO2", po2pressureofoxygen: "PO2",
   o2sat: "SO2", so2: "SO2", sao2: "SO2", o2saturation: "SO2", oxygensaturation: "SO2", o2satoxygensaturation: "SO2",
   baseexcess: "BE", baseecf: "BE", beecf: "BE", baseexcessecf: "BE",
@@ -2191,6 +2194,11 @@ export function ocrToEngineInput(ocr) {
       qual["Urine pH"] = String(t.value).trim();
       continue;
     }
+    // P173 (specs/028 US3): «Blood pH» نامِ صریحِ خون است، ولی روی صفحهٔ ادرار/نوار یا بیرونِ دامنهٔ حیات خون نیست (N25).
+    if (key === "bloodph") {
+      const v = toNum(t.value);
+      if (onUrinePage || onStripPage || v == null || v < BLOOD_PH_MIN || v > BLOOD_PH_MAX) { unmapped.push(t.name); continue; }
+    }
     if (key === "ph") {
       const v = toNum(t.value);
       const bloodEligible = (onAbgPage || secKind === "blood") && !onUrinePage && !onStripPage &&   // بی‌کربناتِ سرم کنار نوارِ ادرار pH ادرار را «pH خون» نمی‌کند (بازبینی ۱۰-۱۳)
@@ -2200,8 +2208,16 @@ export function ocrToEngineInput(ocr) {
       const isBloodPh = bloodEligible && (!hco3Only || (v >= 7.35 && v <= 7.45));
       if (!isBloodPh) {
         if (bloodEligible && hco3Only) { if (!ambiguousPh) ambiguousPh = { value: v, hco3: hco3OnlyPages.get(t._page ?? 0) ?? null }; continue; }
-        qual["Urine pH"] = String(t.value);
-        continue;
+        // P173 (R4): بازهٔ چاپیِ خون (کاملاً داخلِ ۶٫۸–۷٫۸؛ بازهٔ ادرار از ~۴٫۵–۵ شروع می‌شود) و عددِ بیرونِ آن روی صفحهٔ غیرادراری
+        //   pHِ ادرار نیست: داخلِ دامنهٔ حیات ⇒ pHِ خون، بیرونِ آن ⇒ «تفسیر نشد». پیش‌تر pHِ ۷٫۱۰ تنها «Urine pH» و برگه «منفی» می‌شد.
+        //   عددِ داخلِ بازهٔ چاپی همان رفتارِ قبلی را دارد (وریدیِ طبیعیِ ۷٫۳۳ با بازهٔ شریانی سنجیده نمی‌شود).
+        const pr = t.reference ? parseReference(t.reference, inferSex(ocr)) : null;
+        const bloodRange = pr?.lo != null && pr?.hi != null && pr.lo >= BLOOD_PH_MIN && pr.hi <= BLOOD_PH_MAX;
+        if (!(bloodRange && v != null && (v < pr.lo || v > pr.hi) && !onUrinePage && !onStripPage)) {
+          qual["Urine pH"] = String(t.value);
+          continue;
+        }
+        if (v < BLOOD_PH_MIN || v > BLOOD_PH_MAX) { unmapped.push(t.name); continue; }
       }
     }
 

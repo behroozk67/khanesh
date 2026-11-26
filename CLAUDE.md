@@ -185,6 +185,7 @@ for every `dir` in every context, low glucose included. Probe for `unmatched_abn
 Repeated in P146: the dipstick pad «Blood/Hb: Trace» on a 7-year-old's ward sheet went to «تفسیر نشدند». My first fix claimed every
 `blood+hb` name and `continue`d, which would have swallowed a numeric «Blood Hb 13 g/dL» too. **A name widened for a dipstick pad is
 gated on the dipstick value set; a number falls through to normal mapping.**
+Repeated in P173: the short name «BHB» reached only `bhb_result`, so «BHB 4» beside HCO3 16 was `soon`, and beside FBS 300 the card said «کتونِ ادرارِ روی این برگه اندازه‌گیری نشده». «Total CO2», «TCO2», «Blood pH» and venous PCO2 were unmapped.
 
 **N3 — Grading against the wrong unit.** WBC 7000 vs 4.4–11 ⇒ false leukocytosis; troponin ng/L vs µg/L ⇒ false ER referral.
 Normalize in `adapter.js` with thresholds far above any real value; never reintroduce urea→BUN. A key with a bespoke adapter branch
@@ -230,6 +231,7 @@ panel, with glucose and ions on it; quoting a number changes what the rescue net
 After deploy: the new ER warning reached an inpatient as «… همان لحظه به، همین حالا به پرستارِ بخش …» and a child's parent as «دارید».
 **Every new action or warning sentence is run through the inpatient, child and newborn voices before it ships; read the output, not the rule.**
 P172 review: the third-person converter turned a syphilis screen's «اگر تماسِ پرخطر… دارید» into «اگر نوزاد تماسِ پرخطر… دارد», dropping the mother's exposure. **Changing the voice changes whom a question is about; an exposure or history question for an infant is about the mother.** The same review showed my «ویلسون/ادرار» inpatient fix came from a per-string snapshot and changed no composed report. **Show a voice defect in a composed report before calling it fixed.**
+P173 (commit: this change): `applyPhCitation` ran after the child and newborn voices, so a parent read «pHِ خونِ شما 7.1 است» under «خون فرزندتان بیش از حد اسیدی شده». **Text appended to a finding is appended before the voices run.**
 
 **N13 — Never give OCR raw data to diagnostic LLMs** (models ignore "ignore these ranges"). Why `USE_GRAPH` is off.
 
@@ -270,6 +272,7 @@ A fallback that never ran isn't a fallback — make a test take it.
 **N25 — A row name is not an identity; `(page kind, name)` is.** pH/WBC/RBC on semen vs urine vs CBC; cast rows vs loose cells vs dipstick pads; HbS/HbC/HbE vs anti-HBs/c/e (a regex was the only thing keeping HbS from becoming Hb 40);
 reusing a `reason` string collides with another reader; combined LIS sheets (`cellTwinRoutes`, `detectDipstickPages`); "last write wins" is a silent decision (`valueConflictLines`);
 prenatal markers vs tumour markers (`rules/prenatal.js`). Every side channel needs a reader; page-kind detectors have two error directions — test both.
+Repeated in P173 (specs/028, commit: this change): a lone «pH 7.10» printed with 7.35–7.45 was filed as urine pH, and the server told the patient every row was negative. **A printed range is evidence of identity: a pH range wholly inside 6.8–7.8 with the value outside it is blood, not urine.**
 
 **N26 — A safety floor is a floor on the timeline, not a promotion to emergency.** Newborn floor is `soon`; emergency only from the number's own severity.
 
@@ -281,6 +284,7 @@ unit-decisive unitless numbers aren't graded by guess; new row kinds in an exist
 **N29 — A rule closing a coverage gap keeps the gap's urgency (`netUrgency`) and hands off by naming owner ids** (`P73_OWNERS`), not by `RULE_READS`. A "high" rule needs the partner's direction in `match`.
 
 **N30 — One substring-reads-a-negative bug lived in eight readers.** `qualVerdict()` is the only qualitative reader; censored values («<6») go to «تفسیر نشدند»; hand-offs gated on the owner's severity predicate.
+Repeated in P173 (specs/028, commit: this change): four ketone readers disagreed. `urinePositive` read any number above zero as positive, so «Beta-hydroxybutyrate 0.1 mmol/L» beside HCO3 20 was a ketoacidosis emergency; `dka_pattern.match` and `dkaOwns` were two copies that disagreed on the long name, so the potassium card offered haemolysis beside a ketoacidosis. **One reader (`ketoneReading`) for every owner; a quantitative row is read with its own levels, never by `> 0`.**
 
 **N31 — A guard that is a subset of its neighbour condition does nothing; only metamorphic sweeps see it.** Keep `metamorphic.test.js` green; no `ALLOWED_DROPS` entry without a clinical reason.
 Decide unitless differentials once per sheet from its arithmetic (`unitlessDiffIsPercent`), not per row.

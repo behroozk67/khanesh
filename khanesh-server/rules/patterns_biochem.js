@@ -7,10 +7,33 @@ import { mineralAxis, caCritical } from "./patterns_mineral_bone.js";
 import { isNeonate } from "./neonatal.js";
 import { SURVIVAL_LIMITS, parseReference } from "./units.js";
 import { THYROTOX_RECHECK_FA } from "./patterns_utils.js";
-import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid } from "./patterns_utils.js";
+import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid, ketoneReading, ketoneSentenceFa, bicarbKetoneClauseFa } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa } from "./patterns_utils.js";
 import { hemolysisRuleFires, hemolyticAnemiaFires } from "./patterns_hematology.js";   // P105 (M7): ژیلبرِ «بی‌خطرترین» کنارِ همولیزِ فعال گفته نمی‌شود
+
+// P173 (specs/028 US2): متنِ dka_pattern. وضعیتِ قند از topGlucose (ناشتا، تصادفی یا دوساعته): ≥ ۲۵۰، همه زیرِ ۲۵۰، یا نبود (N4).
+//   پیش‌تر «ترکیب قند خون بسیار بالا» کنارِ FBS 70 یا بی‌هیچ قندی گفته می‌شد، و کتونی که شرط را ساخته بود نقل نمی‌شد (N52).
+//   بیرون از build است (RULE_READS، N56). با قندِ زیرِ ۲۵۰ یا بی‌قند، شرط فقط از «بی‌کربناتِ پایین + کتونِ مثبت» می‌آید.
+function dkaSay(e, glu) {
+  const hco3 = e.graded.find((g) => g.test === "HCO3");
+  const hco3Low = hco3?.abnormal && hco3.dir === "low";
+  const kr = ketoneReading(e);
+  const ketSay = ketoneSentenceFa(kr);
+  if (glu && glu.value >= 250) {
+    return `قند خون شما ${glu.value} است${glu.range ? ` (حد طبیعی ${glu.range})` : ""}. ` + (ketSay ? ketSay + " " : "") +
+      "ترکیب قند خون بسیار بالا" +
+      (kr.state === "present" ? "، وجود کتون" : "") +
+      (hco3Low ? (bloodNotAcid(e) ? "، و بی‌کربناتِ پایین" : "، و اسیدی شدن خون") : "") +
+      " می‌تواند نشانه‌ی وضعیتی به نام «کتواسیدوز دیابتی» باشد که نیاز به رسیدگی فوری پزشکی دارد. " +
+      "این وضعیت به‌خصوص در افراد دیابتی و هنگام بیماری یا نرسیدن انسولین رخ می‌دهد.";
+  }
+  const CLAIM = "این ترکیب می‌تواند نشانهٔ تجمعِ کتون در خون (کتواسیدوز) باشد و نیاز به رسیدگیِ فوریِ پزشکی دارد.";
+  const bic = hco3 ? `بی‌کربناتِ خونِ شما ${hco3.value} است و پایین‌تر از حد طبیعی. ` : "";
+  const lead = (ketSay ? ketSay + " " : "") + bic;
+  if (glu) return lead + `قندِ خون شما ${glu.value} است و در حدِ بسیار بالا نیست. ` + CLAIM + " کتواسیدوز با قندِ نه‌چندان بالا هم رخ می‌دهد، مثلاً در گرسنگیِ طولانی، مصرفِ الکل یا دیابت.";
+  return lead + "قندِ خون روی این برگه نیست و باید همین حالا اندازه‌گیری شود. " + CLAIM + " از علت‌های کتواسیدوز دیابت، گرسنگیِ طولانی و مصرفِ الکل است.";
+}
 
 // P154: کراتینین و گلبول سفیدِ بالا کنارِ DKA فقط «عدد» می‌گرفتند (زیرِ blocker پنهان و در «موارد دیگر» بی‌ارتباط). DKA مالکِ توضیحشان می‌شود.
 function dkaCompanionTail(e) {
@@ -450,7 +473,7 @@ export const RULES_BIOCHEM = [
       // به الگوی اختصاصی DKA واگذار کن که پیام دقیق‌تری دارد.
       const gluHigh = (t.GLU_F != null && t.GLU_F >= 250) ||
                       (t.GLU_RANDOM != null && t.GLU_RANDOM >= 250);
-      const ketone = urinePositive(e, /ketone|کتون|hydroxybutyrate|بتاهیدروکسی/i);
+      const ketone = ketoneState(e) === "positive";   // P173: یک خوانندهٔ کتون
       if (gluHigh && ketone) return false;
       return true;
     },
@@ -1307,44 +1330,27 @@ export const RULES_BIOCHEM = [
   //   Myra (گلوکز۵۰۰، کتون مثبت). محتاط: نیاز به چند نشانه با هم.
   {
     id: "dka_pattern",
-    match: (e) => {
-      const t = val(e);
-      // قند بالا: ناشتا یا تصادفی — «BS/blood sugar» رایج‌ترین برچسب است و
-      // به GLU_RANDOM نگاشت می‌شود؛ اگر اینجا لحاظ نشود DKA با قند تصادفی جا می‌ماند.
-      const gluHigh = (t.GLU_F != null && t.GLU_F >= 250) ||
-                      (t.GLU_RANDOM != null && t.GLU_RANDOM >= 250);
-      // بی‌کربنات پایین (اسیدوز)
-      const hco3 = e.graded.find((g) => g.test === "HCO3");
-      const hco3Low = hco3?.abnormal && hco3.dir === "low";
-      // کتون: ادرار یا سرم
-      const ketone = urinePositive(e, /ketone|کتون|hydroxybutyrate|بتاهیدروکسی/i);
-      // P104 (تصمیمِ کاربر ۲۰۲۶-۱۰-۱۳، ADA 2024): بی کتونِ مثبت، فقط بی‌کربناتِ < ۱۸ اسیدوزِ DKA است. پیش‌تر هر بی‌کربناتِ
-      //   «پایین‌تر از بازه» (مثلاً ۲۱) کنارِ قندِ ۳۰۰ اورژانسِ DKA می‌گرفت. ۱۸–۲۱ ⇒ severe_hyperglycemia_uncertain_ketosis.
-      // یا هر دوی بی‌کربنات پایین و کتون (حتی اگر گلوکز ثبت نشده)
-      return (gluHigh && (ketone || dkaAcidosis(e))) || (hco3Low && ketone);
-    },
+    // P104 (ADA 2024): بی کتونِ مثبت فقط بی‌کربناتِ < ۱۸ اسیدوزِ DKA است. P173: شرط یک تعریف دارد (dkaOwns)، تا پتاسیم و قندِ بالا
+    //   همان چیزی را ببینند که این قاعده می‌بیند؛ پیش‌تر دو نسخه بود و «Beta-hydroxybutyrate» را یکی می‌دید و دیگری نه.
+    match: (e) => dkaOwns(e),
     build: (e) => {
-      const t = val(e);
       const hco3 = e.graded.find((g) => g.test === "HCO3");
       const hco3Low = hco3?.abnormal && hco3.dir === "low";
-      const ketone = urinePositive(e, /ketone|کتون|hydroxybutyrate|بتاهیدروکسی/i);
+      const ketone = ketoneState(e) === "positive";
       // اگر هم بی‌کربنات پایین و هم کتون → تصویر کامل‌تر و جدی‌تر
       const fullPicture = hco3Low && ketone;
-      // P105 (N5): عددِ قند گفته نمی‌شد، پس glycemiaِ پنهان («قندِ ناشتای شما ۵۲۰ … محدودهٔ دیابت») تنها جای آن عدد بود.
-      const glu = ["GLU_F", "GLU_RANDOM"].map((k) => e.graded.find((g) => g.test === k)).find((g) => g?.value != null && g.value >= 250);
+      // قند در سورسِ همین قاعده خوانده می‌شود (همان topGlucose): RULE_READS کلیدها را از سورسِ قاعده برمی‌دارد و بی‌این،
+      //   یافتهٔ پنهانِ دیابت زیرِ این اورژانس «تکمیلی» برمی‌گشت (CB11، N51/N56).
+      const glu = ["GLU_F", "GLU_RANDOM", "GLU_2H"].map((k) => e.graded.find((g) => g.test === k))
+        .filter((g) => g?.value != null).reduce((a, b) => (!a || b.value > a.value ? b : a), null);
       return {
         pattern: "dka_pattern",
         urgency: "emergency",
         blocks_others: true,
         headline: "این نتایج ممکن است نشانه‌ی یک وضعیت جدی و فوری باشند",
-        must_say:
-          (glu ? `قند خون شما ${glu.value} است (حد طبیعی ${glu.range}). ` : "") +
-          "ترکیب قند خون بسیار بالا" +
-          (ketone ? "، وجود کتون" : "") +
-          (hco3Low ? (bloodNotAcid(e) ? "، و بی‌کربناتِ پایین" : "، و اسیدی شدن خون") : "") +
-          " می‌تواند نشانه‌ی وضعیتی به نام «کتواسیدوز دیابتی» باشد که نیاز به رسیدگی فوری پزشکی دارد. " +
-          "این وضعیت به‌خصوص در افراد دیابتی و هنگام بیماری یا نرسیدن انسولین رخ می‌دهد." +
-          dkaCompanionTail(e),
+        must_say: dkaSay(e, glu) + dkaCompanionTail(e),
+        // P173: نقلِ بی‌کربنات در متنِ تازه کارتِ پنهانِ شکافِ آنیونی را که با همین عدد برمی‌گشت حذف نکند (همان P171 در severe_acidosis).
+        rescue_ignores: ["HCO3"],
         action: "همین حالا به اورژانس مراجعه کنید. این برگه را همراه ببرید. معطل نکنید.",
         suggest: [],
         warnings: fullPicture
@@ -1375,7 +1381,7 @@ export const RULES_BIOCHEM = [
       // اگر تصویرِ کتواسیدوز است، به قاعدهٔ اختصاصیِ DKA واگذار کن (پیامش دقیق‌تر است).
       const hco3 = e.graded.find((g) => g.test === "HCO3");
       const hco3Low = hco3?.abnormal && hco3.dir === "low";
-      const ketone = urinePositive(e, /ketone|کتون|hydroxybutyrate|بتاهیدروکسی/i);
+      const ketone = ketoneState(e) === "positive";   // P173
       return !(hco3Low || ketone);
     },
     build: (e) => {
@@ -1389,8 +1395,11 @@ export const RULES_BIOCHEM = [
       const dehydration =
         (bun?.abnormal && bun.dir === "high") || (cr?.abnormal && cr.dir === "high");
       // آیا کتونِ ادرار اصلاً اندازه‌گیری شده؟ (منفی‌بودنش کتواسیدوز را رد نمی‌کند)
-      const ketoneTested =
-        !!e.qual && Object.keys(e.qual).some((k) => /ketone|کتون/i.test(k));
+      // P173: قیدِ نوارِ ادرار فقط کنارِ کتونِ منفیِ غیرخونی؛ کتونِ خفیف، ناخوانا یا خونیِ طبیعی جملهٔ خودش را با عددِ برگه می‌گیرد.
+      const kr = ketoneReading(e);
+      const ketoneTested = kr.state === "absent" && kr.source !== "blood";
+      const ketoneOwn = kr.state === "mild" || kr.state === "unreadable" || (kr.state === "absent" && kr.source === "blood")
+        ? " " + ketoneSentenceFa(kr, { mildBelowDka: true }) : "";
       return {
         pattern: "hhs_pattern",
         urgency: "emergency",
@@ -1409,7 +1418,7 @@ export const RULES_BIOCHEM = [
           // مدل یک‌بار همین جمله را حذف کرد، ولی must_sayِ اورژانسی force-append می‌شود.
           (ketoneTested
             ? " ضمناً منفی بودنِ کتونِ ادرار اینجا خیال‌تان را راحت نکند: نوارِ ادرار عمدتاً استواستات را می‌سنجد و بتاهیدروکسی‌بوتیرات را — که بخشِ عمدهٔ کتون‌های بدن است — نشان نمی‌دهد، پس رد کردنِ کتواسیدوز کارِ آزمایشِ خون در اورژانس است."
-            : ""),
+            : "") + ketoneOwn,
         action: "همین حالا به اورژانس مراجعه کنید. این برگه را همراه ببرید. معطل نکنید.",
         suggest: [],
         warnings: [
@@ -2857,7 +2866,6 @@ const fhNonHdl = (e) => e.indices?.non_hdl ?? null;
 //    که فوریتش `routine` است. «نوبتِ عادی» جوابِ قندِ ۴۸۰ نیست. حذفِ قاعده
 //    یک اورژانسِ کاذب را با یک سکوت عوض می‌کرد (N19).
 
-const KETONE_RE = /ketone|کتون|hydroxybutyrate|بتاهیدروکسی/i;
 
 /** بالاترین قندِ ثبت‌شده روی برگه (ناشتا/تصادفی/دوساعته)، به‌عنوان رکوردِ graded. */
 function topGlucose(e) {
@@ -2873,10 +2881,11 @@ function topGlucose(e) {
  * ⚠️ سه‌حالته، نه دوحالته: «اندازه‌گیری‌نشده» با «منفی» یکی نیست. همان چیزی
  *    که N4 دربارهٔ کراتینین می‌گوید — تستِ نبوده، تستِ طبیعی نیست.
  */
+// P173: از ketoneReading (patterns_utils.js). ⚠️ نام‌ها برعکس‌اند: آنجا «absent» = سنجیده و منفی، «none» = ردیفی نیست.
+//   positive | mild (BHB ۰٫۶ تا زیرِ KETONE_PRESENT_MMOL) | unreadable (بی‌واحد/نامعلوم) | negative | absent (روی برگه نیست)
+const KETONE_STATE = { present: "positive", mild: "mild", unreadable: "unreadable", absent: "negative", none: "absent" };
 function ketoneState(e) {
-  const tested = !!e.qual && Object.keys(e.qual).some((k) => /ketone|کتون/i.test(k));
-  if (!tested) return "absent";
-  return urinePositive(e, KETONE_RE) ? "positive" : "negative";
+  return KETONE_STATE[ketoneReading(e).state];
 }
 
 /** وضعیتِ بی‌کربنات: "low" | "high" | "normal" | "absent" — به همان دلیلِ بالا چندحالته.
@@ -3079,6 +3088,7 @@ export const RULES_BIOCHEM_NEW = [
     build: (e) => {
       const g = topGlucose(e);
       const ket = ketoneState(e);
+      const kr = ketoneReading(e);   // P173: نوعِ نمونه و عددِ روی برگه برای جملهٔ کتون
       const bic = hco3State(e);
 
       // شواهدِ کتواسیدوز که با این حال `dka_pattern` برشان نداشته — عملاً یعنی
@@ -3103,24 +3113,36 @@ export const RULES_BIOCHEM_NEW = [
       if (ket === "positive" && bic === "low") {
         evidence =
           "کتونِ ادرارِ شما مثبت و بی‌کربناتِ خونتان پایین است. این دو کنارِ این قند، تصویرِ کتواسیدوزِ دیابتی را مطرح می‌کنند و همین حالا باید بررسی شود.";
-      } else if (ket === "positive") {
+      } else if (ket === "positive" && kr.source === "urine") {
         evidence =
           "کتونِ ادرارِ شما مثبت است. کتونِ مثبت کنارِ قندِ بالا یعنی بدن به‌جای قند، چربی می‌سوزاند و اسیدِ حاصل در خون جمع می‌شود — همان کتواسیدوزِ دیابتی.";
+      } else if (ket === "positive") {
+        // P173: کتونِ خون (یا ردیفِ بی‌نامِ نمونه) «ادرار» خوانده نمی‌شود (N5)؛ عددِ برگه نقل می‌شود (N52).
+        evidence =
+          ketoneSentenceFa(kr) + " کتون کنارِ قندِ بالا یعنی بدن به‌جای قند، چربی می‌سوزاند و اسیدِ حاصل در خون جمع می‌شود — همان کتواسیدوزِ دیابتی.";
       } else if (bic === "low" && !dkaAcidosis(e)) {
         const hv = e.graded.find((x) => x.test === "HCO3")?.value;
+        // P173: کتونی که روی برگه هست دوباره خواسته نمی‌شود (N8)؛ جملهٔ خودش با عددِ برگه.
         evidence =
           `بی‌کربناتِ خونِ شما ${hv} است، کمی پایین‌تر از حدِ طبیعی، ولی به حدی که در کتواسیدوزِ دیابتی دیده می‌شود (زیرِ ۱۸) نرسیده. ` +
-          "برای کنار گذاشتنِ کتواسیدوز، کتونِ خون یا ادرار باید اندازه‌گیری شود.";
+          (ket === "absent" ? "برای کنار گذاشتنِ کتواسیدوز، کتونِ خون یا ادرار باید اندازه‌گیری شود."
+            : ket === "negative" && kr.source !== "blood" ? bicarbKetoneClauseFa(kr)
+            : ketoneSentenceFa(kr, { mildBelowDka: true }));
       } else if (bic === "low") {
         evidence =
-          `بی‌کربناتِ خونِ شما پایین است${bloodNotAcid(e) ? "" : "، یعنی خون به سمتِ اسیدی رفته"}. این کنارِ قندِ بالا مطرح‌کنندهٔ کتواسیدوز است، حتی اگر کتون اندازه‌گیری نشده باشد.`;
+          `بی‌کربناتِ خونِ شما پایین است${bloodNotAcid(e) ? "" : "، یعنی خون به سمتِ اسیدی رفته"}. این کنارِ قندِ بالا مطرح‌کنندهٔ کتواسیدوز است، حتی اگر کتون اندازه‌گیری نشده باشد.` +
+          (ket === "absent" ? "" : " " + ketoneSentenceFa(kr, { mildBelowDka: true }));
       } else {
         // هیچ شاهدی به نفعِ کتواسیدوز نیست. اینجا دقیقاً همان جایی است که
         // یک جملهٔ آرام‌بخشِ بی‌قید، خطرناک می‌شود.
+        // P173: کتونِ خفیف، ناخوانا یا خونی جملهٔ خودش را با عددِ برگه می‌گیرد؛ قیدِ نوارِ ادرار فقط کنارِ منفیِ غیرخونی.
+        const stripNeg = ket === "negative" && kr.source !== "blood";
         const ketPart =
-          ket === "negative"
+          stripNeg
             ? "کتونِ ادرارِ شما منفی است"
-            : "کتونِ ادرار روی این برگه اندازه‌گیری نشده";
+            : ket === "absent"
+              ? "کتونِ ادرار روی این برگه اندازه‌گیری نشده"
+              : null;
         const bicPart =
           bic === "normal"
             ? "بی‌کربناتِ خونتان طبیعی است"
@@ -3128,10 +3150,10 @@ export const RULES_BIOCHEM_NEW = [
               ? "بی‌کربناتِ خونتان پایین نیست (بالاتر از حدِ طبیعی است)"
               : "بی‌کربناتِ خون هم اندازه‌گیری نشده";
         evidence =
-          `${ketPart} و ${bicPart}. ` +
-          (ket === "negative"
+          (ketPart ? `${ketPart} و ${bicPart}. ` : `${ketoneSentenceFa(kr, { mildBelowDka: true })} ${bicPart}. `) +
+          (stripNeg
             ? "این خبرِ خوبی است ولی کتواسیدوز را قطعی رد نمی‌کند: نوارِ ادرار عمدتاً استواستات را می‌سنجد و بتاهیدروکسی‌بوتیرات را — که بخشِ عمدهٔ کتون‌های بدن است — نشان نمی‌دهد. "
-            : "پس از روی همین برگه نمی‌شود کتواسیدوز را رد کرد. ") +
+            : ket === "absent" ? "پس از روی همین برگه نمی‌شود کتواسیدوز را رد کرد. " : "") +
           "بنابراین این عدد را با علائمِ خودتان کنار هم بگذارید، نه به‌تنهایی.";
       }
 
@@ -3164,7 +3186,7 @@ export const RULES_BIOCHEM_NEW = [
         //    SUGGEST_TESTS جایی ندارد، پس `alreadyMeasured` نمی‌تواند حذفش
         //    کند — یعنی وگرنه به بیماری که کتونش روی همان برگه چاپ شده
         //    «کتون بدهید» گفته می‌شد. همان کلاسِ «درخواست آزمایش فریتین» در N8.
-        suggest: [...(ket === "absent" ? ["کتون"] : []), "الکترولیت‌ها", "HbA1c"],
+        suggest: [...(ket === "absent" || ket === "unreadable" ? ["کتون"] : []), "الکترولیت‌ها", "HbA1c"],
         warnings: [
           "علائم هشدار: تهوع و استفراغ، دردِ شکم، تنفسِ عمیق و تند، بوی میوه در نفس، خواب‌آلودگی یا گیجی — با هر کدام از این‌ها همین حالا اورژانس، فارغ از عددِ روی برگه.",
         ],
@@ -3472,5 +3494,7 @@ function severeAcidosisSay(e) {
   if (ph && !(ph.abnormal && ph.dir === "low") && hLow) {
     return acidBaseNeutralFa(e) + ` بی‌کربناتِ این‌قدر پایین می‌تواند از اسیدوزِ متابولیک باشد (${METABOLIC_CAUSES_FA}) و نیاز به رسیدگی فوری دارد.`;
   }
+  // P173 (specs/028 US3): pHِ تنها، بی بی‌کربنات و PCO2؛ علتِ متابولیک (دیابت، کلیه) از این برگه برنمی‌آید (N12/N21).
+  if (!h && !p) return "خون شما بیش از حد اسیدی شده است و نیاز به رسیدگی فوری دارد. علت می‌تواند تنفسی یا متابولیک باشد؛ برای جداکردنِ آن بی‌کربنات و فشارِ دی‌اکسیدِ کربنِ خون لازم است که روی این برگه نیست.";
   return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). این می‌تواند از دیابت کنترل‌نشده، مشکل کلیه، یا کاهش اکسیژن‌رسانی به بافت‌ها باشد و نیاز به رسیدگی فوری دارد.";
 }

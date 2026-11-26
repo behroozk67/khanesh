@@ -5336,6 +5336,29 @@ test("M91e: هیچ برگهٔ قندِ ≥۲۵۰ بینِ سه قاعده نمی
       `${label}: ${hit.length} قاعده هم‌زمان این قند را برداشتند: ${hit.map((f) => f.pattern).join("، ")}`
     );
   }
+  // P173 (specs/028): همهٔ نام‌ها و حالت‌های کتون. dka_pattern هرگز کنارِ دو مالکِ دیگر نیست (نه نشان‌داده، نه پنهان)،
+  //   و هر مالکِ نشان‌داده عددِ کتونِ روی برگه را نقل می‌کند. پیش‌تر «BHB» را هیچ مالکی نمی‌دید و نامِ بلند را دو مالک هم‌زمان برمی‌داشتند.
+  const VALUES = [["0.1", "mmol/L"], ["1.5", "mmol/L"], ["4", "mmol/L"], ["3.5", ""], ["Positive", ""], ["Negative", ""]];
+  for (const name of ["Ketone", "BHB", "Beta-hydroxybutyrate", "Beta Hydroxybutyrate", "Urine Ketone"]) {
+    for (const [v, unit] of VALUES) {
+      for (const glu of [650, 300, 95, null]) {
+        for (const hco3 of ["24", "16"]) {
+          const label = `${name} ${v} ${unit} / قند ${glu ?? "—"} / HCO3 ${hco3}`;
+          const tests = [{ name, value: v, unit }, { name: "HCO3", value: hco3, unit: "mmol/L", reference: "22-29" }];
+          if (glu != null) tests.push({ name: "FBS", value: String(glu), unit: "mg/dL", reference: "70-100" });
+          const p = runPatterns(runEngine({ patient: { age: 45, sex: "M" }, tests }));
+          const shown = p.findings.filter((f) => OWNERS.includes(f.rule_id));
+          const all = [...shown.map((f) => f.rule_id), ...(p.suppressed_ids ?? []).filter((id) => OWNERS.includes(id))];
+          if (all.includes("dka_pattern")) assert.equal(new Set(all).size, 1, `${label}: ${all.join("، ")}`);
+          if (glu != null && glu >= 250) assert.equal(shown.length, 1, `${label}: ${shown.map((f) => f.rule_id).join("، ") || "هیچ"}`);
+          for (const f of shown) {
+            const quoted = f.must_say.includes(v) || (v === "Negative" && /منفی/.test(f.must_say));
+            assert.ok(quoted, `${label}: ${f.rule_id} کتون را نقل نکرد: ${f.must_say}`);
+          }
+        }
+      }
+    }
+  }
 });
 
 // ═══ M92: `liver_injury_pattern` حذف شد — جایگزینش از قبل فعال بود ═══
@@ -13607,4 +13630,132 @@ test("CH24-6: کلرید عرقِ خوانده‌شده امتیاز را تکا
   }
   assert.equal(sc([T24("Sweat Chloride", 20, "mmol/L")]).band, a.band, "طبیعی باند را هم پایین نمی‌آورد");
   assert.equal(sc([T24("Sweat Chloride", 20, "")]).count.unread, a.count.unread + 1, "بی‌واحد خوانده‌نشده است");
+});
+
+
+// ═══ specs/028 مرحلهٔ A (P173): یک خوانندهٔ کتون؛ کتواسیدوز فقط از آنچه برگه نشان می‌دهد ═══
+// ⚠️ فقط runEngine و runPatterns: ایمپورتِ تابع یا ثابتِ تازه کلِ این فایل را روی درختِ قدیم می‌شکند و چیزی ثابت نمی‌کند (N10).
+const s28row = (name, value, unit, reference) => ({ name, value: String(value), unit, reference });
+const s28 = (tests, patient = { age: 55, sex: "male" }) => { const e = runEngine({ patient, tests }); return { e, p: runPatterns(e) }; };
+const s28ids = (p) => p.findings.map((f) => f.rule_id);
+const s28all = (p) => [...s28ids(p), ...(p.suppressed_ids ?? [])];
+const s28H = (v) => s28row("HCO3", v, "mmol/L", "22-29");
+const s28G = (v) => s28row("FBS", v, "mg/dL", "70-100");
+const S28_GLU_OWNERS = ["dka_pattern", "hhs_pattern", "severe_hyperglycemia_uncertain_ketosis"];
+
+test("S28-U2a: کتونِ خونِ طبیعی، بی‌واحد یا خفیف اورژانسِ کتواسیدوز نمی‌سازد (P173، N30)", () => {
+  // 🔴 پیش‌تر هر عددِ بزرگ‌تر از صفر «کتونِ مثبت» بود: BHB ۰٫۱ کنارِ بی‌کربناتِ ۲۰ «کتواسیدوزِ دیابتی، همین حالا اورژانس» می‌گرفت.
+  const cases = [
+    ["BHB بلند ۰٫۱", [s28row("Beta-hydroxybutyrate", "0.1", "mmol/L"), s28H(20)], "20"],
+    ["BHB بلند ۰٫۳", [s28row("Beta-hydroxybutyrate", "0.3", "mmol/L"), s28H(20)], "20"],
+    ["Beta Hydroxybutyrate ۰٫۱", [s28row("Beta Hydroxybutyrate", "0.1", "mmol/L"), s28H(20)], "20"],
+    ["Ketone ۰٫۱ بی‌واحد", [s28row("Ketone", "0.1", ""), s28H(16)], "16"],
+    ["BHB بلند ۳٫۵ بی‌واحد", [s28row("Beta-hydroxybutyrate", "3.5", ""), s28H(18)], "18"],
+    ["BHB بلند ۰٫۱ + FBS 300", [s28row("Beta-hydroxybutyrate", "0.1", "mmol/L"), s28G(300), s28H(24)], null],
+  ];
+  for (const [label, tests, hco3] of cases) {
+    const { p } = s28(tests);
+    assert.ok(!s28all(p).includes("dka_pattern"), `${label}: ${s28all(p).join("، ")}`);
+    if (hco3) assert.ok(p.findings.some((f) => /بی‌کربنات/.test(f.must_say) && f.must_say.includes(hco3)), `${label}: بی‌کربنات نقل نشد`);
+  }
+  // D1 = ۳٫۰ (پیش‌فرضِ در انتظارِ بازبین): کتونِ خفیف فوریتِ امروز را نگه می‌دارد.
+  assert.equal(s28([s28row("BHB", "0.8", "mmol/L"), s28H(21), s28G(95)]).p.overall_urgency, "this_week");
+  const mild = s28([s28row("BHB", "1.5", "mmol/L"), s28G(300), s28H(24)]).p;
+  assert.equal(mild.overall_urgency, "soon");
+  assert.ok(!mild.findings.some((f) => /همان کتواسیدوزِ دیابتی/.test(f.must_say)), mild.findings.map((f) => f.must_say).join(" | "));
+  // کنترل: عددِ صحیحِ «Ketone» (مقدارِ نوار) همان خوانشِ امروز را دارد.
+  assert.ok(s28ids(s28([s28row("Ketone", "5", ""), s28H(16)]).p).includes("dka_pattern"));
+});
+
+test("S28-U2b: «BHB» ۴ کتواسیدوز است و هیچ کارتی «کتون اندازه‌گیری نشده» یا «هایپراسمولار» نمی‌گوید (P173، N2)", () => {
+  // 🔴 نامِ کوتاهِ «BHB» به هیچ خوانندهٔ کتواسیدوز نمی‌رسید: کنارِ FBS 300 «کتونِ ادرارِ روی این برگه اندازه‌گیری نشده»، کنارِ FBS 650 «کمای غیرکتونی».
+  for (const [label, tests] of [
+    ["BHB 4 + HCO3 16", [s28row("BHB", "4", "mmol/L"), s28H(16)]],
+    ["BHB 4 + FBS 300", [s28row("BHB", "4", "mmol/L"), s28G(300), s28H(24)]],
+    ["BHB 4 + FBS 650", [s28row("BHB", "4", "mmol/L"), s28G(650), s28H(24)]],
+    ["BHB 40 mg/dL + HCO3 16", [s28row("BHB", "40", "mg/dL"), s28H(16)]],
+  ]) {
+    const { p } = s28(tests);
+    assert.ok(s28ids(p).includes("dka_pattern"), `${label}: ${s28ids(p).join("، ")}`);
+    assert.ok(!s28all(p).some((id) => id === "hhs_pattern" || id === "severe_hyperglycemia_uncertain_ketosis"), `${label}: ${s28all(p).join("، ")}`);
+    assert.ok(!p.findings.some((f) => /کتون[^.]*اندازه‌گیری نشده/.test(f.must_say)), label);
+  }
+  // پتاسیمِ کنارِ کتواسیدوز همان زمینه را می‌گیرد، نه «شاید همولیز» (P151 با نامِ بلند).
+  const k = s28([s28row("Beta-hydroxybutyrate", "4", "mmol/L"), s28G(300), s28row("Potassium", "5.8", "mmol/L", "3.5-5.1")]).p;
+  const kf = k.findings.find((f) => f.rule_id === "potassium_critical");
+  assert.ok(kf && /در کتواسیدوز، کمبودِ انسولین/.test(kf.must_say), kf?.must_say);
+  // کتونِ خفیف یا بی‌واحد کنارِ قندِ ۶۵۰: هایپراسمولار، و متن عددِ کتون را نقل می‌کند.
+  for (const [label, ket, shown] of [["BHB 1.5", s28row("BHB", "1.5", "mmol/L"), "1.5"], ["BHB بلند ۳٫۵ بی‌واحد", s28row("Beta-hydroxybutyrate", "3.5", ""), "3.5"]]) {
+    const { p } = s28([ket, s28G(650)]);
+    const h = p.findings.find((f) => f.rule_id === "hhs_pattern");
+    assert.ok(h && h.must_say.includes(shown), `${label}: ${s28ids(p).join("، ")} ${h?.must_say ?? ""}`);
+  }
+  // کنترل: کتونِ ادرار همان اورژانسِ امروز را دارد.
+  assert.equal(s28([s28row("Urine Ketone", "5", "mg/dL"), s28H(16)]).p.overall_urgency, "emergency");
+  assert.equal(s28([s28row("Color", "Yellow"), s28row("Specific Gravity", "1.020"), s28row("Ketone", "1.5", "mmol/L"), s28G(400), s28H(20)]).p.overall_urgency, "emergency");
+});
+
+test("S28-U2c: متنِ کتواسیدوز قند را همان‌طور که روی برگه است می‌گوید و کتون را نقل می‌کند (P173، N4/N5)", () => {
+  const ket = s28row("Urine Ketone", "2+");
+  const dka = (tests) => s28(tests).p.findings.find((f) => f.rule_id === "dka_pattern");
+  const low = dka([ket, s28H(16), s28G(70)]);
+  assert.ok(low, "dka_pattern");
+  assert.ok(low.must_say.includes("70") && !/قند خون بسیار بالا/.test(low.must_say), low.must_say);
+  assert.ok(low.must_say.includes("2+"), "عددِ کتون");
+  const none = dka([ket, s28H(16)]);
+  assert.match(none.must_say, /قندِ خون روی این برگه نیست/);
+  assert.doesNotMatch(none.must_say, /قند خون بسیار بالا/);
+  const high = dka([ket, s28H(16), s28G(300)]);
+  assert.match(high.must_say, /ترکیب قند خون بسیار بالا/);
+  assert.ok(high.must_say.includes("2+"));
+  const h2 = dka([ket, s28H(16), s28row("2hpp", "300", "mg/dL", "<140")]);
+  assert.ok(h2.must_say.includes("300") && !/در حدِ بسیار بالا نیست/.test(h2.must_say), h2.must_say);
+  const b = s28([s28row("BHB", "0.1", "mmol/L"), s28H(20)]).p.findings.find((f) => f.rule_id === "bicarbonate_low_moderate");
+  assert.ok(b && /در حدِ معمول است/.test(b.must_say) && !/و کتون/.test(b.must_say), b?.must_say);
+});
+
+// ═══ specs/028 مرحلهٔ A (P173) US3: مقدارِ خطرناکِ گازِ خون هرگز «چیزِ غیرعادی‌ای نیست» خوانده نمی‌شود ═══
+test("S28-U3a: pHِ تنها با بازهٔ چاپیِ خون، pHِ خون است؛ pHِ ادرار دست نمی‌خورد (P173، N25)", () => {
+  // 🔴 پیش‌تر pHِ ۷٫۱۰ با بازهٔ ۷٫۳۵–۷٫۴۵ «Urine pH» می‌شد و سرور «همهٔ ردیف‌ها منفی‌اند … نتایج را نگه دارید» می‌گفت.
+  const a = s28([s28row("pH", "7.10", "", "7.35-7.45")]);
+  const sa = a.p.findings.find((f) => f.rule_id === "severe_acidosis");
+  assert.ok(sa, s28ids(a.p).join("، "));
+  assert.equal(a.p.overall_urgency, "emergency");
+  assert.doesNotMatch(sa.must_say, /دیابت|کلیه/, "بی بی‌کربنات و PCO2 علتِ متابولیک از برگه برنمی‌آید");
+  const b = s28([s28row("pH", "7.58", "", "7.35-7.45")]);
+  assert.ok(s28ids(b.p).includes("blood_ph_abnormal"), s28ids(b.p).join("، "));
+  assert.equal(b.p.overall_urgency, "emergency");
+  // داخلِ بازهٔ چاپی: همان رفتارِ قبلی (وریدیِ ۷٫۳۳ با بازهٔ شریانی سنجیده نمی‌شود).
+  assert.equal(s28([s28row("pH", "7.33", "", "7.32-7.42")]).p.findings.length, 0);
+  for (const [v, ref] of [["6.0", "5.0-8.0"], ["8.0", "4.5-8"]]) {
+    const { e } = s28([s28row("pH", v, "", ref)]);
+    assert.equal(e.qual["Urine pH"], v, `بازهٔ ادرار ${ref}`);
+  }
+  const out = s28([s28row("pH", "6.5", "", "7.35-7.45")]).e;
+  assert.ok(out.unmapped.includes("pH") && !out.graded.some((g) => g.test === "PH") && out.qual["Urine pH"] == null, "بیرونِ دامنهٔ حیات: تفسیر نشد");
+  const u = s28([s28row("Color", "Yellow"), s28row("Specific Gravity", "1.020"), s28row("pH", "6.0", "")]).e;
+  assert.equal(u.qual["Urine pH"], "6.0");
+});
+
+test("S28-U3b: «Blood pH»، «Total CO2»/«TCO2» و PCO2ِ وریدی خوانده می‌شوند؛ pHِ وریدی و کلسیمِ یونیزه نه (P173، N2)", () => {
+  const a = s28([s28row("Blood pH", "7.10", "", "7.35-7.45")]);
+  assert.ok(a.e.graded.some((g) => g.test === "PH"));
+  assert.equal(a.p.overall_urgency, "emergency");
+  const u = s28([s28row("Color", "Yellow"), s28row("Specific Gravity", "1.020"), s28row("Nitrite", "Negative"), s28row("Blood pH", "6.5", "")]);
+  assert.ok(!u.e.graded.some((g) => g.test === "PH") && !s28ids(u.p).includes("severe_acidosis"), "روی برگهٔ ادرار");
+  for (const n of ["Total CO2", "TCO2"]) assert.ok(s28([s28row(n, "12", "mmol/L", "22-29")]).e.graded.some((g) => g.test === "HCO3"), n);
+  for (const n of ["pCO2 (Venous)", "Venous PCO2"]) assert.ok(s28([s28row(n, "60", "mmHg", "41-51")]).e.graded.some((g) => g.test === "PCO2"), n);
+  const o = s28([s28row("Venous pH", "7.30", "", "7.31-7.41"), s28row("VBG pH", "7.30", ""), s28row("Ionized Calcium", "1.0", "mmol/L", "1.12-1.32"), s28row("Salicylate", "30", "mg/dL")]).e;
+  for (const n of ["Venous pH", "VBG pH", "Ionized Calcium", "Salicylate"]) assert.ok(o.unmapped.includes(n), n);
+});
+
+test("S28-U3c: جملهٔ pH که موتور می‌افزاید برای والدِ کودک و نوزاد هم «شما» نمی‌گوید (P173، N12)", () => {
+  // 🔴 applyPhCitation بعد از لحنِ کودک/نوزاد اجرا می‌شد: «pHِ خونِ شما 7.1 است» زیرِ «خون فرزندتان بیش از حد اسیدی شده».
+  const tests = [s28row("pH", "7.10", "", "7.35-7.45"), s28row("pCO2", "30", "mmHg", "35-45"), s28H(12)];
+  for (const [who, age] of [["فرزندتان", 7], ["نوزاد", 10 / 365]]) {
+    const f = s28(tests, { age, sex: "male" }).p.findings.find((x) => x.rule_id === "severe_acidosis");
+    assert.ok(f, who);
+    assert.match(f.must_say, new RegExp(`pHِ خونِ ${who}`), f.must_say);
+    assert.doesNotMatch(f.must_say, /pHِ خونِ شما/);
+  }
 });

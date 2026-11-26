@@ -1671,3 +1671,84 @@ export function bloodNotAcid(e) {
 }
 
 export const ACID_BASE_WARNING_FA = "اگر تنگیِ نفس، خواب‌آلودگیِ غیرعادی یا گیجی پیدا شد، همان لحظه به اورژانس بروید.";
+
+// ═══ P173 (specs/028 US2): یک خوانندهٔ کتون برای همهٔ مالکانِ کتواسیدوز ═══
+// 🔴 پیش‌تر چهار خواننده با هم نمی‌خواندند: urinePositive هر عددِ بزرگ‌تر از صفر را «مثبت» می‌خواند (BHB ۰٫۱ ⇒ اورژانسِ کتواسیدوز)،
+//    ketoneState فقط «ketone|کتون» را می‌دید و هیچ‌کدام «BHB» را. سطوح همان‌اند که bhb_result داشت؛ عددِ تازه‌ای نیست.
+export const KETONE_PRESENT_MMOL = 3.0; // P173 D1: پیش‌فرض تا تصمیمِ بازبین (۰٫۶ یا ۳٫۰)
+export const BHB_MILD_MMOL = 0.6;
+export const BHB_HIGH_MMOL = 3.0;       // اجماعِ ADA 2024: ≥ ۳٫۰ mmol/L در حدِ DKA (سطحِ «بالا»ی bhb_result، مستقل از D1)
+const KETONE_ROW_RE = /ketone|کتون|hydroxybutyrate|بتاهیدروکسی/i;
+export const BHB_KEY_RE = /^betahydroxybutyrate|^bhb|^hydroxybutyrate|^bhydroxybutyrate/;
+const ketKey = (k) => String(k).toLowerCase().replace(/[\s.\-_()/%#:]/g, "");
+
+/** BHB: { level: pos|neg|high|mild|normal|unitless|unknown, mm, shown }. بی‌واحد ⇒ unitless (mmol/L یا mg/dL؟ حدس نمی‌زنیم، N3). */
+export function bhbLevel(raw) {
+  const st = qualState(raw);
+  const s = String(raw).trim();
+  if (st.state === "pos") return { level: "pos", mm: null, shown: s };
+  if (st.state === "neg") return { level: "neg", mm: null, shown: s };
+  if (st.state !== "num") return { level: "unknown", mm: null, shown: s };
+  const mm = /mmol/i.test(st.unit) ? st.n : /mg\/dl/i.test(st.unit) ? st.n / 10.4 : null;
+  const shown = `${st.cmp ?? ""}${st.n} ${st.unit}`.trim();
+  if (mm == null) return { level: "unitless", mm, shown };
+  return { level: st.cmp === "<" ? "normal" : mm >= BHB_HIGH_MMOL ? "high" : mm >= BHB_MILD_MMOL ? "mild" : "normal", mm, shown };
+}
+
+const KETONE_RANK = { present: 4, mild: 3, unreadable: 2, absent: 1 };
+/**
+ * خوانشِ کتونِ برگه: { state: present|mild|unreadable|absent|none, source: blood|urine|unspecified, name, raw, shown, num }.
+ * ⚠️ «absent» اینجا یعنی سنجیده و منفی؛ «none» یعنی ردیفی نیست (ketoneState در patterns_biochem.js نام‌ها را برعکس دارد).
+ * ردیفِ بتاهیدروکسی‌بوتیرات (یا «Ketone»ِ بی‌نامِ ادرار با mmol) با سطوحِ خون؛ «Ketone»ِ اعشاریِ بی‌واحد ⇒ خوانا نیست (adapter واحدش را نگه نمی‌دارد)؛
+ * باقی (همهٔ ردیف‌های ادرار، عددِ صحیحِ نوار) همان خوانشِ urinePositive.
+ */
+export function ketoneReading(e) {
+  let best = { state: "none", source: null, name: null, raw: null, shown: null, num: false };
+  for (const [k, v] of Object.entries(e?.qual ?? {})) {
+    if (isCastKey(k) || !(KETONE_ROW_RE.test(k) || BHB_KEY_RE.test(ketKey(k)))) continue;
+    const raw = String(v).trim();
+    const st = qualState(raw);
+    const urineNamed = /urine|ادرار/i.test(k);
+    const blood = !urineNamed && (BHB_KEY_RE.test(ketKey(k)) || /hydroxybutyrate|بتاهیدروکسی/i.test(k) || (st.state === "num" && /mmol/i.test(st.unit)));
+    let r;
+    if (blood) {
+      const b = bhbLevel(raw);
+      const state = b.level === "pos" ? "present" : b.level === "neg" || b.level === "normal" ? "absent"
+        : b.level === "unknown" || b.level === "unitless" ? "unreadable"
+        : b.mm >= KETONE_PRESENT_MMOL ? "present" : "mild";
+      r = { state, source: "blood", shown: st.state === "num" ? raw : b.shown, num: st.state === "num" };   // عددِ چاپی همان‌طور که روی برگه است
+    } else if (!urineNamed && st.state === "num" && !st.unit && !Number.isInteger(st.n)) {
+      r = { state: "unreadable", source: "unspecified", shown: raw, num: true };
+    } else {
+      r = { state: urinePositive({ qual: { [k]: raw } }, KETONE_ROW_RE) ? "present" : "absent", source: urineNamed ? "urine" : "unspecified", shown: raw, num: false };
+    }
+    if (KETONE_RANK[r.state] > (KETONE_RANK[best.state] ?? 0)) best = { ...r, name: k, raw };
+  }
+  return best;
+}
+
+/** جملهٔ کتون که عددِ روی برگه را نقل می‌کند (N52). نوعِ نمونه را فقط وقتی می‌گوید که ردیف بگوید (N5). */
+export function ketoneSentenceFa(r, { mildBelowDka = false } = {}) {
+  if (!r || r.state === "none") return "";
+  const who = r.source === "blood" ? "کتونِ خونِ شما" : r.source === "urine" ? "کتونِ ادرارِ شما" : "کتونِ شما";
+  const q = `«${r.raw}»`;
+  if (r.state === "present") return r.source === "blood" && r.num ? `${who} ${r.shown} است و بالاتر از حدِ معمول.` : `${who} ${q} گزارش شده است.`;
+  if (r.state === "mild") return mildBelowDka
+    ? `${who} ${r.shown} است؛ بالاتر از حدِ معمول، ولی پایین‌تر از حدی که برای کتواسیدوز در نظر گرفته می‌شود.`
+    : `${who} ${r.shown} است و بالاتر از حدِ معمول.`;
+  if (r.state === "unreadable") return r.num
+    ? `کتونِ روی برگه ${r.shown} است ولی واحدش خوانا نیست و دربارهٔ آن قضاوت نمی‌کنیم.`
+    : `کتونِ روی برگه ${q} آمده و دربارهٔ آن قضاوت نمی‌کنیم.`;
+  return r.source === "blood" && r.num ? `${who} ${r.shown} است و در حدِ معمول.` : `${who} ${q} گزارش شده است.`;
+}
+
+/** بندِ کتون در bicarbonate_low_moderate، وقتی ردیفِ کتون هست و مثبت نیست (contracts/findings.md). */
+export function bicarbKetoneClauseFa(r) {
+  if (!r || r.state === "none" || r.state === "present") return "";
+  if (r.state === "absent" && r.source === "blood") return "کتونِ خونِ روی همین برگه در حدِ معمول است، که کتواسیدوز را کم‌احتمال می‌کند.";
+  if (r.state === "absent") {
+    const who = r.source === "urine" ? "کتونِ ادرارِ شما" : "کتونِ شما";
+    return (qualState(r.raw).state === "neg" ? `${who} منفی است` : `${who} «${r.raw}» گزارش شده است`) + "، ولی این کتواسیدوز را قطعی رد نمی‌کند.";
+  }
+  return ketoneSentenceFa(r, { mildBelowDka: true });
+}

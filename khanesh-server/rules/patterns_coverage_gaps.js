@@ -6,7 +6,7 @@
 //    منتظرِ بازبینِ انسانی‌اند. هیچ‌کدام emergency نیست؛ سخت‌ترین سطح «soon» (همین امروز) برای کشتِ خونِ مثبت و BHB ≥ ۳ است.
 // ⚠️ متنِ همهٔ قاعده‌ها حکم نمی‌دهد؛ «مطرح می‌کند». و برای هر ردیف سه‌حالت: بالا / پایین-یا-منفی / نامفهوم.
 // ============================================================
-import { bandNeutDiscordance, serologyReactive, urinePositive, urineCellCount, urineCellState, castAxis, qualState, qualVerdict, ungradedFa } from "./patterns_utils.js";
+import { bandNeutDiscordance, serologyReactive, urinePositive, urineCellCount, urineCellState, castAxis, qualState, qualVerdict, ungradedFa, bhbLevel } from "./patterns_utils.js";
 import { utiFires, bacteriuriaFires, bacteriaSignificant } from "./patterns_nephrology.js";
 import { RULES_BIOCHEM } from "./patterns_biochem.js";
 import { netUrgency, ALBUMIN_LOW_WARNING } from "./patterns_p73_gaps.js";
@@ -434,18 +434,8 @@ const KETONE_OWNER_IDS = ["dka_pattern", "hhs_pattern", "severe_hyperglycemia_un
 const ketoneOwnerFires = (e) => RULES_BIOCHEM.some((r) => KETONE_OWNER_IDS.includes(r.id) && r.match(e));
 function bhbBuild(e) {
   const r = qualRows(e, BHB_RE)[0];
-  const st = qualState(r.raw);
-  let level, shown = r.raw;
-  if (st.state === "pos") level = "pos";
-  else if (st.state === "neg") level = "neg";
-  else if (st.state === "num") {
-    let mm = null;
-    if (/mmol/i.test(st.unit)) mm = st.n;
-    else if (/mg\/dl/i.test(st.unit)) mm = st.n / 10.4;
-    if (mm == null) level = "unitless"; // 3.5 بی‌واحد: mmol/L (بالا) یا mg/dL (طبیعی) — حدس نمی‌زنیم (N3)
-    else level = st.cmp === "<" ? "normal" : mm >= 3 ? "high" : mm >= 0.6 ? "mild" : "normal";
-    shown = `${st.cmp ?? ""}${st.n} ${st.unit}`.trim();
-  } else level = "unknown";
+  // P173: سطوح (۰٫۶ و ۳٫۰ mmol/L، mg/dL ÷ ۱۰٫۴) یک‌جا در patterns_utils.js؛ همان که مالکانِ کتواسیدوز می‌خوانند.
+  const { level, shown } = bhbLevel(r.raw);
   const urgency = level === "high" ? "soon" : level === "mild" || level === "pos" || level === "unitless" || level === "unknown" ? "this_week" : "routine";
   const body = {
     high: `بتاهیدروکسی‌بوتیرات (BHB) ${shown} است؛ مقدارِ ۳٫۰ mmol/L و بالاتر در حدِ کتواسیدوز دیابتی است و به ارزیابیِ فوریِ پزشکی نیاز دارد (قند خون، بی‌کربنات یا گازِ خون هم لازم است). علت‌های دیگر هم دارد (الکل، گرسنگیِ طولانی).`,

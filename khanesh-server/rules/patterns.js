@@ -834,10 +834,11 @@ export function runPatterns(engineOut) {
 
   // ═══ کفِ فوریتِ نوزادی (P57 پرسش ۵) ═══ — پیش از انتخاب، تا blocks_others و ترتیب با فوریتِ نهایی کار کنند.
   applyInpatientContext(findings, engineOut, (f, k) => RULE_READS.get(f.rule_id)?.has(k) && textNamesTest(String(f.must_say ?? ""), k));   // P142-ب: بستری ⇒ یک جملهٔ اشاره؛ پیش از صداهای کودک/نوزاد تا «شما» تبدیل شود
+  // P173: جملهٔ pH پیش از لحنِ کودک/نوزاد افزوده می‌شود؛ پیش‌تر بعد از آن‌ها بود و برای والدِ کودک «pHِ خونِ شما» می‌ماند.
+  applyPhCitation(findings, engineOut);
   applyNeonatalFloor(findings, engineOut);
   applyNeonatalVoice(findings, engineOut);
   applyChildVoice(findings, engineOut);
-  applyPhCitation(findings, engineOut);
   applyPregnancyAnemiaReferral(findings, engineOut);   // P107 (L12): بارداری + Hb < ۹ ⇒ ارجاع به پزشکِ زنان/ماما
   applyInpatientVoice(findings, engineOut);   // ۲۰۲۶-۱۰-۰۸: بستری ⇒ «به پرستار/پزشکِ بخش اطلاع دهید»؛ فوریت دست‌نخورده
   applyPrintedRange(findings, engineOut);   // ۲۰۲۶-۱۰-۰۷: بازهٔ چاپ‌شدهٔ برگه کنارِ بازهٔ موتور — فقط نمایش

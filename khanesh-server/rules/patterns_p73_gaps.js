@@ -10,7 +10,7 @@
 //    مالک‌ها صریحاً فهرست شده‌اند، نه با «قاعده این کلید را خواند» (N18: خواندن ≠ گفتن) — `M313` وجودشان را می‌سنجد.
 // ⚠️ هر جمله‌ای که از آزمایشِ دیگر حرف می‌زند سه‌حالته است (بالا/پایین/طبیعی/غایب) — `comp()` (N4، M156).
 // ============================================================
-import { acidBaseDoubt, acidBaseNeutralFa, levelGrade, anemiaInflammationFa, anemiaInflammationSuggest, anemiaSeverityFa, infantAnemiaNoGrade, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ungradedFa } from "./patterns_utils.js";
+import { acidBaseDoubt, acidBaseNeutralFa, levelGrade, anemiaInflammationFa, anemiaInflammationSuggest, anemiaSeverityFa, infantAnemiaNoGrade, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ungradedFa, ketoneReading, bicarbKetoneClauseFa } from "./patterns_utils.js";
 import { isNeonate } from "./neonatal.js";
 import { faName } from "./names.js";
 
@@ -400,6 +400,17 @@ function bicarbUrgency(e, h) {
   const adult = e.age == null || e.age >= 16;
   return adult && h.value < 18 ? "this_week" : "routine";
 }
+// P173 (specs/028 US2): کتونی که روی همین برگه هست از فهرستِ آزمایش‌های پزشک بیرون می‌رود (N8) و گفته می‌شود چه نشان می‌دهد (N21).
+//   بیرون از build است (RULE_READS، N56).
+function bicarbWorkupFa(e, lead) {
+  const kr = ketoneReading(e);
+  if (kr.state === "none") return `${lead}کراتینین و قند و کتون`;
+  return `${lead}کراتینین و قند`;
+}
+function bicarbKetoneTail(e) {
+  const c = bicarbKetoneClauseFa(ketoneReading(e));
+  return c ? c + " " : "";
+}
 const BICARB_WARNING = "اگر تنفسِ تند و عمیق، تهوع و استفراغِ مداوم، خواب‌آلودگیِ غیرعادی یا گیجی پیدا شد، همان لحظه به اورژانس بروید.";
 const bicarbonateLow = {
   id: "bicarbonate_low_moderate",
@@ -416,7 +427,7 @@ const bicarbonateLow = {
         headline: "بی‌کربناتِ خونِ شما پایین‌تر از حد طبیعی است",
         must_say:
           `${acidBaseNeutralFa(e)} نمونه‌ای که دیر به آزمایشگاه برسد هم بی‌کربنات را کمی پایین نشان می‌دهد. ` +
-          "برای معلوم‌شدنِ علت، پزشک معمولاً سدیم و کلر (برای شکافِ آنیونی)، کراتینین و قند و کتون را هم می‌سنجد. " +
+          bicarbWorkupFa(e, "برای معلوم‌شدنِ علت، پزشک معمولاً سدیم و کلر (برای شکافِ آنیونی)، ") + " را هم می‌سنجد. " + bicarbKetoneTail(e) +
           comp(e, K.CREAT, "کراتینین"),
         action: ACT[urgency],
         suggest: ["الکترولیت‌ها", "کراتینین و eGFR"],
@@ -431,7 +442,7 @@ const bicarbonateLow = {
       must_say:
         `بی‌کربنات خون شما ${h.value} است (حد طبیعی ${h.range}). بی‌کربنات «بافرِ» خون است و کاهشش یعنی ممکن است بدن اسیدِ اضافه داشته باشد (اسیدوزِ متابولیک). شایع‌ترین علت‌ها بیماریِ کلیه، اسهالِ شدید، کتواسیدوز (در دیابتِ کنترل‌نشده)، تجمعِ لاکتات و بعضی داروها یا مسمومیت‌هاست. ` +
         "راهنمای KDIGO در بیماریِ مزمنِ کلیه بی‌کربناتِ ۲۲ و کمتر را اسیدوز می‌شمارد. نمونه‌ای که دیر به آزمایشگاه برسد هم بی‌کربنات را کمی پایین نشان می‌دهد. " +
-        "برای معلوم‌شدنِ علت، پزشک معمولاً pHِ خون، سدیم و کلر (برای شکافِ آنیونی)، کراتینین و قند و کتون را می‌خواهد. " +
+        bicarbWorkupFa(e, "برای معلوم‌شدنِ علت، پزشک معمولاً pHِ خون، سدیم و کلر (برای شکافِ آنیونی)، ") + " را می‌خواهد. " + bicarbKetoneTail(e) +
         comp(e, K.CREAT, "کراتینین"),
       action: ACT[urgency],
       suggest: ["الکترولیت‌ها", "کراتینین و eGFR"],

@@ -13,6 +13,9 @@ Ketone sentence, chosen by the row that proves it:
 - «کتونِ خونِ شما {ketone} است و بالاتر از حدِ معمول.»
 - «کتونِ خونِ شما «{ketone}» گزارش شده است.»
 - «کتونِ ادرارِ شما «{ketone}» گزارش شده است.»
+- «کتونِ شما «{ketone}» گزارش شده است.»
+
+The urine sentence only when the row name says urine; a bare «Ketone» row gets the sentence without a specimen (N5). `dka_pattern` reached with a mild blood ketone (only through bicarbonate below 18) uses the first sentence.
 
 Glucose 250 or higher (existing sentences stay; the ketone sentence is inserted after the glucose value).
 
@@ -30,11 +33,16 @@ No glucose on the sheet:
 
 ### US2: `severe_hyperglycemia_uncertain_ketosis` (ketone part of the evidence sentence)
 
-- «کتونِ خونِ شما در حدِ معمول است»
+- «کتونِ خونِ شما {ketone} است و در حدِ معمول»
 - «کتونِ خونِ شما {ketone} است و بالاتر از حدِ معمول.»
-- «کتونِ روی برگه واحد ندارد و دربارهٔ آن قضاوت نمی‌کنیم»
+- «کتونِ خونِ شما {ketone} است؛ بالاتر از حدِ معمول، ولی پایین‌تر از حدی که برای کتواسیدوز در نظر گرفته می‌شود.»
+- «کتونِ روی برگه {ketone} است ولی واحدش خوانا نیست و دربارهٔ آن قضاوت نمی‌کنیم»
 
-The urine-strip caveat is added only after a negative **urine** ketone, and `hhs_pattern` the same.
+The urine-strip caveat is added only after a negative **urine** ketone, and `hhs_pattern` the same. After a normal blood ketone the existing neutral closing («بنابراین این عدد را با علائمِ خودتان کنار هم بگذارید، نه به‌تنهایی.») stays; no new reassurance.
+
+### US2: `hhs_pattern`
+
+Reuses, each as its own sentence after the existing text: the mild sentence, the unreadable sentence (closed with «.»), and the normal-blood sentence (closed with «.»). The urine-strip caveat only after a negative urine ketone.
 
 ### US2: `bicarbonate_low_moderate` (only when a ketone row is on the sheet and not positive; «کتون» leaves the doctor's test list)
 
