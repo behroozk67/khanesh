@@ -71,6 +71,12 @@ const P = [
   ["Ketone 0.1 no unit + HCO3 16", [HCO(16), r("Ketone", 0.1)]],
   ["hydroxybutyrate 3.5 no unit + HCO3 16", [HCO(16), r("Beta-hydroxybutyrate", 3.5)]],
   ["urine ketone 5 mg/dL + HCO3 16", [HCO(16), r("Urine Ketone", "5 mg/dL")]],
+  ["BHB 0.8 + HCO3 21 + FBS 95", [HCO(21), r("BHB", 0.8, "mmol/L"), r("FBS", 95, "mg/dL")]],
+  ["BHB 1.5 + FBS 300 + HCO3 24", [HCO(24), r("BHB", 1.5, "mmol/L"), r("FBS", 300, "mg/dL")]],
+  ["urine sheet Ketone 1.5 mmol/L + FBS 400 + HCO3 20", [r("Color", "Yellow"), r("Appearance", "Clear"), r("Specific Gravity", "1.025"), r("Ketone", 1.5, "mmol/L"), r("FBS", 400, "mg/dL"), HCO(20)]],
+  ["urine sheet Ketone 4 mmol/L + FBS 400 + HCO3 20", [r("Color", "Yellow"), r("Appearance", "Clear"), r("Specific Gravity", "1.025"), r("Ketone", 4, "mmol/L"), r("FBS", 400, "mg/dL"), HCO(20)]],
+  ["urine sheet Ketone 0.5 no unit + FBS 400 + HCO3 20", [r("Color", "Yellow"), r("Appearance", "Clear"), r("Specific Gravity", "1.025"), r("Ketone", "0.5"), r("FBS", 400, "mg/dL"), HCO(20)]],
+  ["paged urine sheet Ketone 1.5 mmol/L", [{ ...r("Color", "Yellow"), _page: 0 }, { ...r("Specific Gravity", "1.025"), _page: 0 }, { ...r("Nitrite", "Negative"), _page: 0 }, { ...r("Ketone", 1.5, "mmol/L"), _page: 0 }, { ...r("FBS", 400, "mg/dL"), _page: 1 }, { ...HCO(20), _page: 1 }]],
 ];
 for (const [label, tests, patient] of P) {
   const e = runEngine({ tests, patient: patient ?? { age: 55, sex: "M" } });

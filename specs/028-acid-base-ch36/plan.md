@@ -6,6 +6,8 @@
 
 ## Summary
 
+**Open decision D1 (research R1) comes before task A1**: the blood-ketone level that counts as present. Recommended 3.0.
+
 Phase A fixes two deployed wrong outputs: ketoacidosis read from the wrong ketone values (in both directions), and a blood pH reported as nothing abnormal. It adds no clinical number. Phase B adds missing explanations that need no number. Phase C waits for a reviewer. Story 1 is already implemented.
 
 ## Technical Context
@@ -37,7 +39,7 @@ Phase A fixes two deployed wrong outputs: ketoacidosis read from the wrong keton
 | III. Measure | pass | pass: baselines name `b1c0b8f` |
 | IV. Test fails first | pass | pass: quickstart §3; tests in `engine.test.js`; rule-id diff |
 | V. Persian | pass | pass: strings in the contract, written with file tools; any new key needs a Persian name (Phase C only) |
-| Clinical constraint: no unapproved number | risk | pass for A and B (0.6 mmol/L, ÷ 10.4, 250, 6.8–7.8 already in code); numbers for C stay out of code until approved |
+| Clinical constraint: no unapproved number | risk | pass for A and B (0.6 and 3.0 mmol/L, ÷ 10.4, 250, 6.8–7.8 already in code); numbers for C stay out of code until approved |
 | One owner per analyte | risk | pass: one ketone reader, one acid-base classifier, chloride hand-off by owner ids |
 
 Phase A changes urgency on some sheets without a new number (research R2). Following P171, it is implemented with reviewer approval pending and recorded as **P173** in the same commit. Deployment is a separate user decision.
@@ -62,7 +64,7 @@ Research R7. Order: US5, US4, acid-base reading, sodium caveat. Each lands alone
 
 ### Phase C: blocked on the reviewer
 
-Research R8. P173 lists the questions: salicylate level; white-count level for false low potassium; urine potassium cut-off; Winters band and PCO2 cap; pH 7.55 caveat; urine chloride, osmolality and sodium cut-offs; ionised calcium and venous pH handling; and from Phase A, the bicarbonate gap (printed range against 18), urine ketone concentrations, and 0.6 against 3.0.
+Research R8. P173 lists the questions: salicylate level; white-count level for false low potassium; urine potassium cut-off; Winters band and PCO2 cap; pH 7.55 caveat; urine chloride, osmolality and sodium cut-offs; ionised calcium and venous pH handling; and from Phase A, the bicarbonate gap (printed range against 18), urine ketone concentrations, and D1.
 
 ## Project Structure
 
@@ -71,7 +73,7 @@ Research R8. P173 lists the questions: salicylate level; white-count level for f
 ```text
 specs/028-acid-base-ch36/
 ├── spec.md · plan.md · research.md · data-model.md · quickstart.md
-├── contracts/findings.md · voices.mjs · voices.txt · voices_first.txt
+├── contracts/findings.md · voices.mjs · voices.txt
 ├── snapshots/
 └── tasks.md        # /speckit-tasks
 ```

@@ -1,6 +1,6 @@
 # Patient-facing text contract (specs/028)
 
-Draft for reviewer approval (P173). `{…}` is a value printed on the sheet or calculated from it. Every `- «…»` line is run through the child, newborn and inpatient voices by `voices.mjs` (output: `voices.txt`; `voices_first.txt` is the first draft, where the voices deleted three claims). Strings for blocked stories are not drafted.
+Draft for reviewer approval (P173). `{…}` is a value printed on the sheet or calculated from it. Every `- «…»` line is a finding text (`must_say`) and is run through the child and newborn voices by `voices.mjs` (output: `voices.txt`). The inpatient voice rewrites only `action` and `warnings`; a line tagged `- (warning) «…»` is also run through it, and no new warning is drafted. Strings for blocked stories are not drafted.
 
 New red-flag sentences go in `warnings`, never in `action`: the inpatient voice drops conditional sentences from `action`.
 
@@ -24,7 +24,7 @@ Glucose on the sheet, below 250:
 
 No glucose on the sheet:
 
-- «بی‌کربناتِ خونِ شما {hco3} است و پایین‌تر از حد طبیعی. قندِ خون روی این برگه نیست و اندازه‌گیریِ آن لازم است.»
+- «بی‌کربناتِ خونِ شما {hco3} است و پایین‌تر از حد طبیعی. قندِ خون روی این برگه نیست و باید همین حالا اندازه‌گیری شود.»
 - «این ترکیب می‌تواند نشانهٔ تجمعِ کتون در خون (کتواسیدوز) باشد و نیاز به رسیدگیِ فوریِ پزشکی دارد.»
 - «از علت‌های کتواسیدوز دیابت، گرسنگیِ طولانی و مصرفِ الکل است.»
 

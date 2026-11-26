@@ -6,7 +6,7 @@ In-memory engine values only. No stored data, no API field is removed.
 
 | Field | Values | Rule |
 |---|---|---|
-| `state` | `present`, `absent`, `unreadable`, `none` | research R1; best of all ketone rows: present > unreadable > absent |
+| `state` | `present`, `mild`, `absent`, `unreadable`, `none` | research R1; best of all ketone rows: present > mild > unreadable > absent. Whether `mild` counts as present is D1 |
 | `source` | `blood`, `urine`, none | of the row that decided `state` |
 | `name`, `raw` | printed row | quoted in text; never converted (N5) |
 

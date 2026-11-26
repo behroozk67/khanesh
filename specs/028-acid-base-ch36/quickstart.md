@@ -16,6 +16,8 @@ Phase A expected differences, and no others:
 |---|---|
 | BHB-family normal numbers with HCO3 20 | no ketoacidosis finding |
 | Unitless «Ketone» 0.1 and hydroxybutyrate 3.5 with HCO3 16 | no ketoacidosis finding; bicarbonate keeps its owner |
+| «BHB» 0.8 with HCO3 21 and FBS 95; «BHB» 1.5 with FBS 300 | per D1: unchanged at 3.0, ketoacidosis emergency at 0.6 |
+| «urine sheet» ketone panels | same urgency as before |
 | «BHB 4» with HCO3 16, FBS 300 or FBS 650 | ketoacidosis finding quoting 4; no «کتون اندازه‌گیری نشده», no hyperosmolar finding |
 | Hydroxybutyrate 4, FBS 300, K 5.8 | potassium text carries the ketoacidosis context; no haemolysis-only wording |
 | Urine ketone with FBS 70, and positive ketone without glucose | no «قند خون بسیار بالا» |
