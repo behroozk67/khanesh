@@ -11,7 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createAvalAIClient, safeParseJson } from "./avalaiClient.js";
+import { createAvalAIClient, createFailoverClient, safeParseJson } from "./avalaiClient.js";
 
 /** پاسخِ جعلیِ شبیهِ Response */
 function fakeRes({ ok = true, status = 200, body = null, headers = {}, text = "" }) {
@@ -203,4 +203,106 @@ test("safeParseJson: ورودیِ خالی و بی‌ربط → null", () => {
   for (const bad of [null, undefined, "", "سلام، JSON نیست", "{{{"]) {
     assert.equal(safeParseJson(bad), null, `«${bad}» باید null بدهد`);
   }
+});
+
+// ---------- P174: پشتیبانِ خودکار (AvalAI → هرمز) ----------
+// primary و backup دو کلاینتِ واقعی‌اند با fetchِ جعلی؛ ساعت تزریق می‌شود.
+const fromBackup = '{"from":"backup"}';
+const fromPrimary = '{"from":"primary"}';
+const down522 = async () => fakeRes({ ok: false, status: 522 });
+const settle = () => new Promise((r) => setImmediate(r));
+
+function failoverRig({ primary, backup = async () => fakeRes({ body: okBody(fromBackup) }) }) {
+  const seen = { primary: [], backup: [], probe: [] };
+  const clock = { t: 1_000_000 };
+  const mk = (kind, key, impl) => createAvalAIClient({
+    apiKey: key, baseUrl: `https://${kind}.invalid/v1`, timeoutMs: 1000,
+    fetchImpl: async (url, opt) => {
+      seen[kind].push({ url, auth: opt.headers.Authorization, model: JSON.parse(opt.body).model });
+      return impl();
+    },
+  });
+  const client = createFailoverClient({
+    primary: mk("primary", "key-a", primary),
+    probe: mk("probe", "key-a", primary),
+    backup: mk("backup", "key-b", backup),
+    modelMap: { vm: "g/vm" }, cooldownMs: 100, now: () => clock.t,
+  });
+  return { client, seen, clock, ask: (model = "vm") => client.call({ model, messages: [] }) };
+}
+
+test("failover: ۵۲۲ ⇒ پشتیبان با مدلِ نگاشت‌شده و کلیدِ خودش", async () => {
+  const r = failoverRig({ primary: down522 });
+  assert.equal(await r.ask(), fromBackup);
+  assert.deepEqual(r.seen.backup, [{ url: "https://backup.invalid/v1/chat/completions", auth: "Bearer key-b", model: "g/vm" }]);
+  assert.equal(r.seen.primary[0].auth, "Bearer key-a");
+  assert.equal(r.client.status.using, "backup");
+});
+
+test("failover: وقتی قطع علامت خورده، درخواستِ بعدی منتظرِ اصلی نمی‌ماند", async () => {
+  const r = failoverRig({ primary: down522 });
+  await r.ask();
+  await r.ask();
+  assert.equal(r.seen.primary.length, 1);
+  assert.equal(r.seen.backup.length, 2);
+  assert.equal(r.seen.probe.length, 0, "پیش از پایانِ مکث سنجش نمی‌شود");
+});
+
+test("failover: سنجشِ پس‌زمینه اصلی را برمی‌گرداند، بی‌آنکه کاربر منتظر بماند", async () => {
+  let healthy = false;
+  const r = failoverRig({ primary: async () => (healthy ? fakeRes({ body: okBody(fromPrimary) }) : down522()) });
+  await r.ask();
+  healthy = true;
+  r.clock.t += 200;
+  assert.equal(await r.ask(), fromBackup);
+  await settle();
+  assert.equal(r.seen.probe.length, 1);
+  assert.equal(await r.ask(), fromPrimary);
+});
+
+test("failover: خطای شبکه و ۴۰۱ و ۴۲۹ هم به پشتیبان می‌روند", async () => {
+  const cases = [
+    async () => { throw Object.assign(new Error("x"), { name: "TimeoutError" }); },
+    async () => fakeRes({ ok: false, status: 401 }),
+    async () => fakeRes({ ok: false, status: 429 }),
+  ];
+  for (const primary of cases) assert.equal(await failoverRig({ primary }).ask(), fromBackup);
+});
+
+test("failover: ۴۰۰ (خطای خودِ درخواست) و مدلِ بی‌نگاشت به پشتیبان نمی‌روند", async () => {
+  const bad = failoverRig({ primary: async () => fakeRes({ ok: false, status: 400 }) });
+  await assert.rejects(bad.ask(), { message: "upstream_error", status: 400 });
+  assert.equal(bad.client.status.using, "primary");
+  const other = failoverRig({ primary: down522 });
+  await assert.rejects(other.ask("unmapped"), { status: 522 });
+  assert.equal(bad.seen.backup.length + other.seen.backup.length, 0);
+});
+
+test("failover: سنجشِ بوت روی سرویسِ قطع ⇒ اولین درخواست مستقیم به پشتیبان", async () => {
+  const r = failoverRig({ primary: down522 });
+  await r.client.checkPrimary("vm");
+  assert.equal(await r.ask(), fromBackup);
+  assert.equal(r.seen.primary.length, 0);
+  const ok = failoverRig({ primary: async () => fakeRes({ body: okBody(fromPrimary) }) });
+  await ok.client.checkPrimary("vm");
+  assert.equal(await ok.ask(), fromPrimary);
+});
+
+test("failover: هر دو قطع ⇒ خطای اصلی", async () => {
+  const r = failoverRig({ primary: down522, backup: async () => fakeRes({ ok: false, status: 503 }) });
+  await assert.rejects(r.ask(), { status: 522 });
+});
+
+test("failover: روی پشتیبان و پشتیبان خراب ⇒ اصلیِ برگشته امتحان می‌شود", async () => {
+  let healthy = false;
+  let backupUp = true;
+  const r = failoverRig({
+    primary: async () => (healthy ? fakeRes({ body: okBody(fromPrimary) }) : down522()),
+    backup: async () => (backupUp ? fakeRes({ body: okBody(fromBackup) }) : fakeRes({ ok: false, status: 503 })),
+  });
+  await r.ask();
+  healthy = true;
+  backupUp = false;
+  assert.equal(await r.ask(), fromPrimary);
+  assert.equal(r.client.status.using, "primary");
 });

@@ -18,4 +18,6 @@
   already-graded findings; the MedlinePlus block deliberately dropped its `sourceLine` echo for
   this reason (see the comment in `buildMedlineContext`). The legacy `USE_ENGINE=false` path does
   send raw text to the model by design — another reason not to run it in production.
+- With `HORMOUZ_API_KEY` set (P174) the same sheet images also go to a second third-party gateway (Hormouz) when
+  AvalAI fails or is slow. The landing FAQ names both gateways; keep it in step with the configuration.
 - The backend has a regression suite: `khanesh-server/rules/engine.test.js`, run with `npm test` (`node --test`; needs `node_modules` — the suite imports `acorn`). Its convention is one test per real fixed clinical bug, commented in Persian. Add a test there whenever you fix one — it must fail against the old behavior, or it locks in nothing. The frontend has no tests; verify UI changes by reading the code path.

@@ -17,7 +17,7 @@
  * @param {number} cfg.timeoutMs
  * @param {Function} [cfg.fetchImpl]  برای تست تزریق می‌شود
  */
-export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl }) {
+export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl, name = "AvalAI" }) {
   // شمارشِ قطع‌شدن پاسخ به‌خاطر سقف توکن. در /health دیده می‌شود —
   // قبل از بالا بردن maxTokens اول این را ببین. اگر صفر است، سقف مشکلی
   // ندارد و بالا بردنش فقط هزینه اضافه می‌کند.
@@ -57,7 +57,7 @@ export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl }) {
       //    خودِ AbortSignal.timeout() با name=TimeoutError رد می‌کند.
       const causeCode = err?.cause?.code || err?.code || null;
       const isAbort = err?.name === "AbortError" || err?.name === "TimeoutError";
-      console.error("AvalAI fetch failed:", model, err.name, err.message, "Cause:", causeCode || err.cause);
+      console.error(`${name} fetch failed:`, model, err.name, err.message, "Cause:", causeCode || err.cause);
       const e = new Error(isAbort ? "upstream_timeout" : "upstream_unreachable");
       e.model = model;
       // فقط کدِ خطا (مثل ECONNREFUSED) — هرگز بدنه/آدرسِ درخواست.
@@ -70,7 +70,7 @@ export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl }) {
       // ⚠️ حریم خصوصی: پاسخ خطای AvalAI ممکن است بخشی از درخواست
       //    (یعنی دادهٔ بالینی بیمار) را echo کند. فقط طول و وضعیت را لاگ کن.
       const errText = await upstream.text().catch(() => "");
-      console.error(`AvalAI error: model=${model} status=${upstream.status} bodyLen=${errText.length}`);
+      console.error(`${name} error: model=${model} status=${upstream.status} bodyLen=${errText.length}`);
 
       // ۴۲۹ = محدودیت نرخ. کاربر باید بفهمد «شلوغ است» نه «خراب است».
       if (upstream.status === 429) {
@@ -93,7 +93,7 @@ export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl }) {
     if (finishReason === "length") {
       truncations[model] = (truncations[model] || 0) + 1;
       console.warn(
-        `⚠️ AvalAI TRUNCATED: model=${model} maxTokens=${maxTokens} ` +
+        `⚠️ ${name} TRUNCATED: model=${model} maxTokens=${maxTokens} ` +
         `usage=${JSON.stringify(data?.usage || {})} — تا حالا ${truncations[model]} بار`
       );
     }
@@ -104,6 +104,88 @@ export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl }) {
   }
 
   return { call, truncations, get lastFailure() { return lastFailure; }, get lastReply() { return lastReply; } };
+}
+
+// ============================================================
+// P174: پشتیبانِ خودکار. تا وقتی سرویسِ اصلی جواب می‌دهد رفتار همان قبلی است.
+// با اولین شکست، «قطع» علامت می‌خورد و درخواست‌ها مستقیم به پشتیبان می‌روند؛
+// سلامتِ اصلی با درخواستِ کوچکِ پس‌زمینه (بی‌دادهٔ بیمار) سنجیده می‌شود تا
+// هیچ کاربری منتظرِ سرویسِ قطع نماند.
+// ============================================================
+// خطای خودِ درخواست؛ سرویسِ دوم هم همین بدنه را رد می‌کند.
+const PAYLOAD_STATUS = new Set([400, 413, 415, 422]);
+
+/**
+ * @param {object} cfg
+ * @param {object} cfg.primary   کلاینتِ اصلی (createAvalAIClient)
+ * @param {object} cfg.backup    کلاینتِ پشتیبان
+ * @param {object} cfg.probe     کلاینتِ جدای اصلی برای سنجشِ سلامت (شمارنده‌ها را آلوده نکند)
+ * @param {object} cfg.modelMap  نامِ مدلِ اصلی → نامِ همان مدل در پشتیبان. مدلِ بی‌نگاشت پشتیبان ندارد.
+ */
+export function createFailoverClient({ primary, backup, probe, modelMap, cooldownMs = 30_000, now = Date.now }) {
+  let down = false;
+  let probing = false;
+  let lastProbe = 0;
+  let lastReply = null;
+
+  async function run(client, provider, args) {
+    const started = now();
+    const out = await client.call(args);
+    lastReply = client.lastReply;
+    console.log(`AI provider=${provider} model=${args.model} ok ms=${now() - started}`);
+    return out;
+  }
+
+  // سنجشِ سلامتِ اصلی: شکست ⇒ «قطع»، موفقیت ⇒ برگشت. بوتِ سرور هم همین را صدا می‌زند.
+  function checkPrimary(model) {
+    if (probing) return Promise.resolve();
+    probing = true;
+    return probe.call({ model, maxTokens: 50, messages: [{ role: "user", content: 'Reply with JSON: {"ok":true}' }] })
+      .then(
+        () => { if (down) console.log("AI failover: سرویسِ اصلی برگشت"); down = false; },
+        () => { if (!down) console.warn("⚠️ AI failover: سرویسِ اصلی جواب نمی‌دهد — روی پشتیبان"); down = true; },
+      )
+      .finally(() => { probing = false; lastProbe = now(); });
+  }
+
+  async function call(args) {
+    const alt = modelMap[args.model];
+    if (!alt) return run(primary, "avalai", args);
+    const viaBackup = () => run(backup, "backup", { ...args, model: alt });
+
+    if (!down) {
+      try {
+        return await run(primary, "avalai", args);
+      } catch (err) {
+        if (PAYLOAD_STATUS.has(err.status)) throw err;
+        if (!down) console.warn(`⚠️ AI failover: رفتن روی پشتیبان (${err.status || err.message})`);
+        down = true;
+        lastProbe = now();
+        try { return await viaBackup(); } catch { throw err; }
+      }
+    }
+
+    if (now() - lastProbe >= cooldownMs) checkPrimary(args.model);
+    try {
+      return await viaBackup();
+    } catch (backupErr) {
+      // آخرین شانس: پشتیبان هم نشد، اصلی را امتحان کن.
+      try {
+        const out = await run(primary, "avalai", args);
+        down = false;
+        return out;
+      } catch { throw backupErr; }
+    }
+  }
+
+  return {
+    call,
+    checkPrimary,
+    get truncations() { return { ...primary.truncations, ...backup.truncations }; },
+    get lastFailure() { return primary.lastFailure ?? backup.lastFailure; },
+    get lastReply() { return lastReply; },
+    get status() { return { using: down ? "backup" : "primary" }; },
+  };
 }
 
 // ============================================================

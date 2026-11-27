@@ -6,6 +6,10 @@
 AVALAI_API_KEY=xxx          # required — server boots without it but all AI calls fail
 TEXT_MODEL=gpt-4o-mini       # default
 VISION_MODEL=gpt-4o-mini     # default
+HORMOUZ_API_KEY=             # P174: optional backup gateway. Set ⇒ any AvalAI failure (or no answer within
+                             #    AI_PRIMARY_TIMEOUT_MS=35000) goes to Hormouz; while AvalAI is marked down, calls go straight
+                             #    to Hormouz and a tiny background probe brings AvalAI back. 400/413/415/422 never fail over.
+                             #    HORMOUZ_VISION_MODEL must stay the same model as VISION_MODEL. /health: aiBackup.
 PORT=8787                    # default
 AI_TIMEOUT_MS=240000         # default 4 min
 MAX_IMAGES=5

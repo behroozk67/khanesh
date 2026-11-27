@@ -75,7 +75,7 @@ import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
 import { tumorMarkerRows } from "./rules/tumor_markers.js";
 import { sourceList } from "./rules/guidelines.js";
 import rateLimit from "express-rate-limit";
-import { createAvalAIClient, safeParseJson } from "./avalaiClient.js";
+import { createAvalAIClient, createFailoverClient, safeParseJson } from "./avalaiClient.js";
 import { extractMedlineTerms, formatMedlineContext } from "./rules/medline.js";
 import { missingFindingText, stripUnmeasuredClaims, splitSentences, replaceForbiddenSentences } from "./rules/coverage.js";
 import { GroupedText } from "./rules/groups.js";
@@ -536,10 +536,26 @@ const MEDLINE_BASE = "https://wsearch.nlm.nih.gov/ws/query";
 // در /health دیده می‌شود — قبل از بالا بردن maxTokens اول این را ببین.
 // اگر صفر است، سقف مشکلی ندارد و بالا بردنش فقط هزینه اضافه می‌کند.
 // مرزِ HTTP در avalaiClient.js است تا بشود بدون شبکه تستش کرد.
-const avalai = createAvalAIClient({
-  apiKey: AVALAI_API_KEY,
-  baseUrl: AVALAI_BASE_URL,
-  timeoutMs: AI_TIMEOUT_MS,
+// P174: اگر HORMOUZ_API_KEY ست باشد، با شکست یا کندیِ AvalAI درخواست خودکار به هرمز می‌رود. بدونِ کلید رفتار همان قبلی است.
+const HORMOUZ_API_KEY = process.env.HORMOUZ_API_KEY;
+// مهلتِ AvalAI وقتی پشتیبان هست (هرمز مهلتِ کاملِ AI_TIMEOUT_MS را دارد).
+const AI_PRIMARY_TIMEOUT_MS = Number(process.env.AI_PRIMARY_TIMEOUT_MS || 35000);
+const avalaiAt = (timeoutMs) => createAvalAIClient({ apiKey: AVALAI_API_KEY, baseUrl: AVALAI_BASE_URL, timeoutMs });
+const avalai = !HORMOUZ_API_KEY ? avalaiAt(AI_TIMEOUT_MS) : createFailoverClient({
+  primary: avalaiAt(AI_PRIMARY_TIMEOUT_MS),
+  probe: avalaiAt(25000),
+  backup: createAvalAIClient({
+    name: "Hormouz",
+    apiKey: HORMOUZ_API_KEY,
+    baseUrl: process.env.HORMOUZ_BASE_URL || "https://api.hormouz.net/v1",
+    timeoutMs: AI_TIMEOUT_MS,
+  }),
+  // ⚠️ مدلِ خواندنِ عکسِ پشتیبان باید همان مدلِ اصلی باشد: در آزمایشِ P174، flash-lite و gpt-4o-mini ردیف‌ها را جابه‌جا خواندند.
+  //    مدلِ عکس آخر می‌آید تا اگر دو نام یکی بود، نگاشتِ عکس بماند.
+  modelMap: {
+    [TEXT_MODEL]: process.env.HORMOUZ_TEXT_MODEL || "openai/gpt-4o-mini",
+    [VISION_MODEL]: process.env.HORMOUZ_VISION_MODEL || "google/gemini-2.5-flash",
+  },
 });
 const callAvalAI = avalai.call;
 
@@ -2691,6 +2707,7 @@ const healthHandler = (req, res) => {
     ocrMaxTokens: OCR_MAX_TOKENS,
     truncations: avalai.truncations,
     lastUpstreamFailure: avalai.lastFailure,
+    aiBackup: avalai.status ?? "off",   // P174: «primary» یا «backup»
     rateLimit: `${RATE_LIMIT_MAX}/${RATE_LIMIT_WINDOW_MIN}min`,
     corsOrigins: ALLOWED_ORIGINS.length === 0 ? "any (⚠️ در پرودکشن ست کن)" : ALLOWED_ORIGINS,
     trustProxy: TRUST_PROXY || "off",
@@ -2833,6 +2850,8 @@ initDb()
                    "یک آی‌پی می‌بیند و با یک کاربرِ پرمصرف همه بلاک می‌شوند. مقدار = تعداد hop.");
     }
     if (!AVALAI_API_KEY) console.warn("⚠️  هشدار: AVALAI_API_KEY تنظیم نشده! فایل .env را بساز.");
+    // P174: اگر AvalAI از همان لحظهٔ بوت قطع است، اولین کاربر منتظرش نماند.
+    if (avalai.checkPrimary) { console.log("پشتیبانِ هوش مصنوعی: روشن (هرمز)"); avalai.checkPrimary(VISION_MODEL); }
   });
 }).catch((err) => {
   console.error("❌ بوت سرور شکست خورد:", err.message);
