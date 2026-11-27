@@ -34,6 +34,11 @@ globalThis.fetch = async (u, o) => {
     }
     return new Response(JSON.stringify({ data }), { status: 200 });
   }
+  if (s.includes("developer.myket.ir")) {
+    if (o?.headers?.["X-Access-Token"] !== "test") return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+    if (s.includes("/tokens/bad")) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+    return new Response(JSON.stringify({ kind: "androidpublisher#productPurchase", purchaseState: 0, consumptionState: 0 }), { status: 200 });
+  }
   if (s.includes("pardakht.cafebazaar.ir")) {
     if (s.includes("/consume/")) return new Response("{}", { status: 200 });
     if (s.includes("/purchases/bad")) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
@@ -555,5 +560,53 @@ test("سایت بی‌هدرِ بازار همان پیش‌فاکتورِ زر�
   await withServer({ BAZAAR_API_SECRET: "test" }, async ({ tokenFor, call }) => {
     const job = await runJob(call, await tokenFor("09120000001"), { ...PANEL, planId: "starter" });
     assert.match(job.authority, /^A0/);
+  });
+});
+
+const MYKET = { "x-store": "myket" };
+const buyMyket = (call, token, productId, purchaseToken, jobId) =>
+  call("POST", "/api/payment/myket", token, { productId, purchaseToken, jobId }, undefined, MYKET);
+
+test("خریدِ مایکت: همان قواعدِ بازار، کلیدِ جدا، و توکنِ هم‌نامِ بازار خریدِ جداست", async () => {
+  await withServer({ MYKET_ACCESS_TOKEN: "test", BAZAAR_API_SECRET: "test" }, async ({ tokenFor, call }) => {
+    const u = await tokenFor("09120000001");
+    assert.equal((await buyMyket(call, u, "plan_empire", "m-tok-1")).status, 200);
+    assert.equal((await buyMyket(call, u, "plan_empire", "m-tok-1")).body.alreadyVerified, true);
+    assert.equal((await buyMyket(call, u, "plan_starter", "bad-1")).status, 400, "خریدی که مایکت نمی‌شناسد");
+    assert.equal((await buy(call, u, "plan_starter", "m-tok-1")).status, 200, "همان رشته در بازار خریدِ دیگری است");
+    assert.equal((await call("GET", "/api/plan", u)).body.credits, 4);
+    assert.equal((await call("POST", "/api/payment/verify", u, { authority: "myket:m-tok-1" })).status, 400, "زرین‌پال خریدِ مایکت را لمس نمی‌کند");
+    assert.equal((await call("POST", "/api/payment/zarinpal", u, {})).status, 404, "فقط فروشگاه‌های شناخته‌شده");
+    assert.equal((await call("GET", "/api/payment/myket/key")).status, 503, "بی‌کلیدِ عمومی");
+  });
+});
+
+test("مایکت بی‌کلید ۵۰۳؛ کلیدِ نادرست ردِ خرید نیست، ۵۰۳ است", async () => {
+  await withServer({ MYKET_ACCESS_TOKEN: "" }, async ({ tokenFor, call }) => {
+    assert.equal((await buyMyket(call, await tokenFor("09120000001"), "plan_starter", "m-1")).status, 503);
+  });
+  await withServer({ MYKET_ACCESS_TOKEN: "wrong" }, async ({ tokenFor, call }) => {
+    const u = await tokenFor("09120000001");
+    assert.equal((await buyMyket(call, u, "plan_starter", "m-1")).status, 503);
+    assert.equal((await call("GET", "/api/plan", u)).body.credits, 0);
+  });
+});
+
+test("اپِ مایکت هم پیش‌فاکتورِ زرین‌پال نمی‌گیرد و خریدِ مایکت کار را باز می‌کند", async () => {
+  await withServer({ MYKET_ACCESS_TOKEN: "test" }, async ({ tokenFor, call }) => {
+    const u = await tokenFor("09120000001");
+    const job = await runJob(call, u, { ...PANEL, planId: "starter" }, undefined, MYKET);
+    assert.equal(job.status, "awaiting_payment");
+    assert.equal(job.payment_url ?? null, null);
+    const paid = await buyMyket(call, u, "plan_starter", "m-job", job.job_id);
+    assert.equal(typeof paid.body.result?.summary, "string");
+  });
+});
+
+test("کلیدِ عمومیِ مایکت از env به اپ می‌رسد", async () => {
+  await withServer({ MYKET_RSA_KEY: "PUBKEY" }, async ({ call }) => {
+    const r = await call("GET", "/api/payment/myket/key");
+    assert.equal(r.status, 200);
+    assert.equal(r.body.key, "PUBKEY");
   });
 });
