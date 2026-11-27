@@ -96,7 +96,8 @@ import { getZarinpalConfig, requestPayment, verifyPayment, listUnverified } from
 import { planOf, withPlanLocks } from "./plans.js";
 import { PLAN_CONFIG, planAmount } from "./planPrices.js";
 import { paymentExempt } from "./paymentExempt.js";
-import { setJobAwaitingPayment, unlockPaidJob } from "./jobStore.js";
+import { setJobAwaitingPayment, unlockPaidJob, bindJobPayment } from "./jobStore.js";
+import { BAZAAR_PRODUCTS, isBazaarClient, bazaarAuthority, isBazaarAuthority, bazaarConfigured, validatePurchase, consumePurchase } from "./bazaar.js";
 
 // پلن‌های تعرفه و قیمت‌گذاری سامانه به تومان
 // در production آدرس بازگشت همیشه دامنهٔ ثبت‌شده در زرین‌پال است، نه هدر Origin درخواست.
@@ -2245,7 +2246,9 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
         const origin = callbackOrigin(req);
         const callbackUrl = `${origin}/payment/verify`;
 
-        const zarin = await requestPayment({
+        // اپِ بازار کانالِ پرداختِ دیگری نباید ببیند (قانونِ بازار): بی‌پیش‌فاکتورِ زرین‌پال منتظر می‌ماند و
+        // خریدِ درون‌برنامه‌ای با /api/payment/bazaar همین کار را باز می‌کند.
+        const zarin = isBazaarClient(req) ? { ok: true, authority: null, paymentUrl: null } : await requestPayment({
           amount: payAmount,
           description: `تفسیر آزمایش خون - ${plan.name} آزمایار`,
           callbackUrl,
@@ -2253,7 +2256,7 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
         });
 
         if (zarin.ok) {
-          await createPaymentRecord({
+          if (zarin.authority) await createPaymentRecord({
             authority: zarin.authority,
             jobId,
             userId: userId && !req.user.anonymous ? userId : null,
@@ -2465,6 +2468,8 @@ app.post("/api/payment/verify", requireAllowedOrigin, async (req, res) => {
     if (!authority) {
       return res.status(400).json({ error: "شناسه تراکنش (Authority) ارسال نشده است." });
     }
+    // خریدِ بازار به زرین‌پال نمی‌رود؛ وگرنه ردِ زرین‌پال ردیفِ آن را failed می‌کرد.
+    if (isBazaarAuthority(authority)) return res.status(400).json({ error: "این تراکنش از مسیرِ بازار تأیید می‌شود." });
 
     const payment = await getPaymentByAuthority(authority);
     if (!payment) {
@@ -2516,6 +2521,63 @@ app.post("/api/payment/verify", requireAllowedOrigin, async (req, res) => {
   } catch (err) {
     console.error("Payment verify error:", err);
     res.status(500).json({ error: "خطای سرور در اعتبارسنجی تراکنش پرداخت." });
+  }
+});
+
+/**
+ * خریدِ درون‌برنامه‌ایِ کافه‌بازار (فقط اپِ بازار). تکرارپذیر: اپ هر خریدِ مصرف‌نشده را هنگامِ باز شدن دوباره می‌فرستد.
+ * پلن از شناسهٔ محصول و وضعیت از سرورِ بازار؛ از کلاینت فقط توکن و شناسه پذیرفته می‌شود.
+ */
+app.post("/api/payment/bazaar", requireAllowedOrigin, requireAuth, async (req, res) => {
+  try {
+    const { productId, purchaseToken, jobId } = req.body || {};
+    const planId = BAZAAR_PRODUCTS[productId];
+    if (!planId || typeof purchaseToken !== "string" || !/^[\w.\-]{1,256}$/.test(purchaseToken)) {
+      return res.status(400).json({ error: "اطلاعات خرید معتبر نیست." });
+    }
+    const userId = req.user?.userId && !req.user.anonymous ? req.user.userId : null;
+    if (!userId) return res.status(401).json({ error: "برای خرید ابتدا وارد شوید.", code: "auth_required" });
+    if (!bazaarConfigured()) return res.status(503).json({ error: "پرداخت بازار موقتاً در دسترس نیست." });
+
+    const authority = bazaarAuthority(purchaseToken);
+    let payment = await getPaymentByAuthority(authority);
+    if (payment && payment.user_id !== userId) return res.status(409).json({ error: "این خرید متعلق به حساب دیگری است." });
+
+    const resultOf = async (p) => {
+      if (!p.job_id) return null;
+      const row = await getJobById(p.job_id, userId);
+      try { return row?.result_json ? await withPlanLocks(req.user, JSON.parse(row.result_json)) : null; } catch { return null; }
+    };
+
+    if (payment?.status === "paid") {
+      consumePurchase(purchaseToken).catch(() => {});
+      return res.json({ ok: true, alreadyVerified: true, planId: payment.plan_id, jobId: payment.job_id, result: await resultOf(payment) });
+    }
+
+    const check = await validatePurchase(productId, purchaseToken);
+    if (!check.ok) {
+      if (check.transient) return res.status(503).json({ error: "تأیید خرید از بازار اکنون ممکن نیست. چند لحظه بعد دوباره تلاش کنید." });
+      console.warn("[bazaar] خرید رد شد:", purchaseToken.slice(-8), check.error);
+      return res.status(400).json({ error: "بازار این خرید را تأیید نکرد." });
+    }
+
+    if (!payment) {
+      const plan = PLAN_CONFIG[planId];
+      const job = typeof jobId === "string" && bindJobPayment(jobId, userId, authority) ? jobId : null;
+      await createPaymentRecord({ authority, jobId: job, userId, planId, amount: planAmount(plan) });
+      payment = await getPaymentByAuthority(authority);
+    }
+    const unlocked = await settlePayment(payment, { refId: purchaseToken.slice(-12), cardPan: null, cardHash: null });
+    consumePurchase(purchaseToken).catch(() => {});
+    res.json({
+      ok: true,
+      planId,
+      jobId: payment.job_id,
+      result: unlocked ? await withPlanLocks(req.user, unlocked) : await resultOf(payment),
+    });
+  } catch (err) {
+    console.error("Bazaar payment error:", err);
+    res.status(500).json({ error: "خطای سرور در ثبت خرید بازار." });
   }
 });
 

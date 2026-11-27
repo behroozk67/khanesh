@@ -34,6 +34,11 @@ globalThis.fetch = async (u, o) => {
     }
     return new Response(JSON.stringify({ data }), { status: 200 });
   }
+  if (s.includes("pardakht.cafebazaar.ir")) {
+    if (s.includes("/consume/")) return new Response("{}", { status: 200 });
+    if (s.includes("/purchases/bad")) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+    return new Response(JSON.stringify({ purchaseState: s.includes("/purchases/refunded") ? 1 : 0, consumptionState: 1 }), { status: 200 });
+  }
   return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }] }), { status: 200 });
 };`;
 
@@ -94,13 +99,14 @@ async function withServer(extraEnv, fn) {
       const { lastID } = await db.run("INSERT INTO users (phone) VALUES (?)", [phone]);
       return jwt.sign({ userId: lastID, kind: "phone" }, JWT_SECRET, { expiresIn: "1h" });
     };
-    const call = async (method, p, token, body, member) => {
+    const call = async (method, p, token, body, member, extra) => {
       const res = await fetch(`${base}${p}`, {
         method,
         headers: {
           "content-type": "application/json",
           ...(token ? { authorization: `Bearer ${token}` } : {}),
           ...(member ? { "x-member-id": String(member) } : {}),
+          ...extra,
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
@@ -119,11 +125,11 @@ async function withServer(extraEnv, fn) {
 }
 
 /** تحلیلِ کاربرِ بی‌اعتبار را تا پیش‌فاکتور می‌برد و Authority را برمی‌گرداند. */
-async function runJob(call, token, body, member) {
-  const start = await call("POST", "/api/analyze/start", token, body, member);
+async function runJob(call, token, body, member, extra) {
+  const start = await call("POST", "/api/analyze/start", token, body, member, extra);
   assert.equal(start.status, 202, JSON.stringify(start.body));
   for (let i = 0; i < 150; i++) {
-    const job = await call("GET", `/api/analyze/job/${start.body.job_id}`, token);
+    const job = await call("GET", `/api/analyze/job/${start.body.job_id}`, token, undefined, undefined, extra);
     if (job.body?.status && !["running", "pending", "queued"].includes(job.body.status)) return job.body;
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -215,12 +221,12 @@ test("REQUIRE_PAYMENT=false: فقط شمارهٔ تست باید پلن بخرد
 test("قیمت واحد: هر پلن یک مبلغ دارد، ورودیِ cycle بی‌اثر است", async () => {
   await withServer({}, async ({ tokenFor, call }) => {
     const u = await tokenFor("09120000001");
-    for (const [planId, amount] of [["starter", 33000], ["empire", 89000], ["unicorn", 159000]]) {
+    for (const [planId, amount] of [["starter", 50000], ["empire", 150000], ["unicorn", 300000]]) {
       for (const cycle of [undefined, "single", "bundle"]) {
         assert.equal((await call("POST", "/api/payment/request", u, { planId, cycle })).body.amount, amount, `${planId}/${cycle}`);
       }
     }
-    assert.deepEqual((await call("GET", "/api/plan", u)).body.plans.map((p) => p.price), [33000, 89000, 159000]);
+    assert.deepEqual((await call("GET", "/api/plan", u)).body.plans.map((p) => p.price), [50000, 150000, 300000]);
   });
 });
 
@@ -489,5 +495,62 @@ test("هدیهٔ ثبت‌نام: شمارهٔ معاف و REQUIRE_PAYMENT=false
     await grant(db, "09120000006", 2, 30);
     assert.notEqual((await runJob(call, n, PANEL)).status, "awaiting_payment");
     assert.deepEqual(await userRow(db, "09120000006"), { credits: 0, free_credits: 2 });
+  });
+});
+
+const BAZAAR = { "x-store": "bazaar" };
+const buy = (call, token, productId, purchaseToken, jobId) =>
+  call("POST", "/api/payment/bazaar", token, { productId, purchaseToken, jobId }, undefined, BAZAAR);
+
+test("خریدِ بازار: اعتبار از شناسهٔ محصول، یک بار برای هر توکن، فقط برای خریدار", async () => {
+  await withServer({ BAZAAR_API_SECRET: "test" }, async ({ tokenFor, call }) => {
+    const u = await tokenFor("09120000001");
+    const first = await buy(call, u, "plan_empire", "tok-1");
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.equal((await buy(call, u, "plan_empire", "tok-1")).body.alreadyVerified, true);
+    const plan = (await call("GET", "/api/plan", u)).body;
+    assert.equal(plan.credits, 3, "ارسالِ دوبارهٔ همان خرید اعتبار اضافه نمی‌کند");
+    assert.equal(plan.planId, "empire");
+
+    assert.equal((await buy(call, await tokenFor("09120000002"), "plan_empire", "tok-1")).status, 409, "توکنِ دیگری را نمی‌شود خرج کرد");
+    assert.equal((await buy(call, u, "plan_gold", "tok-2")).status, 400, "محصولِ ناشناخته");
+    assert.equal((await buy(call, u, "plan_starter", "bad-1")).status, 400, "خریدی که بازار نمی‌شناسد");
+    assert.equal((await buy(call, u, "plan_starter", "refunded-1")).status, 400, "خریدِ ریفاندشده");
+    assert.equal((await call("POST", "/api/payment/verify", u, { authority: "bazaar:tok-1" })).status, 400, "زرین‌پال خریدِ بازار را تأیید/رد نمی‌کند");
+    assert.equal((await call("GET", "/api/plan", u)).body.credits, 3);
+  });
+});
+
+test("بی‌پیکربندی: خریدِ بازار ۵۰۳ و اعتباری نمی‌دهد", async () => {
+  await withServer({ BAZAAR_API_SECRET: "" }, async ({ tokenFor, call }) => {
+    const u = await tokenFor("09120000001");
+    assert.equal((await buy(call, u, "plan_starter", "tok-1")).status, 503);
+    assert.equal((await call("GET", "/api/plan", u)).body.credits, 0);
+  });
+});
+
+test("اپِ بازار: تحلیلِ بی‌اعتبار پیش‌فاکتورِ زرین‌پال نمی‌گیرد و خریدِ بازار همان کار را باز می‌کند", async () => {
+  await withServer({ BAZAAR_API_SECRET: "test" }, async ({ tokenFor, call }) => {
+    const u = await tokenFor("09120000001");
+    const job = await runJob(call, u, { ...PANEL, planId: "starter" }, undefined, BAZAAR);
+    assert.equal(job.status, "awaiting_payment", JSON.stringify(job));
+    assert.equal(job.payment_url ?? null, null, "هیچ لینکِ درگاهی به اپِ بازار نمی‌رسد");
+    assert.equal(job.authority ?? null, null);
+
+    const stranger = await tokenFor("09120000002");
+    const theirs = await buy(call, stranger, "plan_starter", "tok-s", job.job_id);
+    assert.equal(theirs.body.result ?? null, null, "خریدِ کاربرِ دیگر کارِ این بیمار را باز نمی‌کند");
+
+    const paid = await buy(call, u, "plan_starter", "tok-u", job.job_id);
+    assert.equal(paid.status, 200, JSON.stringify(paid.body));
+    assert.equal(typeof paid.body.result?.summary, "string", "نتیجه همان‌جا تحویل می‌شود");
+    assert.equal((await call("GET", "/api/plan", u)).body.credits, 0, "پایه: همین تحلیل نوبتِ خریده‌شده است");
+  });
+});
+
+test("سایت بی‌هدرِ بازار همان پیش‌فاکتورِ زرین‌پال را می‌گیرد", async () => {
+  await withServer({ BAZAAR_API_SECRET: "test" }, async ({ tokenFor, call }) => {
+    const job = await runJob(call, await tokenFor("09120000001"), { ...PANEL, planId: "starter" });
+    assert.match(job.authority, /^A0/);
   });
 });

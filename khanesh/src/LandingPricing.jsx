@@ -38,7 +38,7 @@ export default function LandingPricing() {
     {
       id: "starter",
       name: "پایه (Starter)",
-      price: 33000,
+      price: 50000,
       note: "ضمانت بازگشت اعتبار خوانایی برگه",
       isPopular: false,
       btnLabel: "انتخاب پلن پایه",
@@ -54,7 +54,7 @@ export default function LandingPricing() {
     {
       id: "empire",
       name: "پایش سلامت (Empire)",
-      price: 89000, // بسته ۳ نوبته (هر نوبت ~۲۹ هزار تومان)
+      price: 150000, // بسته ۳ نوبته (هر نوبت ۵۰ هزار تومان)
       note: "اعتبار بدون تاریخ انقضا (بسته ۳ نوبته)",
       isPopular: true,
       popularBanner: "محبوب‌ترین انتخاب (پیشنهادی)",
@@ -72,7 +72,7 @@ export default function LandingPricing() {
     {
       id: "unicorn",
       name: "خانواده جامع (Unicorn)",
-      price: 159000, // بسته ۶ نوبته (هر نوبت ~۲۶ هزار تومان)
+      price: 300000, // بسته ۶ نوبته (هر نوبت ۵۰ هزار تومان)
       note: "پوشش ۶ نوبت آزمایش برای خانواده",
       isPopular: false,
       btnLabel: "انتخاب پلن جامع",

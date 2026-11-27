@@ -86,6 +86,15 @@ export function setJobAwaitingPayment(id, { planId, amount, authority, paymentUr
   j.pendingResult = pendingResult;
 }
 
+/** خریدِ بازار برای کاری که بی‌پیش‌فاکتور منتظرِ پرداخت ماند: فقط مالکِ همان کار، و فقط یک خرید به آن وصل می‌شود. */
+export function bindJobPayment(id, userId, authority) {
+  const j = getJobFor(id, userId);
+  if (!j || j.status !== "awaiting_payment" || !j.paymentInfo) return false;
+  if (j.paymentInfo.authority && j.paymentInfo.authority !== authority) return false;
+  j.paymentInfo.authority = authority;
+  return true;
+}
+
 /** آزادسازی کار پس از تایید موفقیت تراکنش در درگاه زرین‌پال */
 export function unlockPaidJob(id, { authority, refId, cardPan } = {}) {
   const j = jobs.get(id);

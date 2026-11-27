@@ -19,7 +19,7 @@ test("قیمتِ کارتِ صفحهٔ اصلی با PLAN_CONFIG سرور یکی
 });
 
 test("مبلغ‌ها همان قیمتِ صفحهٔ اصلی‌اند و دوره‌ای ندارند", () => {
-  assert.equal(planAmount(PLAN_CONFIG.starter), 33000);
-  assert.equal(planAmount(PLAN_CONFIG.empire), 89000);
-  assert.equal(planAmount(PLAN_CONFIG.unicorn), 159000);
+  assert.equal(planAmount(PLAN_CONFIG.starter), 50000);
+  assert.equal(planAmount(PLAN_CONFIG.empire), 150000);
+  assert.equal(planAmount(PLAN_CONFIG.unicorn), 300000);
 });
