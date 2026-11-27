@@ -2532,7 +2532,9 @@ app.post("/api/payment/bazaar", requireAllowedOrigin, requireAuth, async (req, r
   try {
     const { productId, purchaseToken, jobId } = req.body || {};
     const planId = BAZAAR_PRODUCTS[productId];
-    if (!planId || typeof purchaseToken !== "string" || !/^[\w.\-]{1,256}$/.test(purchaseToken)) {
+    // قالبِ توکنِ بازار مستند نیست (نسخهٔ اول فقط [\w.-] می‌پذیرفت و خریدِ واقعی را رد کرد): هر ASCIIِ چاپی؛ در آدرس encode می‌شود.
+    if (!planId || typeof purchaseToken !== "string" || !/^[\x21-\x7e]{1,512}$/.test(purchaseToken)) {
+      console.warn("[bazaar] ورودیِ نامعتبر:", JSON.stringify({ productId, tokenType: typeof purchaseToken, tokenLen: purchaseToken?.length }));
       return res.status(400).json({ error: "اطلاعات خرید معتبر نیست." });
     }
     const userId = req.user?.userId && !req.user.anonymous ? req.user.userId : null;

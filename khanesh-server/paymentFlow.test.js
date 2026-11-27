@@ -514,10 +514,13 @@ test("خریدِ بازار: اعتبار از شناسهٔ محصول، یک ب
 
     assert.equal((await buy(call, await tokenFor("09120000002"), "plan_empire", "tok-1")).status, 409, "توکنِ دیگری را نمی‌شود خرج کرد");
     assert.equal((await buy(call, u, "plan_gold", "tok-2")).status, 400, "محصولِ ناشناخته");
+    // توکنِ واقعیِ بازار شبیهِ JWT/base64 است؛ «:», «+», «/» و «=» نباید خرید را رد کنند.
+    assert.equal((await buy(call, u, "plan_starter", "Ab3:x+y/z=_-.Q9")).status, 200, "توکنِ واقعی با نویسه‌های base64");
+    assert.equal((await buy(call, u, "plan_starter", "a b")).status, 400, "فاصله در توکن");
     assert.equal((await buy(call, u, "plan_starter", "bad-1")).status, 400, "خریدی که بازار نمی‌شناسد");
     assert.equal((await buy(call, u, "plan_starter", "refunded-1")).status, 400, "خریدِ ریفاندشده");
     assert.equal((await call("POST", "/api/payment/verify", u, { authority: "bazaar:tok-1" })).status, 400, "زرین‌پال خریدِ بازار را تأیید/رد نمی‌کند");
-    assert.equal((await call("GET", "/api/plan", u)).body.credits, 3);
+    assert.equal((await call("GET", "/api/plan", u)).body.credits, 4, "۳ پایش + ۱ پایه؛ خریدهای ردشده چیزی نمی‌دهند");
   });
 });
 
