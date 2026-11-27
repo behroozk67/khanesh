@@ -304,6 +304,7 @@ Decide unitless differentials once per sheet from its arithmetic (`unitlessDiffI
 **N39 — A healthy 9-year-old came out with four abnormalities.** Printed units are never "unknown" for long (`EXTRA_PRINTED_UNITS`/`PRINTED_ONLY_CONVERSIONS`); compare printed vs engine range only in one unit;
 age-dependent index gates read `getRef`, not an adult literal; every abnormal row needs an owner; a guideline-based owner rule is cited from a source read *this session*; a reviewer-listed threshold is a named user decision, not a patch;
 screening advice needs evidence beyond one cutoff; advice text inherits age gates (`pastChildbearing`).
+Repeated in P175 (commit: this change): the child fix for «سیگار» had gone into `erythrocytosis`, which steps aside when a child's Hct is normal; the case fell to `hct_rbc_high`, which still said smoking and testosterone to a 4-year-old's parent. **When an owner hands a case away, run the same age panel through the receiving owner; sweep random child panels for adult words.**
 
 **N40 — "The feature didn't work" because the running server predated the code.** `curl` the route (`404` = stale process) before debugging. History is recorded at the response layer from the projection, not from `jobs`.
 

@@ -13943,3 +13943,69 @@ test("S28-R1: بازبینیِ T041 — کتونِ mmol/L، pHِ پلورِ بی
     .p.findings.find((f) => f.rule_id === "high_anion_gap");
   assert.ok(ag && !/کتواسیدوز را هم مطرح می‌کند/.test(ag.must_say), ag?.must_say);
 });
+
+// ───── P175 — گزارشِ کاربر روی برگهٔ واقعیِ کودکِ ۴ ساله (۱۴۰۵/۰۹/۰۶): «سیگار» برای گلبولِ قرمز، و کارتِ گازِ خون ─────
+const p175Row = (name, value, reference) => ({ name, value, ...(reference ? { reference } : {}) });
+const p175Gas = (po2 = "41", o = {}) => [
+  p175Row("PH(Potential of hydrogen)", "7.38", "7.32-7.42"),
+  p175Row("PCO2(pressure of carbon dioxide)", "38.7", "38-52"),
+  p175Row("HCO3", o.hco3 ?? "22.1", "19-25"),
+  p175Row("PO2(pressure of oxygen)", po2, o.po2Ref ?? "35-40"),
+];
+const p175Red = [p175Row("RBC", "5.35", "3.9-5.3"), p175Row("Hemoglobin", "15.5", "11.8-15.4"), p175Row("Hematocrit", "43.1", "35.8-43"), p175Row("MCV", "80.6", "75-90")];
+const p175Run = (age, tests, conditions) => runPatterns(runEngine({ patient: { age, sex: "مرد", ...(conditions ? { conditions } : {}) }, tests })).findings;
+const p175Text = (f) => [f.headline, f.must_say, f.action, ...(f.warnings ?? [])].join(" ");
+const p175Of = (fs_, id) => fs_.find((f) => f.rule_id === id);
+
+test("P175-a: کودکِ ۴ ساله با HCTِ طبیعی — علتِ کودک، نه سیگار و تستوسترون؛ دستور خطاب به والد", () => {
+  const f = p175Of(p175Run("4 سال", p175Red), "hct_rbc_high");
+  assert.ok(f);
+  assert.doesNotMatch(p175Text(f), /سیگار|تستوسترون|بودید/);
+  assert.match(f.must_say, /شایع‌ترین علت در کودک کم‌آبی/);
+  assert.doesNotMatch(f.must_say, /خون غلیظ‌تر/);
+  assert.match(f.action, /اگر کودک کم‌آب بوده/);
+});
+
+test("P175-b: بزرگسال بی‌تغییر؛ کودک با HCTِ بالا بی‌آستانهٔ WHO و با هشدارِ کودک؛ نوزاد بی‌علتِ بزرگسال", () => {
+  const adult = p175Of(p175Run("40 سال", p175Red.map((r) => r.name === "RBC" ? p175Row("RBC", "6.6") : r)), "hct_rbc_high") ?? p175Of(p175Run("40 سال", [p175Row("Hematocrit", "52")]), "hct_rbc_high");
+  assert.match(adult.must_say, /سیگار.*تستوسترون/);
+  assert.match(adult.action, /اگر کم‌آب بودید/);
+  const child = p175Of(p175Run("4 سال", [p175Row("Hematocrit", "52")]), "hct_rbc_high");
+  assert.doesNotMatch(p175Text(child), /سیگار|تستوسترون|سازمان جهانی بهداشت|دارید/);
+  assert.match(child.warnings.join(" "), /اگر کودک سردردِ شدید/);
+  const baby = p175Of(p175Run("5 روز", [p175Row("Hematocrit", "75")]), "hct_rbc_high");
+  assert.doesNotMatch(p175Text(baby), /سیگار|سازمان جهانی بهداشت|سردرد|ارتفاع/);
+});
+
+test("P175-c: گازِ غیرشریانی با pH/PCO2/HCO3ِ طبیعی — «اختلالی دیده نمی‌شود»، بی‌اقدام", () => {
+  const f = p175Of(p175Run("4 سال", p175Gas()), "blood_gas_printed_only");
+  assert.match(f.must_say, /هر سه در محدوده‌اند/);
+  assert.match(f.must_say, /بازهٔ خونِ شریانی نیست/);
+  assert.match(f.must_say, /نشانهٔ کمبودِ اکسیژن نیست/);
+  assert.doesNotMatch(f.must_say, /خودش نمی‌سنجد/);
+  assert.equal(f.minor, true);
+});
+
+test("P175-d: اطمینان‌بخشی فقط در جای خودش — پایین، بستری، بازهٔ شریانی، BEِ غیرطبیعی و بی‌کربناتِ بیرونِ بازهٔ چاپی", () => {
+  const card = (...a) => p175Of(p175Run(...a), "blood_gas_printed_only");
+  for (const f of [card("4 سال", p175Gas("25")), card("40 سال", p175Gas("48"), ["hospitalized"]), card("40 سال", p175Gas("120", { po2Ref: "80-100" }))]) {
+    assert.doesNotMatch(f.must_say, /نشانهٔ کمبودِ اکسیژن نیست/);
+    assert.notEqual(f.minor, true);
+  }
+  assert.doesNotMatch(card("40 سال", p175Gas("48", { hco3: "26.5" })).must_say, /دیده نمی‌شود/);
+  assert.match(card("4 سال", [...p175Gas(), p175Row("Base(Ecf)", "-2.4")]).must_say, /مازادِ باز \(BE\).*قضاوتی نشده/);
+  assert.doesNotMatch(card("4 سال", p175Gas()).must_say, /مازادِ باز/);
+});
+
+test("P175-e: زیرِ ۱۲ سال هیچ متنی از الکل، سیگار یا بارداری نمی‌گوید و عددی بی‌توضیح نمی‌ماند؛ بزرگسال مثلِ قبل", () => {
+  const panels = [
+    [p175Row("ESR", "60")], [p175Row("Fibrinogen", "800")], [p175Row("D-Dimer", "1500")], [p175Row("Ferritin", "600")], [p175Row("Ammonia", "90")],
+    [p175Row("AST", "200"), p175Row("ALT", "60"), p175Row("GGT", "150")], [p175Row("Hematocrit", "52"), p175Row("RBC", "6.1")],
+  ];
+  for (const tests of panels) {
+    const child = p175Run("4 سال", tests);
+    assert.doesNotMatch(child.map(p175Text).join(" "), /الکل|سیگار|باردار/, tests[0].name);
+    assert.equal(p175Of(child, "unmatched_abnormal"), undefined, tests[0].name);
+    assert.match(p175Run("40 سال", tests).map(p175Text).join(" "), /الکل|سیگار|باردار/, tests[0].name);
+  }
+});

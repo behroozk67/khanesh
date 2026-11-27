@@ -294,6 +294,8 @@ const IRON_ACD_LOW_UGDL = 60; // نگه‌داشته — کفِ پیشینِ ب�
 // ⚠️ زیرِ ۱۶ سال بازه از PED_REFS است و specs/008 به آن دست نزد؛ آنجا همان dir (رفتارِ پیشین) حاکم است،
 //    وگرنه کودکی با فریتینِ ۲۰ (طبیعیِ RCPCH ۱۲–۲۰۰) ناگهان «کمبودِ آهن» می‌گرفت.
 const isPedAge = (e) => e.age != null && e.age < 16;
+// P175: علتِ «خونِ غلیظ» در کودک؛ دو قاعده (erythrocytosis و hct_rbc_high) همین یک متن را می‌گویند (N20).
+export const CHILD_RBC_CAUSES_FA = "شایع‌ترین علت در کودک کم‌آبی (موقت) است؛ بیماری‌های قلبی یا ریوی و زندگی در ارتفاع علت‌های کمتر شایع‌اند. اختلال مغز استخوان (پلی‌سیتمی) در کودک بسیار نادر است.";
 function ferritinBelowIdCut(e) {
   const f = e.graded?.find((g) => g.test === "FERRITIN");
   if (!f || f.value == null) return false;

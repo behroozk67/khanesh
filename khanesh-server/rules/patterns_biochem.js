@@ -1,3 +1,5 @@
+import { isYoungChild } from "./neonatal.js";
+import { onInpatient } from "./inpatient.js";
 import { serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, levelGrade, albLowMarker, amylaseEmergencyOwns, biliEmergencyOwns , urineBiliSentence , urineBiliState, macroMcvCut, has, BILI_T_EMERGENCY_MGDL } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { preanalyticalCaveats, attachPreanalytical, pseudoHyponaOsm } from "./preanalytical.js";
@@ -379,6 +381,10 @@ function acidBaseReadingSay(e, label) {
 }
 const severeAcidosisFires = (e) => RULES_BIOCHEM.find((r) => r.id === "severe_acidosis").match(e);
 
+// P175 — پیشنهادِ بازبینی: سقفِ چاپیِ پایین‌تر از این‌ها شریانی نیست.
+const NON_ARTERIAL_PO2_ULN = 60;
+const NON_ARTERIAL_SO2_ULN = 90;
+
 export const RULES_BIOCHEM = [
   {
     // specs/028 US6/US7: فوریتِ routine، کنارِ blocker هم می‌ماند؛ وقتی severe_acidosis هر دو علت را نام برده، تکرار نمی‌شود.
@@ -477,6 +483,33 @@ export const RULES_BIOCHEM = [
       const parts = rows.map((g) => `${faName(g.test)} ${g.value} (بازهٔ چاپ‌شدهٔ برگه ${g.range}) ${dirFa(g)} از آن است`);
       const ok = quoted.length ? [] : ["PH", "HCO3"].map((k) => e.graded.find((x) => x.test === k)).filter((g) => g && !g.abnormal);
       const okTxt = ok.length ? ` ${ok.map((g) => `${faName(g.test)} ${g.value}`).join(" و ")} در محدوده است.` : "";
+      // P175: pH، PCO2 و بی‌کربنات هر سه طبیعی ⇒ گفتنِ «این سامانه نمی‌سنجد» نادرست بود. بازهٔ چاپیِ متفاوت هم باید رعایت شود.
+      const row = (k) => e.graded.find((x) => x.test === k);
+      const inPrinted = (g) => { const [lo, hi] = String(e.printedRanges?.[g.test] ?? "").split("–").map(Number); return !(g.value < lo || g.value > hi); };
+      const trio = ["PH", "PCO2", "HCO3"].map(row);
+      if (!quoted.length && trio.every((g) => g && !g.abnormal && inPrinted(g)) && !row("BE")?.abnormal) {
+        const [ph, pco2, hco3] = trio.map((g) => `${faName(g.test)} ${g.value}`);
+        const trioTxt = `${ph}، ${pco2} و ${hco3} هر سه در محدوده‌اند؛ در این سه عدد نشانه‌ای از به‌هم‌خوردنِ تعادلِ اسید و باز دیده نمی‌شود. ${parts.join("؛ ")}. ` +
+          // N4: BEِ بی‌بازهٔ خوانا «طبیعی» نیست؛ گفته می‌شود که سنجیده نشده.
+          (e.noRef?.includes("BE") || e.ungraded?.BE ? "مازادِ باز (BE) روی این برگه بازهٔ قابلِ‌خواندن ندارد و درباره‌اش قضاوتی نشده است. " : "");
+        // سقفِ چاپیِ PO2 < ۶۰ یا اشباع < ۹۰ بازهٔ شریانی نیست (وریدی/مویرگی). اطمینان فقط برای «بالاتر»؛ پایین، نوزاد و بستری همان ارجاع را می‌گیرند.
+        const upper = (k) => Number(String(row(k)?.range ?? "").split("–")[1]);
+        const calm = (upper("PO2") < NON_ARTERIAL_PO2_ULN || upper("SO2") < NON_ARTERIAL_SO2_ULN) &&
+          rows.every((g) => (g.test === "PO2" || g.test === "SO2") && g.dir === "high") && !isNeonate(e.age) && !onInpatient(e);
+        return {
+          pattern: "blood_gas_printed_only",
+          urgency: "routine",
+          headline: calm ? "تعادلِ اسید و باز در محدوده است؛ فقط عددِ اکسیژنِ نمونه بالاتر از بازهٔ برگه است" : "تعادلِ اسید و باز در محدوده است؛ عددِ دیگری از گازِ خون بیرون از بازهٔ برگه است",
+          must_say: trioTxt + (calm
+            ? "بازهٔ اکسیژنِ چاپ‌شده روی این برگه بازهٔ خونِ شریانی نیست (در نمونهٔ وریدی یا مویرگی چنین است)؛ در چنین نمونه‌ای عددِ اکسیژن نشان نمی‌دهد ریه‌ها چقدر اکسیژن می‌گیرند، و بالا بودنش از بازهٔ برگه نشانهٔ کمبودِ اکسیژن نیست."
+            : "عددِ بیرون از بازه را پزشک با نوعِ نمونه (وریدی یا شریانی)، شرایطِ نمونه‌گیری و حالِ بیمار می‌سنجد."),
+          ...(calm ? { info: true } : {}),
+          action: calm ? "برای این عددهای اکسیژن اقدامِ جداگانه‌ای لازم نیست." : "در نوبتِ عادی با پزشک مطرح کنید.",
+          suggest: [],
+          warnings: [],
+          explains: rows.map((g) => g.test),
+        };
+      }
       return {
         pattern: "blood_gas_printed_only",
         urgency: "routine",
@@ -2250,7 +2283,7 @@ export const RULES_BIOCHEM = [
           // P142-الف: با سابقهٔ >۲×ULN در یک سال، «تنها همین یک نتیجه نزد ماست» دروغ می‌شود؛ جملهٔ سابقه جایش می‌آید.
           (visit && !(yearS && visit.kind === "single") ? visit.sentence + " " : "") +
           (yearS ? yearS + " " : "") +
-          (astLead ? AST_LEAD_SENTENCE : "") +
+          (astLead ? (isYoungChild(e) ? AST_LEAD_SENTENCE.replace("مصرفِ الکل و ", "") : AST_LEAD_SENTENCE) : "") +
           (visit && ckHigh
             ? ckFold
               // P110-ج (تصمیمِ کاربر ۲۰۲۶-۱۰-۱۶): با منشأ عضلانی AST معمولاً بیشتر از ALT بالا می‌رود؛ AST ِ طبیعی کنارِ ALT ِ بالا یعنی
@@ -2296,7 +2329,9 @@ export const RULES_BIOCHEM = [
               ? ["ALP", "GGT", "هپاتیت B و C", "سونوگرافی شکم"]
               : ["AST", "GGT", "هپاتیت B و C", "سونوگرافی شکم"])],
         // P110-ج: الکل، استامینوفن و مکملِ گیاهی یک بار و فقط همین‌جا (action دیگر تکرارشان نمی‌کند).
-        warnings: thyro ? [] : ["تا تکرارِ آزمایش الکل ننوشید، و تا وقتی پزشک نگفته مکملِ گیاهی یا دوزِ بالای استامینوفن مصرف نکنید."],
+        warnings: thyro ? [] : [isYoungChild(e)
+          ? "تا وقتی پزشک نگفته، به کودک مکملِ گیاهی یا دوزِ بالای استامینوفن ندهید."
+          : "تا تکرارِ آزمایش الکل ننوشید، و تا وقتی پزشک نگفته مکملِ گیاهی یا دوزِ بالای استامینوفن مصرف نکنید."],
         // P110-ج: متنِ تخصصیِ همین برگه (expert.js این را بر rule.pro مقدم می‌گیرد) — افتراقی به ترتیبِ احتمال و پیگیریِ مرحله‌ای، هم‌مرحله با نمای ساده.
         pro: liverPro(e, { ckHigh: !!ckHigh, stage: narrowWorkup ? 0 : 1, ckFold }),
       };
@@ -2797,6 +2832,21 @@ export const RULES_BIOCHEM = [
       const t = val(e);
       const mcvHigh = t.MCV != null && t.MCV > macroMcvCut(e);
       const ratio = t.ALT ? +(t.AST / t.ALT).toFixed(1) : null;
+      // P175: برای کودک «الکل» گفته نمی‌شود؛ عددها و زمان‌بندی می‌مانند تا AST/ALT/GGT بی‌توضیح نشوند (N20).
+      if (isYoungChild(e)) return {
+        pattern: "alcoholic_liver_pattern",
+        urgency: "this_week",
+        ...(ratio != null ? { key_number: ratio } : {}),
+        headline: "الگوی آنزیم‌های کبدی شما نوع خاصی دارد که باید بررسی شود",
+        must_say:
+          `دو آنزیم کبدی شما AST برابر ${t.AST} و ALT برابر ${t.ALT} است؛ نسبت AST به ALT حدود ${ratio} است و GGT هم بالاست. ` +
+          "این الگو علت‌های گوناگونی دارد و پزشک آن را کنارِ معاینه و بقیهٔ آزمایش‌ها بررسی می‌کند.",
+        action: liverMarked(e)
+          ? "این نتیجه را به پزشک نشان دهید؛ زمانِ مراجعه را یافتهٔ «شاخص‌های کبدِ بسیار بالا» تعیین می‌کند."
+          : "این هفته با پزشک وقت بگیرید.",
+        suggest: ["GGT", "سونوگرافی کبد", "آنزیم‌های کبدی تکراری"],
+        warnings: [],
+      };
       return {
         pattern: "alcoholic_liver_pattern",
         urgency: "this_week",

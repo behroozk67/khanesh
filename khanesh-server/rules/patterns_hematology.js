@@ -1,3 +1,5 @@
+import { CHILD_RBC_CAUSES_FA } from "./patterns_utils.js";
+import { isYoungChild } from "./neonatal.js";
 import { isthDdimerPoints, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, isthScore, ISTH_OVERT_FROM, ISTH_DDIMER_MODERATE_NGML, ISTH_PLT_1, ISTH_PLT_2, anemiaCrisisOwns, actionUnlessAnemiaCrisis as actionUnlessAnemiaCrisisBase, urineBiliSentence, crisisArm, ferritinBelowIdCut, ferritinIdCut, isPedAge, ironLowForAcd, hba2State, hba2Measured, hba2Clause, ferritinMicroClause, mayMenstruate, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, macroMcvCut, microMcvCut, hctRecord } from "./patterns_utils.js";
 // P117: فهرستِ بستهٔ رنگِ سیاه از یک منبع (stool.js) — قاعدهٔ ملنا و رنگِ مدفوع یک واژگان دارند.
 import { STOOL_BLACK_RE } from "./stool.js";
@@ -393,11 +395,11 @@ function apttShortClause(e) {
 }
 // P107 (L5، M156): coagulation_abnormal کلیدِ FIB را می‌خواند، پس فیبرینوژنِ *بالا* کنارِ PTِ بالا «پوشش‌داده» و ناگفته می‌ماند.
 //   جهتِ بالا همین‌جا یک جمله می‌گیرد (همان مسیرِ aPTTِ کوتاه، هم متنِ کامل هم brief).
-const FIB_HIGH_WHY = "فیبرینوژن پروتئینی است که در التهاب، عفونت، بارداری، سیگار کشیدن و پس از جراحی یا آسیب بالا می‌رود؛ پس معمولاً نشانهٔ یک التهاب است، نه بیماریِ خونریزی‌دهنده.";
+const fibHighWhy = (e) => `فیبرینوژن پروتئینی است که در التهاب، عفونت، ${isYoungChild(e) ? "" : "بارداری، سیگار کشیدن "}و پس از جراحی یا آسیب بالا می‌رود؛ پس معمولاً نشانهٔ یک التهاب است، نه بیماریِ خونریزی‌دهنده.`;
 function fibHighClause(e) {
   const f = e.graded.find((x) => x.test === "FIB");
   return f?.abnormal && f.dir === "high"
-    ? ` فیبرینوژن شما ${f.value} (حد طبیعی ${f.range}) بالاتر از حد طبیعی است؛ ${FIB_HIGH_WHY}`
+    ? ` فیبرینوژن شما ${f.value} (حد طبیعی ${f.range}) بالاتر از حد طبیعی است؛ ${fibHighWhy(e)}`
     : "";
 }
 // job 40b8a901 (F1): لنفوسیتِ مطلقِ پایین زیرِ پان‌سیتوپنی. درجهٔ «شدید» از جدولِ CTCAE می‌آید (< ۵۰۰ = G3) و دست نمی‌خورد؛
@@ -734,7 +736,7 @@ export const RULES_HEMATOLOGY = [
         must_say:
           `مقدار D-dimer شما ${d.value} است (حد طبیعی ${d.range}). ` +
           "D-dimer وقتی بالا می‌رود که در بدن لخته‌ای ساخته و سپس تجزیه شده باشد. " +
-          "اما این شاخص «غیراختصاصی» است و به دلایل بی‌خطر بسیاری هم بالا می‌رود — مانند بارداری، سن بالا، التهاب یا عفونت، و جراحی یا آسیب اخیر. " +
+          "اما این شاخص «غیراختصاصی» است و به دلایل بی‌خطر بسیاری هم بالا می‌رود — مانند " + (isYoungChild(e) ? "" : "بارداری، سن بالا، ") + "التهاب یا عفونت، و جراحی یا آسیب اخیر. " +
           "بنابراین D-dimer بالا به‌تنهایی به معنای وجود لختهٔ خطرناک نیست و باید در کنار علائم شما و نظر پزشک تفسیر شود. ارزش اصلی این تست وقتی است که نتیجه‌اش طبیعی باشد و لخته را کنار بگذارد. " +
           ageLine,
         // نسخهٔ کوتاه برای وقتی زیر یک اورژانسِ مهم‌تر نمایش داده می‌شود.
@@ -1735,7 +1737,7 @@ export const RULES_HEMATOLOGY = [
         must_say:
           (hgb ? `هموگلوبین شما ${hgb.value} است (حد طبیعی ${hgb.range})${erythroCompanionsFa(e)}؛ ` : "") +
           (ped
-            ? "یعنی خون غلیظ‌تر از حد معمول است. شایع‌ترین علت در کودک کم‌آبی (موقت) است؛ بیماری‌های قلبی یا ریوی و زندگی در ارتفاع علت‌های کمتر شایع‌اند. اختلال مغز استخوان (پلی‌سیتمی) در کودک بسیار نادر است."
+            ? "یعنی خون غلیظ‌تر از حد معمول است. " + CHILD_RBC_CAUSES_FA
             : "یعنی خون غلیظ‌تر از حد معمول است. علت‌های شایع: کم‌آبی (که موقت است)، سیگار، آپنهٔ خواب، یا زندگی در ارتفاع. کمتر پیش می‌آید که از یک اختلال مغز استخوان (پلی‌سیتمی) باشد."),
         action: soon ? ERYTHRO_SOON_ACTION : (ped
           ? "این هفته با پزشک وقت بگیرید. اگر کودک کم‌آب بوده، آزمایش پس از آب‌رسانی کافی تکرار شود."

@@ -1,3 +1,4 @@
+import { isYoungChild } from "./neonatal.js";
 import { serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, CRP_RE, RF_RE, qualVerdict } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { lupusLinkFires } from "./patterns_autoimmune.js";   // P149
@@ -384,7 +385,7 @@ export const RULES_INFECTIOUS = [
             : "") +
           (marked
             ? "با این حال مقدار شما بالای ۱۰۰ است؛ در این حد معمولاً یک علتِ مشخص وجود دارد (عفونتِ طول‌کشیده، التهابِ فعال، یا بیماری‌های خاص) و بررسی لازم است. "
-            : "ESR به‌تنهایی نمی‌گوید علت چیست و با سن، جنسیت، بارداری و حتی خستگیِ ساده هم بالا می‌رود، پس باید کنار علائم شما تفسیر شود. ") +
+            : `ESR به‌تنهایی نمی‌گوید علت چیست و با سن، جنسیت${isYoungChild(e) ? "" : "، بارداری"} و حتی خستگیِ ساده هم بالا می‌رود، پس باید کنار علائم شما تفسیر شود. `) +
           (crpMeasured
             ? ""
             : "معمولاً CRP را هم کنارش می‌سنجند: CRP سریع‌تر بالا و پایین می‌رود و برای تشخیصِ التهابِ تازه دقیق‌تر است. "),
