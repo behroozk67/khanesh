@@ -22,11 +22,11 @@ Measured on `HEAD` `6982206`, rules unchanged in the working tree, with syntheti
 |---|---|---|---|---|
 | W1 | E7 | Week 37, bilirubin 7.2, AST 180, ALT 140 | Only `soon`. No obstetrician, no pregnancy cause. Text offers «سندرم ژیلبر که شایع و بی‌خطر است» | Jaundice with high liver enzymes in late pregnancy gets the adult liver text |
 | W2 | B1 | Same with glucose 48 and uric acid 8.1 | Emergency comes only from glucose, whose text points to diabetes medicine; liver finding stays `soon` | The liver–pregnancy link is never made |
-| W3 | C1, E4 | Week 28 or 34, creatinine 1.3 (E4 also urine protein 1+) | `routine`: «این افزایش جزئی است…», muscle mass, exercise, meat; «تکرار آزمایش کلیه پس از چند هفته» | The input lists creatinine above 1.1 as a pre-eclampsia severity criterion |
+| W3 | C1, E4, G1 | Week 28 to 34, creatinine 1.3 (E4 also urine protein 1+; G1 also bilirubin 3 and AST 150, where it stays a separate `routine` finding) | `routine`: «این افزایش جزئی است…», muscle mass, exercise, meat; «تکرار آزمایش کلیه پس از چند هفته» | The input lists creatinine above 1.1 as a pre-eclampsia severity criterion |
 | W4 | C3 | Week 34, platelets 90 | `this_week`, internist or haematologist, ITP or viral infection, HIV and HCV tests | Pregnancy and blood pressure are never mentioned |
 | W5 | C4 | Week 34, AST 95, ALT 105 (over 2 × upper limit) | `this_week`; «تا تکرارِ آزمایش الکل ننوشید» | No obstetrician, no blood pressure |
-| W6 | E2, E3 | Week 30–32, urine protein 1+; or 2+ with platelets 95 and uric acid 7.5 | 1+: `routine`. 2+: three unlinked findings, `this_week`. Both say «اگر باردار هستید…» to a declared pregnancy | The action contradicts the warning; the combination is not seen |
-| W7 | A4, E8 | Week 34, bicarbonate 19 or 17, no pH | «خون کمی اسیدی شده» (A4) or «ممکن است بدن اسیدِ اضافه داشته باشد» (E8) | Lower bicarbonate is expected in pregnancy (input: 81–85 % of non-pregnant mean). A4 also states acidity with no pH on the sheet |
+| W6 | E2, E3, G3 | Week 30–39, urine protein 1+; or 2+ with platelets 95 and uric acid 7.5; or 1+ with platelets 98 | 1+ alone: `routine`. With platelets: unlinked findings, `this_week`. E2 and E3 say «اگر باردار هستید…» to a declared pregnancy | The action contradicts the warning; the combination is not seen |
+| W7 | A4, G4 | Week 34, bicarbonate 19 (A4) or 20.5 (G4), no pH | A4: «خون کمی اسیدی شده». G4: «ممکن است بدن اسیدِ اضافه داشته باشد», `routine` | A4 states acidity with no pH on the sheet. In G4 the mild fall expected in pregnancy (input: 81–85 % of non-pregnant mean) is not mentioned |
 | W8 | A1, E1, A3 | Low creatinine, low magnesium, low total protein or albumin, low CK, urine glucose with normal fasting sugar, high total T3, high aldosterone | Muscle wasting; alcohol or stomach medicine; liver disease or malnutrition; «توضیح آماده‌ای نداریم»; possible uncontrolled diabetes; laboratory interference; no context | Each moves in this direction in normal pregnancy (input Table 44.2) and the text never says so |
 | W9 | E3, B1 | High uric acid | Gout and diet advice, American rheumatology drug statement | Advice for a non-pregnant adult |
 | W10 | B2, B4 | Liver tests high in pregnancy | «الکل ننوشید», sonography, hepatitis tests; no pregnancy cause at week 9 or 33 | Adult liver text in pregnancy |
@@ -68,14 +68,28 @@ Measured on `HEAD` `6982206`, rules unchanged in the working tree, with syntheti
 | PAMG-1, fetal fibronectin, lamellar body count, L/S, phosphatidylglycerol | Bedside or hospital tests, no real-sheet spellings (N2); they stay in the not-interpreted list |
 | Amniotic fluid table, hCG doubling time, risk calculation, Rh titre | Reference data, needs two samples, never recalculated, or no number in the chapter |
 
+## One owner per value in declared pregnancy
+
+First match wins; the owner speaks for every contributing value and takes its warnings:
+
+1. The existing HELLP finding (platelets with liver enzymes). Creatinine and urine protein numbers on the same sheet must still be visible beside it.
+2. The existing 24-hour protein finding.
+3. A pre-eclampsia laboratory finding, whenever platelets, creatinine or urine protein are involved. It also takes any high AST, ALT or bilirubin on the sheet.
+4. A pregnancy liver finding, when only liver-family values are involved (AST, ALT, ALP, bilirubin, bile acids), at any week. This includes weeks 20–27 with high bilirubin (G2).
+
+Urgency is the highest of D1, D2 and every finding the owner replaces; it is never lower than any of them (N29). Example: week 30, bilirubin 3, AST 150, creatinine 1.3 (G1) is one `emergency` finding from owner 3.
+
 ## Decisions taken at specification time (reviewer must approve)
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | From week 20, or week unknown: one lab severity feature (platelets < 100 000, creatinine > 1.1 mg/dL, AST or ALT ≥ 2 × upper limit) is `soon` with a same-day obstetric action; two features, or one feature with urine protein, is `emergency` | Matches the two existing owners (HELLP and 24-hour protein with features are `emergency`); blood pressure is not visible to the engine |
+| D1 | From week 20, or week unknown: one lab severity feature (platelets < 100 000, creatinine > 1.1 mg/dL, AST or ALT ≥ 2 × upper limit) is `soon`; two features, or one feature with urine protein, is `emergency`. The upper limit is that of the range the engine graded with, as in the HELLP finding, not a differing printed one | Matches the two existing owners (HELLP and 24-hour protein with features are `emergency`); blood pressure is not visible to the engine. **False-emergency risk to judge**: term, urine protein 1+, platelets 98 000 (G3), where platelets often fall mildly in healthy pregnancy |
 | D2 | From week 28, or week unknown: high bilirubin with high AST or ALT is `soon` same day; adding bilirubin > 6 mg/dL, glucose below range or creatinine > 1.1 makes it `emergency` | The chapter's acute-fatty-liver numbers only raise urgency here; they never gate a finding |
 | D3 | Bile acids are judged only against the range printed on the sheet; no external cut-off | The chapter gives none |
 | D4 | The bicarbonate-without-pH wording is changed in the pregnancy branch only | The same defect outside pregnancy is older and general; it is recorded as open, not widened silently |
+| D5 | Bile acids above range outside pregnancy are `this_week` | No source; matches the existing mild liver finding |
+| D6 | The sentence «pregnancy lowers bicarbonate» is allowed only from 20 mmol/L up to the lower limit; below 20 (A4 = 19, E8 = 17) it never appears | The chapter gives a share of the mean, not a limit; 81 % of a mean near 25 is about 20. An existing pregnancy clause for respiratory alkalosis is already in the blood-gas finding |
+| D7 | Every `soon` finding from D1 and D2 tells her to be seen today | Follows the newborn-bilirubin finding; other `soon` findings say 24–48 hours |
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -85,7 +99,7 @@ A pregnant woman uploads blood or urine results showing low platelets, raised cr
 
 **Why this priority**: Under-reading a pre-eclampsia sign can cost mother and baby; today three of four panels read as routine or non-obstetric (W3–W6).
 
-**Independent Test**: Panels C1, C3, C4, E2, E3, E4 and B5.
+**Independent Test**: Panels C1, C3, C4, E2, E3, E4, B5, G1 and G3.
 
 **Acceptance Scenarios**:
 
@@ -102,7 +116,7 @@ A pregnant woman uploads blood or urine results showing low platelets, raised cr
 
 **Why this priority**: The worst measured output (W1) tells a woman with late-pregnancy jaundice about a harmless inherited condition.
 
-**Independent Test**: Panels B1, B2, B4, B6, E7.
+**Independent Test**: Panels B1, B2, B4, B6, E7, G2.
 
 **Acceptance Scenarios**:
 
@@ -133,14 +147,14 @@ A value that moved in the direction pregnancy normally moves it gets one added s
 
 **Why this priority**: These are alarms and wrong explanations (W7–W9), not missed disease.
 
-**Independent Test**: Panels A1, A3, A4, E1, E8, plus an opposite-direction panel for each.
+**Independent Test**: Panels A1, A3, A4, E1, E8, G4, plus an opposite-direction panel for each.
 
 **Acceptance Scenarios**:
 
 1. **Given** low creatinine, low magnesium, low albumin or total protein, low CK, high total T3 or high aldosterone in pregnancy, **Then** the explanation names pregnancy as a common reason, and the sheet does not leave CK in the «توضیح آماده‌ای نداریم» line.
 2. **Given** the opposite direction (high creatinine, high magnesium, high albumin, low T3), **Then** no pregnancy-expected sentence appears.
 3. **Given** low albumin or protein together with urine protein or a severity feature, **Then** no pregnancy reassurance appears.
-4. **Given** mildly low bicarbonate with no pH, normal glucose, no ketones and no high anion gap, **Then** the text says pregnancy lowers bicarbonate and that blood acidity cannot be read from this alone; the warnings stay.
+4. **Given** bicarbonate with no pH in pregnancy, **Then** the text never says the blood is acidic; **and given** it is 20 or more, with normal glucose, no ketones and no high anion gap (D6), **Then** it adds that pregnancy lowers bicarbonate. The warnings stay.
 5. **Given** low bicarbonate with high glucose, ketones, high anion gap or low pH, **Then** no pregnancy reassurance appears.
 6. **Given** urine glucose with normal fasting sugar in pregnancy, **Then** the text says some urine sugar occurs in pregnancy and that gestational diabetes is excluded only by blood-sugar testing.
 7. **Given** high uric acid in pregnancy, **Then** gout, diet and drug advice are replaced by showing it to the obstetrician.
@@ -166,7 +180,8 @@ A value that moved in the direction pregnancy normally moves it gets one added s
 - **FR-002**: Output for non-pregnant users MUST be unchanged, except the new bile-acid recognition.
 - **FR-003**: Declaring pregnancy MUST never lower the urgency of any sheet compared with today's output.
 - **FR-004**: No reference range, grade or score weight MUST change from this chapter's numbers.
-- **FR-005**: Each analyte on each panel MUST have exactly one owning finding; a combined pre-eclampsia or liver finding takes over from the adult findings and carries their warnings and numbers.
+- **FR-005**: Each analyte on each panel MUST have exactly one owning finding, in the order of «One owner per value»; the owner takes over from the adult findings, carries their warnings and numbers, and is never less urgent than any of them.
+- **FR-005a**: Within declared pregnancy a worse value or an added abnormal value MUST never lower urgency.
 - **FR-006**: No text MUST state a diagnosis (pre-eclampsia, HELLP, fatty liver, cholestasis); it names a possibility and says what is not visible on the sheet, including blood pressure.
 - **FR-007**: A sentence calling a change expected in pregnancy MUST be gated on that direction and MUST not appear when another finding on the sheet argues against it.
 - **FR-008**: No treatment, drug or delivery instruction MUST be given.
@@ -186,12 +201,12 @@ A value that moved in the direction pregnancy normally moves it gets one added s
 
 - **SC-001**: All wrong-output rows W1–W10 and missing rows M1–M2 give the accepted behaviour on re-running the saved panels.
 - **SC-002**: No pregnant panel in the saved set reads adult-only advice (alcohol ban, gout drug statement, harmless inherited jaundice, exercise and meat explanation).
-- **SC-003**: Across at least 5000 random panels, non-pregnant output is unchanged apart from bile acids, and adding pregnancy lowers urgency in zero cases.
+- **SC-003**: Across at least 5000 random panels, non-pregnant output is unchanged apart from bile acids; adding pregnancy lowers urgency in zero cases; and within pregnancy, at weeks unknown, 12, 24 and 39, a worse value lowers urgency in zero cases. The existing worse-value suite has one pregnant profile and no gestational week, so this sweep is new.
 - **SC-004**: Every new test fails on the current code and passes after the change; the full existing suite stays green.
 
 ## Assumptions
 
-- Gestational week and pregnancy flag already reach the engine from the profile form; no screen changes are needed.
+- Gestational week and pregnancy flag are already collected by the web intake form and the mobile profile screen; no screen changes are expected (server receipt from mobile not traced).
 - The existing 20-week boundary for pre-eclampsia rules is kept; the 28-week boundary for D2 and the 14-week boundary for first-trimester wording are new reviewer items (the chapter says 35 weeks for fatty liver).
 - Urine protein 1+ counts as in the chapter; alone it gives only `this_week`.
 - Open, not in this feature: protein-to-creatinine ratio in pregnancy is silent today (no number in the chapter); creatinine 1.0 reads normal in pregnancy (no pregnancy upper limit in the source); bicarbonate without pH outside pregnancy.

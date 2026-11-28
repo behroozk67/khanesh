@@ -1,8 +1,7 @@
 // probe: what the engine says today about pregnancy panels (spec 029 gap analysis)
-import { pathToFileURL } from "node:url";
-const root = "C:/Users/surface/Desktop/khanesh-project/khanesh-server/rules/";
-const { runEngine } = await import(pathToFileURL(root + "adapter.js"));
-const { runPatterns } = await import(pathToFileURL(root + "patterns.js"));
+const root = new URL("../../../khanesh-server/rules/", import.meta.url);
+const { runEngine } = await import(new URL("adapter.js", root));
+const { runPatterns } = await import(new URL("patterns.js", root));
 
 const t = (name, value, unit, reference) => ({ name, value: String(value), unit, reference });
 const only = process.argv[2];
@@ -50,9 +49,6 @@ run("A4 normal 3rd tri iron/lipid/lytes", { gestWeeks: 34 }, [
   t("Ferritin", 18, "ng/mL", "15-150"), t("Cholesterol", 290, "mg/dL", "<200"), t("Triglyceride", 320, "mg/dL", "<150"), t("LDL", 170, "mg/dL", "<130"),
   t("HCO3", 19, "mmol/L", "22-29"), t("Na", 135, "mmol/L", "136-145"), t("K", 3.8, "mmol/L", "3.5-5.1"), t("Cl", 106, "mmol/L", "98-107"),
 ]);
-run("A5 normal pregnancy urine", { gestWeeks: 30 }, [
-  { name: "Glucose", value: "1+", kind: "urine" }, { name: "Protein", value: "Trace", kind: "urine" }, t("FBS", 78, "mg/dL", "70-100"),
-]);
 
 // ── 2) pregnancy liver disease ──
 run("B1 AFLP 37w", { gestWeeks: 37 }, [
@@ -76,8 +72,6 @@ run("C1 creat 1.3 28w", { gestWeeks: 28 }, [t("Creatinine", 1.3, "mg/dL", "0.5-1
 run("C2 creat 1.0 28w", { gestWeeks: 28 }, [t("Creatinine", 1.0, "mg/dL", "0.5-1.1"), t("Urea", 38, "mg/dL", "15-45")]);
 run("C3 plt 90 34w", { gestWeeks: 34 }, [t("PLT", 90000, "/uL", "150000-450000")]);
 run("C4 liver 2x 34w", { gestWeeks: 34 }, [t("AST", 95, "U/L", "5-40"), t("ALT", 105, "U/L", "5-40"), t("PLT", 210000, "/uL", "150000-450000")]);
-run("C5 dip 1+ 30w", { gestWeeks: 30 }, [{ name: "Protein", value: "1+", kind: "urine" }]);
-run("C6 dip 1+ + plt 95 + uric 32w", { gestWeeks: 32 }, [{ name: "Protein", value: "2+", kind: "urine" }, t("PLT", 95000, "/uL", "150000-450000"), t("Uric Acid", 7.5, "mg/dL", "2.6-6.0")]);
 run("C7 24h prot 450 33w", { gestWeeks: 33 }, [{ name: "Urine Protein 24h", value: "450", unit: "mg/24h" }]);
 
 // ── 4) obstetric bedside tests / screening ──
@@ -98,3 +92,7 @@ run("E7 AFLP no sugar low 37w", { gestWeeks: 37 }, [t("Bilirubin Total", 7.2, "m
 run("E8 HCO3 17 preg", { gestWeeks: 34 }, [t("HCO3", 17, "mmol/L", "22-29")]);
 run("E9 ALP 500 preg alone", { gestWeeks: 36 }, [t("ALP", 500, "U/L", "40-130")]);
 run("F1 pregnant no GA creat 1.3", {}, [t("Creatinine", 1.3, "mg/dL", "0.5-1.1")]);
+run("G1 bili+AST+creat 30w", { gestWeeks: 30 }, [t("Bilirubin Total", 3, "mg/dL", "0.2-1.2"), t("AST", 150, "U/L", "5-40"), t("Creatinine", 1.3, "mg/dL", "0.5-1.1")]);
+run("G2 bili+ALT 24w", { gestWeeks: 24 }, [t("Bilirubin Total", 2, "mg/dL", "0.2-1.2"), t("ALT", 100, "U/L", "5-40")]);
+run("G3 term dip 1+ plt 98", { gestWeeks: 39 }, [u("Urine Protein", "1+"), t("PLT", 98000, "/uL", "150000-450000")]);
+run("G4 HCO3 20.5", { gestWeeks: 34 }, [t("HCO3", 20.5, "mmol/L", "22-29")]);
