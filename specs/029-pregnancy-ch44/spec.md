@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Implemented 2026-11-28 (P176) and deployed the same day (five rules files of `c63c1f5`; rollback `/opt/khanesh/backup-predeploy-1795867007.tgz`). Decisions D1–D7 below were approved by the project owner on 2026-11-28 as written. No physician review is recorded.
+**Status**: Implemented 2026-11-28 (P176) and deployed the same day (five rules files of `c63c1f5`; rollback `/opt/khanesh/backup-predeploy-1795867007.tgz`). Decisions D1–D7 below were approved by the project owner on 2026-11-28 as written. No physician review is recorded. **Corrected 2026-11-28 (P177, `5ab2c20`) and redeployed**: AI-agent code and clinical review rejected the `c63c1f5` build (lower urgency when a row was added, CRP read as urine protein, lost numbers and warnings). Four rules files replaced; rollback to the defective `c63c1f5` files is `/opt/khanesh/backup-predeploy-1795872759.tgz`. Open items are listed under P177 in `MEDICAL_RULES.md`.
 
 **Input**: The extraction output for Tietz chapter 44 "Pregnancy and Prenatal Testing" (rules 1–10, Tables 44.1–44.3, key numbers, conflicts and missing-number lists), with the instruction: add it to the rules, add no duplicates, add only the rules that are needed.
 
