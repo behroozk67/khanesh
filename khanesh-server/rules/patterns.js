@@ -28,7 +28,7 @@ import { RULES_PRENATAL } from "./patterns_prenatal.js";
 import { AI_KEYS, autoAbState } from "./serology.js";
 import { RULES_P73_GAPS, bindP73Owners, PH_STANDDOWN_OWNERS } from "./patterns_p73_gaps.js";
 import { RULES_REVIEW1013 } from "./patterns_review1013.js";
-import { RULES_PREGNANCY, PREGNANCY_OWNER_IDS, pregActionFor, urgMax, applyPregnancyPhysiology } from "./patterns_pregnancy.js";
+import { RULES_PREGNANCY, PREGNANCY_OWNER_IDS, pregActionFor, urgMax, applyPregnancyPhysiology, PREG_HEADLINE } from "./patterns_pregnancy.js";
 import { rankOf, applyQualGloss, applyPrintedRange } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { rowQuoteFa, absOnlyQuoteFa, printedOf } from "./printed.js";
@@ -556,25 +556,78 @@ function applyGasOwner(findings, e) {
 }
 
 // specs/029 (P176): مالکِ بارداری یافته‌های بزرگسالِ همان عددها را برمی‌دارد و هرگز کم‌فوری‌تر از آن‌ها نمی‌شود (N29، FR-005).
-//   دستور از فوریتِ نهایی ساخته می‌شود (N20). فیلدِ داخلیِ replaces پیش از خروجی پاک می‌شود.
-function applyPregnancyOwners(findings) {
-  // پروتئینِ ۲۴ساعته مالکِ همان عددهاست ⇒ مالک‌های بارداری کنار می‌روند و یافته‌های بزرگسال همان قبلی می‌مانند.
-  if (findings.some((f) => f.rule_id === "pregnancy_proteinuria_24h"))
-    for (let i = findings.length - 1; i >= 0; i--) if (PREGNANCY_OWNER_IDS.has(findings[i].rule_id)) findings.splice(i, 1);
-  for (const owner of findings.filter((f) => PREGNANCY_OWNER_IDS.has(f.rule_id))) {
+//   دستور و عنوان از فوریتِ نهایی ساخته می‌شوند (N20). فیلدهای داخلیِ replaces و pregnancy_note پیش از خروجی پاک می‌شوند.
+//   بازبینیِ مستقلِ ۲۰۲۶-۱۱-۲۸: یافتهٔ بزرگسالی که چیزی می‌گوید که مالک نمی‌گوید (اورژانس، «از عضله»، کلیهٔ غیرخفیف) می‌ماند.
+const keepsOwnContent = (f) => f.rule_id !== "bilirubin_total_alone"
+  && (f.urgency === "emergency" || f.pattern === "muscle_origin_not_liver" || (f.rule_id === "kidney" && f.urgency !== "routine"));
+// جمله‌های زمان‌بندیِ بزرگسال که کنارِ دستورِ مالکِ بارداری رقیب‌اند.
+const PREG_DROP_TIMELINE = [" و آزمایش‌ها باید ظرفِ دو سه روز تکرار و بررسی شوند",
+  "یک آزمایش به‌تنهایی این را قطعی نمی‌کند — گاهی کم‌آبی یا یک داروی موقت هم این عدد را جابه‌جا می‌کند؛ برای اینکه «مزمن» به‌حساب بیاید باید این تغییر بیش از سه ماه پایدار بماند."];
+const union = (a, b) => [...new Set([...(a ?? []), ...(b ?? [])])];
+function raisePregnancy(owner, urgency) {
+  const u = urgMax(owner.urgency, urgency);
+  if (u === owner.urgency) return;
+  owner.urgency = u;
+  owner.action = pregActionFor(owner.rule_id, u);
+  owner.headline = PREG_HEADLINE[u] ?? owner.headline;
+}
+function applyPregnancyOwners(findings, e) {
+  if (e?.pregnant !== true) return;
+  const get = (id) => findings.find((f) => f.rule_id === id);
+  const drop = (f) => findings.splice(findings.indexOf(f), 1);
+  let pe = get("pregnancy_preeclampsia_labs");
+  const liver = get("pregnancy_liver");
+  const prot24 = get("pregnancy_proteinuria_24h");
+  // پروتئینِ ۲۴ساعته مقدم است: فوریتِ مالکِ پره‌اکلامپسی به آن منتقل می‌شود؛ مالکِ کبد می‌ماند (D2 گم نشود).
+  if (pe && prot24) {
+    raisePregnancy(prot24, pe.urgency);
+    const more = (pe.rows_fa ?? []).filter((r) => ![prot24, liver].some((o) => o?.must_say.includes(r.head))).map((r) => r.fa);
+    if (more.length) prot24.must_say = `${prot24.must_say} روی همین برگه این‌ها هم هست: ${more.join("، ")}.`;
+    prot24.replaces = (pe.replaces ?? []).filter((id) => ["kidney", "proteinuria_pattern", "isolated_thrombocytopenia", "thrombocytopenia"].includes(id));
+    drop(pe); pe = null;
+  }
+  // پره‌اکلامپسی + کبد ⇒ یک یافته، با فوریت، علت‌ها و هشدارهای هر دو.
+  if (pe && liver && pe.pattern === "pregnancy_preeclampsia_labs") {
+    raisePregnancy(pe, liver.urgency);
+    pe.must_say = `${pe.must_say} ${liver.pregnancy_note}`;
+    pe.warnings = union(pe.warnings, liver.warnings);
+    pe.brief_warnings = union(pe.brief_warnings, liver.brief_warnings);
+    pe.safety_warnings = union(pe.safety_warnings, liver.safety_warnings);
+    pe.suggest = union(pe.suggest, liver.suggest);
+    pe.replaces = union(pe.replaces, liver.replaces);
+    drop(liver);
+  }
+  const owners = findings.filter((f) => PREGNANCY_OWNER_IDS.has(f.rule_id) || f === prot24);
+  for (const owner of owners) {
     const ids = new Set(owner.replaces ?? []);
-    let blocked = false;
     for (let i = findings.length - 1; i >= 0; i--) {
       const f = findings[i];
       if (f === owner || !ids.has(f.rule_id)) continue;
-      const u = urgMax(owner.urgency, f.urgency);
-      if (u !== owner.urgency) { owner.urgency = u; owner.action = pregActionFor(owner.rule_id, u); if (owner.brief) owner.brief = owner.brief.replace(/؛ [^؛]*$/, "؛ " + owner.action); }
-      blocked ||= !!f.blocks_others;
+      if (f.pattern !== "muscle_origin_not_liver") raisePregnancy(owner, f.urgency);
+      if (keepsOwnContent(f)) {
+        // «تا تکرارِ آزمایش الکل ننوشید» برای باردار بی‌معناست؛ هشدارِ دارو و مکملِ مالک جایش می‌آید.
+        if (f.warnings?.length) f.warnings = f.warnings.filter((w) => !/تا تکرارِ آزمایش الکل/.test(w));
+        // اورژانسِ نگه‌داشته‌شده محتوایش را می‌دهد؛ دستور و زمان‌بندی را مالکِ بارداری می‌دهد (N20).
+        if (f.pattern !== "muscle_origin_not_liver") {
+          f.action = "";
+          for (const late of PREG_DROP_TIMELINE) f.must_say = String(f.must_say).replace(late, "");
+          f.must_say = f.must_say.trim();
+        }
+        continue;
+      }
+      if (f.safety_warnings?.length) {
+        owner.safety_warnings = union(owner.safety_warnings, f.safety_warnings);
+        owner.warnings = union(owner.warnings, f.safety_warnings);
+      }
+      if (f.blocks_others && owner.urgency === "emergency") owner.blocks_others = true;
       findings.splice(i, 1);
     }
-    if (blocked && owner.urgency === "emergency") owner.blocks_others = true;
   }
-  for (const f of findings) delete f.replaces;
+  // کنارِ اورژانسِ دیگر، دستورِ رقیبِ «به درمانگاهِ زنان بروید» نمی‌آید (N20).
+  for (const owner of findings.filter((f) => PREGNANCY_OWNER_IDS.has(f.rule_id) || f.rule_id === "bile_acids_result"))
+    if (owner.urgency !== "emergency" && findings.some((f) => f.urgency === "emergency"))
+      owner.action = "این نتیجه را هم به پزشکی که شما را می‌بیند نشان دهید و بگویید باردارید.";
+  for (const f of findings) { delete f.replaces; delete f.pregnancy_note; delete f.rows_fa; }
 }
 
 export function runPatterns(engineOut) {
@@ -626,9 +679,9 @@ export function runPatterns(engineOut) {
     }
   }
 
-  applyGasOwner(findings, engineOut);   // پیش از تورهای ایمنی، تا پوشش از متنِ نهایی حساب شود
-  applyPregnancyOwners(findings);
+  applyPregnancyOwners(findings, engineOut);
   applyPregnancyPhysiology(findings, engineOut, { ketonePresent: ketoneReading(engineOut ?? {}).state === "present", highAg: findings.some((f) => f.rule_id === "high_anion_gap") });
+  applyGasOwner(findings, engineOut);   // پیش از تورهای ایمنی و پس از متنِ بارداری، تا پوشش از متنِ نهایی حساب شود
 
   // ═══ تور ایمنی ═══
   // 🔴 باگ واقعی: WBC=258 هیچ قاعده‌ای نداشت → findings خالی →

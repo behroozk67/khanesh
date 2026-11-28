@@ -681,6 +681,7 @@ function urineGrade(e, nameRe) {
   for (const [k, v] of Object.entries(e.qual)) {
     if (isCastKey(k)) continue;       // سیلندر نوار نیست (N25)
     if (!nameRe.test(k)) continue;
+    if (/(reactive|واکنش).*(protein|پروتئین)|(protein|پروتئین).*(reactive|واکنش)/i.test(k)) continue;   // CRP پروتئینِ ادرار نیست (N25)
     const s = String(v).trim().toLowerCase();
     if (/^(neg|negative|منفی|nil|none|no|clear|-)$/i.test(s)) return 0;
     if (/trace|رگه|کم‌رنگ/i.test(s)) return 0.5;

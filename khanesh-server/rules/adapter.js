@@ -240,6 +240,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   ggt: "GGT", gammagt: "GGT", gamagt: "GGT",   // P111: «Gama GT» با یک m
   // specs/029 (P176): اسیدهای صفراوی — فقط بازهٔ چاپ‌شده (PRINTED_REF_ONLY_KEYS، D3)
   bileacid: "BILE_ACID", bileacids: "BILE_ACID", totalbileacid: "BILE_ACID", totalbileacids: "BILE_ACID", serumbileacid: "BILE_ACID", serumbileacids: "BILE_ACID",
+  bileacidtotal: "BILE_ACID", bileacidstotal: "BILE_ACID", serumbileacidstotal: "BILE_ACID", totalbileacidstba: "BILE_ACID", totalbileacidtba: "BILE_ACID",
+  sbileacid: "BILE_ACID", sbileacids: "BILE_ACID", totalbileacidsfasting: "BILE_ACID", totalbileacidfasting: "BILE_ACID", اسیدصفراویتوتال: "BILE_ACID",
+  fastingbileacid: "BILE_ACID", fastingbileacids: "BILE_ACID", bileacidfasting: "BILE_ACID", bileacidsfasting: "BILE_ACID", اسیدهایصفراویتام: "BILE_ACID",
   اسیدصفراوی: "BILE_ACID", اسیدهایصفراوی: "BILE_ACID", اسیدصفراویتام: "BILE_ACID",   // P111: «Gama GT» با یک m
   ckmb: "CK_MB", cpkmb: "CK_MB", ckmbfraction: "CK_MB", ckmbmass: "CK_MB",
   // همان LIS: «CK-MB II» و «CK MB 1» (شمارهٔ کیت/نوبت، نه آزمایشِ دیگر) — گارد L1. «ckmb2» عمداً نیست: «CK-MB2» نامِ
