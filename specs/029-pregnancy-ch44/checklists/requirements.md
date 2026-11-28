@@ -33,4 +33,4 @@
 
 - Existing finding ids appear in the current-behaviour and duplicate tables only, as in specs/028, so the reviewer can trace each claim.
 - Written for the project owner and the clinical reviewer; clinical terms are used.
-- D1–D4 replace clarification questions with stated defaults. They are not approved.
+- D1–D7 replace clarification questions with stated defaults. The project owner approved them on 2026-11-28.

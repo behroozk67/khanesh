@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Draft. Decisions D1–D4 below are defaults chosen at specification time; they need reviewer approval.
+**Status**: Draft, not implemented. Decisions D1–D7 below were approved by the project owner on 2026-11-28 as written. No physician review is recorded.
 
 **Input**: The extraction output for Tietz chapter 44 "Pregnancy and Prenatal Testing" (rules 1–10, Tables 44.1–44.3, key numbers, conflicts and missing-number lists), with the instruction: add it to the rules, add no duplicates, add only the rules that are needed.
 
@@ -79,7 +79,7 @@ First match wins; the owner speaks for every contributing value and takes its wa
 
 Urgency is the highest of D1, D2 and every finding the owner replaces; it is never lower than any of them (N29). Example: week 30, bilirubin 3, AST 150, creatinine 1.3 (G1) is one `emergency` finding from owner 3.
 
-## Decisions taken at specification time (reviewer must approve)
+## Decisions taken at specification time (approved by the project owner, 2026-11-28)
 
 | # | Decision | Why |
 |---|---|---|
@@ -186,7 +186,7 @@ A value that moved in the direction pregnancy normally moves it gets one added s
 - **FR-007**: A sentence calling a change expected in pregnancy MUST be gated on that direction and MUST not appear when another finding on the sheet argues against it.
 - **FR-008**: No treatment, drug or delivery instruction MUST be given.
 - **FR-009**: All new patient text MUST be Persian, free of internal keys, and read correctly in adult, child and inpatient voices.
-- **FR-010**: Each new threshold MUST be recorded in the decision register as pending review, with the chapter marked as not opened.
+- **FR-010**: Each new threshold MUST be recorded in the decision register with its approval state (owner-approved for D1–D7, no physician review), with the chapter marked as not opened.
 
 ### Key Entities
 
