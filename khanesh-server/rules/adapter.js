@@ -237,7 +237,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   alt: "ALT", sgpt: "ALT", altsgpt: "ALT",
   alkp: "ALP", alp: "ALP", alkalinephosphatase: "ALP",
   bilit: "BILI_T", bilid: "BILI_D",   // P111: املاي واقعیِ برگه («BILIT»/«BILID» چاپ می‌شود)
-  ggt: "GGT", gammagt: "GGT", gamagt: "GGT",
+  ggt: "GGT", gammagt: "GGT", gamagt: "GGT",   // P111: «Gama GT» با یک m
   // specs/029 (P176): اسیدهای صفراوی — فقط بازهٔ چاپ‌شده (PRINTED_REF_ONLY_KEYS، D3)
   bileacid: "BILE_ACID", bileacids: "BILE_ACID", totalbileacid: "BILE_ACID", totalbileacids: "BILE_ACID", serumbileacid: "BILE_ACID", serumbileacids: "BILE_ACID",
   اسیدصفراوی: "BILE_ACID", اسیدهایصفراوی: "BILE_ACID", اسیدصفراویتام: "BILE_ACID",   // P111: «Gama GT» با یک m
