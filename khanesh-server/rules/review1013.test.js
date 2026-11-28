@@ -618,7 +618,8 @@ test("P107b-H1: واحدِ چاپیِ mEq/L که محدودهٔ چاپیِ هم�
 });
 
 test("P107b-H2: «مرزی» ACG برای کودک و باردار اعمال نمی‌شود؛ بزرگسال همان routine", () => {
-  assert.equal(urg([["ALT", 50, "U/L"], ["AST", 50, "U/L"]], { sex: "F", age: 30, pregnant: true }).u.liver_pattern, "this_week");
+  // specs/029 (P176): در بارداری مالکِ همین عددها pregnancy_liver است؛ همان this_week، بی «مرزی».
+  assert.equal(urg([["ALT", 50, "U/L"], ["AST", 50, "U/L"]], { sex: "F", age: 30, pregnant: true }).u.pregnancy_liver, "this_week");
   assert.equal(urg([["ALT", 50, "U/L"]], { sex: "M", age: 5 }).u.liver_pattern, "this_week");
   assert.equal(urg([["ALT", 60, "U/L"]]).u.liver_pattern, "routine");
 });

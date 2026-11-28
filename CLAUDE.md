@@ -258,6 +258,7 @@ hidden findings with an unexplained number are rescued as «یافتهٔ تکم�
 before adding a rule that qualifies another, ask what turns the other off; hand-offs are gated on the owner's own severity predicate and call the owner (never restate its threshold);
 `blocks_others` is the wrong instrument for one-analyte conflicts. Closing a hand-off orphans what the retired rule covered (keys, warnings). New emergency rules: test the *ordinary* input
 (false emergencies hit the common case). `M70`, `M91e`, `M162`, `M307` sweep for contradiction/silence. An `action` you write is also a candidate for the report's last word — test beside every other emergency.
+Repeated in P176 (specs/029, commit: this change, found before deploy): the pregnancy liver owner stepped aside whenever the pre-eclampsia owner fired, including its early-pregnancy creatinine branch, which owns creatinine only. At week 12, bile acids 40 with ALT 90 read `soon`; adding creatinine 1.6 dropped the bile acids to no owner and the sheet to `this_week`. Only the worse-value sweep saw it. **A step-aside condition names the owner branch that really takes the values, not the rule id.**
 
 **N21 — Listing causes without saying which the sheet already argues against.** Every cause the panel can speak to gets supported / argued against / not measured.
 

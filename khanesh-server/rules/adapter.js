@@ -237,7 +237,10 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   alt: "ALT", sgpt: "ALT", altsgpt: "ALT",
   alkp: "ALP", alp: "ALP", alkalinephosphatase: "ALP",
   bilit: "BILI_T", bilid: "BILI_D",   // P111: املاي واقعیِ برگه («BILIT»/«BILID» چاپ می‌شود)
-  ggt: "GGT", gammagt: "GGT", gamagt: "GGT",   // P111: «Gama GT» با یک m
+  ggt: "GGT", gammagt: "GGT", gamagt: "GGT",
+  // specs/029 (P176): اسیدهای صفراوی — فقط بازهٔ چاپ‌شده (PRINTED_REF_ONLY_KEYS، D3)
+  bileacid: "BILE_ACID", bileacids: "BILE_ACID", totalbileacid: "BILE_ACID", totalbileacids: "BILE_ACID", serumbileacid: "BILE_ACID", serumbileacids: "BILE_ACID",
+  اسیدصفراوی: "BILE_ACID", اسیدهایصفراوی: "BILE_ACID", اسیدصفراویتام: "BILE_ACID",   // P111: «Gama GT» با یک m
   ckmb: "CK_MB", cpkmb: "CK_MB", ckmbfraction: "CK_MB", ckmbmass: "CK_MB",
   // همان LIS: «CK-MB II» و «CK MB 1» (شمارهٔ کیت/نوبت، نه آزمایشِ دیگر) — گارد L1. «ckmb2» عمداً نیست: «CK-MB2» نامِ
   //   ایزوفرمِ MB2 هم هست (نسبتِ MB2/MB1، مقدارش ~۱ U/L) و خواندنش به‌عنوانِ CK-MBِ کل یعنی اطمینانِ کاذب.
@@ -984,7 +987,7 @@ function hemostasisItem(key, t, sex) {
 // P57 پرسش ۶ — شاخص‌های پلاکتیِ وابسته به دستگاه.
 const ADULT_ONLY_REF_KEYS = new Set(["MYOGLOBIN", "TRANSFERRIN", "ATIII", "TT"]);
 const PLATELET_INDEX_KEYS = new Set(["PDW", "P_LCR", "PLT_CRIT"]);
-const UNIT_KEPT = new Set(["PDW", "PLT_CRIT", "P_LCR", "CERULOPLASMIN", "U_COPPER_24H",
+const UNIT_KEPT = new Set(["PDW", "PLT_CRIT", "P_LCR", "CERULOPLASMIN", "U_COPPER_24H", "BILE_ACID",
   // P165: نسبتِ آلدوسترون/رنین فقط از واحدِ چاپ‌شده ساخته می‌شود (aldoReninFacts)؛ IGF-1 با واحدِ چاپی نقل می‌شود.
   "ALDO", "RENIN_PRA", "RENIN_DRC", "ARR_PRINTED", "IGF1", "GH",
   // P165 (US4): بازه ندارند (به دریافتِ آب/نمک وابسته‌اند)؛ خواننده: waterAxis.
@@ -1027,7 +1030,7 @@ const NO_RANGE_KEYS = new Set(["RETIC_ABS", "HBA", "HBS", "HBC", "HBE", "SICKLE"
 
 // ═══ P116 (بازبینی ۲۰۲۶-۱۰-۲۷) ═══
 // ۱) دو شاخصِ تیروئیدی که موتور برایشان مرجعِ داخلی ندارد ولی برگه بازه چاپ می‌کند: بازهٔ خودِ برگه سنجه است.
-const PRINTED_REF_ONLY_KEYS = new Set(["T3UP", "FTI"]);
+const PRINTED_REF_ONLY_KEYS = new Set(["T3UP", "FTI", "BILE_ACID"]);
 // specs/023 (P136، G1): مرزِ آنتی‌بادیِ TPO و RF کیت‌به‌کیت فرق می‌کند. «Anti-TPO 20، برگه <30» با بازهٔ داخلیِ ۰–۹ «بالاست»
 //   گفته می‌شد و «RF 18، برگه <15» با ۰–۲۰ «طبیعی» و بی‌یافته. بازهٔ چاپ‌شدهٔ همان ردیف مقدم است؛ بی‌بازهٔ چاپی، refs.js مثلِ قبل.
 //   (هم‌شکلِ P114 برای LDH، ولی کودک هم: این دو کلید بازهٔ کودکانهٔ جدا ندارند.)

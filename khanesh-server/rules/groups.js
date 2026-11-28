@@ -81,18 +81,18 @@ const RULE_GROUP_LISTS = {
     severe_hyperglycemia_uncertain_ketosis eag_result bhb_result hba1c_low hypoglycemia_insulin_not_suppressed`),
   lipid: T(`lipid_profile severe_hypercholesterolemia familial_hypercholesterolemia_youth apob_elevated atherogenic_index`),
   kidney: T(`kidney albuminuria_pattern nephrotic_pattern glomerulonephritis_pattern ckd_pattern_diagnostic creatinine_emergency
-    urea_bun_emergency isolated_urea_elevation creatinine_low urea_low hyperuricemia uric_acid_low urine_calcium_abnormal`),
+    pregnancy_preeclampsia_labs urea_bun_emergency isolated_urea_elevation creatinine_low urea_low hyperuricemia uric_acid_low urine_calcium_abnormal`),
   liver: T(`hyperammonemia liver_pattern bilirubin_pattern alp_isolated ggt_isolated pancreas_pattern cirrhosis_pattern liver_synthetic_dysfunction
     alcoholic_liver_pattern amylase_emergency bilirubin_emergency total_protein_abnormal bilirubin_total_alone albumin_low_alone
     albumin_high_alone ammonia_mild_high bilirubin_direct_high bilirubin_indirect_high neonatal_bilirubin_hour_chart
-    pregnancy_hellp_severe_features`),
+    pregnancy_hellp_severe_features pregnancy_liver bile_acids_result`),
   electrolyte: T(`severe_acidosis high_anion_gap osmolal_gap_high serum_osmolality_abnormal water_balance_pattern lactate_elevated normal_ag_acidosis
     metabolic_alkalosis potassium_critical sodium_critical bicarbonate_low_moderate blood_ph_abnormal blood_gas_printed_only chloride_abnormal_alone acid_base_reading`),
   mineral: T(`calcium_abnormal magnesium_depletion magnesium_abnormal vitamin_d_abnormal hpt_primary fhh_pattern
     hypercalcemia_pth_independent hypercalcemia_pth_indeterminate hypoparathyroidism hpt_secondary_renal hpt_secondary_nonrenal
     hypocalcemia_pth_indeterminate hpt_renal_advanced pth_isolated_abnormal hypophosphatemia_severe phosphate_abnormal`),
   cardiac: T(`troponin_positive ckmb_high troponin_hs_above_99th natriuretic_peptide_elevated homocysteine_elevated myoglobin_abnormal
-    rhabdomyolysis_pattern ck_elevated_alone isolated_ldh_elevation`),
+    rhabdomyolysis_pattern ck_elevated_alone isolated_ldh_elevation ck_low_pregnancy`),
   vitamin: T(`zinc_status copper_deficiency wilson_evaluation`),
   thyroid: T(`thyroid hypothyroid_dyslipidemia_link total_t4_abnormal`),
   adrenal: T(`hyperprolactinemia cortisol_untimed adrenal_insufficiency_likely adrenal_insufficiency_indeterminate

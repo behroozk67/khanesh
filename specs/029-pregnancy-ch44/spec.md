@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Draft, not implemented. Decisions D1–D7 below were approved by the project owner on 2026-11-28 as written. No physician review is recorded.
+**Status**: Implemented 2026-11-28 (P176), not deployed. Decisions D1–D7 below were approved by the project owner on 2026-11-28 as written. No physician review is recorded.
 
 **Input**: The extraction output for Tietz chapter 44 "Pregnancy and Prenatal Testing" (rules 1–10, Tables 44.1–44.3, key numbers, conflicts and missing-number lists), with the instruction: add it to the rules, add no duplicates, add only the rules that are needed.
 

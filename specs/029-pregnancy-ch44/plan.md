@@ -40,7 +40,11 @@ Backend only (`khanesh-server/rules/`), plain Node ESM, tests with `node --test`
 
 Not in this plan: deploy (separate request), the non-pregnant bicarbonate-without-pH defect, UPCR in pregnancy.
 
-## Progress (stopped by the owner, 2026-11-28)
+## Progress
+
+**Completed 2026-11-28** (resumed after the stop below): T1–T8 done. Story 4 wording lives in `applyPregnancyPhysiology` (`patterns_pregnancy.js`), called after `applyPregnancyOwners`. The 24-hour-protein step-aside moved into `applyPregnancyOwners` so the module does not read the specimen channel (U14). `P107b-H2` now asserts `pregnancy_liver`. Measured on the working tree: `node --test rules/pregnancy029.test.js` 16/16 (13 red on `HEAD`); `npm test` 2094 tests, 2093 pass, 0 fail; sweep 5000 panels 0/0/0 after fixing the early-creatinine step-aside it found. After-snapshot: `snapshots/ch44_after.txt`; every changed panel urgency went up, none down.
+
+### Stop record (kept)
 
 Work in the **uncommitted working tree** only; nothing committed or deployed for code.
 

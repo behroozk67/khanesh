@@ -4,7 +4,7 @@ import { RULES_NEPHROLOGY, RULES_NEPHROLOGY_NEW, onDialysis, DIALYSIS_SILENCED_K
 import { RULES_HEMATOLOGY } from "./patterns_hematology.js";
 import { RULES_BIOCHEM, RULES_BIOCHEM_NEW } from "./patterns_biochem.js";
 import { levelGrade } from "./patterns_utils.js";
-import { pco2Row, pco2QuoteFa } from "./patterns_utils.js";
+import { pco2Row, pco2QuoteFa, ketoneReading } from "./patterns_utils.js";
 import { RULES_ENDOCRINE_RHEUM, RULES_ENDOCRINE_NEW } from "./patterns_endocrine_rheum.js";
 import { RULES_MALIGNANCY } from "./patterns_malignancy.js";
 import { RULES_MINERAL_BONE } from "./patterns_mineral_bone.js";
@@ -28,6 +28,7 @@ import { RULES_PRENATAL } from "./patterns_prenatal.js";
 import { AI_KEYS, autoAbState } from "./serology.js";
 import { RULES_P73_GAPS, bindP73Owners, PH_STANDDOWN_OWNERS } from "./patterns_p73_gaps.js";
 import { RULES_REVIEW1013 } from "./patterns_review1013.js";
+import { RULES_PREGNANCY, PREGNANCY_OWNER_IDS, pregActionFor, urgMax, applyPregnancyPhysiology } from "./patterns_pregnancy.js";
 import { rankOf, applyQualGloss, applyPrintedRange } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { rowQuoteFa, absOnlyQuoteFa, printedOf } from "./printed.js";
@@ -72,6 +73,7 @@ export const RULES = [
   ...RULES_P73_GAPS,
   // بازبینیِ چندعاملیِ ۲۰۲۶-۱۰-۱۳ (P104): بیلی‌روبینِ نوزاد با نمودارِ ساعتی، HELLP/پره‌اکلامپسیِ شدید در بارداری.
   ...RULES_REVIEW1013,
+  ...RULES_PREGNANCY,
   // specs/013: دابل/کوآد مارکر — از کانالِ جدای e.prenatal، بی‌نمره.
   ...RULES_PRENATAL,
   // P109: eAG، شاخصِ آتروژنیک، IgMِ هلیکوباکتر، اندازه/رنگِ گلبول در لام.
@@ -153,6 +155,7 @@ export const SUGGEST_TESTS = {
   "ALP": ["ALP"],
   "AST": ["AST"],
   "GGT": ["GGT"],
+  "اسیدهای صفراوی": ["BILE_ACID"],
   "PT": ["PT"],
   "FIB": ["FIB"],
   // specs/010 (N8): پیشنهادهای هموستاز؛ «تکرار آزمایش انعقاد» تکرار است و ردیف نمی‌خواهد.
@@ -552,6 +555,28 @@ function applyGasOwner(findings, e) {
   else findings.splice(i, 1);
 }
 
+// specs/029 (P176): مالکِ بارداری یافته‌های بزرگسالِ همان عددها را برمی‌دارد و هرگز کم‌فوری‌تر از آن‌ها نمی‌شود (N29، FR-005).
+//   دستور از فوریتِ نهایی ساخته می‌شود (N20). فیلدِ داخلیِ replaces پیش از خروجی پاک می‌شود.
+function applyPregnancyOwners(findings) {
+  // پروتئینِ ۲۴ساعته مالکِ همان عددهاست ⇒ مالک‌های بارداری کنار می‌روند و یافته‌های بزرگسال همان قبلی می‌مانند.
+  if (findings.some((f) => f.rule_id === "pregnancy_proteinuria_24h"))
+    for (let i = findings.length - 1; i >= 0; i--) if (PREGNANCY_OWNER_IDS.has(findings[i].rule_id)) findings.splice(i, 1);
+  for (const owner of findings.filter((f) => PREGNANCY_OWNER_IDS.has(f.rule_id))) {
+    const ids = new Set(owner.replaces ?? []);
+    let blocked = false;
+    for (let i = findings.length - 1; i >= 0; i--) {
+      const f = findings[i];
+      if (f === owner || !ids.has(f.rule_id)) continue;
+      const u = urgMax(owner.urgency, f.urgency);
+      if (u !== owner.urgency) { owner.urgency = u; owner.action = pregActionFor(owner.rule_id, u); if (owner.brief) owner.brief = owner.brief.replace(/؛ [^؛]*$/, "؛ " + owner.action); }
+      blocked ||= !!f.blocks_others;
+      findings.splice(i, 1);
+    }
+    if (blocked && owner.urgency === "emergency") owner.blocks_others = true;
+  }
+  for (const f of findings) delete f.replaces;
+}
+
 export function runPatterns(engineOut) {
   const findings = [];
   // یافته‌های کم‌فوریتی که زیرِ blocker پنهان می‌شدند ولی عددی را توضیح می‌دهند که هیچ متنِ نمایشی نمی‌گوید —
@@ -602,6 +627,8 @@ export function runPatterns(engineOut) {
   }
 
   applyGasOwner(findings, engineOut);   // پیش از تورهای ایمنی، تا پوشش از متنِ نهایی حساب شود
+  applyPregnancyOwners(findings);
+  applyPregnancyPhysiology(findings, engineOut, { ketonePresent: ketoneReading(engineOut ?? {}).state === "present", highAg: findings.some((f) => f.rule_id === "high_anion_gap") });
 
   // ═══ تور ایمنی ═══
   // 🔴 باگ واقعی: WBC=258 هیچ قاعده‌ای نداشت → findings خالی →
