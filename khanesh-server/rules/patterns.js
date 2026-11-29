@@ -28,7 +28,7 @@ import { RULES_PRENATAL } from "./patterns_prenatal.js";
 import { AI_KEYS, autoAbState } from "./serology.js";
 import { RULES_P73_GAPS, bindP73Owners, PH_STANDDOWN_OWNERS } from "./patterns_p73_gaps.js";
 import { RULES_REVIEW1013 } from "./patterns_review1013.js";
-import { RULES_PREGNANCY, PREGNANCY_OWNER_IDS, pregActionFor, urgMax, applyPregnancyPhysiology, PREG_HEADLINE } from "./patterns_pregnancy.js";
+import { RULES_PREGNANCY, PREGNANCY_OWNER_IDS, pregActionFor, urgMax, applyPregnancyPhysiology, PREG_HEADLINE, PE_WARNING } from "./patterns_pregnancy.js";
 import { rankOf, applyQualGloss, applyPrintedRange } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { rowQuoteFa, absOnlyQuoteFa, printedOf } from "./printed.js";
@@ -589,8 +589,29 @@ function applyPregnancyOwners(findings, e) {
     prot24.replaces = (pe.replaces ?? []).filter((id) => ["kidney", "proteinuria_pattern", "isolated_thrombocytopenia", "thrombocytopenia"].includes(id));
     drop(pe); pe = null;
   }
+  // P183: HELLP مالکِ واحد می‌شود. پیش‌تر مالک‌های پره‌اکلامپسی و کبد کنارش ساخته نمی‌شدند و کراتینین، پروتئینِ ادرار،
+  //   بیلی‌روبین و اسیدِ صفراوی زیرِ «موارد دیگر (جدا از دستور اورژانسیِ بالا)» بی‌ارتباط می‌آمدند و کبدِ چربِ حاد نام نمی‌گرفت.
+  //   عددها، علت‌ها (pregnancy_note) و درخواست‌های آن دو به HELLP می‌آیند؛ دستور و فوریت همان اورژانسِ HELLP؛ یک هشدارِ علامت (PE_WARNING).
+  const hellp = get("pregnancy_hellp_severe_features");
+  if (hellp && (pe || liver)) {
+    const said = (h) => hellp.must_say.includes(h);
+    const peRows = (pe?.rows_fa ?? []).filter((r) => !said(r.head));
+    const liverRows = (liver?.rows_fa ?? []).filter((r) => !said(r.head) && !peRows.some((p) => p.head === r.head));
+    const rows = [...peRows, ...liverRows].map((r) => r.fa);
+    hellp.must_say = hellp.must_say +
+      (rows.length ? ` روی همین برگه این‌ها هم هست: ${rows.join("، ")}.` : "") +
+      (pe?.pe_items?.length && pe.pattern === "pregnancy_preeclampsia_labs" ? ` ${pe.pe_items.join(" و ")} هم از نشانه‌های آزمایشگاهیِ پره‌اکلامپسی ${pe.pe_items.length > 1 ? "هستند" : "است"}.` : "") +
+      (liver?.pregnancy_note ? ` ${liver.pregnancy_note}` : "");
+    hellp.suggest = union(hellp.suggest, union(pe?.suggest, liver?.suggest));
+    hellp.warnings = [PE_WARNING];
+    hellp.safety_warnings = union(hellp.safety_warnings, liver?.safety_warnings);
+    hellp.replaces = union(pe?.replaces, liver?.replaces);
+    for (const o of [pe, liver, get("bile_acids_result")]) if (o) drop(o);
+    pe = null;
+    for (const w of hellp.safety_warnings ?? []) if (!hellp.warnings.includes(w)) hellp.warnings.push(w);
+  }
   // پره‌اکلامپسی + کبد ⇒ یک یافته، با فوریت، علت‌ها و هشدارهای هر دو.
-  if (pe && liver && pe.pattern === "pregnancy_preeclampsia_labs") {
+  if (pe && liver && pe.pattern === "pregnancy_preeclampsia_labs" && findings.includes(liver)) {
     raisePregnancy(pe, liver.urgency);
     pe.must_say = `${pe.must_say} ${liver.pregnancy_note}`;
     pe.warnings = union(pe.warnings, liver.warnings);
@@ -600,7 +621,7 @@ function applyPregnancyOwners(findings, e) {
     pe.replaces = union(pe.replaces, liver.replaces);
     drop(liver);
   }
-  const owners = findings.filter((f) => PREGNANCY_OWNER_IDS.has(f.rule_id) || f === prot24);
+  const owners = findings.filter((f) => PREGNANCY_OWNER_IDS.has(f.rule_id) || f === prot24 || (f === hellp && f.replaces));
   for (const owner of owners) {
     const ids = new Set(owner.replaces ?? []);
     for (let i = findings.length - 1; i >= 0; i--) {
@@ -630,7 +651,7 @@ function applyPregnancyOwners(findings, e) {
   for (const owner of findings.filter((f) => PREGNANCY_OWNER_IDS.has(f.rule_id) || f.rule_id === "bile_acids_result"))
     if (owner.urgency !== "emergency" && findings.some((f) => f.urgency === "emergency"))
       owner.action = "این نتیجه را هم به پزشکی که شما را می‌بیند نشان دهید و بگویید باردارید.";
-  for (const f of findings) { delete f.replaces; delete f.pregnancy_note; delete f.rows_fa; }
+  for (const f of findings) { delete f.replaces; delete f.pregnancy_note; delete f.rows_fa; delete f.pe_items; }
 }
 
 export function runPatterns(engineOut) {

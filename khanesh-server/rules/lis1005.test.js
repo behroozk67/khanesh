@@ -521,7 +521,9 @@ test("VC1 — «Potassium 7.0» + «K 4.2» ⇒ ۷ سنجیده می‌شود (�
     const { e, p } = run(order, { sex: "M", age: 50 });
     assert.equal(e.graded.find((g) => g.test === "K").value, 7);
     assert.equal(p.overall_urgency, "emergency");
-    assert.deepEqual(e.unmapped, ["K"]);
+    // P183: ردیفِ کنارگذاشته دیگر «موتور تفسیرش نمی‌کند» نیست؛ هشدارِ تعارض آن را با عددش نام می‌برد.
+    assert.deepEqual(e.unmapped, []);
+    assert.match(valueConflictLines(e.valueConflicts ?? [])[0], /4.2/);
     const [line] = valueConflictLines(e.valueConflicts ?? []);
     assert.match(line, /برای پتاسیم دو عددِ متفاوت روی برگه آمده است/);
     assert.match(line, /دورتر است \(7\) تفسیر شد/);

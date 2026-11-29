@@ -5,6 +5,10 @@ import { canBePregnant, mayMenstruate } from "./patterns_utils.js";
 import { preanalyticalCaveats, attachPreanalytical } from "./preanalytical.js";
 import { repeatDeltaFa } from "./biovar.js";
 
+// P183: «اگر در ادرار پروتئین نباشد…» کنارِ پروتئینِ +۲ یا ACRِ بالا می‌آمد (N20). بیرون از build تا RULE_READS کلیدها را «خوانده‌شده» نشمارد (N56).
+const urineProteinSeen = (e) => (urineGrade(e, /protein|پروتئین/i) ?? 0) >= 1 ||
+  ["ACR", "UPCR"].some((k) => { const g = e.graded.find((x) => x.test === k); return !!(g?.abnormal && g.dir === "high"); });
+
 // P72: بیمارِ دیالیزیِ اعلام‌شده (specs/011 — شناسهٔ `dialysis`؛ فقط وقتی بیمار خودش گفته).
 // export برای کفِ فوریتِ patterns.js (P84): همان پیش‌شرط، یک تعریف.
 export const onDialysis = (e) => Array.isArray(e.conditions) && e.conditions.includes("dialysis");
@@ -626,6 +630,8 @@ const RULES_NEPHROLOGY_B = [
             : severe ? "این افزایشِ زیادی است و نشان می‌دهد کارِ کلیه به‌طورِ جدی کاهش یافته است؛ باید همین امروز بررسی شود. " : "") +
           (gnOwns
             ? "در همین برگه ادرار هم خون و هم پروتئین دارد، پس این عدد کنارِ یافتهٔ «التهابِ کلیه» سنجیده می‌شود. "
+            : mildCrOnly && urineProteinSeen(e)
+            ? "در همین برگه پروتئین یا آلبومین در ادرار هم دیده شده است؛ پس این افزایشِ جزئی را نباید جداگانه بی‌اهمیت دانست و پزشک این دو را کنارِ هم می‌سنجد. "
             : mildCrOnly
             ? "این افزایش جزئی است و اگر در آزمایش ادرار نشانه‌ای از آسیبِ کلیه (پروتئین یا خون) نباشد، به‌تنهایی بیماری کلیه حساب نمی‌شود؛ تودهٔ عضلانیِ بیشتر، ورزشِ سنگین، کم‌آبی و مصرفِ زیادِ گوشت هم کراتینین را کمی بالا می‌برند. "
             : "") +

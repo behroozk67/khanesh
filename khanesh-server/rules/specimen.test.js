@@ -137,7 +137,7 @@ const FREEZE = {
   // بازپایهٔ عمدی (P104، ۲۰۲۶-۱۰-۱۳): بیلی‌روبینِ ۱۲ِ نوزادِ < ۱۴ روز دیگر «طبیعی» graded نیست ⇒ ungraded (neonatal_hour_chart) +
   //   یافتهٔ neonatal_bilirubin_hour_chart (soon). اثبات: با غیرفعال‌کردنِ همان شاخه در adapter همان 3f4ef5adc6e6c72b ِ قبلی به دست آمد
   //   و diff ِ خروجیِ کامل فقط همین دو تغییر بود.
-  neonate: [{ sex: "M", age: 0.01 }, [row("Hb", "15"), row("T. Bilirubin(Clot)", "12")], "84e97feae0e6c96e"],
+  neonate: [{ sex: "M", age: 0.01 }, [row("Hb", "15"), row("T. Bilirubin(Clot)", "12")], "68c4276351615a69" /* P183 عمدی: فقط keep_under_blocker روی neonatal_bilirubin_hour_chart؛ قبلی 84e97feae0e6c96e */],
 };
 
 test("U09 — فریزِ محورِ معدنی: «24h urine calcium» همچنان U_CA است و خروجی بایت‌به‌بایت همان (FR-014، سبزِ پیشین)", () => {

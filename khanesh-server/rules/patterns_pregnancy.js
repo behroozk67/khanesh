@@ -97,7 +97,8 @@ const PE_PLT_REPLACES = ["isolated_thrombocytopenia", "thrombocytopenia"];
 const PE_REPLACES = ["kidney", "proteinuria_pattern", "liver_pattern", "bilirubin_total_alone", "hyperuricemia", "alp_isolated"];
 
 function peState(e) {
-  if (!pregnant(e) || hellpFires(e)) return null;
+  // P183: پیش‌تر کنارِ HELLP کنار می‌رفت و کراتینین، پروتئینِ ادرار و بیلی‌روبین «موارد دیگر (جدا از …)» می‌شدند؛ حالا ساخته و در HELLP ادغام می‌شود (patterns.js).
+  if (!pregnant(e)) return null;
   const f = peFeatures(e);
   if (fromWeek(e, PE_WEEK)) {
     if (!f.plt && !f.cr && !f.prot) return null;
@@ -152,6 +153,7 @@ const pregnancyPreeclampsiaLabs = {
       always_show: true,
       rows_fa: [...[f.plt, f.cr, ...f.liver, ...[K.AST, K.ALT, K.ALP, K.GGT, K.BILI_T, K.BILI_D, K.UREA, K.UREA_N, K.BILE, K.URIC].map((k) => g(e, k)).filter((x) => hi(x) && !f.liver.includes(x))]
         .filter(Boolean).map((x) => ({ head: `${faName(x.test)} ${x.value}`, fa: q(x) })), ...(protFa ? [{ head: protFa, fa: protFa }] : [])],
+      pe_items: [f.cr && "کراتینینِ بالاتر از ۱٫۱", f.prot && "پروتئین در ادرار"].filter(Boolean),   // P183: آنچه HELLP خودش نمی‌گوید
       brief: `در بارداری ${shown.join("، ")} از نشانه‌های پره‌اکلامپسی است؛ این را به پزشکِ زنان یا ماما هم بگویید.` + alpLowFa(e),
       brief_warnings: [PE_WARNING],
       replaces: [...PE_REPLACES, ...(f.plt ? PE_PLT_REPLACES : [])],
@@ -175,7 +177,7 @@ const LIVER_REPLACES = ["liver_pattern", "bilirubin_total_alone", "bilirubin_pat
 const LIVER_SAFETY = "تا وقتی پزشک نگفته، داروی خودسرانه (از جمله دوزِ بالای استامینوفن) و مکملِ گیاهی مصرف نکنید.";
 
 function liverState(e) {
-  if (!pregnant(e) || hellpFires(e)) return null;   // کنارِ مالکِ پره‌اکلامپسی ساخته می‌شود و applyPregnancyOwners ادغامش می‌کند تا فوریتِ D2 گم نشود
+  if (!pregnant(e)) return null;   // P183: کنارِ HELLP هم ساخته و در آن ادغام می‌شود؛ کنارِ مالکِ پره‌اکلامپسی ساخته می‌شود و applyPregnancyOwners ادغامش می‌کند تا فوریتِ D2 گم نشود
   const ast = g(e, K.AST), alt = g(e, K.ALT), bili = g(e, K.BILI_T), bile = g(e, K.BILE);
   const at = [ast, alt].filter(hi);   // CK بالا فوریت را پایین نمی‌آورد (FR-005a)؛ فقط متن می‌گوید AST می‌تواند از عضله باشد
   if (!at.length && !hi(bile) && !hi(bili)) return null;
@@ -231,6 +233,7 @@ const pregnancyLiver = {
         (weekUnknown(e) ? " سنِ بارداری را نمی‌دانیم و معنای این عددها به آن بستگی دارد." : "") + alpLowFa(e),
       action: LIVER_ACTION[s.urgency],
       pregnancy_note: (s.muscle ? MUSCLE_FA + " " : "") + causes + bileFa + alpFa,
+      rows_fa: [...s.at, alp, g(e, K.GGT), s.bili, g(e, K.BILI_D), g(e, "BILI_I"), s.bile, uric].filter(hi).map((x) => ({ head: `${faName(x.test)} ${x.value}`, fa: q(x) })),
       safety_warnings: [LIVER_SAFETY],
       suggest: [...(s.at.some(twice) ? ["هپاتیت B و C"] : []), ...(half2 && !bileOnly && !g(e, K.PLT) ? ["CBC"] : []), ...(half2 && !s.bile && !e.ungraded?.[K.BILE] ? ["اسیدهای صفراوی"] : []), ...(hi(s.bili) && !g(e, K.BILI_D) ? ["بیلی‌روبین مستقیم و غیرمستقیم"] : []), ...(kind === "bilirubin_indirect_dominant" ? ["CBC", "رتیکولوسیت", "هاپتوگلوبین", "LDH"] : [])],
       warnings: [warn, LIVER_SAFETY],
@@ -397,4 +400,5 @@ export function applyPregnancyPhysiology(findings, e, { ketonePresent = false, h
     pr.warnings = pr.warnings.map((w) => /^اگر باردار هستید، وجود پروتئین/.test(w)
       ? "چون باردار هستید، اگر پروتئین در آزمایشِ بعدی تکرار شد یا فشارِ خونتان بالا بود، بدون تأخیر با پزشکِ زنان مطرح کنید." : w);
 }
+export { PE_WARNING };
 export const PREGNANCY_OWNER_IDS = new Set(["pregnancy_preeclampsia_labs", "pregnancy_liver"]);

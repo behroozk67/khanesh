@@ -47,7 +47,9 @@ test("R4 — اسیدهای صفراوی کنارِ پره‌اکلامپسی ی
   assert.equal(a.u, "soon");
   assert.ok(!a.ids.includes("unexplained_abnormal"));
   const b = run(31, { BA: 80, PLT: 80, AST: 200 });
-  assert.ok(b.ids.includes("bile_acids_result") && !b.ids.includes("unexplained_abnormal"));
+  // P183: کنارِ HELLP اسیدِ صفراوی در همان یافته گفته می‌شود (مالکِ کبدِ بارداری در HELLP ادغام شد)، نه کارتِ جدا.
+  assert.ok(b.ids.includes("pregnancy_hellp_severe_features") && !b.ids.includes("unexplained_abnormal"));
+  assert.match(b.f("pregnancy_hellp_severe_features").must_say, /اسیدهای صفراوی 80/);
   assert.doesNotMatch(b.rec, /درمانگاهِ زنان بروید/);   // کنارِ اورژانس دستورِ رقیب نه
 });
 

@@ -1580,6 +1580,12 @@ const analyzeHandler = async (req, res) => {
       }
       // specs/014 (P87، مرحلهٔ الف): ادرارِ ۲۴ساعته/مایعِ بدن — شناخته، بی‌حکم. هیچ یافته‌ای نمی‌سازد، پس فوریت دست نمی‌خورد.
       // ۲۰۲۶-۱۰-۰۶: دو ردیف، دو عدد، یک آزمایش — عددِ بدتر سنجیده شد؛ بیمار باید بداند (VC1).
+      // P183: ردیفی که موتور همین‌جا توضیح داده («عددِ دورتر … تفسیر شد») هشدارِ ادغامِ صفحه («مقدار صفحه ۱ استفاده شد») را تکرار نمی‌کند.
+      const conflictNames = new Set((engineOut.valueConflicts ?? []).flatMap((c) => [c.kept?.name, ...(c.dropped ?? []).map((d) => d.name)]).filter(Boolean));
+      for (let i = ocrWarnings.length - 1; i >= 0; i--) {
+        const m = /^«(.+?)» در صفحه .+ با مقادیر متفاوت/.exec(ocrWarnings[i]);
+        if (m && conflictNames.has(m[1])) ocrWarnings.splice(i, 1);
+      }
       ocrWarnings.push(...valueConflictLines(engineOut.valueConflicts));
       const specLine = specimenLine(engineOut.specimen, patternOut.findings);
       if (specLine) ocrWarnings.push(specLine);

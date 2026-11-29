@@ -146,6 +146,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   randomglucose: "GLU_RANDOM", rbs: "GLU_RANDOM", randombloodglucose: "GLU_RANDOM", glucoserandom: "GLU_RANDOM",
   bloodglucoserandom: "GLU_RANDOM", randomsugar: "GLU_RANDOM", randombs: "GLU_RANDOM",
   randomplasmaglucose: "GLU_RANDOM", قندتصادفی: "GLU_RANDOM", قندخونتصادفی: "GLU_RANDOM",
+  // P183: «Blood Sugar (Random)»، «BS (Random)» نگاشت نمی‌شدند و قندِ ۴۶۸ بی‌صدا حذف می‌شد (N2).
+  bloodsugarrandom: "GLU_RANDOM", bsrandom: "GLU_RANDOM", sugarrandom: "GLU_RANDOM", plasmaglucoserandom: "GLU_RANDOM",
+  bloodsugarfasting: "GLU_F", bsfasting: "GLU_F", sugarfasting: "GLU_F",
   // بازبینی ۲۰۲۶-۱۰-۱۳ (N2): املاهای رایجِ برگه که unmapped می‌ماندند ⇒ پتاسیم/سدیم/WBC/کراتینین بحرانی بی‌یافته. هر کدام فقط یک کلیدِ بی‌ابهام؛
   //   «leukocytes» عمداً نه (LE ادرار). ردیفِ ادراری با صفحهٔ ادرار جدا می‌شود (N25).
   "k+": "K", potassiumk: "K", serumpotassium: "K", potassiumserum: "K", پتاسیم: "K", پتاسیمسرم: "K",
@@ -2829,7 +2832,7 @@ export function ocrToEngineInput(ocr) {
       const kept = live.reduce((best, c) => (off(c.value) > off(best.value) ? c : best), live[0]);
       testsObj[k] = kept.value;
       const dropped = uniq.filter((c) => c !== kept);
-      for (const d of dropped) if (!unmapped.includes(d.name)) unmapped.push(d.name);
+      // P183: ردیفِ کنارگذاشته «موتور تفسیرش نمی‌کند» نیست — هشدارِ valueConflictLines آن را با عددش نام می‌برد.
       const reason = off(kept.value) > Math.max(...dropped.map((d) => (possibleValue(k, d.value) ? off(d.value) : -1))) ? "worse" : "first";
       valueConflicts.push({ key: k, name: faName(k), kept, dropped, reason });
     }

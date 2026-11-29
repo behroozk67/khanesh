@@ -248,7 +248,9 @@ export function dropSubsumedTests(suggestions) {
     return !suggestions.some((o) => {
       if (o === s) return false;
       const theirs = SUGGEST_TESTS[o];
-      return theirs?.length > mine.length && mine.every((k) => theirs.includes(k));
+      // P183: دو نامِ یک درخواست (هم‌کلید، هم‌اندازه) — اولی می‌ماند («کراتینین و eGFR» کنارِ «بررسی عملکرد کلیه (کراتینین، eGFR)»).
+      const same = theirs?.length === mine.length && mine.every((k) => theirs.includes(k)) && suggestions.indexOf(o) < suggestions.indexOf(s) && !/^تکرار/.test(s) && !/^تکرار/.test(o);
+      return same || (theirs?.length > mine.length && mine.every((k) => theirs.includes(k)));
     });
   });
 }
@@ -472,6 +474,8 @@ export function buildEngineRecommendations(patterns, engineOut) {
       const soFar = normalizeRec(texts().join(" "));
       const rest = nonFinalRemainder(f.action, finalStrength, (URGENCY_RANK[final?.urgency] ?? 0) >= URGENCY_RANK.soon)
         .filter((s) => !(erNow && CONDITIONAL.test(s) && /اورژانس/.test(s)))
+        // P183: «حداکثر ظرفِ ۲۴ تا ۴۸ ساعت» زیرِ «همین حالا اورژانس» نمی‌آید (N20)؛ بقیهٔ جمله می‌ماند.
+        .map((s) => (erNow ? s.replace(/^(?:در اسرع وقت،\s*)?(?:حداکثر\s+)?ظرفِ ۲۴ تا ۴۸ ساعتِ آینده،?\s*/, "") : s))
         .map((s) => s.replace(/؛$/, "."))
         .filter((s) => !soFar.includes(normalizeRec(s)));
       if (rest.length) built.push({ text: rest.join(" "), src: f });

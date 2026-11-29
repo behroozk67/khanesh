@@ -84,18 +84,23 @@ export function minorParagraph(patterns) {
  * پاراگرافِ مواردِ در محدوده. فقط ردیف‌های graded و غیرغیرطبیعی (N4: ungraded و unit_unknown هرگز «طبیعی» نمی‌شوند)،
  * با عددِ چاپ‌شدهٔ برگه (N5) و نامِ فارسی (N8: کلیدی که نامِ فارسی ندارد نمی‌آید).
  */
-export function normalRangeParagraph(engineOut, { max = Infinity } = {}) {
+export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [] } = {}) {
   const seen = new Set();
   const items = [];
   for (const g of engineOut?.graded ?? []) {
-    if (g.abnormal) continue;
+    if (g.abnormal || exclude.includes(g.test)) continue;
     const name = faName(g.test);
     // کلیدِ خامِ زیرخط‌دار (NEUT_PCT) نام نیست (N8)؛ اختصارِ چاپ‌شدهٔ برگه (MCH، MCHC، HDL) نامِ درست است.
     if (!name || (name === g.test && /_/.test(g.test)) || seen.has(name)) continue;
     const p = printedOf(g.test, g, engineOut);
     const pv = p.printed ? p.printed.value : g.value;
     if (pv == null || pv === "") continue;
-    const shown = p.printed?.unit === "%" ? `٪${pv}` : p.printed?.unit ? `${pv} ${p.printed.unit}` : `${pv}`;
+    // P183 (N6): تیترِ منفی (2ME «Negative») در موتور ۰ است؛ «۰» برای بیمار عدد نیست.
+    const base = ["WRIGHT", "ME2", "COOMBS_WRIGHT"].includes(g.test) && Number(pv) === 0 ? "منفی"
+      : p.printed?.unit === "%" ? `٪${pv}` : p.printed?.unit ? `${pv} ${p.printed.unit}` : `${pv}`;
+    // P183 (N5): سدیمِ ۱۲۸ کنارِ قندِ ۴۶۸ فقط پس از اصلاح با قند طبیعی است؛ «سدیم 128 طبیعی» بی‌این توضیح غلط خوانده می‌شود.
+    const shown = /glucose_correction/.test(p.derived_from ?? "") && String(pv) !== String(g.value) ? `${base} (پس از اصلاح با قندِ خون ${g.value})`
+      : /albumin_correction/.test(p.derived_from ?? "") && String(pv) !== String(g.value) ? `${base} (پس از اصلاح با آلبومین ${g.value})` : base;
     seen.add(name);
     // 🔴 نام/عدد با نشانگرِ جهت به هم می‌چسبند (گزارشِ کاربر ۲۰۲۶-۱۰-۱۶): «ویتامین B12 251»
     //    بدونِ RLM روی صفحه «ویتامین 251 B12» دیده می‌شد — عدد سمتِ راستِ نامِ لاتین.
@@ -127,5 +132,7 @@ function urineNegativeFa(engineOut) {
 
 /** دو بلوکِ پایانی با \n\n؛ رشتهٔ خالی اگر چیزی نبود. */
 export function engineClosingBlocks(engineOut, patterns) {
-  return [supplementaryParagraph(patterns), minorParagraph(patterns), normalRangeParagraph(engineOut)].filter(Boolean).join("\n\n");
+  // P183: عددی که یک یافته خارج از مرزِ خودش خوانده (MCVِ زیرِ ۸۰، قندِ بارداری، بی‌کربناتِ زیرِ ۱۵) دوباره «طبیعی» نامیده نمی‌شود.
+  const exclude = (patterns?.findings ?? []).flatMap((f) => f.not_normal ?? []);
+  return [supplementaryParagraph(patterns), minorParagraph(patterns), normalRangeParagraph(engineOut, { exclude })].filter(Boolean).join("\n\n");
 }
