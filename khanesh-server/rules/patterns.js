@@ -28,7 +28,7 @@ import { RULES_PRENATAL } from "./patterns_prenatal.js";
 import { AI_KEYS, autoAbState } from "./serology.js";
 import { RULES_P73_GAPS, bindP73Owners, PH_STANDDOWN_OWNERS } from "./patterns_p73_gaps.js";
 import { RULES_REVIEW1013 } from "./patterns_review1013.js";
-import { RULES_PREGNANCY, PREGNANCY_OWNER_IDS, pregActionFor, urgMax, applyPregnancyPhysiology, PREG_HEADLINE, PE_WARNING } from "./patterns_pregnancy.js";
+import { RULES_PREGNANCY, PREGNANCY_OWNER_IDS, pregActionFor, urgMax, applyPregnancyPhysiology, PREG_HEADLINE, PE_WARNING, alpLowFa } from "./patterns_pregnancy.js";
 import { rankOf, applyQualGloss, applyPrintedRange } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { rowQuoteFa, absOnlyQuoteFa, printedOf } from "./printed.js";
@@ -601,9 +601,10 @@ function applyPregnancyOwners(findings, e) {
     hellp.must_say = hellp.must_say +
       (rows.length ? ` روی همین برگه این‌ها هم هست: ${rows.join("، ")}.` : "") +
       (pe?.pe_items?.length && pe.pattern === "pregnancy_preeclampsia_labs" ? ` ${pe.pe_items.join(" و ")} هم از نشانه‌های آزمایشگاهیِ پره‌اکلامپسی ${pe.pe_items.length > 1 ? "هستند" : "است"}.` : "") +
-      (liver?.pregnancy_note ? ` ${liver.pregnancy_note}` : "");
+      (liver?.pregnancy_note ? ` ${liver.pregnancy_note}` : "") + alpLowFa(e);   // جملهٔ ALPِ پایین که در متنِ آن دو مالک بود
     hellp.suggest = union(hellp.suggest, union(pe?.suggest, liver?.suggest));
-    hellp.warnings = [PE_WARNING];
+    // بازبینیِ بالینی: دو نشانهٔ هشدارِ مالکِ کبد که PE_WARNING ندارد.
+    hellp.warnings = [PE_WARNING, ...(liver ? ["اگر حرکتِ جنین کم شده یا گیجی دارید، همان لحظه به اورژانس بروید."] : [])];
     hellp.safety_warnings = union(hellp.safety_warnings, liver?.safety_warnings);
     hellp.replaces = union(pe?.replaces, liver?.replaces);
     for (const o of [pe, liver, get("bile_acids_result")]) if (o) drop(o);

@@ -6,8 +6,10 @@ import { preanalyticalCaveats, attachPreanalytical } from "./preanalytical.js";
 import { repeatDeltaFa } from "./biovar.js";
 
 // P183: «اگر در ادرار پروتئین نباشد…» کنارِ پروتئینِ +۲ یا ACRِ بالا می‌آمد (N20). بیرون از build تا RULE_READS کلیدها را «خوانده‌شده» نشمارد (N56).
-const urineProteinSeen = (e) => (urineGrade(e, /protein|پروتئین/i) ?? 0) >= 1 ||
-  ["ACR", "UPCR"].some((k) => { const g = e.graded.find((x) => x.test === k); return !!(g?.abnormal && g.dir === "high"); });
+//   «آلبومین» فقط با ACR/UPCR؛ با نوارِ ادرار تنها، stripUnmeasuredClaims جمله‌ای را که آلبومینِ نسنجیده نام ببرد حذف می‌کرد.
+const urineProteinSeen = (e) =>
+  ["ACR", "UPCR"].some((k) => { const g = e.graded.find((x) => x.test === k); return !!(g?.abnormal && g.dir === "high"); }) ? "آلبومین یا پروتئین"
+  : (urineGrade(e, /protein|پروتئین/i) ?? 0) >= 1 ? "پروتئین" : null;
 
 // P72: بیمارِ دیالیزیِ اعلام‌شده (specs/011 — شناسهٔ `dialysis`؛ فقط وقتی بیمار خودش گفته).
 // export برای کفِ فوریتِ patterns.js (P84): همان پیش‌شرط، یک تعریف.
@@ -631,7 +633,7 @@ const RULES_NEPHROLOGY_B = [
           (gnOwns
             ? "در همین برگه ادرار هم خون و هم پروتئین دارد، پس این عدد کنارِ یافتهٔ «التهابِ کلیه» سنجیده می‌شود. "
             : mildCrOnly && urineProteinSeen(e)
-            ? "در همین برگه پروتئین یا آلبومین در ادرار هم دیده شده است؛ پس این افزایشِ جزئی را نباید جداگانه بی‌اهمیت دانست و پزشک این دو را کنارِ هم می‌سنجد. "
+            ? `در همین برگه ${urineProteinSeen(e)} در ادرار هم دیده شده است؛ پس این افزایشِ جزئی را نباید جداگانه بی‌اهمیت دانست و پزشک این دو را کنارِ هم می‌سنجد. `
             : mildCrOnly
             ? "این افزایش جزئی است و اگر در آزمایش ادرار نشانه‌ای از آسیبِ کلیه (پروتئین یا خون) نباشد، به‌تنهایی بیماری کلیه حساب نمی‌شود؛ تودهٔ عضلانیِ بیشتر، ورزشِ سنگین، کم‌آبی و مصرفِ زیادِ گوشت هم کراتینین را کمی بالا می‌برند. "
             : "") +

@@ -86,7 +86,7 @@ export function minorParagraph(patterns) {
  */
 export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [] } = {}) {
   const seen = new Set();
-  const items = [];
+  const items = [], corrected = [];
   for (const g of engineOut?.graded ?? []) {
     if (g.abnormal || exclude.includes(g.test)) continue;
     const name = faName(g.test);
@@ -99,8 +99,18 @@ export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [] }
     const base = ["WRIGHT", "ME2", "COOMBS_WRIGHT"].includes(g.test) && Number(pv) === 0 ? "منفی"
       : p.printed?.unit === "%" ? `٪${pv}` : p.printed?.unit ? `${pv} ${p.printed.unit}` : `${pv}`;
     // P183 (N5): سدیمِ ۱۲۸ کنارِ قندِ ۴۶۸ فقط پس از اصلاح با قند طبیعی است؛ «سدیم 128 طبیعی» بی‌این توضیح غلط خوانده می‌شود.
-    const shown = /glucose_correction/.test(p.derived_from ?? "") && String(pv) !== String(g.value) ? `${base} (پس از اصلاح با قندِ خون ${g.value})`
-      : /albumin_correction/.test(p.derived_from ?? "") && String(pv) !== String(g.value) ? `${base} (پس از اصلاح با آلبومین ${g.value})` : base;
+    //   بازبینیِ بالینی: عددِ چاپ‌شدهٔ زیرِ بازه در فهرستِ «طبیعی‌اند» نمی‌آید؛ جملهٔ جدا می‌گوید پایین است و عددِ اصلاح‌شده محاسبه است.
+    const corr = String(pv) !== String(g.value) && (/glucose_correction/.test(p.derived_from ?? "") ? "glu" : /albumin_correction/.test(p.derived_from ?? "") ? "alb" : null);
+    const lo = parseFloat(String(g.range ?? "").split(/[–-]/)[0]);
+    if (corr && Number(pv) < lo) {
+      seen.add(name);
+      corrected.push(corr === "glu"
+        ? `${joinFaNumber(`${name}ِ چاپ‌شده`, String(pv))} پایین است؛ بیشترِ این افت از قندِ بالای همین برگه است و سدیمِ اصلاح‌شده برای قند (محاسبه، نه عددِ برگه) حدودِ ${g.value} است.`
+        : `${joinFaNumber(`${name}ِ چاپ‌شده`, String(pv))} پایین است، ولی آلبومینِ همین برگه هم پایین است؛ کلسیمِ اصلاح‌شده برای آلبومین (محاسبه، نه عددِ برگه) حدودِ ${g.value} است.`);
+      continue;
+    }
+    const shown = corr === "glu" ? `${base} (عددِ اصلاح‌شده برای قندِ خون: ${g.value})`
+      : corr === "alb" ? `${base} (عددِ اصلاح‌شده برای آلبومین: ${g.value})` : base;
     seen.add(name);
     // 🔴 نام/عدد با نشانگرِ جهت به هم می‌چسبند (گزارشِ کاربر ۲۰۲۶-۱۰-۱۶): «ویتامین B12 251»
     //    بدونِ RLM روی صفحه «ویتامین 251 B12» دیده می‌شد — عدد سمتِ راستِ نامِ لاتین.
@@ -108,13 +118,13 @@ export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [] }
     items.push(joinFaNumber(name, shown));
   }
   const urine = urineNegativeFa(engineOut);
-  if (!items.length && !urine) return "";
+  if (!items.length && !urine && !corrected.length) return "";
   const age = engineOut?.age;
   const who = age == null ? "" : age < NEONATE_YEARS ? "برای سنِ نوزاد " : age < CHILD_YEARS ? "برای سنِ کودک " : "";
   const head = items.slice(0, max);
   const rest = items.length - head.length;
   const main = items.length ? `مواردی که ${who}در محدودهٔ طبیعی‌اند: ${head.join("، ")}${rest > 0 ? ` و ${rest} مورد دیگر` : ""}.` : "";
-  return [main, urine].filter(Boolean).join(" ");
+  return [main, ...corrected, urine].filter(Boolean).join(" ");
 }
 
 // ردیف‌های کیفیِ نوارِ ادرار (adapter ⇒ qual «Urine X»). فقط ردیفِ *منفیِ صریح* و نامِ شناخته‌شده می‌آید (N4/N8): ردیفِ مثبت/نامعلوم هرگز «طبیعی» نمی‌شود.
@@ -132,7 +142,7 @@ function urineNegativeFa(engineOut) {
 
 /** دو بلوکِ پایانی با \n\n؛ رشتهٔ خالی اگر چیزی نبود. */
 export function engineClosingBlocks(engineOut, patterns) {
-  // P183: عددی که یک یافته خارج از مرزِ خودش خوانده (MCVِ زیرِ ۸۰، قندِ بارداری، بی‌کربناتِ زیرِ ۱۵) دوباره «طبیعی» نامیده نمی‌شود.
+  // P183: عددی که یک یافته خارج از مرزِ خودش خوانده و نقل کرده (قندِ بارداری، بی‌کربناتِ نوزادِ زیرِ ۱۵) دوباره «طبیعی» نامیده نمی‌شود.
   const exclude = (patterns?.findings ?? []).flatMap((f) => f.not_normal ?? []);
   return [supplementaryParagraph(patterns), minorParagraph(patterns), normalRangeParagraph(engineOut, { exclude })].filter(Boolean).join("\n\n");
 }

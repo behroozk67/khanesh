@@ -188,7 +188,9 @@ function liverState(e) {
   const urgency = aflpSevere ? "emergency"
     : lateBili || (fromWeek(e, PE_WEEK) && at.some(twice)) || hi(bile) ? "soon"
     : "this_week";
-  return { ast, alt, bili, bile, at, lateBili, urgency, muscle: liverFromMuscle(e) };
+  // بازبینیِ بالینیِ P183: افتِ قند با آنزیمِ بالا در اواخرِ بارداری هم کبدِ چربِ حاد را نام می‌برد، بی‌بیلی‌روبین (متن فقط؛ فوریت دست‌نخورده).
+  const aflpHint = lateBili || (fromWeek(e, LATE_WEEK) && at.length > 0 && gluLow);
+  return { ast, alt, bili, bile, at, lateBili, aflpHint, urgency, muscle: liverFromMuscle(e) };
 }
 
 const pregnancyLiver = {
@@ -211,7 +213,7 @@ const pregnancyLiver = {
       : half2
       ? "در نیمهٔ دومِ بارداری، بالا رفتنِ این عددها چند علتِ مخصوصِ بارداری دارد: پره‌اکلامپسی و سندرمِ HELLP (که با فشارِ خون و پلاکت سنجیده می‌شوند) و " +
         "کلستازِ بارداری (که معمولاً با خارش، به‌ویژه کفِ دست و پا، و بالا رفتنِ اسیدهای صفراوی همراه است)" +
-        (s.lateBili ? "؛ و کبدِ چربِ حادِ بارداری، که نادر ولی جدی است و با زردی، تهوع و استفراغ و افتِ قند همراه می‌شود" : "") +
+        (s.aflpHint ? "؛ و کبدِ چربِ حادِ بارداری، که نادر ولی جدی است و با زردی، تهوع و استفراغ و افتِ قند همراه می‌شود" : "") +
         ". علت‌های غیربارداری مثلِ هپاتیتِ ویروسی و داروها هم ممکن‌اند و این برگه به‌تنهایی یکی را تشخیص نمی‌دهد."
       : s.at.some((x) => upper(x) && x.value >= VOMIT_X * upper(x))
       ? "این اندازه از بالا رفتنِ آنزیم‌های کبد را نمی‌شود فقط به ویارِ بارداری نسبت داد؛ علت‌هایی مثلِ هپاتیتِ ویروسی، داروها و مکمل‌ها باید زود بررسی شوند."
@@ -400,5 +402,5 @@ export function applyPregnancyPhysiology(findings, e, { ketonePresent = false, h
     pr.warnings = pr.warnings.map((w) => /^اگر باردار هستید، وجود پروتئین/.test(w)
       ? "چون باردار هستید، اگر پروتئین در آزمایشِ بعدی تکرار شد یا فشارِ خونتان بالا بود، بدون تأخیر با پزشکِ زنان مطرح کنید." : w);
 }
-export { PE_WARNING };
+export { PE_WARNING, alpLowFa };
 export const PREGNANCY_OWNER_IDS = new Set(["pregnancy_preeclampsia_labs", "pregnancy_liver"]);

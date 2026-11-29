@@ -23,7 +23,10 @@ function dkaSay(e, glu) {
   const kr = ketoneReading(e);
   const ketSay = ketoneSentenceFa(kr);
   if (glu && glu.value >= 250) {
-    return `قند خون شما ${glu.value} است${glu.range ? ` (حد طبیعی ${glu.range})` : ""}. ` + (ketSay ? ketSay + " " : "") +
+    // بازبینیِ بالینیِ P183 (N20): pH و بی‌کربنات، شدتِ همین اورژانس، زیرِ «موارد دیگر (جدا از دستور اورژانسی)» می‌افتادند.
+    const ph = e.graded.find((g) => g.test === "PH");
+    const ab = [ph && `pHِ خون ${ph.value}${ph.range ? ` (حد طبیعی ${ph.range})` : ""}`, hco3 && `بی‌کربنات ${hco3.value}${hco3.range ? ` (حد طبیعی ${hco3.range})` : ""}`].filter(Boolean);
+    return `قند خون شما ${glu.value} است${glu.range ? ` (حد طبیعی ${glu.range})` : ""}. ` + (ab.length ? `${ab.join(" و ")} است. ` : "") + (ketSay ? ketSay + " " : "") +
       "ترکیب قند خون بسیار بالا" +
       (kr.state === "present" ? "، وجود کتون" : "") +
       (hco3Low ? (bloodNotAcid(e) ? "، و بی‌کربناتِ پایین" : "، و اسیدی شدن خون") : "") +
@@ -543,7 +546,8 @@ export const RULES_BIOCHEM = [
     build: (e) => ({
       pattern: "severe_acidosis",
       urgency: "emergency",
-      not_normal: ["PH", "HCO3"],
+      // P183: فقط بی‌کربناتِ نوزاد که متن خودش «زیرِ ۱۵ ولی داخلِ بازهٔ سن» می‌گوید؛ عددی که متن نقل نمی‌کند از فهرستِ «طبیعی‌اند» نمی‌افتد (N18/N21).
+      not_normal: neonateHco3Quoted(e) ? ["HCO3"] : [],
       headline: "تعادل اسید و باز خون شما به‌هم خورده است",
       must_say: severeAcidosisSay(e),
       // P171: نقلِ بی‌کربنات در این متن نباید کارتِ پنهانی (شکافِ آنیونی، کتون) را که با همین عدد برمی‌گشت حذف کند.
@@ -3605,6 +3609,12 @@ function electrolytesSuggest(e) {
   return ["NA", "K", "CL"].every((k) => e.graded.some((g) => g.test === k)) ? [] : ["الکترولیت‌ها"];
 }
 function ldlOnSheet(e) { return e.graded.some((g) => g.test === "LDL") || !!e.ungraded?.LDL; }
+// نوزاد، بی‌کربناتِ زیرِ ۱۵ ولی نه «پایین» برای سن، و pH نه پایین: متنِ severe_acidosis همین عدد را نقل می‌کند.
+function neonateHco3Quoted(e) {
+  const row = (k) => e.graded.find((g) => g.test === k);
+  const ph = row("PH"), h = row("HCO3");
+  return isNeonate(e.age) && h?.value != null && h.value < 15 && !(h.abnormal && h.dir === "low") && !(ph?.abnormal && ph.dir === "low");
+}
 function severeAcidosisSay(e) {
   const METABOLIC_CAUSES_FA = "مثلاً دیابتِ کنترل‌نشده، مشکلِ کلیه یا کاهشِ اکسیژن‌رسانی به بافت‌ها";
   const row = (k) => e.graded.find((g) => g.test === k);
@@ -3625,11 +3635,18 @@ function severeAcidosisSay(e) {
   // P173 (specs/028 US3): pHِ تنها، بی بی‌کربنات و PCO2؛ علتِ متابولیک (دیابت، کلیه) از این برگه برنمی‌آید (N12/N21).
   if (!h && !p) return "خون شما بیش از حد اسیدی شده است و نیاز به رسیدگی فوری دارد. علت می‌تواند تنفسی یا متابولیک باشد؛ برای جداکردنِ آن بی‌کربنات و فشارِ دی‌اکسیدِ کربنِ خون لازم است که روی این برگه نیست.";
   // P183: نوزاد با بی‌کربناتِ ۱۴٫۵ِ داخلِ بازهٔ سنش «خون بیش از حد اسیدی… دیابتِ کنترل‌نشده» می‌خواند. فوریت دست‌نخورده (تصمیمِ ثبت‌شده، P171).
-  const phLow = ph?.abnormal && ph.dir === "low";
   if (isNeonate(e.age)) {
-    return h && !hLow && !phLow
-      ? `بی‌کربناتِ خون شما ${h.value} است. این عدد داخلِ محدودهٔ مرجعِ سنِ شماست${h.range ? ` (${h.range})` : ""}، ولی زیرِ ۱۵ است که این برنامه برای آن بررسیِ فوری می‌خواهد؛ از روی همین برگه نمی‌شود گفت خون اسیدی شده است.`
-      : "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). علتِ آن باید فوری بررسی شود.";
+    // بازبینیِ بالینیِ P183: بازهٔ موتور (۱۴–۲۸) «محدودهٔ مرجع» گفته نمی‌شود وقتی برگه بازهٔ خودش را چاپ کرده و عدد زیرِ آن است (N5/N46)؛
+    //   و متن دلیلِ بالینیِ اورژانس را می‌گوید، نه «این برنامه می‌خواهد».
+    if (neonateHco3Quoted(e)) {
+      const pr = e.printedRanges?.HCO3 ? parseReference(e.printedRanges.HCO3, null) : null;
+      const belowPrinted = pr?.lo != null && h.value < pr.lo;
+      return `بی‌کربناتِ خون شما ${h.value} است${belowPrinted ? ` و زیرِ بازهٔ چاپ‌شدهٔ برگه (${e.printedRanges.HCO3}) است` : ""}. ` +
+        "بی‌کربناتِ پایین در نوزاد می‌تواند نشانهٔ اسیدی‌شدنِ خون باشد؛ " +
+        (ph ? `pHِ خون ${ph.value}${ph.range ? ` (حد طبیعی ${ph.range})` : ""} پایین نیست؛ با این حال ` : "برای روشن‌شدنش گازِ خون (pH) لازم است و ") +
+        "نوزاد باید همین حالا دیده شود.";
+    }
+    return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). علتِ آن باید فوری بررسی شود.";
   }
   return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). این می‌تواند از دیابت کنترل‌نشده، مشکل کلیه، یا کاهش اکسیژن‌رسانی به بافت‌ها باشد و نیاز به رسیدگی فوری دارد.";
 }

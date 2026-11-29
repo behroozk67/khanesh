@@ -248,8 +248,9 @@ export function dropSubsumedTests(suggestions) {
     return !suggestions.some((o) => {
       if (o === s) return false;
       const theirs = SUGGEST_TESTS[o];
-      // P183: دو نامِ یک درخواست (هم‌کلید، هم‌اندازه) — اولی می‌ماند («کراتینین و eGFR» کنارِ «بررسی عملکرد کلیه (کراتینین، eGFR)»).
-      const same = theirs?.length === mine.length && mine.every((k) => theirs.includes(k)) && suggestions.indexOf(o) < suggestions.indexOf(s) && !/^تکرار/.test(s) && !/^تکرار/.test(o);
+      // P183: دو نامِ یک درخواست (هم‌کلید، هم‌اندازه) — نامِ مشخص‌تر (بلندتر) می‌ماند؛ هم‌طول ⇒ اولی («CRP کمی (mg/L)» کنارِ «CRP»).
+      const longer = o.length > s.length || (o.length === s.length && suggestions.indexOf(o) < suggestions.indexOf(s));
+      const same = theirs?.length === mine.length && mine.every((k) => theirs.includes(k)) && longer && !/^تکرار/.test(s) && !/^تکرار/.test(o);
       return same || (theirs?.length > mine.length && mine.every((k) => theirs.includes(k)));
     });
   });

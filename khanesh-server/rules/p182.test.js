@@ -12,7 +12,7 @@ const thal = (patient, hb, mcv, rbc, mch) => runPatterns(runEngine({ patient, te
 test("P182a: کودک و بزرگسال — «تالاسمی مینور» هم در تیتر است هم در متن، با لحنِ احتمالی", () => {
   for (const f of [thal({ age: 4, sex: "M" }, 11.9, 63, 5.95, 20), thal({ age: 30, sex: "M" }, 15.8, 67.3, 7.13, 22.2)]) {
     assert.match(f.headline, /تالاسمی مینور/);
-    assert.match(f.must_say, /معمولاً به «تالاسمی مینور»/);
+    assert.match(f.must_say, /احتمالاً به «تالاسمی مینور»/);
     assert.match(f.headline, /تعدادشان زیاد/);
     assert.match(f.must_say, /تعدادشان بیشتر از حد معمول/);
   }
