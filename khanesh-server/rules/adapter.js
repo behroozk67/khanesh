@@ -9,7 +9,7 @@
 // ============================================================
 
 import { getRef, getRefSource, getUnit, REPRO_HORMONE_KEYS, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE,
-  inNeonatalRedCellPeriod, NEONATAL_NO_ADULT_FALLBACK, isNeonate } from "./refs.js";
+  inNeonatalRedCellPeriod, NEONATAL_NO_ADULT_FALLBACK, isNeonate, TSH_PREGNANCY_SOURCE } from "./refs.js";
 import { evaluate } from "./grade.js";
 import { CLASSIFIERS } from "./interpret.js";
 import { getPedRef } from "./refs_ped.js";
@@ -1440,7 +1440,9 @@ function censoredIndeterminate(engineKey, t, v, ocr) {
   // واحدِ چاپ‌شده‌ای که تبدیل نمی‌خواهد (TSH «mIU/L» = «µU/mL») هم مقایسه با بازهٔ موتور را معنادار می‌کند؛ فقط واحدی که تبدیل می‌شود (SI) کنار می‌رود.
   const pu = String(t.unit ?? "").trim();
   if (pu && toConventional(engineKey, v, t.unit).converted) return false;
-  const ref = getRef(engineKey, inferSex(ocr), inferAge(ocr) ?? 40);
+  // P179 (بازبینیِ کد): همان بازه‌ای که درجه‌بندی می‌کند — «TSH <0.2» در بارداری با کفِ ۰٫۱ نامعین است، نه «پایینِ قطعی» با کفِ ۰٫۴.
+  const sexC = inferSex(ocr);
+  const ref = getRef(engineKey, sexC, inferAge(ocr) ?? 40, { pregnant: inferPregnant(ocr) && sexC === "F", gestWeeks: inferGestWeeks(ocr) });
   if (!Array.isArray(ref)) return false;
   const less = /^(<|≤|کمتر)/.test(cm[1]);
   return less ? (v > ref[1] || (ref[0] > 0 && v > ref[0])) : v < ref[1];
@@ -3092,6 +3094,13 @@ function absPrintedRange(printed, key = "") {
 // P143 (D3): the printed range is in the printed unit. A row the adapter converted (pmol/L ⇒ µIU/mL) has its range
 //   scaled by the same factor (value/raw from that row's unitConversions entry), so a converted value is never
 //   compared with an unconverted range (N12).
+// P178: بازهٔ چاپ‌شدهٔ ALP با جنس و سن (برگه‌های «M: 40–129 / F: 35–104»)؛ ناخوانا ⇒ null ⇒ بازهٔ موتور.
+function alpPrintedPair(printed, sex, age, conv) {
+  const p = parseReference(String(printed), sex ?? null, age);
+  if (!p || p.hi == null || !(p.hi > 0)) return null;
+  return printedBothScaled([p.lo ?? 0, p.hi], conv);
+}
+
 function printedBothScaled(pair, conv) {
   if (!pair) return null;
   const f = conv && typeof conv.raw === "number" && conv.raw > 0 && typeof conv.value === "number" ? conv.value / conv.raw : 1;
@@ -3244,7 +3253,7 @@ export function runEngine(ocr, opts = {}) {
   const URG_RANK = { none: 0, routine: 1, this_week: 2, soon: 3, emergency: 4 };
   const maxUrg = (a, b) => (URG_RANK[a] >= URG_RANK[b] ? a : b);
   const urgencyOfReading = (key, conv) => {
-    const ref = getRef(key, sex, age, { pregnant: pregnantF });
+    const ref = getRef(key, sex, age, { pregnant: pregnantF, gestWeeks: gestWeeksF });
     if (!ref) return "none";
     // _probe: کاوشِ درونی — کفِ نوزادی (applyNeonatalFloor) رویش اعمال نمی‌شود (P57 پرسش ۵).
     const probe = { _probe: true,
@@ -3257,7 +3266,7 @@ export function runEngine(ocr, opts = {}) {
     return runPatterns(probe).overall_urgency;
   };
   for (const [key, { value, reference }] of Object.entries(unitUnknown)) {
-    const band = getRef(key, sex, age ?? 40, { pregnant: pregnantF });
+    const band = getRef(key, sex, age ?? 40, { pregnant: pregnantF, gestWeeks: gestWeeksF });
     const printed = parseReference(reference, sex, age);
     const neonatalBili = /^BILI_/.test(key) && age != null && age < 1;
     const entry = { value, reason: "unit_unknown", alt: verdictsAcrossSystems(key, value, sex, age),
@@ -3502,8 +3511,12 @@ export function runEngine(ocr, opts = {}) {
       // آنتی‌بادیِ پایین هرگز غیرطبیعی نیست: فقط سقفِ چاپی («RF 3، برگه 5–20» نباید «پایین» شود).
       : PRINTED_FIRST_KEYS.has(key) ? (printedRangePair(printedRefsAll[key]) ? [0, printedRangePair(printedRefsAll[key])[1]] : null)
       : PRINTED_FIRST_BOTH_KEYS.has(key) ? printedBothScaled(printedRangePair(printedRefsAll[key]), unitConversions.find((c) => c.test === key))
+      // P178: ALP به کیت وابسته است و سقفِ ۳۰۰ِ موتور (بی‌منبع، تصمیمِ مالک) ALPِ ۲۰۰ را کنارِ برگهٔ «40–129» طبیعی می‌خواند.
+      //   بزرگسال ⇒ بازهٔ چاپ‌شدهٔ همان ردیف (با جنس و سن) هر دو لبه را تعیین می‌کند؛ بی‌بازهٔ چاپی همان ۳۰۰ می‌ماند.
+      //   زیرِ ۱۸ هرگز: برگه اغلب بازهٔ بزرگسال را برای نوجوان هم چاپ می‌کند و ALPِ رشد (پسرِ ۱۶–۱۷ ساله تا ~۳۶۵) «بالا» می‌شد (N53).
+      : key === "ALP" && !(age != null && age < 18) && printedRefsAll.ALP ? alpPrintedPair(printedRefsAll.ALP, sex, age, unitConversions.find((c) => c.test === key))
       : null;
-    const ref = absRef ?? printedOwn ?? ((NO_RANGE_KEYS.has(key) || ungradedByAge) ? null : getRef(key, sex, age, { pregnant: pregnantF }));
+    const ref = absRef ?? printedOwn ?? ((NO_RANGE_KEYS.has(key) || ungradedByAge) ? null : getRef(key, sex, age, { pregnant: pregnantF, gestWeeks: gestWeeksF }));
     if (!ref) {
       // P116 (بازبینی ۲۰۲۶-۱۰-۲۷): T3 Uptake و FTI موتور برایشان مرجعِ داخلی ندارد، ولی خودِ آزمایشگاه بازه
       //   چاپ کرده (۲۴–۳۵٪ و ۱٫۴–۳٫۴). پیش‌تر «محدوده مرجع ندارد — تفسیر نشد» می‌شدند. حالا بازهٔ چاپ‌شده
@@ -3530,7 +3543,7 @@ export function runEngine(ocr, opts = {}) {
       range: ref[1] == null ? `≥ ${ref[0]}` : `${ref[0]}–${ref[1]}`,
       // P114: بازهٔ نمایش هم همان بازهٔ سنجیده‌شده است، نه بازهٔ داخلی.
       //   (پیش‌تر «LDH 275» با بازهٔ ۲۴۰–۴۸۰ نمایش داده می‌شد در حالی که برگه «< 530» چاپ کرده بود.)
-      refSource: absRef ? "بازهٔ چاپ‌شدهٔ همین برگه" : printedOwn ? "بازهٔ چاپ‌شدهٔ همین برگه" : getRefSource(key, age),
+      refSource: absRef ? "بازهٔ چاپ‌شدهٔ همین برگه" : printedOwn ? "بازهٔ چاپ‌شدهٔ همین برگه" : key === "TSH" && pregnantF ? TSH_PREGNANCY_SOURCE : getRefSource(key, age),
       ...e,
       // P165: کلیدهای فقط-بازهٔ-چاپی واحدِ چاپ‌شده‌شان را با خود دارند تا متن هرگز واحدی ننویسد که برگه چاپ نکرده (N5).
       ...(P165_UNIT_ON_GRADED.has(key) ? { printedUnit: printedUnits[key] ?? null } : {}),
@@ -3616,7 +3629,9 @@ export function runEngine(ocr, opts = {}) {
   if (bunForRatio != null && tests.CREAT) idx.bun_cr = +(bunForRatio / tests.CREAT).toFixed(0);
   if (tests.ALT && tests.ALP) {
     const ALT_ULN = getRef("ALT", sex, age)?.[1];
-    const ALP_ULN = getRef("ALP", sex, age)?.[1];
+    // P178 (بازبینیِ کد): همان سقفی که ALP با آن درجه‌بندی شد (بازهٔ چاپیِ بزرگسال)، نه ۳۰۰ِ موتور — وگرنه R الگوی کبد را عوض می‌کرد.
+    const alpGradedHi = Number(String(graded.find((g) => g.test === "ALP")?.range ?? "").split("–")[1]);
+    const ALP_ULN = alpGradedHi > 0 ? alpGradedHi : getRef("ALP", sex, age)?.[1];
     //   R = (ALT/ULN) ÷ (ALP/ULN) برای تفکیکِ الگوی هپاتوسلولار از کولستاتیک است؛ وقتی هر دو آنزیم در محدوده‌اند
     //   عدد هیچ اطلاعاتی ندارد (۰٫۷ روی برگهٔ کاملاً نرمال). فقط با انحرافِ دست‌کم یکی از دو آنزیم ساخته می‌شود.
     if (ALT_ULN && ALP_ULN && (tests.ALT > ALT_ULN || tests.ALP > ALP_ULN)) {
@@ -3737,12 +3752,14 @@ export function runEngine(ocr, opts = {}) {
   const relaxed = [];
   for (const g of graded) {
     if (!g.abnormal || PRINTED_RELAX_EXEMPT.has(g.test)) continue;
+    // P179: بازهٔ چاپیِ غیربارداری (0.4–4.5) سقفِ ۴٫۰ِ بارداری را پس نمی‌گیرد؛ بازهٔ سه‌ماهه‌ایِ برگه (نامِ بارداری/سه‌ماهه در متن) می‌گیرد.
+    if (g.test === "TSH" && pregnantF && !/trimester|pregnan|بارداری|سه\s*‌?ماه/i.test(String(printedRefsAll?.TSH ?? ""))) continue;
     if (g.level && g.level !== "mild") continue;
     if (g.ctcaeGrade != null && g.ctcaeGrade > 1) continue;
     const raw = printedRefsAll?.[g.test];
     if (!raw) continue;
     const pr = parseReference(raw, sex, age);
-    const band = getRef(g.test, sex, age ?? 40, { pregnant: pregnantF });
+    const band = getRef(g.test, sex, age ?? 40, { pregnant: pregnantF, gestWeeks: gestWeeksF });
     if (!pr || !band) continue;
     const near = (a, b) => !(a > 0 && b > 0) || (a / b <= 1.5 && b / a <= 1.5);
     // P168: چهار کلیدِ P166 هرگز تخفیفِ شدید نمی‌گیرند (Hb < 10، PLT < 100، Cr بالای ۱٫۵× سقفِ موتور) و فقط

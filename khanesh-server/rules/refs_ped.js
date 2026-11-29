@@ -49,6 +49,11 @@ export const P57_SOURCE = 'User-approved 2026-09-28 (P57, pasted reference)';
 // CALIPER، Am J Clin Pathol 2020، Beckman Coulter DxH 900، سالمِ ۰ تا <۲۱ سال، متنِ باز: https://pmc.ncbi.nlm.nih.gov/articles/PMC7403759/ (جدولِ ۱، ۲۰۲۶-۰۹-۲۹)
 export const NATHAN_OSKI_SOURCE = 'Nathan & Oski (table supplied by user, approved 2026-09-30; book not opened)';
 export const NH3_NEO_SOURCE = 'OUH Biochemistry test catalogue (term neonate < 100 µmol/L) + IMD Scotland hyperammonaemia guideline 2017 (neonates < 4 weeks < 100) — P106';
+// P180 (۲۰۲۶-۱۱-۲۹): ردیف‌های CBCِ نوجوان (تا <۱۶) از دو جدولِ NHS که همین جلسه باز شد: MFT «Haematology User Guide» MI_HAEM28 rev 16
+//   (۲۰۲۴-۰۷-۱۱، ص ۲۶، ستون‌های ۶–۱۲ و ۱۲–۱۸ سال) و NBT «Children’s Reference Ranges for FBC» HA/WE/003 v4 (۲۰۲۰). جایی که دو جدول
+//   فرق دارند بازهٔ گشادتر (اجتماع) گرفته شد تا ردیفِ تازه پرچمِ کاذبِ تازه نسازد. منبعِ اولیهٔ هیچ‌کدام نام برده نشده.
+//   Hb و RBC از ۱۲ سال عمداً دست نخوردند (P111: hgbRef و بازهٔ بزرگسالِ جنس‌محور).
+export const NHS_ADOLESCENT_SOURCE = 'MFT Haematology User Guide MI_HAEM28 rev16 (2024) + NBT Children’s FBC ranges HA/WE/003 v4 (2020) — opened 2026-11-29, P180';
 export const HSL_RFH_SOURCE = 'HSL / Royal Free Hospital paediatric haematology reference ranges (hslpathology.com, opened 2026-10-13) — P106';
 // P107g: جدولِ CALIPER که کاربر داد (فسفات/ALP/T4/رتیکولوسیت)؛ مقاله‌ها باز نشد.
 export const PEDIATRIC_CALIPER_USER_SOURCE = 'CALIPER (Colantonio 2012؛ Bailey 2013؛ Bohn 2020) — جدولِ CSV ارائه‌شده توسط کاربر ۲۰۲۶-۱۰-۱۳';
@@ -97,6 +102,7 @@ export const PED_REFS = {
     { maxAge: 3.99,   range: [6.0,  18.0], source: HSL_RFH_SOURCE },  // ۶ ماه – ۳ سال
     { maxAge: 7.99,   range: [5.0,  15.0], source: HSL_RFH_SOURCE },  // ۴ – ۷ سال
     { maxAge: 12,     range: [4.5,  13.5], source: HSL_RFH_SOURCE },  // ۸ – ۱۲ سال
+    { maxAge: 16,     range: [4.5,  13.0], source: NHS_ADOLESCENT_SOURCE },  // P180: ۱۲ – <۱۶ (هر دو جدول ۴٫۵–۱۳٫۰)
   ],
   PLT: [
     { maxAge: 16,     range: [150, 450] },
@@ -125,12 +131,18 @@ export const PED_REFS = {
     { maxAge: 2,      range: [70,  86], source: NATHAN_OSKI_SOURCE },   // ۶ ماه – ۲ سال
     { maxAge: 6,      range: [75,  87], source: NATHAN_OSKI_SOURCE },   // ۲ – ۶ سال
     { maxAge: 12,     range: [77,  95], source: NATHAN_OSKI_SOURCE },   // ۶ – ۱۲ سال
+    // P180 (بازبینیِ بالینی، FAIL): ردیفِ نوجوانِ MCV ۷۸–۹۵ و MCH ۲۶–۳۲ برداشته شد — MCVِ ۷۸–۷۹ با MCHِ ۲۴–۲۶ مالکِ میکروسیتیک
+    //   نداشت (فقرِ آهن «نورموسیتیک» و الگوی صفتِ تالاسمی «توضیح نداریم» می‌شد، N23/N1). از ۱۲ سال همان کفِ ۸۰ِ بزرگسال
+    //   (و غربالگریِ کشوریِ تالاسمی MCV < ۸۰) می‌ماند.
   ],
   NEUT_ABS: [                               // ×10⁹/L → /µL (×1000)
     { maxAge: D(3),   range: [5000, 13000] },
     { maxAge: D(4),   range: [1500, 10000] },
     { maxAge: 6,      range: [1500,  8000] },
     { maxAge: 11,     range: [2000,  6000] },
+    // بازبینیِ بالینی: کفِ ۱۰۰۰ (NBT) نوتروپنیِ ۱۲۰۰ را پاک می‌کرد؛ پس از شیرخوارگی زیرِ ۱۵۰۰ نوتروپنی است ⇒ کفِ MFT.
+    { maxAge: 12,     range: [1500,  8000], source: NHS_ADOLESCENT_SOURCE },  // P180: ۱۱ – <۱۲ (ستونِ ۶–۱۲؛ MFT ۱٫۵–۸٫۰، NBT ۱٫۰–۸٫۰)
+    { maxAge: 16,     range: [1500,  8000], source: NHS_ADOLESCENT_SOURCE },  // P180: ۱۲ – <۱۶ (MFT ۱٫۵–۶٫۰، NBT ۱٫۵–۸٫۰)
   ],
   LYMPH_ABS: [
     // P57 پرسش ۴: دو ردیفِ ۰–۲ روز (۲۰۰۰–۴۵۰۰) و ۲–۳ روز (۳۰۰۰–۹۰۰۰) یکی شدند — ALCِ ۰ تا ۳ روز ۲۰۰۰–۷۵۰۰.
@@ -139,16 +151,22 @@ export const PED_REFS = {
     { maxAge: 1,      range: [4000, 10000] },
     { maxAge: 6,      range: [1500, 9500] },
     { maxAge: 10,     range: [1500, 7000] },
+    { maxAge: 12,     range: [1500, 7000], source: NHS_ADOLESCENT_SOURCE },  // P180: ۱۰ – <۱۲ (ستونِ ۶–۱۲؛ MFT ۱٫۵–۵٫۰، NBT ۱٫۵–۷٫۰)
+    { maxAge: 16,     range: [1100, 4500], source: NHS_ADOLESCENT_SOURCE },  // P180: ۱۲ – <۱۶ (MFT ۱٫۵–۴٫۵، NBT ۱٫۱–۴٫۵)
   ],
   MONO_ABS: [
     { maxAge: D(3),   range: [500, 1500] },
     { maxAge: 6,      range: [300, 1100] },
     { maxAge: 10,     range: [200, 1200] },
+    // کف ۲۰۰ (NBT) نه ۱۰۰ (MFT): همان کفِ ردیفِ ۶–۱۰ و بزرگسال، تا مرزِ تازه‌ای ساخته نشود؛ سقف ۱۳۰۰ (MFT، گشادتر).
+    { maxAge: 16,     range: [200, 1300], source: NHS_ADOLESCENT_SOURCE },  // P180: ۱۰ – <۱۶ (MFT ۰٫۱–۱٫۳، NBT ۰٫۲–۱٫۰)
   ],
   EOS_ABS: [
     { maxAge: D(3),   range: [100, 2000] },
     { maxAge: 6,      range: [100, 1000] },
     { maxAge: 10,     range: [100,  800] },
+    { maxAge: 12,     range: [0, 1000], source: NHS_ADOLESCENT_SOURCE },  // P180: ۱۰ – <۱۲ (MFT ۰٫۰۵–۱٫۰، NBT <۱٫۰۱؛ ائوزینوفیلِ پایین معنا ندارد ⇒ کفِ ۰ مثلِ بزرگسال)
+    { maxAge: 16,     range: [0,  800], source: NHS_ADOLESCENT_SOURCE },  // P180: ۱۲ – <۱۶ (MFT ۰٫۰۵–۰٫۸، NBT <۰٫۸۱)
   ],
   BASO_ABS: [
     { maxAge: 16,     range: [0, 100] },

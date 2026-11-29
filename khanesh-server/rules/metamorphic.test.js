@@ -75,7 +75,8 @@ test("MM1: یکنواختی — عددِ دورتر از بازه فوریتِ �
     { sex: "M", age: 3 }, { sex: "F", age: 0.35 }, { sex: "F", age: 10 }, { sex: "F", age: 28, pregnant: true }];
   for (const key of KEYS) {
     for (const P of profiles) {
-      const r = getRef(key, P.sex, P.age) ?? ADULT_REFS[key][P.sex] ?? ADULT_REFS[key].both; if (!r) continue;
+      // P179: پروفایلِ باردار بازهٔ بارداری را می‌گیرد (TSH ۰٫۱–۴) — همان فراخوانیِ adapter، وگرنه ۴٫۰۹ «داخلِ» ۰٫۴–۴٫۵ِ غیربارداری شمرده می‌شد.
+      const r = getRef(key, P.sex, P.age, { pregnant: !!P.pregnant }) ?? ADULT_REFS[key][P.sex] ?? ADULT_REFS[key].both; if (!r) continue;
       const [lo, hi] = r;
       // عددِ وسطِ بازهٔ همان سن هرگز «غیرطبیعی» نیست — طبقه‌بندِ TSH با مرزِ ثابتِ بزرگسال، TSHِ ۶٫۷۵ِ شیرخوار (بازه ۰٫۶–۸٫۱)
       //   را «کم‌کاری» و abnormalِ بی‌جهت می‌کرد (P84). طبقه‌بند و بازه دو نسخه از یک تصمیم‌اند (N20).

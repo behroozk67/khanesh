@@ -534,7 +534,10 @@ function applyPhCitation(findings, e) {
 }
 
 // P107 (L2): کلیدهایی که کفِ فوریتِ «بحرانی» برایشان این هفته است، نه اورژانس.
-const FLOOR_CAP_THIS_WEEK = new Set(["CHOL", "LDL", "TG"]);
+// P181 (۲۰۲۶-۱۱-۲۹): GGT و ALPِ «بحرانی» (CTCAE درجهٔ ۴ = بیش از ۲۰ برابرِ حدِ بالا) کفِ اورژانس نمی‌گیرند. CTCAE سمیتِ دارو در بیمارِ
+//   سرطانی را درجه می‌دهد؛ GGT یا ALPِ تنها، هر قدر بالا، خودش اقدامِ اورژانسی نمی‌خواهد (GGT ۱۰۰۰ تنها ⇒ اورژانس + has_critical بود).
+//   هر عددِ همراهِ خطرناک (بیلی‌روبین، آمینوترانسفراز، کلسیم) کفِ خودش را جدا می‌آورد؛ این سقف فقط کفِ همین دو کلید است.
+const FLOOR_CAP_THIS_WEEK = new Set(["CHOL", "LDL", "TG", "GGT", "ALP"]);
 const HB_SOON_MAX = 8.5;   // P107h: تصمیمِ کاربر (بی‌منبع؛ AABB آستانهٔ انتقالِ خون را ۷ می‌گذارد)
 
 // P171 (specs/028 FR-009): وقتی قاعدهٔ اسید-بازِ *نمایشی* PCO2 را نقل کرده، کارتِ گازِ خون آن را (و pH/بی‌کربنات را) تکرار نمی‌کند.
@@ -874,7 +877,11 @@ export function runPatterns(engineOut) {
     //   بازبینیِ Opus (M3): TG ۱۵۰۰ کنارِ لیپاز/آمیلازِ بالا الگوی پانکراتیت است ⇒ سقف برداشته می‌شود و کفِ اورژانس می‌ماند (N29).
     const pancreasHigh = engineOut.graded.some((g) => (g.test === "LIPASE" || g.test === "AMYLASE") && g.abnormal && g.dir === "high");
     const adultAge = engineOut.age == null || engineOut.age >= 16;
-    const netNeedBase = (a) => a.level === "critical" ? (FLOOR_CAP_THIS_WEEK.has(a.test) && !pancreasHigh ? "this_week" : "emergency")
+    // P181 (بازبینیِ کد): استثنای پانکراتیت فقط برای چربی است؛ GGT/ALP کنارِ لیپازِ بالا اورژانس نمی‌شوند (خودِ لیپاز کفِ خودش را دارد).
+    // بازبینیِ بالینی (FAIL): سقفِ GGT/ALP فقط وقتی تنها‌اند. کنارِ بیلی‌روبین یا ALT/ASTِ بالا (یرقانِ انسدادی، آسیبِ کبد) کفِ اورژانس می‌ماند.
+    const liverPartnerHigh = engineOut.graded.some((g) => ["BILI_T", "BILI_D", "ALT", "AST"].includes(g.test) && g.abnormal && g.dir === "high");
+    const capped = (k) => FLOOR_CAP_THIS_WEEK.has(k) && (k === "GGT" || k === "ALP" ? !liverPartnerHigh : !pancreasHigh);
+    const netNeedBase = (a) => a.level === "critical" ? (capped(a.test) ? "this_week" : "emergency")
       : (a.level === "marked" || levelGrade(a) >= 3) ? "this_week" : null;
     // P107h (تصمیمِ کاربر، ردیف ۶): Hb ≤ ۸٫۵ در بزرگسال (بارداری هم) ⇒ دست‌کم soon؛ فقط بالا می‌برد (N29). عددِ ۸٫۵ تصمیمِ کاربر است.
     const netNeed = (a) => {

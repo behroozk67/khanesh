@@ -3,6 +3,9 @@ import { faName } from "./names.js";
 import { canBePregnant } from "./patterns_utils.js";
 import { thyroidAbState, isThyroglobulinKey } from "./serology.js";
 import { getPedRef, PED_REFS } from "./refs_ped.js";
+import { TSH_PREGNANCY_SOURCE, ADULT_REFS } from "./refs.js";
+// P179: بازهٔ بارداری روی برگه چاپ نشده؛ هر جمله‌ای که آن را نقل می‌کند «در بارداری» می‌گوید (N5).
+const tshRangeFa = (tsh) => (tsh?.refSource === TSH_PREGNANCY_SOURCE ? "حد طبیعی در بارداری" : "حد طبیعی");
 import { preanalyticalCaveats, attachPreanalytical } from "./preanalytical.js";
 import { repeatDeltaFa } from "./biovar.js";
 import { normUnit } from "./units.js";
@@ -229,6 +232,29 @@ export const RULES_ENDOCRINE_RHEUM = [
         const bothHigh = tshHigh;
         const highFa = ft4High ? `هورمون تیروئید FT4 بالاست (${ft4.value}؛ حد طبیعی ${ft4.range})` : `هورمون تیروئید ${hormoneRowsFa("high")} بالاست`;
         const keyHigh = ft4High ? ft4.value : [ft3, t3].find((g) => g?.abnormal && g.dir === "high").value;
+        // P179 (بازبینیِ کد): در بارداری کفِ TSH ۰٫۱ است، پس TSH 0.15 با FT4 بالا به این شاخه می‌رسد. «اغلب خطای آزمایش» و «نوبتِ عادی»
+        //   در بارداری غلط است: پرکاریِ گذرای بارداری (hCG) یا گریوز باید زود از هم جدا شوند ⇒ this_week، بی‌جملهٔ «خطا».
+        if (!bothHigh && e.pregnant === true) {
+          // بازبینیِ بالینیِ دور ۲: جملهٔ hCG/گریوز فقط وقتی TSH واقعاً پایین است (زیرِ کفِ غیربارداری) — هر دو TSH را سرکوب می‌کنند.
+          //   با TSHِ میانهٔ بازه، FT4ِ بالا بیشتر تداخلِ سنجش است (کیت‌های FT4 در بارداری، بیوتین، آنتی‌بادی)، به‌ندرت هیپوفیز یا مقاومت.
+          const tshSuppressed = Number(tsh.value) < ADULT_REFS.TSH.both[0];
+          return {
+            pattern: "thyroid_discordant_ft4_high",
+            urgency: "this_week",
+            headline: "هورمون تیروئید (FT4) شما بالاست — در بارداری باید زود بررسی شود",
+            must_say:
+              `هورمون تیروئید FT4 بالاست (${ft4.value}؛ حد طبیعی ${ft4.range}) و TSH شما ${tsh.value} است (${tshRangeFa(tsh)} ${tsh.range}). ` +
+              (tshSuppressed
+                ? "TSH شما پایین‌تر از حدِ معمولِ خارج از بارداری است. در ماه‌های اولِ بارداری هورمونِ بارداری خودش تیروئید را تحریک می‌کند و این حالت اغلب گذراست، " +
+                  "ولی پرکاریِ واقعیِ تیروئید (مثل گریوز) هم همین شکل را دارد و در بارداری باید زود از هم جدا شوند. مکمل بیوتین هم می‌تواند عدد را به‌اشتباه بالا نشان دهد."
+                : "در حالت طبیعی وقتی هورمون تیروئید بالا می‌رود TSH پایین می‌آید، ولی TSH شما پایین نیست. در بارداری، کیت‌های اندازه‌گیریِ FT4 به تغییرِ پروتئین‌های خون حساس‌اند و مکمل بیوتین یا بعضی آنتی‌بادی‌ها هم می‌توانند عدد را به‌اشتباه بالا نشان دهند؛ " +
+                  "به‌ندرت علتی در غدهٔ هیپوفیز یا مقاومتِ بدن به هورمونِ تیروئید در کار است. چون باردار هستید، این را زود با پزشک بررسی کنید تا آزمایش با روشِ مناسب تکرار شود."),
+            action: "این هفته با پزشکِ زنان یا پزشکِ خود مطرح کنید.",
+            suggest: ["تکرار FT4 و TSH", "بررسی توسط متخصص غدد"],
+            warnings: ["اگر تپش قلب، لرزش دست، کاهش وزن یا استفراغِ شدید و مداوم دارید، زودتر مراجعه کنید."],
+            key_number: keyHigh,
+          };
+        }
         return {
           pattern: bothHigh ? "thyroid_secondary_hyper" : "thyroid_discordant_ft4_high",
           urgency: bothHigh ? "this_week" : "routine",
@@ -236,7 +262,7 @@ export const RULES_ENDOCRINE_RHEUM = [
             ? "هم هورمون تیروئید و هم TSH بالا هستند — یک الگوی نادر که باید بررسی شود"
             : "هورمون تیروئید (FT4) بالاست ولی TSH طبیعی است — نیاز به بررسی",
           must_say: bothHigh
-            ? `${highFa} و TSH هم بالاست (${tsh.value}؛ حد طبیعی ${tsh.range}). ` +
+            ? `${highFa} و TSH هم بالاست (${tsh.value}؛ ${tshRangeFa(tsh)} ${tsh.range}). ` +
               (ft4High ? "" : ft4 == null ? `${missingFa("FT4")}. ` : `FT4 در محدوده است (${ft4.value}؛ حد طبیعی ${ft4.range}). `) +
               "در حالت طبیعی وقتی هورمون تیروئید بالا می‌رود TSH باید پایین بیاید؛ بالا بودنِ هر دو یک الگوی غیرمعمول است که می‌تواند نشان‌دهندهٔ علتی در غدهٔ هیپوفیز (مثلاً تومورِ خوش‌خیمِ ترشح‌کنندهٔ TSH)، مقاومتِ بدن به هورمون تیروئید، یا تداخلِ آزمایشگاهی باشد. " +
               "این نیاز به بررسی تخصصیِ غدد دارد؛ اولین گام، تکرارِ آزمایش برای رد کردنِ تداخل است."
@@ -279,16 +305,26 @@ export const RULES_ENDOCRINE_RHEUM = [
         // P144 (تصمیمِ کاربر ۲۰۲۶-۱۱-۱۳، پرسشِ ۱ِ بازبین): TSH ≥ TSH_ENDO_REFER با FT4ِ *طبیعی* هم this_week — پیش‌تر routine بود، در حالی که
         //   همان TSH بی‌FT4 this_week می‌گرفت (برگهٔ کامل‌تر ⇒ فوریتِ کمتر، N29). ارجاعِ اجباری به متخصص غدد نه؛ منبعِ آستانه همان ETA 2013.
         const sevSub = !overt && !ft4Missing && Number(tsh.value) >= TSH_ENDO_REFER;
+        // P179: در بارداری TSHِ بالاتر از سقفِ بارداری (ATA 2017) «اغلب فقط پیگیری» نیست — this_week، و بازه «در بارداری» نام می‌گیرد،
+        //   چون عددِ ۰٫۱–۴ روی برگه چاپ نشده (N5). فقط وقتی بارداری اعلام شده (pregnant === true)، نه «ممکن است باردار باشد».
+        const pregnantTsh = e.pregnant === true;
+        // بازبینیِ کد: بیمارِ «کم‌کاریِ شناخته‌شده» متنِ دوزِ خودش را دارد (knownHypoHighText) ⇒ «دربارهٔ درمان تصمیم می‌گیرد» نه؛
+        //   TPOِ روی برگه دوباره خواسته نمی‌شود (N8).
+        const tpoOnSheet = tpo != null || e.ungraded?.ANTI_TPO != null;
+        const pregSubFa = pregnantTsh && !overt && !known && !sevSub
+          ? " در بارداری این عدد اهمیتِ بیشتری دارد، چون جنین در ماه‌های اول به هورمونِ تیروئیدِ مادر وابسته است؛ پزشک " +
+            (tpoOnSheet ? "" : "معمولاً آنتی‌بادی TPO را هم می‌خواهد و ") + "دربارهٔ درمان زودتر از معمول تصمیم می‌گیرد."
+          : "";
         return {
           pattern: `thyroid_hypo_${overt ? "overt" : ft4Missing ? "ft4_unmeasured" : "subclinical"}`,
-          urgency: overt || referEndo || t3Floor || sevSub ? "this_week" : "routine",
+          urgency: overt || referEndo || t3Floor || sevSub || pregnantTsh ? "this_week" : "routine",
           sources: referEndo || sevSub ? ["ETA_SCH_2013"] : undefined,
           ...(known ? { applied_conditions: ["hypothyroid"] } : {}),
           headline: "غده تیروئید شما کندتر از حد معمول کار می‌کند",
           must_say:
             (known
               ? knownHypoHighText(tsh, ft4, overt, missingFa)
-              : `TSH شما ${tsh.value} است (حد طبیعی ${tsh.range})` +
+              : `TSH شما ${tsh.value} است (${tshRangeFa(tsh)} ${tsh.range})` +
             (overt && ft4 != null ? ` و هورمون تیروئید FT4 پایین است (${ft4.value}؛ حد طبیعی ${ft4.range})` : "") +
             ". تیروئید غده‌ای در گردن است که سرعت سوخت‌وساز بدن را تنظیم می‌کند؛ TSH بالا یعنی بدن دارد غدهٔ کم‌کار را بیشتر تحریک می‌کند. " +
             (overt
@@ -302,9 +338,15 @@ export const RULES_ENDOCRINE_RHEUM = [
                       : `${missingFa("FT4")}؛ بدونِ این هورمونِ تیروئید نمی‌توان گفت این کم‌کاری خفیف است یا واضح، پس قدمِ بعد اندازه‌گیریِ FT4 است.`;
                   })()
                 // P144 (US2، C3): TSH ≥ TSH_ENDO_REFER با FT4ِ طبیعی «خفیف… اغلب فقط پیگیری» نیست؛ فوریت this_week (پرسشِ ۱، sevSub).
+                // P179 (بازبینیِ بالینی): در بارداری TSH ≥ ۱۰ فارغ از FT4 درمان می‌شود (ATA 2017) — «چند هفته بعد تکرار» نه.
+                : Number(tsh.value) >= TSH_ENDO_REFER && pregnantTsh && !known
+                  ? "هورمون تیروئید (FT4) هنوز طبیعی است، ولی TSHِ ۱۰ یا بالاتر در بارداری حدی است که معمولاً بدونِ صبر برای تکرارِ آزمایش درمان شروع می‌شود؛ تصمیم با پزشک است."
                 : Number(tsh.value) >= TSH_ENDO_REFER
                   ? "هورمون تیروئید (FT4) هنوز طبیعی است، پس این کم‌کاریِ «تحت‌بالینی» است؛ ولی TSHِ ۱۰ یا بالاتر حدی است که پزشکان معمولاً در آن درمان را در نظر می‌گیرند. برای تأیید معمولاً چند هفته بعد تکرار می‌شود و تصمیم با پزشک است."
-                  : "چون هورمون تیروئید (FT4) هنوز طبیعی است، این کم‌کاری خفیف («تحت‌بالینی») است؛ برای تأیید معمولاً چند هفته بعد تکرار می‌شود و اغلب فقط پیگیری لازم دارد.")) +
+                  : pregnantTsh
+                    ? "چون هورمون تیروئید (FT4) هنوز طبیعی است، این کم‌کاری خفیف («تحت‌بالینی») است."
+                    : "چون هورمون تیروئید (FT4) هنوز طبیعی است، این کم‌کاری خفیف («تحت‌بالینی») است؛ برای تأیید معمولاً چند هفته بعد تکرار می‌شود و اغلب فقط پیگیری لازم دارد.")) +
+            pregSubFa +
             (t3LowFa ? ` ${t3LowFa} هم پایین است، که با کم‌کاریِ تیروئید جور است.` : "") +
             // بازبینیِ کد (P84، M4): T3ِ تامِ بالا با FT4ِ سنجیده به این شاخه می‌رسد — نامش بیاید و جهتش انکار نشود (N12/N18).
             (t3TotalHigh && !ft3HighFree
@@ -319,7 +361,9 @@ export const RULES_ENDOCRINE_RHEUM = [
             // تنها محتوای منحصربه‌فردِ `overt_hypothyroidism` که با حذفِ آن قاعده
             // (patterns_endocrine_new.js) نباید از بین می‌رفت. مقید به جنسیت، وگرنه
             // به بیمارِ مرد هم گفته می‌شد. فقط در کم‌کاریِ واضح، نه تحت‌بالینی.
-            (overt && canBePregnant(e)
+            (overt && pregnantTsh
+              ? " چون باردار هستید، این یافته اهمیت بیشتری دارد و باید زودتر با پزشک مطرح شود."
+              : overt && canBePregnant(e)
               ? " اگر باردار هستید یا قصد بارداری دارید، این یافته اهمیت بیشتری دارد و باید زودتر با پزشک مطرح شود."
               : "") +
             // P144 (US5، C8): فقط زمانِ غربالگری. ردیفِ «زیرِ ۳ روز» خودش جهشِ پس از تولد را حساب کرده؛ عددِ بالاتر از آن توضیح‌داده‌شده نیست.
@@ -328,6 +372,8 @@ export const RULES_ENDOCRINE_RHEUM = [
             : referEndo ? "این هفته با پزشک مطرح کنید و ارجاع به متخصص غدد و آزمایش FT4 را بخواهید."
             : t3Floor ? "این هفته با پزشک مطرح کنید و آزمایش FT4 را بخواهید تا معلوم شود کم‌کاری خفیف است یا واضح."
             // بازبینیِ دوم: TSH نام برده می‌شود — این جمله در فهرستِ توصیه‌ها بی‌یافته‌اش هم می‌آید (کنارِ چربی، «آزمایش» مبهم بود).
+            : pregnantTsh && ft4Missing ? "این هفته با پزشکِ زنان یا پزشکِ خود مطرح کنید و آزمایش FT4 را بخواهید."
+            : pregnantTsh ? "این هفته با پزشکِ زنان یا پزشکِ خود مطرح کنید."
             : sevSub ? "این هفته با پزشک مطرح کنید؛ معمولاً آزمایشِ TSH برای تأیید تکرار می‌شود و پزشک دربارهٔ درمانِ تیروئید تصمیم می‌گیرد."
             : ft4Missing ? "نوبت عادی با پزشک؛ آزمایش FT4 را بخواهید تا معلوم شود کم‌کاری خفیف است یا واضح."
             : "نوبت عادی. معمولاً این آزمایش چند هفته بعد تکرار می‌شود.",
@@ -353,7 +399,7 @@ export const RULES_ENDOCRINE_RHEUM = [
           ...(known ? { applied_conditions: ["hypothyroid"] } : {}),
           headline: known ? "TSH شما پایین‌تر از حد طبیعی است" : "غده تیروئید شما پرکارتر از حد معمول است",
           must_say: known ? knownHypoLowText(tsh, ft4, overt, ft4Missing, missingFa) :
-            `TSH شما ${tsh.value} است (حد طبیعی ${tsh.range})` +
+            `TSH شما ${tsh.value} است (${tshRangeFa(tsh)} ${tsh.range})` +
             (overt && ft4 != null ? ` و هورمون تیروئید FT4 بالاست (${ft4.value}؛ حد طبیعی ${ft4.range})` : "") +
             // P148 (برگهٔ گریوز): FT3ِ ۱۱٫۲ درجه‌بندی می‌شد و هیچ‌جای متن نبود (N52).
             (overt && ft3?.abnormal && ft3.dir === "high" ? `، FT3 هم بالاست (${ft3.value}؛ حد طبیعی ${ft3.range})` : "") +
@@ -763,7 +809,7 @@ export function overtThyrotoxicosis(e) {
 
 // C1: TSHِ پایین در کم‌کاریِ ثبت‌شده. FT4 سه‌حالته (بالا / در محدوده / روی برگه نیست).
 function knownHypoLowText(tsh, ft4, overt, ft4Missing, missingFa) {
-  return `TSH شما ${tsh.value} است (حد طبیعی ${tsh.range}). ` +
+  return `TSH شما ${tsh.value} است (${tshRangeFa(tsh)} ${tsh.range}). ` +
     (Number(tsh.value) < TSH_SUPPRESSED ? "TSHِ شما بسیار پایین (کمتر از ۰٫۱) است. " : "") +
     "چون کم‌کاری تیروئید دارید: اگر لووتیروکسین (قرص تیروئید) مصرف می‌کنید، شایع‌ترین علتِ TSHِ پایین این است که دوزِ قرص بیش از نیازِ بدن است. " +
     "اگر دارو مصرف نمی‌کنید، پزشک علت‌های دیگر را بررسی می‌کند. دوز را فقط پزشک تغییر می‌دهد؛ خودسرانه قرص را کم یا قطع نکنید." +
@@ -774,7 +820,7 @@ function knownHypoLowText(tsh, ft4, overt, ft4Missing, missingFa) {
 
 // C2: TSHِ بالا در کم‌کاریِ ثبت‌شده. جای جملهٔ C3 (≥ ۱۰) را هم می‌گیرد؛ دو متن روی هم نمی‌آیند.
 function knownHypoHighText(tsh, ft4, overt, missingFa) {
-  return `TSH شما ${tsh.value} است (حد طبیعی ${tsh.range}). ` +
+  return `TSH شما ${tsh.value} است (${tshRangeFa(tsh)} ${tsh.range}). ` +
     (Number(tsh.value) >= TSH_ENDO_REFER ? "TSHِ شما خیلی بالاتر از حد است. " : "") +
     // بازبینیِ کد (P144-R7b): هیچ جمله‌ای وجودِ دوز را مسلم نمی‌گیرد — هر دو شاخه (مصرف می‌کنید / نمی‌کنید) گفته می‌شود.
     "چون کم‌کاری تیروئید دارید، این یعنی بدن هنوز هورمونِ تیروئیدِ کافی ندارد. اگر لووتیروکسین مصرف می‌کنید، شایع‌ترین علت این است که دوزِ فعلی کافی نیست یا قرص به‌طورِ منظم خورده نشده است؛ " +

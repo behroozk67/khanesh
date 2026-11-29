@@ -482,8 +482,9 @@ export const NEONATE_NO_ADULT_FALLBACK = new Set(['NTPROBNP', 'T4', 'RETIC']);
 // P107d: فیبرینوژن در بارداری به‌طور طبیعی بالا می‌رود. سقف = بالاترین سقفِ سه‌ماههٔ سوم (۶۱۹ mg/dL، Abbassi-Ghanavati 2009 — از بازنشر)؛
 //   هفتهٔ بارداری به موتور نمی‌رسد، پس بازهٔ سه‌ماههٔ آخر برای همه گرفته می‌شود (محتاط به سمتِ کم‌گفتن «بالا»). حدِ پایین بی‌تغییر.
 export const FIB_PREGNANCY_HIGH = 619;
-export function getRef(testKey, sex, age, { pregnant = false } = {}) {
+export function getRef(testKey, sex, age, { pregnant = false, gestWeeks = null } = {}) {
   if (testKey === 'FIB' && pregnant && sex === 'F') return [ADULT_REFS.FIB.both[0], FIB_PREGNANCY_HIGH];
+  if (testKey === 'TSH' && pregnant && sex === 'F') return tshPregnancyRef(gestWeeks);
   if (REPRO_HORMONE_KEYS.has(testKey) && ((age != null && age < 16) || !sex)) return null;
   if (NEONATAL_NO_ADULT_FALLBACK.has(testKey) && inNeonatalRedCellPeriod(age) && !getPedRef(testKey, age)) return null;
   if (NEONATE_NO_ADULT_FALLBACK.has(testKey) && isNeonate(age) && !getPedRef(testKey, age)) return null;
@@ -519,6 +520,17 @@ export function getRef(testKey, sex, age, { pregnant = false } = {}) {
 export const SPECS008_SOURCE = 'User-approved 1405/07/01 (specs/008)';
 const SPECS008_KEYS = new Set(['HGB', 'IRON', 'FERRITIN', 'HBA2', 'HBF']);
 export const SPECS009_SOURCE = 'Pasted reference, pending review (specs/009, P56)';
+
+// P179 (تأییدِ کاربر ۲۰۲۶-۱۱-۲۹): TSH در بارداری، وقتی بازهٔ سه‌ماهه‌ایِ آزمایشگاه نیست — ATA 2017 (Alexander و همکاران،
+//   Thyroid 2017، doi 10.1089/thy.2016.0457): سقفِ ثابتِ ۴٫۰ mU/L؛ در سه‌ماههٔ اول کفِ بازه حدودِ ۰٫۴ پایین می‌آید ⇒ ۰٫۱.
+//   هفتهٔ نامعلوم ⇒ کفِ ۰٫۱ (TSHِ پایینِ فیزیولوژیک پرکاری خوانده نشود)؛ از هفتهٔ ۱۴ کفِ بزرگسال.
+export const TSH_PREGNANCY_HIGH = 4.0;
+export const TSH_PREGNANCY_SOURCE = 'ATA 2017 pregnancy fallback (P179)';
+export const TSH_PREGNANCY_T1_LOW = 0.1;
+export function tshPregnancyRef(gestWeeks) {
+  const low = gestWeeks != null && gestWeeks >= 14 ? ADULT_REFS.TSH.both[0] : TSH_PREGNANCY_T1_LOW;
+  return [low, TSH_PREGNANCY_HIGH];
+}
 
 // منبع محدوده — برای شفافیت
 export function getRefSource(testKey, age) {
