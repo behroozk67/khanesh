@@ -1040,6 +1040,7 @@ const PRINTED_REF_ONLY_KEYS = new Set(["T3UP", "FTI", "BILE_ACID"]);
 // specs/023 (P136، G1): مرزِ آنتی‌بادیِ TPO و RF کیت‌به‌کیت فرق می‌کند. «Anti-TPO 20، برگه <30» با بازهٔ داخلیِ ۰–۹ «بالاست»
 //   گفته می‌شد و «RF 18، برگه <15» با ۰–۲۰ «طبیعی» و بی‌یافته. بازهٔ چاپ‌شدهٔ همان ردیف مقدم است؛ بی‌بازهٔ چاپی، refs.js مثلِ قبل.
 //   (هم‌شکلِ P114 برای LDH، ولی کودک هم: این دو کلید بازهٔ کودکانهٔ جدا ندارند.)
+const NEONATE_K_PRINTED_MAX = 6.0;   // mmol/L — P184 پیشنهادِ ۵
 const PRINTED_FIRST_KEYS = new Set(["ANTI_TPO", "RF"]);
 // P143 (specs/025، D3): انسولین و سی‌پپتید کیت‌به‌کیت فرق می‌کنند و *پایین* هم معنا دارد ⇒ بازهٔ چاپ‌شده با هر دو لبه.
 //   ردیفِ تبدیل‌شده (pmol/L ⇒ µIU/mL) بازهٔ چاپ‌شده‌اش با همان ضریب مقیاس می‌شود (عدد و بازه از یک ستون‌اند، N12).
@@ -3516,7 +3517,12 @@ export function runEngine(ocr, opts = {}) {
     //   پیش‌تر «بالاتر از حد طبیعی» و یافتهٔ همولیز می‌شد.
     //   ⚠️ فقط بزرگسال: در کودک، قاعدهٔ P96 عمداً درجه‌بندی را با بازهٔ موتور نگه می‌دارد و سقفِ چاپ‌شده را
     //   فقط برای فوریت به کار می‌برد (p96.test.js) — این تصمیم دست‌نخورده می‌ماند.
-    const printedOwn = key === "LDH" && !(age != null && age < 16) ? printedRangePair(printedRefs.LDH, age)
+    // P184 (تصمیمِ کاربر ۲۰۲۶-۱۱-۳۰، پیشنهادِ ۵): پتاسیمِ نوزاد طبیعتاً بالاتر از بزرگسال است (منابع: ۳٫۵–۶٫۰ و ۳٫۹–۶٫۹ در ماهِ اول)؛
+    //   «K 5.6» با برگهٔ «3.7–5.9» «بالا» خوانده می‌شد. فقط وقتی عدد داخلِ بازهٔ چاپی است و سقفِ چاپی ≤ ۶٫۰، بازهٔ برگه حکم می‌دهد؛
+    //   بیرون از آن درجه‌بندیِ موتور (و کفِ بحرانی) دست نمی‌خورد، تا سقفِ چاپیِ گشاد پتاسیمِ خطرناک را پنهان نکند.
+    const kNeo = key === "K" && isNeonate(age) ? printedRangePair(printedRefsAll.K) : null;
+    const printedOwn = kNeo && kNeo[1] <= NEONATE_K_PRINTED_MAX && value >= kNeo[0] && value <= kNeo[1] ? kNeo
+      : key === "LDH" && !(age != null && age < 16) ? printedRangePair(printedRefs.LDH, age)
       // آنتی‌بادیِ پایین هرگز غیرطبیعی نیست: فقط سقفِ چاپی («RF 3، برگه 5–20» نباید «پایین» شود).
       : PRINTED_FIRST_KEYS.has(key) ? (printedRangePair(printedRefsAll[key]) ? [0, printedRangePair(printedRefsAll[key])[1]] : null)
       : PRINTED_FIRST_BOTH_KEYS.has(key) ? printedBothScaled(printedRangePair(printedRefsAll[key]), unitConversions.find((c) => c.test === key))

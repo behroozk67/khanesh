@@ -8,6 +8,7 @@ import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 // ═══ P148 (تصمیمِ کاربر ۲۰۲۶-۱۱-۱۴؛ ATA 2016: «low WBC counts are common in patients with GD») ═══
 // WBC ≥ ۳ کنارِ پرکاریِ آشکار و نوتروفیلِ مطلقِ ≥ ۱۵۰۰ (یا ناسنجیده) ⇒ جملهٔ «مغز استخوان» جایش را به توضیحِ پرکاری می‌دهد.
 //   ۳ و ۱۵۰۰ پیشنهادِ همین تصمیم‌اند (ATA فقط ANC < ۱۰۰۰ را مرزِ «تجدیدنظر در شروعِ دارو» می‌داند). بیرونِ build (RULE_READS، N56).
+const THAL_IRON_DOUBT_FERRITIN = 30;   // ng/mL — P184 پیشنهادِ ۶
 const THYRO_WBC_MIN = 3, THYRO_ANC_MIN = 1500;
 // ═══ P148 (تصمیمِ کاربر ۲۰۲۶-۱۱-۱۴): کم‌خونیِ میکروسیتیکِ «احتمالاً فقرِ آهن» در زنِ ۱۶ تا ۵۰ ساله ═══
 // متن فقط «منبع خونریزی پنهان گوارشی» و FOBT می‌گفت؛ در این سن شایع‌ترین علت قاعدگی و رژیم است و تالاسمیِ مینور در ایران شایع.
@@ -1287,7 +1288,9 @@ export const RULES_HEMATOLOGY = [
       const many = !!(rbc?.abnormal && rbc.dir === "high");
       // بازبینیِ بالینیِ P183: کنارِ فریتینِ پایین، منتزر و HbA2 قابلِ اتکا نیستند و برچسبِ «تالاسمی مینور» در ایران بارِ ازدواج و ژنتیک دارد.
       // بازبینیِ کدِ P183-R: HbA2ِ روی برگه خودش حرف می‌زند؛ «بعداً HbA2 بسنجید» کنارش تناقض است (N8).
-      const ironLow = !a2 && !!fc && ["low", "masked"].includes(fc.state);
+      // P184 (تصمیمِ کاربر ۲۰۲۶-۱۱-۳۰، پیشنهادِ ۶): فریتینِ زیرِ ۳۰ (همان مرزِ کمبودِ آهنِ بقیهٔ موتور) هم جملهٔ شرطی را می‌گیرد.
+      const ferr = e.graded.find((x) => x.test === "FERRITIN");
+      const ironLow = !a2 && !!fc && (["low", "masked"].includes(fc.state) || (ferr?.value != null && ferr.value < THAL_IRON_DOUBT_FERRITIN));
       return {
         pattern: "thal_trait_likely",
         urgency: "routine",

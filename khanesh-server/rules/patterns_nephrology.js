@@ -7,8 +7,19 @@ import { repeatDeltaFa } from "./biovar.js";
 
 // P183: «اگر در ادرار پروتئین نباشد…» کنارِ پروتئینِ +۲ یا ACRِ بالا می‌آمد (N20). بیرون از build تا RULE_READS کلیدها را «خوانده‌شده» نشمارد (N56).
 //   «آلبومین» فقط با ACR/UPCR؛ با نوارِ ادرار تنها، stripUnmeasuredClaims جمله‌ای را که آلبومینِ نسنجیده نام ببرد حذف می‌کرد.
+// P184 (تصمیمِ کاربر ۲۰۲۶-۱۱-۳۰، پیشنهادِ ۸): ردهٔ نسبتِ پروتئین به کراتینین (PCR) با مرزهای KDIGO ۲۰۱۲، در *واحدِ چاپ‌شده* (N51):
+//   < ۱۵ mg/mmol = < ۱۵۰ mg/g = < ۰٫۱۵ mg/mg طبیعی؛ ۱۵–۵۰ (۱۵۰–۵۰۰) افزایشِ متوسط؛ > ۵۰ (> ۵۰۰) شدید. واحدِ ناخوانا ⇒ بی‌حکم.
+const UPCR_EDGES = [[/mmol/i, 15, 50, "میلی‌گرم بر میلی‌مول"], [/^\s*mg\s*\/\s*g/i, 150, 500, "میلی‌گرم بر گرم"], [/^\s*(mg\s*\/\s*mg|g\s*\/\s*g)/i, 0.15, 0.5, "گرم بر گرم"]];
+export function upcrCategory(e) {
+  const u = e.ungraded?.UPCR;
+  if (u?.value == null || !u.unit) return null;
+  const row = UPCR_EDGES.find(([re]) => re.test(u.unit));
+  if (!row) return null;
+  const [, mid, high, unitFa] = row;
+  return { value: u.value, unitFa, mid, high, cat: u.value > high ? "P3" : u.value >= mid ? "P2" : "P1" };
+}
 const urineProteinSeen = (e) =>
-  ["ACR", "UPCR"].some((k) => { const g = e.graded.find((x) => x.test === k); return !!(g?.abnormal && g.dir === "high"); }) ? "آلبومین یا پروتئین"
+  ["ACR", "UPCR"].some((k) => { const g = e.graded.find((x) => x.test === k); return !!(g?.abnormal && g.dir === "high"); }) || ["P2", "P3"].includes(upcrCategory(e)?.cat) ? "آلبومین یا پروتئین"
   : (urineGrade(e, /protein|پروتئین/i) ?? 0) >= 1 ? "پروتئین" : null;
 
 // P72: بیمارِ دیالیزیِ اعلام‌شده (specs/011 — شناسهٔ `dialysis`؛ فقط وقتی بیمار خودش گفته).
@@ -666,6 +677,29 @@ const RULES_NEPHROLOGY_B = [
   // منبع: فصل کلیهٔ «اصول بیوشیمی بالینی» + KDIGO 2024. ACR زودترین نشانهٔ
   // آسیب کلیه در دیابت/فشارخون است — پیش از تغییر کراتینین/eGFR — و کنترل
   // زودهنگام قند و فشار می‌تواند از پیشرفت به نارسایی جلوگیری کند.
+  // P184: PCRِ بالا پیش‌تر هیچ‌جا «بالا» خوانده نمی‌شد (بی‌بازه). فوریت همان albuminuria_pattern (this_week).
+  {
+    id: "upcr_proteinuria",
+    match: (e) => ["P2", "P3"].includes(upcrCategory(e)?.cat),
+    build: (e) => {
+      const c = upcrCategory(e);
+      const severe = c.cat === "P3";
+      return {
+        pattern: "upcr_proteinuria",
+        urgency: "this_week",
+        key_number: c.value,
+        headline: "در ادرار شما پروتئین بیش از حد معمول دفع می‌شود",
+        must_say: `نسبتِ پروتئین به کراتینینِ ادرارِ شما ${c.value} ${c.unitFa} است، ` +
+          (severe ? `که بالای ${c.high} و در ردهٔ «افزایشِ شدید» است. ` : `که بینِ ${c.mid} و ${c.high} و در ردهٔ «افزایشِ متوسط» است (طبیعی زیرِ ${c.mid}). `) +
+          "کلیهٔ سالم پروتئین را در خون نگه می‌دارد؛ دفعِ پروتئین یعنی صافیِ کلیه نشت پیدا کرده است. یک نمونه قطعی نیست و تب، ورزشِ سنگین و عفونتِ ادراری هم آن را موقتاً بالا می‌برند؛ پزشک آن را تکرار و کنارِ کارِ کلیه می‌سنجد.",
+        action: "این هفته با پزشک مطرح کنید.",
+        suggest: ["تکرار آزمایش ادرار"],
+        warnings: severe ? ["اگر تورمِ ناگهانیِ پاها، پلک‌ها یا شکم دارید، زودتر به پزشک مراجعه کنید."] : [],
+        sources: ["KDIGO_CKD"],
+        explains: ["UPCR"],
+      };
+    },
+  },
   {
     id: "albuminuria_pattern",
     match: (e) => {

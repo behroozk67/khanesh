@@ -388,8 +388,33 @@ function acidBaseReadingSay(e, label) {
 const severeAcidosisFires = (e) => RULES_BIOCHEM.find((r) => r.id === "severe_acidosis").match(e);
 
 // P175 — پیشنهادِ بازبینی: سقفِ چاپیِ پایین‌تر از این‌ها شریانی نیست.
+const DIRECT_BILI_SOON = 6;   // mg/dL — P184 پیشنهادِ ۴
 const NON_ARTERIAL_PO2_ULN = 60;
 const NON_ARTERIAL_SO2_ULN = 90;
+// P184 (تصمیمِ کاربر ۲۰۲۶-۱۱-۳۰، پیشنهادِ ۳): اکسیژنِ پایین با بازهٔ چاپیِ شریانی فقط «روتین» می‌گرفت. PaO2 < ۶۰ یا اشباع < ۹۰
+//   (تعریفِ نارساییِ تنفسیِ هیپوکسمیک) ⇒ soon؛ PaO2 < ۵۰ ⇒ اورژانس. بازهٔ غیرشریانی یا بی‌بازه ⇒ دست نمی‌خورد (نمونهٔ وریدی). نوزاد: کفِ خودش.
+const HYPOXEMIA_PO2 = 60, HYPOXEMIA_SO2 = 90, SEVERE_HYPOXEMIA_PO2 = 50;
+function withArterialHypoxemia(e, f) {
+  if (!f || isNeonate(e.age)) return f;
+  const row = (k) => e.graded.find((x) => x.test === k);
+  const up = (g) => Number(String(g?.range ?? "").split("–")[1]);
+  const po2 = row("PO2"), so2 = row("SO2");
+  const arterial = (po2 && up(po2) >= NON_ARTERIAL_PO2_ULN) || (so2 && up(so2) >= NON_ARTERIAL_SO2_ULN);
+  const lowPo2 = po2?.abnormal && po2.dir === "low" && po2.value < HYPOXEMIA_PO2;
+  const lowSo2 = so2?.abnormal && so2.dir === "low" && so2.value < HYPOXEMIA_SO2;
+  if (!arterial || !(lowPo2 || lowSo2)) return f;
+  const severe = lowPo2 && po2.value < SEVERE_HYPOXEMIA_PO2;
+  const nums = [lowPo2 && `${faName("PO2")} ${po2.value}`, lowSo2 && `${faName("SO2")} ${so2.value}٪`].filter(Boolean).join(" و ");
+  return {
+    ...f,
+    urgency: severe ? "emergency" : "soon",
+    must_say: `${f.must_say} بازهٔ اکسیژنِ چاپ‌شده روی این برگه بازهٔ خونِ شریانی است و ${nums} از حدی پایین‌تر است که بدن به آن نیاز دارد؛ ` +
+      (severe ? "این کمبودِ اکسیژن شدید است و همین حالا باید بررسی شود." : "این کمبودِ اکسیژن باید زود بررسی شود."),
+    action: severe ? "همین حالا به اورژانس مراجعه کنید." : "در اسرع وقت، حداکثر ظرفِ ۲۴ تا ۴۸ ساعتِ آینده، با پزشک مطرح کنید.",
+    warnings: [...(f.warnings ?? []), "اگر تنگیِ نفس، کبودیِ لب‌ها یا گیجی دارید، منتظر نمانید و همان لحظه به اورژانس بروید."],
+    info: undefined,
+  };
+}
 
 export const RULES_BIOCHEM = [
   {
@@ -482,7 +507,7 @@ export const RULES_BIOCHEM = [
     id: "blood_gas_printed_only",
     match: (e) => ["PCO2", "PO2", "SO2", "BE"].some((k) => { const g = e.graded.find((x) => x.test === k); return !!g?.abnormal; }),
     // P171: quoted = کلیدهایی که مالکِ اسید-باز همین‌جا نقل کرده (patterns.js، applyGasOwner)؛ دوباره گفته نمی‌شوند.
-    build: (e, quoted = []) => {
+    build: (e, quoted = []) => withArterialHypoxemia(e, (() => {
       const rows = ["PCO2", "PO2", "SO2", "BE"].filter((k) => !quoted.includes(k)).map((k) => e.graded.find((x) => x.test === k)).filter((g) => g?.abnormal);
       if (!rows.length) return null;
       const dirFa = (g) => (g.dir === "high" ? "بالاتر" : "پایین‌تر");
@@ -530,6 +555,34 @@ export const RULES_BIOCHEM = [
         warnings: [],
         explains: rows.map((g) => g.test),
       };
+    })()),
+  },
+  // P184 (تصمیمِ کاربر ۲۰۲۶-۱۱-۳۰، پیشنهادِ ۷): نوزاد با بی‌کربناتِ ۱۵ به بالا ولی زیرِ بازهٔ چاپ‌شدهٔ برگه (مثلاً 16 با 17–24) بی‌یافته و
+  //   «طبیعی» می‌ماند، در حالی که 14.5 اورژانس بود. فوریت همان کفِ نوزادی (soon)؛ pHِ پایینِ واقعی را severe_acidosis دارد.
+  {
+    id: "neonate_bicarb_below_printed",
+    match: (e) => {
+      if (!isNeonate(e.age) || severeAcidosisFires(e)) return false;
+      const h = e.graded.find((g) => g.test === "HCO3");
+      const pr = e.printedRanges?.HCO3 ? parseReference(e.printedRanges.HCO3, null) : null;
+      return h?.value != null && !(h.abnormal && h.dir === "low") && pr?.lo != null && h.value < pr.lo;
+    },
+    build: (e) => {
+      const h = e.graded.find((g) => g.test === "HCO3"), ph = e.graded.find((g) => g.test === "PH");
+      const phOk = ph && !(ph.abnormal && ph.dir === "low");
+      return {
+        pattern: "neonate_bicarb_below_printed",
+        urgency: "soon",
+        not_normal: ["HCO3"],
+        headline: "بی‌کربناتِ خونِ نوزاد کمی زیرِ بازهٔ برگه است",
+        must_say: `بی‌کربناتِ خون شما ${h.value} است و زیرِ بازهٔ چاپ‌شدهٔ برگه (${e.printedRanges.HCO3}) است، هرچند داخلِ بازهٔ کلیِ سنِ نوزاد${h.range ? ` (${h.range})` : ""} است. ` +
+          "بی‌کربناتِ پایین در نوزاد می‌تواند نشانهٔ اسیدی‌شدنِ خون باشد و گاهی هم از نمونه‌گیری است؛ " +
+          (phOk ? `pHِ خون ${ph.value}${ph.range ? ` (حد طبیعی ${ph.range})` : ""} پایین نیست. پزشکِ نوزاد این دو را کنارِ هم می‌سنجد.` : "پزشکِ نوزاد آن را با گازِ خون (pH) می‌سنجد."),
+        action: "همین امروز این برگه را به پزشکِ نوزاد نشان دهید. اگر نوزاد بی‌حال یا شل است یا خوب شیر نمی‌خورد، همان لحظه به اورژانس بروید.",
+        suggest: [],
+        warnings: [],
+        explains: ["HCO3"],
+      };
     },
   },
   {
@@ -548,14 +601,15 @@ export const RULES_BIOCHEM = [
     },
     build: (e) => ({
       pattern: "severe_acidosis",
-      urgency: "emergency",
+      urgency: neonateAcidosisUrgent(e) ? "emergency" : "soon",
       // P183: فقط بی‌کربناتِ نوزاد که متن خودش «زیرِ ۱۵ ولی داخلِ بازهٔ سن» می‌گوید؛ عددی که متن نقل نمی‌کند از فهرستِ «طبیعی‌اند» نمی‌افتد (N18/N21).
       not_normal: neonateHco3Quoted(e) || neonateHco3BelowPrinted(e) ? ["HCO3"] : [],
       headline: "تعادل اسید و باز خون شما به‌هم خورده است",
       must_say: severeAcidosisSay(e),
       // P171: نقلِ بی‌کربنات در این متن نباید کارتِ پنهانی (شکافِ آنیونی، کتون) را که با همین عدد برمی‌گشت حذف کند.
       rescue_ignores: ["HCO3"],
-      action: "همین حالا به اورژانس مراجعه کنید.",
+      action: neonateAcidosisUrgent(e) ? "همین حالا به اورژانس مراجعه کنید."
+        : `همین امروز نوزاد را نزدِ پزشک ببرید${e.graded.some((g) => g.test === "PH") ? "" : " تا گازِ خون (pH) گرفته شود"}. اگر نوزاد بی‌حال یا شل است، خوب شیر نمی‌خورد یا تند و عمیق نفس می‌کشد، همان لحظه به اورژانس بروید.`,
       suggest: [],
       warnings: [],
       blocks_others: true,
@@ -2411,7 +2465,8 @@ export const RULES_BIOCHEM = [
         // بیلی‌روبین مستقیم غالب → مشکل دفع/انسداد
         return {
           pattern: "bilirubin_direct_dominant",
-          urgency: "this_week",
+          // P184 (تصمیمِ کاربر ۲۰۲۶-۱۱-۳۰، پیشنهادِ ۴): بیلی‌روبینِ مستقیمِ ≥ ۶ زردیِ آشکار با احتمالِ انسداد است؛ یک هفته انتظار زیاد بود.
+          urgency: direct >= DIRECT_BILI_SOON ? "soon" : "this_week",
           ...(total != null ? { key_number: total } : {}),
           headline: "بیلی‌روبین خون شما بالاست (بیشتر از نوع مستقیم)",
           must_say:
@@ -2421,7 +2476,9 @@ export const RULES_BIOCHEM = [
             "در این حالت اغلب ادرار تیره و مدفوع کم‌رنگ/خاکی‌رنگ می‌شود." +
             // specs/006 (FR-021): نوارِ ادرار یافتهٔ دوم نمی‌سازد؛ جمله‌اش اینجاست.
             urineBiliSentence(e),
-          action: "این هفته با پزشک مطرح کنید. اگر زردی چشم/پوست، ادرار تیره یا مدفوع کم‌رنگ دارید، زودتر مراجعه کنید.",
+          action: direct >= DIRECT_BILI_SOON
+            ? "در اسرع وقت، حداکثر ظرفِ ۲۴ تا ۴۸ ساعتِ آینده، با پزشک مطرح کنید تا علتِ زردی (به‌ویژه انسدادِ مجاری صفرا) بررسی شود."
+            : "این هفته با پزشک مطرح کنید. اگر زردی چشم/پوست، ادرار تیره یا مدفوع کم‌رنگ دارید، زودتر مراجعه کنید.",
           suggest: ["سونوگرافی شکم", "آنزیم‌های کبدی", "ALP و GGT", "بیلی‌روبین مستقیم و غیرمستقیم"],
           warnings: [
             // سه‌گانهٔ شارکو (کیس Felicia): تب + لرز + درد ربع‌فوقانیِ راست + زردی = کلانژیتِ صعودی، اورژانس.
@@ -3623,6 +3680,15 @@ function neonateHco3Quoted(e) {
   const ph = row("PH"), h = row("HCO3");
   return isNeonate(e.age) && h?.value != null && h.value < 15 && !(h.abnormal && h.dir === "low") && !(ph?.abnormal && ph.dir === "low");
 }
+// P184 (تصمیمِ کاربر ۲۰۲۶-۱۱-۳۰، پیشنهادِ ۲): نوزاد با بی‌کربناتِ ۱۲ تا ۱۵ و pHِ نه‌پایین (یا بی pH) «همین امروز»، نه اورژانسِ خودکار:
+//   نمونهٔ کم‌حجم یا دیررس بی‌کربنات را کاذب پایین می‌آورد. اورژانس با pH < ۷٫۳۰ یا بی‌کربنات < ۱۲. بزرگسال و کودک دست نخورد.
+const NEONATE_ACIDOSIS_PH = 7.30, NEONATE_ACIDOSIS_HCO3 = 12;
+function neonateAcidosisUrgent(e) {
+  if (!isNeonate(e.age)) return true;
+  const ph = e.graded.find((g) => g.test === "PH"), h = e.graded.find((g) => g.test === "HCO3");
+  return (ph?.value != null && ph.value < NEONATE_ACIDOSIS_PH) || (h?.value != null && h.value < NEONATE_ACIDOSIS_HCO3);
+}
+const neonateAcidosisSeenFa = (e) => (neonateAcidosisUrgent(e) ? "همین حالا" : "همین امروز");
 // P183-R بازبینیِ دوم (B1): نوزاد با pHِ پایین و بی‌کربناتِ زیرِ بازهٔ چاپ‌شده، ولی داخلِ ۱۴–۲۸ِ موتور، در «طبیعی‌اند» می‌آمد.
 function neonateHco3BelowPrinted(e) {
   const h = e.graded.find((g) => g.test === "HCO3");
@@ -3659,7 +3725,7 @@ function severeAcidosisSay(e) {
   // نوزاد، بی‌کربناتِ پایین برای سن و بی pH: «خون اسیدی شده» بی pH ادعا نمی‌شود و عدد نقل می‌شود (بازبینیِ بالینیِ P183-R، N12).
   if (isNeonate(e.age) && !ph && hLow) {
     return `بی‌کربناتِ خون شما ${h.value}${h.range ? ` (حد طبیعی ${h.range})` : ""} و پایین است. بی‌کربناتِ پایین در نوزاد می‌تواند نشانهٔ اسیدی‌شدنِ خون باشد؛ ` +
-      "برای روشن‌شدنش گازِ خون (pH) لازم است و نوزاد باید همین حالا دیده شود.";
+      `برای روشن‌شدنش گازِ خون (pH) لازم است و نوزاد باید ${neonateAcidosisSeenFa(e)} دیده شود.`;
   }
   // P183: نوزاد با بی‌کربناتِ ۱۴٫۵ِ داخلِ بازهٔ سنش «خون بیش از حد اسیدی… دیابتِ کنترل‌نشده» می‌خواند. فوریت دست‌نخورده (تصمیمِ ثبت‌شده، P171).
   if (isNeonate(e.age)) {
@@ -3674,7 +3740,7 @@ function severeAcidosisSay(e) {
         (!ph ? "برای روشن‌شدنش گازِ خون (pH) لازم است و "
           : ph.abnormal && ph.dir === "high" ? "ولی pHِ همین برگه بالاتر از حد طبیعی است، یعنی خون به سمتِ قلیایی رفته و نه اسیدی؛ با این حال "
           : `pHِ خون ${ph.value}${ph.range ? ` (حد طبیعی ${ph.range})` : ""} پایین نیست؛ با این حال `) +
-        "نوزاد باید همین حالا دیده شود.";
+        `نوزاد باید ${neonateAcidosisSeenFa(e)} دیده شود.`;
     }
     return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). علتِ آن باید فوری بررسی شود." +
       (neonateHco3BelowPrinted(e) ? ` بی‌کربناتِ خون شما ${h.value} است و ${e.printedRanges?.HCO3 ? `زیرِ بازهٔ چاپ‌شدهٔ برگه (${e.printedRanges.HCO3})` : "پایین"} است.` : "");
