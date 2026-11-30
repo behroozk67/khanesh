@@ -601,10 +601,13 @@ function applyPregnancyOwners(findings, e) {
     hellp.must_say = hellp.must_say +
       (rows.length ? ` روی همین برگه این‌ها هم هست: ${rows.join("، ")}.` : "") +
       (pe?.pe_items?.length && pe.pattern === "pregnancy_preeclampsia_labs" ? ` ${pe.pe_items.join(" و ")} هم از نشانه‌های آزمایشگاهیِ پره‌اکلامپسی ${pe.pe_items.length > 1 ? "هستند" : "است"}.` : "") +
-      (liver?.pregnancy_note ? ` ${liver.pregnancy_note}` : "") + alpLowFa(e);   // جملهٔ ALPِ پایین که در متنِ آن دو مالک بود
+      (liver?.pregnancy_note ? ` ${liver.pregnancy_note}` : "") + alpLowFa(e) +   // جملهٔ ALPِ پایین که در متنِ آن دو مالک بود
+      // P183-R: اسیدِ صفراویِ بی‌بازه کنارِ HELLP هیچ‌جا گفته نمی‌شد.
+      (e.ungraded?.BILE_ACID?.value != null && !said(`صفراوی ${e.ungraded.BILE_ACID.value}`)
+        ? ` اسیدهای صفراوی ${e.ungraded.BILE_ACID.value} روی برگه هست ولی بازهٔ مرجعش چاپ نشده؛ در بارداری این عدد برای کلستازِ بارداری مهم است و پزشکِ زنان آن را می‌سنجد.` : "");
     hellp.suggest = union(hellp.suggest, union(pe?.suggest, liver?.suggest));
     // بازبینیِ بالینی: دو نشانهٔ هشدارِ مالکِ کبد که PE_WARNING ندارد.
-    hellp.warnings = [PE_WARNING, ...(liver ? ["اگر حرکتِ جنین کم شده یا گیجی دارید، همان لحظه به اورژانس بروید."] : [])];
+    hellp.warnings = [PE_WARNING, ...(liver ? ["اگر حرکتِ جنین کم شده، یا گیجی، تب و لرز، زردیِ چشم یا پوست یا استفراغِ مکرر دارید، همان لحظه به اورژانس بروید."] : [])];
     hellp.safety_warnings = union(hellp.safety_warnings, liver?.safety_warnings);
     hellp.replaces = union(pe?.replaces, liver?.replaces);
     for (const o of [pe, liver, get("bile_acids_result")]) if (o) drop(o);

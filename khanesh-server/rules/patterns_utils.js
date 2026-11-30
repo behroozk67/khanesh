@@ -85,6 +85,17 @@ export function applyQualGloss(findings) {
 // حکم عوض نمی‌شود: «غیرطبیعی» همچنان با بازهٔ موتور است و بازهٔ برگه فقط کنارش گفته می‌شود. فقط وقتی adapter بازهٔ برگه را
 // هم‌مقیاس و متفاوت یافت، e.printedRanges دارد. جایگزینی فقط داخلِ «(… عدد … حد طبیعی R)» است، تا بازهٔ یک آزمایشِ دیگر دست نخورد.
 const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// P183-R: همان انتخابِ بازه برای هر نقلِ دیگرِ یک ردیف (rowQuoteFa)، تا یک عدد در دو کارت دو بازه نگیرد.
+export function printedRangeLabel(g, e) {
+  const printed = e?.printedRanges?.[g.test];
+  if (!printed || !g.range) return g.range;
+  const pr2 = parseReference(printed, e.sex ?? null);
+  const pv = !pr2 ? null : pr2.lo != null && g.value < pr2.lo ? "low" : pr2.hi != null && g.value > pr2.hi ? "high" : "normal";
+  // P135-2: کودک با ردیفِ سنیِ موتور سنجیده شده؛ بازهٔ برگه (معمولاً بزرگسال: Hct ِ ۴۱٫۵–۵۰٫۴ برای کودکِ ۳ ساله) نباید جای آن بنشیند ⇒ هر دو.
+  const pedRow = e.age != null && e.age < 16 && getPedRef(g.test, e.age, e.sex) != null;
+  const same = !pedRow && pv != null && pv === (g.abnormal ? g.dir : "normal");
+  return same ? printed : `${g.range}؛ روی برگهٔ شما ${printed}`;
+}
 export function applyPrintedRange(findings, e) {
   const pr = e?.printedRanges;
   if (!pr) return;
@@ -97,12 +108,8 @@ export function applyPrintedRange(findings, e) {
     // P110 (گزارشِ کاربر ۲۰۲۶-۱۰-۱۶: «بازهٔ موتور و بازهٔ برگه در هر جمله تکرار می‌شود»): وقتی بازهٔ برگه همان حکمِ موتور را می‌دهد،
     //   فقط بازهٔ برگه گفته می‌شود (همان که روی کاغذ است، N5). دو بازه فقط وقتی می‌آیند که حکمشان فرق دارد (اسید اوریکِ ۸٫۲ با سقفِ
     //   ۷٫۲ِ موتور و ۸٫۲ِ برگه) — آن‌جا گفتنِ هر دو همان صداقتی است که این تابع برایش ساخته شد.
-    const pr2 = parseReference(printed, e.sex ?? null);
-    const pv = !pr2 ? null : pr2.lo != null && g.value < pr2.lo ? "low" : pr2.hi != null && g.value > pr2.hi ? "high" : "normal";
-    // P135-2: کودک با ردیفِ سنیِ موتور سنجیده شده؛ بازهٔ برگه (معمولاً بزرگسال: Hct ِ ۴۱٫۵–۵۰٫۴ برای کودکِ ۳ ساله) نباید جای آن بنشیند ⇒ هر دو.
-    const pedRow = e.age != null && e.age < 16 && getPedRef(g.test, e.age, e.sex) != null;
-    const same = !pedRow && pv != null && pv === (g.abnormal ? g.dir : "normal");
-    const fix = (s) => (typeof s === "string" ? s.replace(re, (_m, p1) => (same ? `${p1}${printed}` : `${p1}${g.range}؛ روی برگهٔ شما ${printed}`)) : s);
+    const label = printedRangeLabel(g, e);
+    const fix = (s) => (typeof s === "string" ? s.replace(re, (_m, p1) => `${p1}${label}`) : s);
     for (const f of findings) {
       for (const k of ["must_say", "brief"]) if (typeof f[k] === "string") f[k] = fix(f[k]);
       for (const k of ["warnings", "brief_warnings"]) if (Array.isArray(f[k])) f[k] = f[k].map(fix);

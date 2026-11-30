@@ -146,3 +146,56 @@ test("P183-Rk: نوزاد با pHِ پایین و بی‌کربناتِ 14.5 ب�
   assert.match(f.must_say, /5\.5/);
   assert.doesNotMatch(f.must_say, /پس از جبرانِ آهن با الکتروفورز/);
 });
+
+// ── P183-R موارد باز (۲۰۲۶-۱۱-۳۰) ── هر آزمون روی a836553 قرمز است.
+test("P183-Rl: pHِ پایین با بی‌کربناتِ طبیعی در بزرگسال — علتِ متابولیک (دیابت، کلیه) نام برده نمی‌شود", () => {
+  const x = go({ age: 40, sex: "M" }, [r("Blood pH", 7.2, "", "7.35 - 7.45"), r("HCO3", 24, "mmol/L", "22 - 26")]);
+  const t = text(x.p);
+  assert.equal(x.p.overall_urgency, "emergency");
+  assert.doesNotMatch(t, /دیابت|کلیه/);
+  assert.match(t, /پایین نیست، پس این اسیدی‌شدن از کمبودِ بی‌کربنات/);
+});
+
+test("P183-Rm: نوزاد با بی‌کربناتِ 12 بی pH عدد را می‌گوید و «اسیدی شده» ادعا نمی‌کند؛ pHِ بالا «بالا» گفته می‌شود", () => {
+  const a = text(go({ age: "4 روز", sex: "M" }, [r("HCO3", 12, "mmol/L")]).p);
+  assert.match(a, /بی‌کربناتِ خون نوزاد 12/);
+  assert.doesNotMatch(a, /بیش از حد اسیدی شده/);
+  const b = text(go({ age: "4 روز", sex: "M" }, [r("HCO3", 14.5, "mmol/L"), r("Blood pH", 7.5, "", "7.35 - 7.45")]).p);
+  assert.match(b, /بالاتر از حد طبیعی است، یعنی خون به سمتِ قلیایی/);
+  assert.doesNotMatch(b, /پایین نیست/);
+});
+
+test("P183-Rn: کتواسیدوز با بی‌کربناتِ بالا می‌گوید با اسیدی‌شدن جور نیست؛ شکافِ آنیونی همان بازهٔ برگه را می‌گوید", () => {
+  const d = go({ age: 30, sex: "M" }, [r("Random Blood Sugar", 468, "mg/dL"), r("HCO3", 30, "mmol/L", "22 - 26"), r("Urine Ketone", "3+", "", "Negative")]);
+  const f = d.p.findings.find((y) => y.rule_id === "dka_pattern");
+  assert.match(f.must_say, /با اسیدی‌شدنِ خون جور نیست/);
+  assert.match(f.must_say, /قند خون بسیار بالا و وجود کتون/);
+  const ag = go({ age: 30, sex: "M" }, [r("Random Blood Sugar", 468, "mg/dL"), r("HCO3", 9, "mmol/L", "22 - 26"), r("Sodium", 135, "mmol/L"), r("Chloride", 98, "mmol/L"), r("BHB", 5.4, "mmol/L")]);
+  const all = `${text(ag.p)} ${engineClosingBlocks(ag.e, ag.p)}`;
+  assert.doesNotMatch(all, /22–29/);
+});
+
+test("P183-Ro: بارداری با ALT بالا و قندِ 55 — جملهٔ کبدِ چربِ حاد قند را نقل می‌کند و کارتِ قند آن را بی‌اهمیت نمی‌خواند؛ HELLP هشدارِ زردی و اسیدِ صفراویِ بی‌بازه", () => {
+  const x = go({ age: 30, sex: "F", pregnant: true, gestWeeks: 30 }, [r("ALT", 80, "U/L", "< 31"), r("Glucose", 55, "mg/dL", "70 - 100")]);
+  assert.match(x.p.findings.find((f) => f.rule_id === "pregnancy_liver").must_say, /قندِ همین برگه 55/);
+  assert.doesNotMatch(x.p.findings.find((f) => f.rule_id === "hypoglycemia").must_say, /اهمیت زیادی ندارد/);
+  const h = go({ age: 30, sex: "F", pregnant: true, gestWeeks: 36 }, [r("Platelet", 80, "10*3/µL", "150 - 450"), r("ALT", 120, "U/L", "< 31"), r("AST", 110, "U/L", "< 31"), r("Total Bile Acid", 46, "µmol/L")]);
+  assert.match(h.p.findings.find((f) => f.rule_id === "pregnancy_hellp_severe_features").must_say, /اسیدهای صفراوی 46 روی برگه هست/);
+  assert.match(recs(h), /زردیِ چشم یا پوست یا استفراغِ مکرر/);
+});
+
+test("P183-Rp: کلسترولِ تامِ بالا با HDLِ 95 و LDLِ 110 — سهمِ HDL گفته می‌شود؛ الکتروفورزِ پیشنهادی آلفا را رد نمی‌کند؛ «Sugar»ِ ادرار خوانده می‌شود", () => {
+  const l = go({ age: 50, sex: "F" }, [r("Cholesterol", 230, "mg/dL", "< 200"), r("LDL", 110, "mg/dL", "< 130"), r("HDL", 95, "mg/dL", "> 50")]);
+  assert.match(text(l.p), /بخشی از این کلسترولِ تام از HDL 95 است/);
+  const t = go({ age: 4, sex: "M" }, [r("Hemoglobin", 11.9, "g/dL"), r("MCV", 63, "fL"), r("RBC", 5.95, "10*6/µL"), r("MCH", 20, "pg"), r("Ferritin", 42, "ng/mL")]);
+  assert.match(recs(t), /اگر الکتروفورز طبیعی بود، صفتِ تالاسمیِ آلفا را رد نمی‌کند/);
+  const u = runEngine({ patient: { age: 40, sex: "M" }, tests: [r("Color", "Yellow"), r("Specific Gravity", "1.020"), r("Sugar", "1+"), r("Ketone", "Negative")] });
+  assert.equal(u.qual["Urine Glucose"], "1+");
+  assert.ok(!u.unmapped.includes("Sugar"));
+});
+
+test("P183-Rq: پیشنهادِ هم‌کلید — نامِ ساده بر برچسبِ جمله‌وار می‌برد", async () => {
+  const { dropSubsumedTests } = await import("./prompt.js");
+  assert.deepEqual(dropSubsumedTests(["تروپونین — دقیق‌ترین آزمایش برای عضله‌ی قلب", "تروپونین"]), ["تروپونین"]);
+  assert.deepEqual(dropSubsumedTests(["آلبومین (برای تصحیح کلسیم)", "آلبومین خون"]), ["آلبومین خون"]);
+});

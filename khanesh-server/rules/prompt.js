@@ -249,7 +249,10 @@ export function dropSubsumedTests(suggestions) {
       if (o === s) return false;
       const theirs = SUGGEST_TESTS[o];
       // P183: دو نامِ یک درخواست (هم‌کلید، هم‌اندازه) — نامِ مشخص‌تر (بلندتر) می‌ماند؛ هم‌طول ⇒ اولی («CRP کمی (mg/L)» کنارِ «CRP»).
-      const longer = o.length > s.length || (o.length === s.length && suggestions.indexOf(o) < suggestions.indexOf(s));
+      //   بازبینیِ کدِ P183-R: برچسبِ جمله‌وار («تروپونین — دقیق‌ترین…»، «آلبومین (برای تصحیح کلسیم)») بر نامِ ساده نمی‌برد (N8).
+      const wordy = (x) => / — |\(برای /.test(x);
+      const longer = wordy(o) !== wordy(s) ? wordy(s)
+        : o.length > s.length || (o.length === s.length && suggestions.indexOf(o) < suggestions.indexOf(s));
       const same = theirs?.length === mine.length && mine.every((k) => theirs.includes(k)) && longer && !/^تکرار/.test(s) && !/^تکرار/.test(o);
       return same || (theirs?.length > mine.length && mine.every((k) => theirs.includes(k)));
     });

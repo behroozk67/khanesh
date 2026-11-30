@@ -1290,6 +1290,7 @@ const isDipstickStrongKey = (name, k) =>
 const DIPSTICK_AMBIG_NAME = {
   blood: "Urine Blood", hb: "Urine Blood", hgb: "Urine Blood",
   protein: "Urine Protein", glucose: "Urine Glucose", bilirubin: "Urine Bilirubin", ketone: "Urine Ketone",
+  sugar: "Urine Glucose",   // P183-R: «Sugar: 1+» روی صفحهٔ ادرار بی‌خواننده بود؛ فقط با مقدارِ نواری (عدد همان مسیرِ عادی)
 };
 // فهرستِ بستهٔ مقدارِ نوار (N6): کلِ مقدار، نه زیررشته. «small/moderate/large» مقیاسِ نوارِ خون است.
 const DIPSTICK_VALUE_RE = /^(neg|negative|منفی|nil|trace|رگه|\+\s*\/\s*-|±|[1-4]\s*\+|\+\s*[1-4]|\+{1,4}|pos|positive|مثبت|small|moderate|large)$/i;
@@ -2376,6 +2377,11 @@ export function ocrToEngineInput(ocr) {
     // ═══ لایه ۳: کلید مبهم روی برگهٔ ادرارِ خالص → ادراری تلقی شود ═══
     // این هم اورژانس کاذب را می‌بندد و هم الگوهای ادرار را فعال می‌کند
     // (قبلاً این‌ها unmapped می‌شدند و کلاً از دست می‌رفتند).
+    // P183-R: «Sugar»ِ برهنه روی صفحهٔ ادرار با مقدارِ نواری همان قندِ ادرار است (پیش‌تر «تفسیر نشدند»)؛ عدد دست نمی‌خورد.
+    if (onUrinePage && key === "sugar" && DIPSTICK_VALUE_RE.test(String(t.value ?? "").trim())) {
+      qual["Urine Glucose"] = String(t.value).trim();
+      continue;
+    }
     if (onUrinePage && AMBIGUOUS_URINE_KEYS.has(key)) {
       // specs/006 (بازبینیِ پزشکی B3/B4): «Bilirubin» روی صفحهٔ ادرار فقط با فهرستِ بستهٔ نوار خوانده می‌شود. عدد
       // («0.8 mg/dL» — اغلب بیلی‌روبینِ سرمی که آشکارساز صفحه را از دست داده) یا «+/-» مبهم است ⇒ «تفسیر نشدند».

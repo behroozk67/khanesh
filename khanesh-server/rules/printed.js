@@ -3,6 +3,7 @@
 // فقط به names.js و faText.js وابسته است تا هم patterns.js هم prompt.js هم expert.js بدونِ دور وارد کنند.
 import { faName } from "./names.js";
 import { joinFaNumber } from "./faText.js";
+import { printedRangeLabel } from "./patterns_utils.js";
 
 /**
  * عددِ روی برگه و دلیلِ تفاوتش با عددِ سنجیده‌شده. فقط وقتی پر می‌شود که موتور عددِ برگه را *واقعاً* نگه داشته و
@@ -36,7 +37,8 @@ export function rowQuoteFa(engineOut, a) {
   const showPrinted = pv != null && String(pv) !== String(a.value);
   // نشانگرِ جهت سرِ نام/عدد (گزارشِ کاربر ۲۰۲۶-۱۰-۱۶): نام‌هایی که با لاتین/رقم تمام
   //   می‌شوند (ویتامین B12، HDL) بی‌آن، عدد سمتِ راستِ نام می‌افتاد. جزئیات: faText.js.
-  if (!showPrinted) return joinFaNumber(name, `${a.value}${a.range ? ` (طبیعی ${a.range})` : ""}`);
+  // P183-R: بازهٔ برگه همان‌طور که applyPrintedRange در متنِ کارت‌ها می‌نشاند (بی‌کربنات 9 «22–29» در یک کارت و «22–26» در دیگری).
+  if (!showPrinted) return joinFaNumber(name, `${a.value}${a.range ? ` (طبیعی ${printedRangeLabel(a, engineOut)})` : ""}`);
   const printed = p.printed.unit === "%" ? `٪${pv}` : `${pv}${p.printed.unit ? ` ${p.printed.unit}` : ""}`;
   const measured = p.derived_from === "percent_of_wbc" ? "شمارش مطلق" : "مقدار سنجیده‌شده";
   return joinFaNumber(name, `${printed} (${measured} ${a.value}${a.range ? `؛ طبیعی ${a.range}` : ""})`);
