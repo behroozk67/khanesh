@@ -126,3 +126,13 @@ test("P183-Ri: HELLP در هفتهٔ ۳۶ با قندِ 50 و بی بیلی‌ر
   assert.match(h.must_say, /کبدِ چربِ حادِ بارداری/);
   assert.match(recs(x), /حرکتِ جنین کم شده/);
 });
+
+test("P183-Rj: نوزاد با pHِ پایین و بی‌کربناتِ زیرِ بازهٔ چاپ‌شده — بی‌کربنات «طبیعی» گفته نمی‌شود و در کارت نقل می‌شود", () => {
+  for (const h of [14.5, 16]) {
+    const x = go({ age: "4 روز", sex: "M" }, [r("HCO3", h, "mmol/L", "17 - 24"), r("Blood pH", 7.2, "", "7.35 - 7.45"), r("pCO2", 40, "mmHg", "35 - 45")]);
+    assert.doesNotMatch(engineClosingBlocks(x.e, x.p), /بی‌کربنات/, String(h));
+    assert.match(text(x.p), new RegExp(`بی‌کربناتِ خون نوزاد ${h} است و زیرِ بازهٔ چاپ‌شدهٔ برگه \\(17–24\\)`), String(h));
+  }
+  const ok = go({ age: "4 روز", sex: "M" }, [r("HCO3", 20, "mmol/L", "17 - 24"), r("Blood pH", 7.2, "", "7.35 - 7.45"), r("pCO2", 40, "mmHg", "35 - 45")]);
+  assert.match(engineClosingBlocks(ok.e, ok.p), /بی‌کربنات 20/);
+});

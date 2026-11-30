@@ -547,7 +547,7 @@ export const RULES_BIOCHEM = [
       pattern: "severe_acidosis",
       urgency: "emergency",
       // P183: فقط بی‌کربناتِ نوزاد که متن خودش «زیرِ ۱۵ ولی داخلِ بازهٔ سن» می‌گوید؛ عددی که متن نقل نمی‌کند از فهرستِ «طبیعی‌اند» نمی‌افتد (N18/N21).
-      not_normal: neonateHco3Quoted(e) ? ["HCO3"] : [],
+      not_normal: neonateHco3Quoted(e) || neonateHco3BelowPrinted(e) ? ["HCO3"] : [],
       headline: "تعادل اسید و باز خون شما به‌هم خورده است",
       must_say: severeAcidosisSay(e),
       // P171: نقلِ بی‌کربنات در این متن نباید کارتِ پنهانی (شکافِ آنیونی، کتون) را که با همین عدد برمی‌گشت حذف کند.
@@ -3615,6 +3615,12 @@ function neonateHco3Quoted(e) {
   const ph = row("PH"), h = row("HCO3");
   return isNeonate(e.age) && h?.value != null && h.value < 15 && !(h.abnormal && h.dir === "low") && !(ph?.abnormal && ph.dir === "low");
 }
+// P183-R بازبینیِ دوم (B1): نوزاد با pHِ پایین و بی‌کربناتِ زیرِ بازهٔ چاپ‌شده، ولی داخلِ ۱۴–۲۸ِ موتور، در «طبیعی‌اند» می‌آمد.
+function neonateHco3BelowPrinted(e) {
+  const h = e.graded.find((g) => g.test === "HCO3");
+  const pr = e.printedRanges?.HCO3 ? parseReference(e.printedRanges.HCO3, null) : null;
+  return isNeonate(e.age) && h?.value != null && !(h.abnormal && h.dir === "low") && pr?.lo != null && h.value < pr.lo;
+}
 function severeAcidosisSay(e) {
   const METABOLIC_CAUSES_FA = "مثلاً دیابتِ کنترل‌نشده، مشکلِ کلیه یا کاهشِ اکسیژن‌رسانی به بافت‌ها";
   const row = (k) => e.graded.find((g) => g.test === k);
@@ -3646,7 +3652,8 @@ function severeAcidosisSay(e) {
         (ph ? `pHِ خون ${ph.value}${ph.range ? ` (حد طبیعی ${ph.range})` : ""} پایین نیست؛ با این حال ` : "برای روشن‌شدنش گازِ خون (pH) لازم است و ") +
         "نوزاد باید همین حالا دیده شود.";
     }
-    return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). علتِ آن باید فوری بررسی شود.";
+    return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). علتِ آن باید فوری بررسی شود." +
+      (neonateHco3BelowPrinted(e) ? ` بی‌کربناتِ خون شما ${h.value} است و زیرِ بازهٔ چاپ‌شدهٔ برگه (${e.printedRanges.HCO3}) است.` : "");
   }
   return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). این می‌تواند از دیابت کنترل‌نشده، مشکل کلیه، یا کاهش اکسیژن‌رسانی به بافت‌ها باشد و نیاز به رسیدگی فوری دارد.";
 }
