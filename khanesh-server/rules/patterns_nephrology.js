@@ -16,12 +16,15 @@ const UPCR_EDGES = [[/^\s*mg\s*\/\s*mmol/i, 15, 50, "میلی‌گرم بر می
   [/^\s*mg\s*\/\s*mg/i, 0.15, 0.5, "میلی‌گرم بر میلی‌گرم"], [/^\s*g\s*\/\s*g/i, 0.15, 0.5, "گرم بر گرم"]];
 export function upcrCategory(e) {
   const u = e.ungraded?.UPCR;
-  if (u?.value == null || !u.unit || (e.age != null && e.age < 16)) return null;
-  const printedHi = u.printed_range ? parseReference(u.printed_range, e.sex ?? null)?.hi : null;
-  if (printedHi != null && u.value <= printedHi) return null;
+  if (u?.value == null || !u.unit) return null;
   const row = UPCR_EDGES.find(([re]) => re.test(u.unit));
   if (!row) return null;
   const [, mid, high, unitFa] = row;
+  // سقفِ چاپیِ بزرگ‌تر از مرزِ «شدید»ِ همین واحد مالِ واحدِ دیگری است (۱۵۰ کنارِ mg/mmol) و حساب نمی‌شود.
+  const printedHi = u.printed_range ? parseReference(u.printed_range, e.sex ?? null)?.hi : null;
+  if (printedHi != null && printedHi <= high && u.value <= printedHi) return null;
+  // زیرِ ۱۶ سال مرزِ طبیعی فرق دارد (N39)؛ ولی بالاتر از مرزِ «شدید»ِ بزرگسال در هر دو جدول بالاست (N50) و حکم می‌گیرد.
+  if (e.age != null && e.age < 16 && !(u.value > high)) return null;
   return { value: u.value, unitFa, mid, high, cat: u.value > high ? "P3" : u.value >= mid ? "P2" : "P1" };
 }
 const urineProteinSeen = (e) =>

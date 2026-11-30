@@ -114,3 +114,10 @@ test("P184-R8: UPCR در بارداری — «همین امروز»، فشارِ
   assert.ok(!has({ age: 1, sex: "M" }, 40, "mg/mmol"));
   assert.ok(!has({ age: 50, sex: "M" }, 0.3, "g/mmol"));
 });
+
+test("P184-R9: UPCRِ نفروتیکِ کودک بی‌صدا نمی‌ماند؛ مقدارِ میانیِ کودک بی‌حکم؛ سقفِ چاپیِ واحدِ دیگر نادیده", () => {
+  const has = (patient, v, u, ref) => go(patient, [r("UPCR", v, u, ref)]).p.findings.some((f) => f.rule_id === "upcr_proteinuria");
+  assert.ok(has({ age: 10, sex: "M" }, 2, "mg/mg"));
+  assert.ok(!has({ age: 10, sex: "M" }, 0.4, "mg/mg"));
+  assert.ok(has({ age: 50, sex: "M" }, 40, "mg/mmol", "0 - 150"));
+});
