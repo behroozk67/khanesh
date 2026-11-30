@@ -1286,7 +1286,8 @@ export const RULES_HEMATOLOGY = [
       const rbc = e.graded.find((g) => g.test === "RBC");
       const many = !!(rbc?.abnormal && rbc.dir === "high");
       // بازبینیِ بالینیِ P183: کنارِ فریتینِ پایین، منتزر و HbA2 قابلِ اتکا نیستند و برچسبِ «تالاسمی مینور» در ایران بارِ ازدواج و ژنتیک دارد.
-      const ironLow = !!fc && ["low", "masked"].includes(fc.state);
+      // بازبینیِ کدِ P183-R: HbA2ِ روی برگه خودش حرف می‌زند؛ «بعداً HbA2 بسنجید» کنارش تناقض است (N8).
+      const ironLow = !a2 && !!fc && ["low", "masked"].includes(fc.state);
       return {
         pattern: "thal_trait_likely",
         urgency: "routine",

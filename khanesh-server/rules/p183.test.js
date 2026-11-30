@@ -136,3 +136,13 @@ test("P183-Rj: نوزاد با pHِ پایین و بی‌کربناتِ زیرِ
   const ok = go({ age: "4 روز", sex: "M" }, [r("HCO3", 20, "mmol/L", "17 - 24"), r("Blood pH", 7.2, "", "7.35 - 7.45"), r("pCO2", 40, "mmHg", "35 - 45")]);
   assert.match(engineClosingBlocks(ok.e, ok.p), /بی‌کربنات 20/);
 });
+
+test("P183-Rk: نوزاد با pHِ پایین و بی‌کربناتِ 14.5 بی بازهٔ چاپی — «طبیعی» گفته نمی‌شود؛ HbA2ِ روی برگه دوباره خواسته نمی‌شود", () => {
+  const x = go({ age: "4 روز", sex: "M" }, [r("HCO3", 14.5, "mmol/L"), r("Blood pH", 7.2, "", "7.35 - 7.45")]);
+  assert.doesNotMatch(engineClosingBlocks(x.e, x.p), /بی‌کربنات/);
+  assert.match(text(x.p), /بی‌کربناتِ خون نوزاد 14\.5 است و پایین است/);
+  const t = go({ age: 30, sex: "F" }, [r("Hemoglobin", 12.2, "g/dL"), r("MCV", 66, "fL"), r("RBC", 5.6, "10*6/µL"), r("MCH", 21, "pg"), r("Ferritin", 8, "ng/mL"), r("HbA2", 5.5, "%")]);
+  const f = t.p.findings.find((y) => y.rule_id === "thal_trait_no_anemia");
+  assert.match(f.must_say, /5\.5/);
+  assert.doesNotMatch(f.must_say, /پس از جبرانِ آهن با الکتروفورز/);
+});

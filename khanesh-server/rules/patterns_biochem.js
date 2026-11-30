@@ -3619,7 +3619,8 @@ function neonateHco3Quoted(e) {
 function neonateHco3BelowPrinted(e) {
   const h = e.graded.find((g) => g.test === "HCO3");
   const pr = e.printedRanges?.HCO3 ? parseReference(e.printedRanges.HCO3, null) : null;
-  return isNeonate(e.age) && h?.value != null && !(h.abnormal && h.dir === "low") && pr?.lo != null && h.value < pr.lo;
+  // بی بازهٔ چاپی، همان مرزِ ۱۵ که severe_acidosis با آن روشن می‌شود (بازبینیِ کدِ P183-R).
+  return isNeonate(e.age) && h?.value != null && !(h.abnormal && h.dir === "low") && (pr?.lo != null ? h.value < pr.lo : h.value < 15);
 }
 function severeAcidosisSay(e) {
   const METABOLIC_CAUSES_FA = "مثلاً دیابتِ کنترل‌نشده، مشکلِ کلیه یا کاهشِ اکسیژن‌رسانی به بافت‌ها";
@@ -3653,7 +3654,7 @@ function severeAcidosisSay(e) {
         "نوزاد باید همین حالا دیده شود.";
     }
     return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). علتِ آن باید فوری بررسی شود." +
-      (neonateHco3BelowPrinted(e) ? ` بی‌کربناتِ خون شما ${h.value} است و زیرِ بازهٔ چاپ‌شدهٔ برگه (${e.printedRanges.HCO3}) است.` : "");
+      (neonateHco3BelowPrinted(e) ? ` بی‌کربناتِ خون شما ${h.value} است و ${e.printedRanges?.HCO3 ? `زیرِ بازهٔ چاپ‌شدهٔ برگه (${e.printedRanges.HCO3})` : "پایین"} است.` : "");
   }
   return "خون شما بیش از حد اسیدی شده است (بی‌کربنات خیلی پایین یا pH پایین). این می‌تواند از دیابت کنترل‌نشده، مشکل کلیه، یا کاهش اکسیژن‌رسانی به بافت‌ها باشد و نیاز به رسیدگی فوری دارد.";
 }
