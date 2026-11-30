@@ -4,15 +4,21 @@ import { bunToUrea } from "./refs.js";
 import { canBePregnant, mayMenstruate } from "./patterns_utils.js";
 import { preanalyticalCaveats, attachPreanalytical } from "./preanalytical.js";
 import { repeatDeltaFa } from "./biovar.js";
+import { PE_WARNING } from "./patterns_pregnancy.js";
+import { parseReference } from "./units.js";
 
 // P183: «اگر در ادرار پروتئین نباشد…» کنارِ پروتئینِ +۲ یا ACRِ بالا می‌آمد (N20). بیرون از build تا RULE_READS کلیدها را «خوانده‌شده» نشمارد (N56).
 //   «آلبومین» فقط با ACR/UPCR؛ با نوارِ ادرار تنها، stripUnmeasuredClaims جمله‌ای را که آلبومینِ نسنجیده نام ببرد حذف می‌کرد.
 // P184 (تصمیمِ کاربر ۲۰۲۶-۱۱-۳۰، پیشنهادِ ۸): ردهٔ نسبتِ پروتئین به کراتینین (PCR) با مرزهای KDIGO ۲۰۱۲، در *واحدِ چاپ‌شده* (N51):
 //   < ۱۵ mg/mmol = < ۱۵۰ mg/g = < ۰٫۱۵ mg/mg طبیعی؛ ۱۵–۵۰ (۱۵۰–۵۰۰) افزایشِ متوسط؛ > ۵۰ (> ۵۰۰) شدید. واحدِ ناخوانا ⇒ بی‌حکم.
-const UPCR_EDGES = [[/mmol/i, 15, 50, "میلی‌گرم بر میلی‌مول"], [/^\s*mg\s*\/\s*g/i, 150, 500, "میلی‌گرم بر گرم"], [/^\s*(mg\s*\/\s*mg|g\s*\/\s*g)/i, 0.15, 0.5, "گرم بر گرم"]];
+// «g/mmol» عمداً در هیچ ردیف نیست (۱۰۰۰ برابر)؛ زیرِ ۱۶ سال بی‌حکم (مرزِ کودک فرق دارد، N39)؛ داخلِ بازهٔ چاپیِ برگه بی‌حکم (N55).
+const UPCR_EDGES = [[/^\s*mg\s*\/\s*mmol/i, 15, 50, "میلی‌گرم بر میلی‌مول"], [/^\s*mg\s*\/\s*g/i, 150, 500, "میلی‌گرم بر گرم"],
+  [/^\s*mg\s*\/\s*mg/i, 0.15, 0.5, "میلی‌گرم بر میلی‌گرم"], [/^\s*g\s*\/\s*g/i, 0.15, 0.5, "گرم بر گرم"]];
 export function upcrCategory(e) {
   const u = e.ungraded?.UPCR;
-  if (u?.value == null || !u.unit) return null;
+  if (u?.value == null || !u.unit || (e.age != null && e.age < 16)) return null;
+  const printedHi = u.printed_range ? parseReference(u.printed_range, e.sex ?? null)?.hi : null;
+  if (printedHi != null && u.value <= printedHi) return null;
   const row = UPCR_EDGES.find(([re]) => re.test(u.unit));
   if (!row) return null;
   const [, mid, high, unitFa] = row;
@@ -684,17 +690,21 @@ const RULES_NEPHROLOGY_B = [
     build: (e) => {
       const c = upcrCategory(e);
       const severe = c.cat === "P3";
+      // بازبینیِ بالینیِ P184: در بارداری پروتئینِ ادرار نشانهٔ پره‌اکلامپسی است — فشارِ خون، همان فوریت و هشدارِ مالکِ آن.
+      const preg = e.pregnant === true && !(e.gestWeeks != null && e.gestWeeks < 20);
       return {
         pattern: "upcr_proteinuria",
-        urgency: "this_week",
+        urgency: preg ? "soon" : "this_week",
         key_number: c.value,
         headline: "در ادرار شما پروتئین بیش از حد معمول دفع می‌شود",
         must_say: `نسبتِ پروتئین به کراتینینِ ادرارِ شما ${c.value} ${c.unitFa} است، ` +
           (severe ? `که بالای ${c.high} و در ردهٔ «افزایشِ شدید» است. ` : `که بینِ ${c.mid} و ${c.high} و در ردهٔ «افزایشِ متوسط» است (طبیعی زیرِ ${c.mid}). `) +
-          "کلیهٔ سالم پروتئین را در خون نگه می‌دارد؛ دفعِ پروتئین یعنی صافیِ کلیه نشت پیدا کرده است. یک نمونه قطعی نیست و تب، ورزشِ سنگین و عفونتِ ادراری هم آن را موقتاً بالا می‌برند؛ پزشک آن را تکرار و کنارِ کارِ کلیه می‌سنجد.",
-        action: "این هفته با پزشک مطرح کنید.",
+          (preg
+            ? "در بارداری، دفعِ پروتئین در ادرار می‌تواند از نشانه‌های پره‌اکلامپسی باشد؛ باید فشارِ خونِ شما اندازه‌گیری شود و پزشکِ زنان این نتیجه را ببیند."
+            : "کلیهٔ سالم پروتئین را در خون نگه می‌دارد؛ دفعِ پروتئین یعنی صافیِ کلیه نشت پیدا کرده است. یک نمونه قطعی نیست و تب، ورزشِ سنگین و عفونتِ ادراری هم آن را موقتاً بالا می‌برند؛ پزشک آن را تکرار و کنارِ کارِ کلیه می‌سنجد."),
+        action: preg ? "همین امروز با پزشکِ زنان تماس بگیرید و فشارِ خونتان را اندازه بگیرید." : "این هفته با پزشک مطرح کنید.",
         suggest: ["تکرار آزمایش ادرار"],
-        warnings: severe ? ["اگر تورمِ ناگهانیِ پاها، پلک‌ها یا شکم دارید، زودتر به پزشک مراجعه کنید."] : [],
+        warnings: preg ? [PE_WARNING] : severe ? ["اگر تورمِ ناگهانیِ پاها، پلک‌ها یا شکم دارید، زودتر به پزشک مراجعه کنید."] : [],
         sources: ["KDIGO_CKD"],
         explains: ["UPCR"],
       };

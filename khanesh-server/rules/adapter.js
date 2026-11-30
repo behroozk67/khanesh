@@ -3521,7 +3521,9 @@ export function runEngine(ocr, opts = {}) {
     //   «K 5.6» با برگهٔ «3.7–5.9» «بالا» خوانده می‌شد. فقط وقتی عدد داخلِ بازهٔ چاپی است و سقفِ چاپی ≤ ۶٫۰، بازهٔ برگه حکم می‌دهد؛
     //   بیرون از آن درجه‌بندیِ موتور (و کفِ بحرانی) دست نمی‌خورد، تا سقفِ چاپیِ گشاد پتاسیمِ خطرناک را پنهان نکند.
     const kNeo = key === "K" && isNeonate(age) ? printedRangePair(printedRefsAll.K) : null;
-    const printedOwn = kNeo && kNeo[1] <= NEONATE_K_PRINTED_MAX && value >= kNeo[0] && value <= kNeo[1] ? kNeo
+    //   🔴 بازبینیِ P184: فقط *سقفِ* برگه؛ کفِ برگه (یا غلط‌خوانیِ «3.5» به «2.5») هیپوکالمیِ نوزاد را «طبیعی» می‌کرد.
+    const kBase = kNeo ? getRef("K", sex, age) : null;
+    const printedOwn = kBase && kNeo[1] <= NEONATE_K_PRINTED_MAX && value > kBase[1] && value <= kNeo[1] ? [kBase[0], kNeo[1]]
       : key === "LDH" && !(age != null && age < 16) ? printedRangePair(printedRefs.LDH, age)
       // آنتی‌بادیِ پایین هرگز غیرطبیعی نیست: فقط سقفِ چاپی («RF 3، برگه 5–20» نباید «پایین» شود).
       : PRINTED_FIRST_KEYS.has(key) ? (printedRangePair(printedRefsAll[key]) ? [0, printedRangePair(printedRefsAll[key])[1]] : null)
@@ -3546,7 +3548,7 @@ export function runEngine(ocr, opts = {}) {
       noRef.push(key);
       if (REPRO_HORMONE_KEYS.has(key)) ungraded[key] = { value, reason: "no_range", ...(UNIT_KEPT.has(key) ? { unit: printedUnits[key] ?? null } : {}) };
       // P110: بازهٔ چاپ‌شدهٔ رویِ سرم همراهش می‌رود — بی‌واحد، واحد از همین بازه تعیین می‌شود (zinc_status).
-      else if (UNIT_KEPT.has(key)) ungraded[key] = { value, reason: "no_range", unit: printedUnits[key] ?? null, ...(key === "ZINC" && printedRefsAll[key] ? { printed_range: printedRefsAll[key] } : {}) };
+      else if (UNIT_KEPT.has(key)) ungraded[key] = { value, reason: "no_range", unit: printedUnits[key] ?? null, ...(["ZINC", "UPCR"].includes(key) && printedRefsAll[key] ? { printed_range: printedRefsAll[key] } : {}) };
       continue;
     }
 
@@ -3856,6 +3858,8 @@ export function runEngine(ocr, opts = {}) {
     diffFailed,
     // فقط وقتی هست، تا خروجیِ برگه‌های بی‌بازهٔ متفاوت بایت‌به‌بایت همان بماند (فریزها).
     ...(Object.keys(printedRanges).length ? { printedRanges } : {}),
+    // P184: سقفِ چاپیِ LDL (مثلاً «< 100») در printedRanges نمی‌آید؛ جملهٔ «LDL بالا نیست» باید آن را ببیند.
+    ...(printedRefsAll.LDL ? { ldlPrintedRef: String(printedRefsAll.LDL) } : {}),
     ...(Object.keys(derivedAbs).length ? { derivedAbs } : {}),
     ...(Object.keys(derivedAbsRefs).length ? { derivedAbsRefs } : {}),
     abnormal: graded.filter((g) => g.abnormal),
