@@ -62,3 +62,67 @@ test("P183e: سدیمِ اصلاح‌شده با قند در فهرستِ «طب
   assert.doesNotMatch(text(chol.p), /کلسترول بد \(LDL\) اضافی/);
   assert.match(text(chol.p), /LDL\) روی این برگه نیست/);
 });
+
+// ── P183-R (بازبینیِ کد و بالینیِ P183، ۲۰۲۶-۱۱-۳۰) ── هر آزمون روی 8342fc4 قرمز است.
+import { stripUnmeasuredClaims } from "./coverage.js";
+const recs = (x) => buildEngineRecommendations(x.p, x.e).join(" ");
+
+test("P183-Ra: pHِ خونِ پایین با بی‌کربناتِ طبیعی — بی‌کربنات در فهرستِ «طبیعی‌اند» می‌ماند", () => {
+  const x = go({ age: 40, sex: "M" }, [r("Blood pH", 7.15, "", "7.35 - 7.45"), r("pCO2", 38, "mmHg", "35 - 45"), r("HCO3", 25, "mmol/L", "22 - 26")]);
+  assert.equal(x.p.overall_urgency, "emergency");
+  assert.match(engineClosingBlocks(x.e, x.p), /بی‌کربنات 25/);
+});
+
+test("P183-Rb: بی‌کربناتِ 14.5ِ نوزاد با بازهٔ چاپ‌شدهٔ 17–24 «زیرِ بازهٔ چاپ‌شده» است، نه «داخلِ محدودهٔ مرجع»", () => {
+  const x = go({ age: "4 روز", sex: "M" }, [r("HCO3", 14.5, "mmol/L", "17 - 24"), r("Sodium", 139, "mmol/L")]);
+  assert.match(text(x.p), /زیرِ بازهٔ چاپ‌شدهٔ برگه \(17–24\)/);
+  assert.doesNotMatch(text(x.p), /داخلِ محدودهٔ مرجع/);
+});
+
+test("P183-Rc: پتاسیمِ بالای نوزاد — نشانهٔ خطر با «همان لحظه به اورژانس»، نه «زودتر مراجعه»", () => {
+  const t = recs(go({ age: "4 روز", sex: "M" }, [r("Potassium", 5.7, "mmol/L")]));
+  assert.match(t, /خوب شیر نمی‌خورد، همان لحظه به اورژانس بروید/);
+  assert.doesNotMatch(t, /زودتر مراجعه/);
+});
+
+test("P183-Rd: سدیمِ 128 کنارِ قندِ 468 در فهرستِ «طبیعی‌اند» نیست؛ جملهٔ جدا می‌گوید محاسبه است نه عددِ برگه", () => {
+  const x = go({ age: 24, sex: "M" }, [r("Random Blood Sugar", 468, "mg/dL"), r("Sodium", 128, "mmol/L", "136 - 145")]);
+  const close = engineClosingBlocks(x.e, x.p);
+  assert.doesNotMatch(close, /طبیعی‌اند:[^.]*سدیم/);
+  assert.match(close, /سدیمِ چاپ‌شده 128 پایین است.*محاسبه، نه عددِ برگه/);
+});
+
+test("P183-Re: کتواسیدوز pH و بی‌کربنات را با حدِ طبیعی می‌گوید", () => {
+  const x = go({ age: 24, sex: "M" }, [r("Random Blood Sugar", 468, "mg/dL"), r("Blood pH", 7.1, "", "7.35 - 7.45"), r("HCO3", 9, "mmol/L", "22 - 26"), r("BHB", 5.4, "mmol/L")]);
+  const d = x.p.findings.find((f) => f.rule_id === "dka_pattern");
+  assert.match(d.must_say, /pHِ خون 7\.1 \(حد طبیعی 7\.35–7\.45\)/);
+  assert.match(d.must_say, /بی‌کربنات 9/);
+});
+
+test("P183-Rf: کراتینین کنارِ پروتئینِ ادرارِ نواری — جملهٔ «پروتئین در ادرار» از تورِ ادعای اندازه‌نگرفته رد می‌شود", () => {
+  const x = go({ age: 40, sex: "M" }, [r("Creatinine", 1.45, "mg/dL", "0.7 - 1.3"), r("Urine Protein", "1+", "", "Negative")]);
+  const measured = [...x.e.graded.map((g) => g.test), ...Object.keys(x.e.ungraded ?? {}), ...(x.e.noRef ?? [])];
+  assert.match(stripUnmeasuredClaims(text(x.p), measured), /در همین برگه پروتئین در ادرار هم دیده شده است/);
+});
+
+test("P183-Rg: گلبولِ کوچک با فریتینِ 8 — نامِ تالاسمی مینور شرطی است و سنجش پس از جبرانِ آهن", () => {
+  const x = go({ age: 30, sex: "F" }, [r("Hemoglobin", 12.2, "g/dL"), r("MCV", 66, "fL"), r("RBC", 5.6, "10*6/µL"), r("MCH", 21, "pg"), r("Ferritin", 8, "ng/mL")]);
+  const f = x.p.findings.find((y) => y.rule_id === "thal_trait_no_anemia");
+  assert.match(f.headline, /هم کمبودِ آهن و هم تالاسمی مینور/);
+  assert.match(f.must_say, /پس از جبرانِ آهن با الکتروفورز/);
+  assert.doesNotMatch(f.must_say, /احتمالاً به «تالاسمی مینور»/);
+});
+
+test("P183-Rh: کودکِ ۲ ساله با MCVِ 74 داخلِ بازهٔ چاپ‌شدهٔ 70–86 — نه مرزِ ۸۰ و نه بازه‌ای که 74 را بیرون می‌گذارد", () => {
+  const x = go({ age: 2, sex: "M" }, [r("Hemoglobin", 10.1, "g/dL"), r("MCV", 74, "fL", "70 - 86"), r("Ferritin", 5, "ng/mL")]);
+  const t = text(x.p);
+  assert.doesNotMatch(t, /۸۰|80/);
+  assert.match(t, /MCV\) 74 است که داخلِ بازهٔ چاپ‌شدهٔ برگه \(70–86\)/);
+});
+
+test("P183-Ri: HELLP در هفتهٔ ۳۶ با قندِ 50 و بی بیلی‌روبین — کبدِ چربِ حاد نام برده می‌شود؛ هشدارِ حرکتِ جنین", () => {
+  const x = go({ age: 30, sex: "F", pregnant: true, gestWeeks: 36 }, [r("Platelet", 80, "10*3/µL", "150 - 450"), r("ALT", 120, "U/L", "< 31"), r("AST", 110, "U/L", "< 31"), r("Glucose", 50, "mg/dL", "70 - 100")]);
+  const h = x.p.findings.find((f) => f.rule_id === "pregnancy_hellp_severe_features");
+  assert.match(h.must_say, /کبدِ چربِ حادِ بارداری/);
+  assert.match(recs(x), /حرکتِ جنین کم شده/);
+});

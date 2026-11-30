@@ -367,6 +367,7 @@ Rules:
   - Age arrives as completed years, so an age band is half-open. Probe every boundary at N and N + 0.5 (PB2 does this for the whole table).
   - A display rule that picks "the" range must know which population the graded range came from.
   - Every row read off the sheet appears in some count or list on the screen that counts.
+- **Repeated in P183-R** (commit: this change, caught by my own regression probe before deploy): a 2-year-old's MCV 74 was "normal" by the printed 70–86, and my new sentence quoted the engine's 75–87: «74 … داخلِ محدودهٔ سنِ کودک (75–87)». **A sentence saying "inside the range" quotes the range that made the verdict (`printedNormal` ⇒ `printedRanges`).**
 
 **N54 — The static SEO page put a direction-less sentence under «بالا بودن»; the REF test pages had none of the app's content.** (Commit: this change.) `gen-static-heads.mjs` rendered `EXTRA_TESTS[key].results[0]` as «بالا بودن X» and `results[1]` as «پایین بودن X», but `results[]` has no direction: on 236 live pages, D-dimer said «منفی بودن… خبرِ خوب است» under «بالا بودن D-dimer». The same file read `EXTRA_TESTS` only, so the 46 `REF` pages (B12, INR, PT…) never showed their `TEST_PAGES` content, and Google left them «Crawled – currently not indexed». Rules: a label that claims a direction needs a field that has one; the static HTML Google reads is a second renderer of the same content, so diff what it prints against `TestPage`/`ExtraTestPage`.
 
