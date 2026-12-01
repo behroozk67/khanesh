@@ -73,6 +73,7 @@ function auditAnalysis(rec) {
 import { faName } from "./rules/names.js";
 import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
 import { tumorMarkerRows } from "./rules/tumor_markers.js";
+import { notNormalKeys, NOT_NORMAL_FA } from "./rules/printed.js";
 import { sourceList } from "./rules/guidelines.js";
 import rateLimit from "express-rate-limit";
 import { createAvalAIClient, createFailoverClient, safeParseJson } from "./avalaiClient.js";
@@ -309,7 +310,7 @@ function engineDebug(engineOut, patternOut) {
     //   اختلاف). کلاینت فقط می‌چیند؛ هیچ فرمولی سمتِ فرانت نیست. null ⇒ کارت رندر نمی‌شود
     //   (برگه‌ای که هر ۹ مارکر را ندارد یا سنش زیرِ ۲۰/نامشخص است).
     phenoAge: phenoAgeCard(engineOut),
-    tests: serializeGraded(engineOut),
+    tests: serializeGraded(engineOut, patternOut),
     // «امتیازِ این برگه» v2 (P97، specs/015) — فقط از حکمِ خودِ موتور. نمرهٔ هر دستگاه همین‌جا ساخته می‌شود (فرانت فرمول ندارد)؛
     // سقفِ اورژانس سراسری؛ بقیهٔ سقف‌ها روی دستگاهِ کلیدهای یافته، و اگر یافته به هیچ کلیدِ graded نسبت داده نشد، روی کلِ برگه.
     // قرارداد: specs/015-sheet-score-redesign/contracts/score-output.md
@@ -341,8 +342,9 @@ function engineDebug(engineOut, patternOut) {
 
 // حکمِ تک‌تک تست‌ها. `name` از faName() رد می‌شود تا کلید خام (HGB, BILI_T)
 // هرگز به متنِ روبه‌بیمار نرسد — همان کلاسی که N8 است.
-function serializeGraded(engineOut) {
+function serializeGraded(engineOut, patternOut) {
   if (!Array.isArray(engineOut?.graded)) return [];
+  const notNormal = new Set(notNormalKeys(patternOut));
   // ادرار در qual می‌نشیند نه graded؛ فقط ردیف‌های غیرطبیعی‌اش، با همان طبقه‌بندهای قاعده‌های متن (rules/urine_rows.js).
   return [...engineOut.graded.map((g) => ({
     key: g.test,
@@ -357,6 +359,8 @@ function serializeGraded(engineOut) {
     ctcaeGrade: g.ctcaeGrade ?? null,
     nearLimit: !!g.nearLimit,
     source: g.source ?? null,
+    // P185: بی‌حکم (N46) — verdict لازم است، وگرنه سایت از عدد و بازه دوباره «طبیعی» می‌سازد.
+    ...(!g.abnormal && notNormal.has(g.test) ? { abnormal: null, verdict: "context", fa: NOT_NORMAL_FA, nearLimit: false } : {}),
   })), ...urineAbnormalRows(engineOut), ...tumorMarkerRows(engineOut)];
 }
 

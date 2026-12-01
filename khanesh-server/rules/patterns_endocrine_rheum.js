@@ -1,6 +1,7 @@
 import { serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, CRP_RE, RF_RE, has, macroMcvCut } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { canBePregnant } from "./patterns_utils.js";
+import { pregnancyHint } from "./patterns_reproductive.js";
 import { thyroidAbState, isThyroglobulinKey } from "./serology.js";
 import { getPedRef, PED_REFS } from "./refs_ped.js";
 import { TSH_PREGNANCY_SOURCE, ADULT_REFS } from "./refs.js";
@@ -24,7 +25,22 @@ const TSH_SUPPRESSED = 0.1;
 //   obtained during febrile illness and at the onset of pharyngitis in all patients taking antithyroid medication.»
 // جملهٔ پایه فقط وقتی گلبولِ سفید یا آنزیمِ کبد روی همین برگه غیرطبیعی است. بیرونِ قاعده تا کلیدها در RULE_READS نیایند (N56).
 // بازبینیِ advisor: در بارداری (به‌ویژه سه‌ماههٔ اول) PTU ترجیح دارد ⇒ مثالِ «متی‌مازول» حذف می‌شود.
-const atdExample = (e) => (e?.context?.pregnant || e?.pregnant ? "" : " (مثل متی‌مازول)");
+// P185: تستِ مثبتِ روی برگه هم کافی است — پیش‌تر زنِ تیک‌نزده با hCGِ ۹۸۰۰۰ «متی‌مازول» می‌گرفت.
+const atdExample = (e) => (e?.context?.pregnant || pregnancyHint(e) ? "" : " (مثل متی‌مازول)");
+
+// ═══ P185: TSHِ پایین کنارِ نشانِ بارداری — «شایع‌ترین علت گریوز» بی‌نامِ هورمونِ بارداری گمراه‌کننده بود ═══
+// ATA 2017: پرکاریِ گذرای بارداری معمولاً پس از نیمهٔ اول برطرف می‌شود (از خلاصهٔ جست‌وجو؛ متنِ اصلی باز نشد — MEDICAL_RULES P185).
+const GTT_BEFORE_WEEK = 20;
+// null ⇒ متنِ پیشین می‌ماند: بی نشانِ بارداری، هفتهٔ دیرتر، برگه به نفعِ خودایمنی (TPO/TRAb)، یا زمینهٔ سرطانِ تیروئید (N58).
+function gestationalThyroidFa(e, tpoHigh, urgent) {
+  const hint = pregnancyHint(e);
+  if (!hint || e.gestWeeks >= GTT_BEFORE_WEEK || tpoHigh || thyroidCancerContext(e)) return null;
+  if (["above", "pos"].includes(thyroidAbState(e, "TRAB").state)) return null;
+  return (hint === "hcg" ? "تستِ بارداریِ روی همین برگه مثبت است. اگر باردار هستید، " : "") +
+    "در نیمهٔ اولِ بارداری هورمونِ بارداری (اچ‌سی‌جی) خودش تیروئید را تحریک می‌کند و این حالت اغلب گذراست، " +
+    "ولی پرکاریِ واقعیِ تیروئید (مثل بیماری گریوز) هم همین شکل را دارد و " +
+    (urgent ? "در بارداری باید زود از هم جدا شوند. " : "پزشک باید این دو را از هم جدا کند. ");
+}
 const atdFeverWarning = (e) => `اگر بعد از شروعِ داروی ضدتیروئید${atdExample(e)} تب یا گلودرد گرفتید، همان روز شمارشِ خون با شمارشِ افتراقی بدهید.`;
 function atdBaselineSentence(e) {
   if (!overtThyrotoxicosis(e)) return "";   // N58: نه کم‌کاریِ ثبت‌شده، نه زمینهٔ سرطانِ تیروئید
@@ -403,7 +419,8 @@ export const RULES_ENDOCRINE_RHEUM = [
             (overt && ft4 != null ? ` و هورمون تیروئید FT4 بالاست (${ft4.value}؛ حد طبیعی ${ft4.range})` : "") +
             // P148 (برگهٔ گریوز): FT3ِ ۱۱٫۲ درجه‌بندی می‌شد و هیچ‌جای متن نبود (N52).
             (overt && ft3?.abnormal && ft3.dir === "high" ? `، FT3 هم بالاست (${ft3.value}؛ حد طبیعی ${ft3.range})` : "") +
-            ". TSH پایین یعنی هورمون تیروئید بیش از نیاز بدن ساخته می‌شود؛ پرکاری تیروئید می‌تواند باعث تپش قلب، لاغری، لرزش، تعریق، گرمایی‌شدن و بی‌قراری شود. شایع‌ترین علت آن بیماری خودایمنی گریوز است. " +
+            ". TSH پایین یعنی هورمون تیروئید بیش از نیاز بدن ساخته می‌شود؛ پرکاری تیروئید می‌تواند باعث تپش قلب، لاغری، لرزش، تعریق، گرمایی‌شدن و بی‌قراری شود. " +
+            (gestationalThyroidFa(e, tpoHigh, overt || referEndo) ?? "شایع‌ترین علت آن بیماری خودایمنی گریوز است. ") +
             // P148: TPOِ ۴۲۰ در شاخهٔ پرکاری هیچ‌جا گفته نمی‌شد (فقط شاخه‌های کم‌کاری)؛ و چون قاعده کلید را می‌خواند تور هم نجاتش نمی‌داد (N18).
             (tpoHigh ? `آنتی‌بادی TPO هم بالاست (${tpo.value}؛ حد طبیعی ${tpo.range})؛ این آنتی‌بادی در بیماری گریوز هم شایع است و نشان می‌دهد علت خودایمنی است. ` : "") +
             (overt ? "چون هورمون تیروئید (FT4) هم بالاست، این یک پرکاری واضح است." + atdBaselineSentence(e)

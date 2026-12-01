@@ -142,9 +142,12 @@ function urineNegativeFa(engineOut) {
   return out.length ? `در آزمایش ادرار، این موارد منفی بودند: ${out.join("، ")}.` : "";
 }
 
+// P183/P185: عددی که یک یافته خارج از مرزِ خودش خوانده و نقل کرده (قندِ بارداری، بی‌کربناتِ نوزادِ زیرِ ۱۵) هیچ‌جا «طبیعی» نامیده
+//   نمی‌شود — نه در پاراگرافِ پایانی، نه در جدولِ نتایج، نه در نمای تخصصی. یک خواننده برای هر سه.
+export const notNormalKeys = (patterns) => (patterns?.findings ?? []).flatMap((f) => f.not_normal ?? []);
+export const NOT_NORMAL_FA = "طبیعی حساب نشد؛ توضیح در متن";
+
 /** دو بلوکِ پایانی با \n\n؛ رشتهٔ خالی اگر چیزی نبود. */
 export function engineClosingBlocks(engineOut, patterns) {
-  // P183: عددی که یک یافته خارج از مرزِ خودش خوانده و نقل کرده (قندِ بارداری، بی‌کربناتِ نوزادِ زیرِ ۱۵) دوباره «طبیعی» نامیده نمی‌شود.
-  const exclude = (patterns?.findings ?? []).flatMap((f) => f.not_normal ?? []);
-  return [supplementaryParagraph(patterns), minorParagraph(patterns), normalRangeParagraph(engineOut, { exclude })].filter(Boolean).join("\n\n");
+  return [supplementaryParagraph(patterns), minorParagraph(patterns), normalRangeParagraph(engineOut, { exclude: notNormalKeys(patterns) })].filter(Boolean).join("\n\n");
 }

@@ -1748,3 +1748,14 @@ test("T65c: اورژانس + کم‌خونی — ترتیبِ گروه‌ها ث
   const ps = paragraphsOf(body.interpretation);
   assert.ok(ps.findIndex((p) => p.includes("پتاسیم")) < ps.findIndex((p) => p.includes("هموگلوبین")), "بخشِ محوری (اورژانس) اول؛ بقیه به ترتیبِ ثابت");
 });
+
+// P185 — برگهٔ S04: «قند ۹۶ | ۷۰–۹۹ | طبیعی» کنارِ «قندِ ناشتای شما در بارداری بالاتر از حدِ طبیعی است».
+test("T66: عددی که یافته خارج از مرزِ خودش خوانده در _engine.tests «طبیعی» نیست؛ بی بارداری همان طبیعی", async () => {
+  const panel = (patient) => ({ patient: { age: 29, sex: "F", ...patient }, tests: [{ name: "Fasting Blood Sugar", value: 96, unit: "mg/dL", reference: "70 - 99" }, { name: "TSH", value: 6, unit: "mIU/L" }] });
+  const { body } = await analyze(panel({ pregnant: true, gestWeeks: 10 }));
+  const row = body._engine.tests.find((t) => t.key === "GLU_F");
+  assert.deepEqual([row.abnormal, row.verdict, row.fa, row.nearLimit], [null, "context", "طبیعی حساب نشد؛ توضیح در متن", false]);
+  assert.equal(body._engine.expert.tests.find((t) => t.graded?.value === 96).status_fa, row.fa);
+  const plain = (await analyze(panel({}))).body._engine.tests.find((t) => t.key === "GLU_F");
+  assert.deepEqual([plain.abnormal, plain.verdict], [false, undefined]);
+});
