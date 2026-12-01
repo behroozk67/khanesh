@@ -17,7 +17,6 @@ test("P187-1 بازهٔ برگه Hbِ زیرِ مرزِ کم‌خونی را «�
     ["11.2", "11 - 14", { sex: "زن", age: "8" }],
     ["11.7", "11.5 - 15.5", { sex: "مرد", age: "12" }],
     ["12.7", "12.5 - 16", { sex: "مرد", age: "15" }],
-    ["10.8", "10.5 - 14", { sex: "زن", age: "30", pregnant: true, gestWeeks: 20 }],
   ]) {
     const x = hb(value, ref, patient);
     assert.equal(x.abnormal, true, `${patient.sex} ${patient.age} ${value}`);
@@ -30,6 +29,30 @@ test("P187-1b گروه‌های بیرون از تصمیم و عددِ بالا�
   assert.equal(hb("13.4", "13 - 17", { sex: "مرد", age: "30" }).abnormal, false);
   assert.equal(hb("12.0", "11.5 - 15.5", { sex: "زن", age: "12" }).abnormal, false);
   assert.equal(hb("10.8", "10.5 - 14", { sex: "زن", age: "3" }).abnormal, false);
+  // P187-R: بارداری و ۷۰ سال به بالا مثلِ قبل.
+  assert.equal(hb("10.8", "10.5 - 14", { sex: "زن", age: "30", pregnant: true, gestWeeks: 20 }).abnormal, false);
+  assert.equal(hb("11.7", "11.5 - 15.5", { sex: "زن", age: "72" }).abnormal, false);
+});
+
+test("P187-4 «تعدادشان کم است» فقط با RBCِ پایین؛ RBCِ بالا عددش گفته می‌شود", () => {
+  const card = (rbc) => run([
+    row("Hemoglobin", "11.7", "g/dL", "11.5 - 15.5"), row("MCV", "86", "fL", "80 - 100"),
+    ...(rbc ? [row("RBC", rbc, "10*6/µL", "4.0 - 5.2")] : []),
+  ], { sex: "زن", age: "30" }).p.findings.find((f) => f.pattern === "normocytic_anemia").must_say;
+  for (const rbc of [null, "4.2", "5.6"]) {
+    assert.match(card(rbc), /ولی هموگلوبین کم است \(کم‌خونیِ نورموسیتیک\)/, String(rbc));
+    assert.doesNotMatch(card(rbc), /تعدادشان کم/, String(rbc));
+  }
+  assert.match(card("3.4"), /تعدادشان کم است/);
+  assert.match(card("5.6"), /تعداد گلبول قرمز 5\.6 است \(حد طبیعی [^)]+\) و بالاتر از حد طبیعی است/);
+  assert.doesNotMatch(card("4.2"), /بالاتر از حد طبیعی/);
+});
+
+test("P187-5 لحنِ والد: جملهٔ درصدی که کارت گفته در بلوکِ پایانی تکرار نمی‌شود", () => {
+  const e = run(S05, GIRL).e;
+  const shifted = /لنفوسیت ٪58 است و روی برگه/;
+  assert.match(printed.normalRangeParagraph(e), shifted);
+  for (const who of ["شما", "فرزندتان", "نوزاد"]) assert.doesNotMatch(printed.normalRangeParagraph(e, { said: `لنفوسیت ${who} ٪58 است` }), shifted, who);
 });
 
 const S05 = [

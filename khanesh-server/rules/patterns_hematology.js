@@ -3,7 +3,7 @@ import { isYoungChild } from "./neonatal.js";
 import { isthDdimerPoints, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, isthScore, ISTH_OVERT_FROM, ISTH_DDIMER_MODERATE_NGML, ISTH_PLT_1, ISTH_PLT_2, anemiaCrisisOwns, actionUnlessAnemiaCrisis as actionUnlessAnemiaCrisisBase, urineBiliSentence, crisisArm, ferritinBelowIdCut, ferritinIdCut, isPedAge, ironLowForAcd, hba2State, hba2Measured, hba2Clause, ferritinMicroClause, mayMenstruate, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, macroMcvCut, microMcvCut, hctRecord } from "./patterns_utils.js";
 // P117: فهرستِ بستهٔ رنگِ سیاه از یک منبع (stool.js) — قاعدهٔ ملنا و رنگِ مدفوع یک واژگان دارند.
 import { STOOL_BLACK_RE } from "./stool.js";
-import { THYROTOX_RECHECK_FA, absQuoteFa, cholestaticJaundice } from "./patterns_utils.js";
+import { THYROTOX_RECHECK_FA, absQuoteFa, pctStates, cholestaticJaundice } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 // ═══ P148 (تصمیمِ کاربر ۲۰۲۶-۱۱-۱۴؛ ATA 2016: «low WBC counts are common in patients with GD») ═══
 // WBC ≥ ۳ کنارِ پرکاریِ آشکار و نوتروفیلِ مطلقِ ≥ ۱۵۰۰ (یا ناسنجیده) ⇒ جملهٔ «مغز استخوان» جایش را به توضیحِ پرکاری می‌دهد.
@@ -278,6 +278,18 @@ function anemiaCompanionsFa(e, macro) {
   }
   return out;
 }
+// P187-R: «تعدادشان کم است» ادعا دربارهٔ شمارشِ گلبول است؛ فقط با RBCِ پایینِ همین برگه. RBCِ بالا کنارِ Hbِ پایین عددش گفته می‌شود.
+//   بیرون از قاعده تا خواندنِ RBC در RULE_READS نیاید (N56).
+const rbcLowFa = (e) => {
+  const r = e.graded.find((x) => x.test === "RBC");
+  return r?.abnormal && r.dir === "low" ? "تعدادشان کم است" : "هموگلوبین کم است";
+};
+const rbcHighInAnemiaFa = (e) => {
+  const r = e.graded.find((x) => x.test === "RBC");
+  return r?.abnormal && r.dir === "high"
+    ? ` تعداد گلبول قرمز ${r.value} است (حد طبیعی ${r.range}) و بالاتر از حد طبیعی است؛ بالا بودنِ آن کنارِ هموگلوبینِ پایین را پزشک باید جداگانه بررسی کند.`
+    : "";
+};
 // نسخهٔ کوتاهِ macrocytic_anemia زیرِ اورژانسِ دیگر — خواهرِ normocyticBrief (N20: «وقتی یکی always_show گرفت، خواهرها را هم»).
 function macrocyticBrief(e, hgb) {
   const mcv = e.graded.find((x) => x.test === "MCV");
@@ -453,9 +465,11 @@ const NEUT_KEY = "NEUT_ABS", NEUT_FA = "نوتروفیل";
 function neutLowClause(e) {
   const n = e.graded.find((g) => g.test === NEUT_KEY);
   if (!(n?.abnormal && n.dir === "low")) return "";
-  const q = absQuoteFa(e, NEUT_KEY, NEUT_FA, n);
-  const state = q.includes("ولی با احتساب") ? "" : "، که آن هم پایین‌تر از حد طبیعی است";
-  return ` ${q}${state}. نوتروفیل بخشی از گلبول‌های سفید است که با عفونت‌های باکتریایی مقابله می‌کند.`;
+  // P187-R: «پایین» حکمِ شمارشِ مطلق است، نه درصد. برگهٔ درصدی: درصدِ چاپ‌شده بی‌حکم، سپس خودِ شمارش (محاسبه) با حکمش (N5/N12).
+  const q = pctStates(e, NEUT_KEY, n)
+    ? `${absQuoteFa(e, NEUT_KEY, NEUT_FA, n, false)}. شمارشِ مطلقِ آن (محاسبه‌شده از همین درصد و تعدادِ گلبول‌های سفید) ${n.value} است (حد طبیعی ${n.range})، که پایین‌تر از حد طبیعی است`
+    : `${absQuoteFa(e, NEUT_KEY, NEUT_FA, n)}، که آن هم پایین‌تر از حد طبیعی است`;
+  return ` ${q}. نوتروفیل بخشی از گلبول‌های سفید است که با عفونت‌های باکتریایی مقابله می‌کند.`;
 }
 // P186: تیتر «گلبول‌ها کم‌اند» را با RBCِ طبیعی نمی‌گوید، و MCVِ داخلِ بازه «کوچک‌تر از حد معمول» نیست.
 function idaHeadline(rbc, mcvG) {
@@ -2232,8 +2246,9 @@ export const RULES_HEMATOLOGY = [
         must_say:
           mag +
           (mcvSizeClauseFa(e)
-            ? `${mcvSizeClauseFa(e)}؛ پس اندازهٔ گلبول‌ها در حدِ نورموسیتیک و تعدادشان کم است (کم‌خونیِ نورموسیتیک).`
-            : "گلبول‌ها اندازهٔ طبیعی دارند ولی تعدادشان کم است (کم‌خونیِ نورموسیتیک).") +
+            ? `${mcvSizeClauseFa(e)}؛ پس اندازهٔ گلبول‌ها در حدِ نورموسیتیک و ${rbcLowFa(e)} (کم‌خونیِ نورموسیتیک).`
+            : `گلبول‌ها اندازهٔ طبیعی دارند ولی ${rbcLowFa(e)} (کم‌خونیِ نورموسیتیک).`) +
+          rbcHighInAnemiaFa(e) +
           (anemiaCompanionsFa(e, false) ? ` ${anemiaCompanionsFa(e, false).trim()}` : "") + extra +
           (anemiaInflammationFa(e) ? ` ${anemiaInflammationFa(e).trim()}` : "") +
           " شمارش رتیکولوسیت (گلبول‌های تازه‌ساز) کلید تعیین علت است و برای پیدا کردن ریشهٔ کم‌خونی چند آزمایش دیگر لازم است.",

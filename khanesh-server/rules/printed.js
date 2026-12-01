@@ -101,7 +101,7 @@ export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [], 
     if (shift) {
       seen.add(name);
       // یافته‌ای که همین درصد را گفته (absQuoteFa) تکرار نمی‌شود.
-      if (!said.includes(`${name} شما ٪${shift.pct}`)) shifted.push(shiftedSentence(engineOut, g, name, shift));
+      if (!["شما", "فرزندتان", "نوزاد"].some((who) => said.includes(`${name} ${who} ٪${shift.pct}`))) shifted.push(shiftedSentence(engineOut, g, name, shift));
       continue;
     }
     // P183 (N6): تیترِ منفی (2ME «Negative») در موتور ۰ است؛ «۰» برای بیمار عدد نیست.

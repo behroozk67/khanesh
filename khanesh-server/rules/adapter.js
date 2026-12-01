@@ -8,7 +8,7 @@
 //   ۴. استنتاج سن و جنسیت
 // ============================================================
 
-import { GERIATRIC_FROM_AGE, getRef, getRefSource, getUnit, REPRO_HORMONE_KEYS, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE,
+import { getRef, getRefSource, getUnit, REPRO_HORMONE_KEYS, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE,
   inNeonatalRedCellPeriod, NEONATAL_NO_ADULT_FALLBACK, isNeonate, TSH_PREGNANCY_SOURCE } from "./refs.js";
 import { evaluate } from "./grade.js";
 import { CLASSIFIERS } from "./interpret.js";
@@ -3801,9 +3801,9 @@ export function runEngine(ocr, opts = {}) {
     //   در انحرافِ «پایین» هم‌مقیاس‌بودنِ دو بازه شرط نیست (بازهٔ چاپیِ کودک 0.3–0.7 با ردیفِ موتور 0.6–0.9)؛ نگهبان‌های بالا کافی‌اند.
     const sideOnly = P166_KEYS.has(g.test);
     if (g.test === "HGB" && g.value < 10) continue;
-    // P187: بازهٔ برگه Hbِ زیرِ کفِ موتور را «طبیعی» نمی‌کند وقتی آن کف همان مرزِ کم‌خونیِ WHO است (۵–۱۵ سال، زنِ غیرِسالمند، بارداری، جنسِ نامعلوم).
-    //   مردِ ۱۶+ (کفِ موتور بالاتر از ۱۳)، سالمند و زیرِ ۵ سال مثلِ قبل.
-    if (g.test === "HGB" && g.dir === "low" && !(age != null && (age < 5 || age >= GERIATRIC_FROM_AGE)) && !(sex === "M" && !(age != null && age < 16))) continue;
+    // P187: بازهٔ برگه Hbِ زیرِ کفِ موتور را «طبیعی» نمی‌کند وقتی آن کف همان مرزِ کم‌خونیِ WHO است (۵–۱۵ سال، زنِ ۱۲ تا ۶۹، جنسِ نامعلوم).
+    //   مثلِ قبل: بارداری (کفِ موتور برای هر سه‌ماهه ۱۱ است و مرزِ سه‌ماههٔ دوم تأیید نشده)، ۷۰ سال به بالا (کف ۱۱٫۸)، مردِ ۱۶+، زیرِ ۵ سال.
+    if (g.test === "HGB" && g.dir === "low" && !pregnantF && !(age != null && (age < 5 || age >= 70)) && !(sex === "M" && !(age != null && age < 16))) continue;
     if (g.test === "PLT" && g.value < 100) continue;
     if (g.test === "CREAT" && g.value > 1.5 * band[1]) continue;
     if (!(sideOnly && g.dir === "low")) {
