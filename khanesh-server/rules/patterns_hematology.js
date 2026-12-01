@@ -446,11 +446,21 @@ function leukocytosisOwns(e) {
   const w = e.graded.find((g) => g.test === "WBC");
   return !!(w?.abnormal && w.dir === "high" && w.value < 50 && !leukCytopeniaOwns(e));
 }
+// P186: «نوتروفیل هم 1209 است» نه می‌گفت پایین است و نه این‌که 1209 روی برگه نیست (برگه ٪31 داشت) — همان قاعدهٔ درصدِ lymphNeutClause.
+const NEUT_KEY = "NEUT_ABS", NEUT_FA = "نوتروفیل";
 function neutLowClause(e) {
-  const n = e.graded.find((g) => g.test === "NEUT_ABS");
-  return n?.abnormal && n.dir === "low"
-    ? ` نوتروفیل هم ${n.value} است (حد طبیعی ${n.range}) — بخشی از گلبول‌های سفید که با عفونت‌های باکتریایی مقابله می‌کند.`
-    : "";
+  const n = e.graded.find((g) => g.test === NEUT_KEY);
+  if (!(n?.abnormal && n.dir === "low")) return "";
+  const q = absQuoteFa(e, NEUT_KEY, NEUT_FA, n);
+  const state = q.includes("ولی با احتساب") ? "" : "، که آن هم پایین‌تر از حد طبیعی است";
+  return ` ${q}${state}. نوتروفیل بخشی از گلبول‌های سفید است که با عفونت‌های باکتریایی مقابله می‌کند.`;
+}
+// P186: تیتر «گلبول‌ها کم‌اند» را با RBCِ طبیعی نمی‌گوید، و MCVِ داخلِ بازه «کوچک‌تر از حد معمول» نیست.
+function idaHeadline(rbc, mcvG) {
+  const size = mcvG && !mcvG.abnormal ? "رو به کوچکی" : "کوچک‌تر از حد معمول";
+  return rbc?.abnormal && rbc.dir === "low"
+    ? `گلبول‌های قرمز شما کم و ${size} هستند`
+    : `کم‌خونی دارید و گلبول‌های قرمز شما ${size} هستند`;
 }
 
 // شدتِ کم‌خونی به‌سبکِ WHO: خفیف تا ۱۱، متوسط ۸ تا ۱۱، شدید زیرِ ۸. P53 پرسش ۲ (بارداری): WHO برای بارداری
@@ -2132,7 +2142,9 @@ export const RULES_HEMATOLOGY = [
           ? (mi != null && mi < 13 && rbcHighHere
             ? "گلبول‌های قرمز شما کوچک هستند ولی تعدادشان زیاد است"
             : "گلبول‌های قرمز شما کوچک‌اند و الگو بیشتر به یک ویژگیِ ارثیِ خون می‌خورد")
-          : "گلبول‌های قرمز شما کم و کوچک‌تر از حد معمول هستند",
+          : idaHeadline(rbc, mcvG),
+        // P186: MCVی که متن «زیرِ ۸۰ و مرزی» می‌خواند «طبیعی» نامیده نمی‌شود (زیرِ ۱۲ سال متن خودش «داخلِ بازهٔ سن» می‌گوید).
+        ...(mcvG && !mcvG.abnormal && !(e.age != null && e.age < 12) ? { not_normal: [mcvG.test] } : {}),
         must_say:
           mag +
           // MCVِ داخلِ بازه (مرزی) «یعنی میکروسیتیک» نیست.
