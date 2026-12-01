@@ -73,7 +73,7 @@ function auditAnalysis(rec) {
 import { faName } from "./rules/names.js";
 import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
 import { tumorMarkerRows } from "./rules/tumor_markers.js";
-import { notNormalKeys, NOT_NORMAL_FA } from "./rules/printed.js";
+import { notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, tableRangeOverride } from "./rules/printed.js";
 import { sourceList } from "./rules/guidelines.js";
 import rateLimit from "express-rate-limit";
 import { createAvalAIClient, createFailoverClient, safeParseJson } from "./avalaiClient.js";
@@ -359,6 +359,8 @@ function serializeGraded(engineOut, patternOut) {
     ctcaeGrade: g.ctcaeGrade ?? null,
     nearLimit: !!g.nearLimit,
     source: g.source ?? null,
+    ...tableRangeOverride(engineOut, g),   // P187
+    ...((fa) => (fa ? { fa } : {}))(pctMismatchFa(engineOut, g)),
     // P185: بی‌حکم (N46) — verdict لازم است، وگرنه سایت از عدد و بازه دوباره «طبیعی» می‌سازد.
     ...(!g.abnormal && notNormal.has(g.test) ? { abnormal: null, verdict: "context", fa: NOT_NORMAL_FA, nearLimit: false } : {}),
   })), ...urineAbnormalRows(engineOut), ...tumorMarkerRows(engineOut)];

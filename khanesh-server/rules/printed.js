@@ -3,7 +3,7 @@
 // فقط به names.js و faText.js وابسته است تا هم patterns.js هم prompt.js هم expert.js بدونِ دور وارد کنند.
 import { faName } from "./names.js";
 import { joinFaNumber } from "./faText.js";
-import { printedRangeLabel } from "./patterns_utils.js";
+import { printedRangeLabel, printedRangeAgrees, pctStates } from "./patterns_utils.js";
 
 /**
  * عددِ روی برگه و دلیلِ تفاوتش با عددِ سنجیده‌شده. فقط وقتی پر می‌شود که موتور عددِ برگه را *واقعاً* نگه داشته و
@@ -86,9 +86,9 @@ export function minorParagraph(patterns) {
  * پاراگرافِ مواردِ در محدوده. فقط ردیف‌های graded و غیرغیرطبیعی (N4: ungraded و unit_unknown هرگز «طبیعی» نمی‌شوند)،
  * با عددِ چاپ‌شدهٔ برگه (N5) و نامِ فارسی (N8: کلیدی که نامِ فارسی ندارد نمی‌آید).
  */
-export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [] } = {}) {
+export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [], said = "" } = {}) {
   const seen = new Set();
-  const items = [], corrected = [];
+  const items = [], corrected = [], shifted = [];
   for (const g of engineOut?.graded ?? []) {
     if (g.abnormal || exclude.includes(g.test)) continue;
     const name = faName(g.test);
@@ -97,6 +97,13 @@ export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [] }
     const p = printedOf(g.test, g, engineOut);
     const pv = p.printed ? p.printed.value : g.value;
     if (pv == null || pv === "") continue;
+    const shift = pctMismatch(engineOut, g);
+    if (shift) {
+      seen.add(name);
+      // یافته‌ای که همین درصد را گفته (absQuoteFa) تکرار نمی‌شود.
+      if (!said.includes(`${name} شما ٪${shift.pct}`)) shifted.push(shiftedSentence(engineOut, g, name, shift));
+      continue;
+    }
     // P183 (N6): تیترِ منفی (2ME «Negative») در موتور ۰ است؛ «۰» برای بیمار عدد نیست.
     const base = ["WRIGHT", "ME2", "COOMBS_WRIGHT"].includes(g.test) && Number(pv) === 0 ? "منفی"
       : p.printed?.unit === "%" ? `٪${pv}` : p.printed?.unit ? `${pv} ${p.printed.unit}` : `${pv}`;
@@ -120,13 +127,13 @@ export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [] }
     items.push(joinFaNumber(name, shown));
   }
   const urine = urineNegativeFa(engineOut);
-  if (!items.length && !urine && !corrected.length) return "";
+  if (!items.length && !urine && !corrected.length && !shifted.length) return "";
   const age = engineOut?.age;
   const who = age == null ? "" : age < NEONATE_YEARS ? "برای سنِ نوزاد " : age < CHILD_YEARS ? "برای سنِ کودک " : "";
   const head = items.slice(0, max);
   const rest = items.length - head.length;
   const main = items.length ? `مواردی که ${who}در محدودهٔ طبیعی‌اند: ${head.join("، ")}${rest > 0 ? ` و ${rest} مورد دیگر` : ""}.` : "";
-  return [main, ...corrected, urine].filter(Boolean).join(" ");
+  return [main, ...shifted, ...corrected, urine].filter(Boolean).join(" ");
 }
 
 // ردیف‌های کیفیِ نوارِ ادرار (adapter ⇒ qual «Urine X»). فقط ردیفِ *منفیِ صریح* و نامِ شناخته‌شده می‌آید (N4/N8): ردیفِ مثبت/نامعلوم هرگز «طبیعی» نمی‌شود.
@@ -148,7 +155,23 @@ function urineNegativeFa(engineOut) {
 export const notNormalKeys = (patterns) => (patterns?.findings ?? []).flatMap((f) => f.not_normal ?? []);
 export const NOT_NORMAL_FA = "طبیعی حساب نشد؛ توضیح در متن";
 
+// ═══ P187: درصدِ افتراقی و بازهٔ جدول ═══
+const STATE_FA = { low: "پایین", high: "بالا", normal: "طبیعی" };
+const pctMismatch = (e, g) => { const s = pctStates(e, g.test, g); return s?.printedState && s.printedState !== s.engineState ? s : null; };
+export const pctMismatchFa = (e, g) => { const s = pctMismatch(e, g); return s ? `درصد ${STATE_FA[s.printedState]}، شمارشِ واقعی ${STATE_FA[s.engineState]}` : null; };
+// جملهٔ ردیفی که موتور طبیعی می‌داند و برگه درصدش را بالا/پایین چاپ کرده (S05: لنفوسیت ٪۵۸ در «طبیعی‌اند»).
+function shiftedSentence(e, g, name, s) {
+  const neutLow = (e.graded ?? []).some((x) => x.test === "NEUT_ABS" && x.abnormal && x.dir === "low");
+  return `${name} ٪${s.pct} است و روی برگه ${STATE_FA[s.printedState]} حساب شده${s.bounds ? ` (بازهٔ برگه ${s.bounds})` : ""}، ولی شمارشِ واقعیِ آن طبیعی است.` +
+    (g.test === "LYMPH_ABS" && s.printedState === "high" && neutLow ? " درصدش بالا دیده می‌شود چون سهمِ نوتروفیل کم شده است." : "");
+}
+// بازهٔ ردیفِ جدول: همان انتخابِ متن. بارداری (بازهٔ برگه غیربارداری است)، «نزدیکِ مرز» (برچسبش با بازهٔ موتور است) و عددِ تصحیح‌شده بیرون‌اند.
+export function tableRangeOverride(e, g) {
+  if (e.pregnant || g.nearLimit || !printedRangeAgrees(g, e) || /correction/.test(printedOf(g.test, g, e).derived_from ?? "")) return null;
+  return { range: e.printedRanges[g.test], refSource: "بازهٔ چاپ‌شدهٔ همین برگه" };
+}
+
 /** دو بلوکِ پایانی با \n\n؛ رشتهٔ خالی اگر چیزی نبود. */
 export function engineClosingBlocks(engineOut, patterns) {
-  return [supplementaryParagraph(patterns), minorParagraph(patterns), normalRangeParagraph(engineOut, { exclude: notNormalKeys(patterns) })].filter(Boolean).join("\n\n");
+  return [supplementaryParagraph(patterns), minorParagraph(patterns), normalRangeParagraph(engineOut, { exclude: notNormalKeys(patterns), said: (patterns?.findings ?? []).map((f) => f.must_say ?? "").join(" ") })].filter(Boolean).join("\n\n");
 }

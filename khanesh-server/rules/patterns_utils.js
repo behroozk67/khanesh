@@ -89,12 +89,17 @@ const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function printedRangeLabel(g, e) {
   const printed = e?.printedRanges?.[g.test];
   if (!printed || !g.range) return g.range;
+  return printedRangeAgrees(g, e) ? printed : `${g.range}؛ روی برگهٔ شما ${printed}`;
+}
+// آیا بازهٔ چاپی می‌تواند تنها بیاید (P187: جدول هم همین را می‌پرسد).
+export function printedRangeAgrees(g, e) {
+  const printed = e?.printedRanges?.[g.test];
+  if (!printed || !g.range) return false;
   const pr2 = parseReference(printed, e.sex ?? null);
   const pv = !pr2 ? null : pr2.lo != null && g.value < pr2.lo ? "low" : pr2.hi != null && g.value > pr2.hi ? "high" : "normal";
   // P135-2: کودک با ردیفِ سنیِ موتور سنجیده شده؛ بازهٔ برگه (معمولاً بزرگسال: Hct ِ ۴۱٫۵–۵۰٫۴ برای کودکِ ۳ ساله) نباید جای آن بنشیند ⇒ هر دو.
   const pedRow = e.age != null && e.age < 16 && getPedRef(g.test, e.age, e.sex) != null;
-  const same = !pedRow && pv != null && pv === (g.abnormal ? g.dir : "normal");
-  return same ? printed : `${g.range}؛ روی برگهٔ شما ${printed}`;
+  return !pedRow && pv != null && pv === (g.abnormal ? g.dir : "normal");
 }
 export function applyPrintedRange(findings, e) {
   const pr = e?.printedRanges;
@@ -122,15 +127,22 @@ export function applyPrintedRange(findings, e) {
 //   اگر بازهٔ چاپیِ درصد با آن حکم نخواند (مثلاً نوتروفیلِ ٪۸۸ بالای ۷۵٪ ولی مطلقاً طبیعی؛ نوتروفیلی را شمارشِ مطلق تعریف می‌کند: StatPearls NBK570571، CAP Today ۲۰۱۰)، همین را صریح می‌گوییم تا دو جمله ناسازگار نباشند.
 //   ردیفی که خودِ برگه مطلق چاپ کرده همان عددِ مطلق را می‌گوید. withVerdict=false: جملهٔ بعدی خودش حکم را می‌گوید.
 const ABS_STATE_FA = { low: "پایین‌تر از حد طبیعی", high: "بالاتر از حد طبیعی", normal: "در محدودهٔ طبیعی" };
-export function absQuoteFa(e, key, name, x, withVerdict = true) {
+// P187: تنها خوانندهٔ «حکمِ درصدِ چاپی در برابرِ حکمِ شمارشِ مطلق». null ⇒ ردیف از درصد ساخته نشده.
+export function pctStates(e, key, x) {
   const pct = e?.derivedAbs?.[key];
-  if (pct == null) return `${name} شما ${x.value} است (حد طبیعی ${x.range})`;
+  if (pct == null) return null;
   const ref = e?.derivedAbsRefs?.[key];
   const pr = ref ? parseReference(ref, e?.sex) : null;
-  const range = pr && pr.lo != null && pr.hi != null ? ` (حد طبیعی روی برگه ٪${pr.lo}–${pr.hi})` : "";
+  const bounds = pr && pr.lo != null && pr.hi != null ? `٪${pr.lo}–${pr.hi}` : null;
   const pv = ref ? printedVerdict(ref, Number(pct), e?.sex) : null;
   const printedState = pv === "above" ? "high" : pv === "below" ? "low" : pv === "within" ? "normal" : null;
-  const engineState = x.abnormal ? x.dir : "normal";
+  return { pct, bounds, printedState, engineState: x.abnormal ? x.dir : "normal" };
+}
+export function absQuoteFa(e, key, name, x, withVerdict = true) {
+  const st = pctStates(e, key, x);
+  if (!st) return `${name} شما ${x.value} است (حد طبیعی ${x.range})`;
+  const { pct, printedState, engineState } = st;
+  const range = st.bounds ? ` (حد طبیعی روی برگه ${st.bounds})` : "";
   const mismatch = withVerdict && printedState && printedState !== engineState
     ? `؛ ولی با احتساب تعداد کلِ گلبول‌های سفید، شمارشِ واقعیِ آن ${ABS_STATE_FA[engineState]} است` +
       (engineState === "normal" ? " (درصد فقط سهمِ این سلول از کلِ گلبول‌های سفید است و با کم یا زیاد شدنِ سلول‌های دیگر هم بالا یا پایین می‌رود؛ زیادی یا کمیِ هر سلول را شمارشِ مطلقِ آن تعیین می‌کند)" : "") : "";

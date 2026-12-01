@@ -16,7 +16,7 @@ import { sourceList } from "./guidelines.js";
 import { RULES, HIDDEN_FINDINGS, alreadyMeasured } from "./patterns.js";
 import { dropSubsumedTests, URGENCY_FA, buildEngineRecommendations, phraseSuggestion } from "./prompt.js";
 import { findingKeys } from "./score.js";
-import { printedOf, notNormalKeys, NOT_NORMAL_FA } from "./printed.js";
+import { printedOf, notNormalKeys, NOT_NORMAL_FA, pctMismatchFa } from "./printed.js";
 import { tmDisplay } from "./tumor_markers.js";
 
 const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
@@ -112,7 +112,10 @@ const asStrings = (v) => asArray(v).filter((s) => typeof s === "string" && s.tri
 export function buildExpertView(engineOut, patternOut, score) {
   const notNormal = new Set(notNormalKeys(patternOut));
   // P185: همان برچسبِ نمای ساده — «طبیعی» کنارِ متنی که این عدد را خارج از مرز خوانده نه.
-  const graded = asArray(engineOut?.graded).map((g) => (!g.abnormal && notNormal.has(g.test) ? { ...g, fa: NOT_NORMAL_FA } : g));
+  const graded = asArray(engineOut?.graded).map((g) => {
+    const fa = !g.abnormal && notNormal.has(g.test) ? NOT_NORMAL_FA : pctMismatchFa(engineOut, g);
+    return fa ? { ...g, fa } : g;
+  });
   const byKey = new Map(graded.map((g) => [g.test, g]));
   const abnormalKeys = new Set(graded.filter((g) => g.abnormal).map((g) => g.test));
   const inRangeKeys = new Set(graded.filter((g) => !g.abnormal).map((g) => g.test));
