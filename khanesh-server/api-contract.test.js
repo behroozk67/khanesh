@@ -1759,3 +1759,13 @@ test("T66: عددی که یافته خارج از مرزِ خودش خوانده
   const plain = (await analyze(panel({}))).body._engine.tests.find((t) => t.key === "GLU_F");
   assert.deepEqual([plain.abnormal, plain.verdict], [false, undefined]);
 });
+
+// P185-R — ردیفِ بی‌حکم از تاریخچه می‌افتاد و «نسبت به نوبتِ قبل» دو نوبتِ کهنه را زیرِ نتیجهٔ امروز مقایسه می‌کرد.
+test("T66b: ردیفِ «context» در تاریخچه می‌ماند (همان رفتارِ پیشین)؛ ردیف‌های بی‌حکمِ دیگر نه", async () => {
+  const { observationsFromResult } = await import("./historyRoutes.js");
+  const obs = observationsFromResult({ _engine: { tests: [
+    { key: "GLU_F", value: 96, abnormal: null, verdict: "context", range: "70–99" },
+    { key: "CA153", value: 11, abnormal: null, verdict: "noref" },
+  ] } });
+  assert.deepEqual(obs.map((o) => [o.marker_key, o.value, o.abnormal]), [["GLU_F", 96, false]]);
+});

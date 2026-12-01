@@ -33,7 +33,8 @@ test("P185-1 بارداریِ اعلام‌شده، هفتهٔ ۱۰: هورمو�
 test("P185-2 بی اعلام، با hCGِ مثبت: همان متن به‌شرطِ بارداری، و بی «متی‌مازول»", () => {
   const r = run([TSH, FT4_HIGH, HCG]);
   const t = thyroid(r);
-  assert.match(t.must_say, /تستِ بارداریِ روی همین برگه مثبت است\. اگر باردار هستید، /);
+  assert.match(t.must_say, /تستِ بارداریِ روی همین برگه مثبت است؛ اگر باردار هستید، /);
+  assert.match(t.must_say, GRAVES_COMMON);
   assert.match(t.must_say, GTT);
   assert.doesNotMatch(JSON.stringify(r.p.findings), /متی‌مازول/);
   assert.match(warningsOf(r), DECLARE);
@@ -72,4 +73,43 @@ test("P185-6 قندِ ۹۶ در بارداری: برچسبِ جدول و نما�
   assert.deepEqual(printed.notNormalKeys(p), ["GLU_F"]);
   const row = buildExpertView(e, p, null).tests.find((t) => t.engine_range && t.graded?.value === 96);
   assert.equal(row.status_fa, printed.NOT_NORMAL_FA);
+});
+
+// P185-R — مانع‌های دو بازبینی: توضیحِ hCG کنارِ تستِ منفی، کنارِ عددی که تیروئید را تحریک نمی‌کند، و کنارِ آنتی‌بادیِ مثبتِ کیفی.
+const hcg = (v) => ["Beta HCG", v, "mIU/mL", ""];
+
+test("P185-R1 بارداریِ اعلام‌شده با hCGِ منفیِ همین برگه: توضیحِ هورمونِ بارداری نمی‌آید و «متی‌مازول» هم نه", () => {
+  for (const v of ["<2", "Negative"]) {
+    const r = run([TSH, FT4_HIGH, hcg(v)], { pregnant: true, gestWeeks: 12 });
+    assert.match(thyroid(r).must_say, GRAVES_COMMON, v);
+    assert.doesNotMatch(thyroid(r).must_say, GTT, v);
+    assert.doesNotMatch(JSON.stringify(r.p.findings), /متی‌مازول/, v);
+  }
+});
+
+test("P185-R2 تستِ مثبتِ کم‌مقدار بی اعلام: جملهٔ گریوز می‌ماند، سازوکار مشروط است، «گذرا» نه", () => {
+  for (const age of ["44", "50"]) {
+    const t = thyroid(run([TSH, FT4_HIGH, hcg("8")], { age }));
+    assert.match(t.must_say, GRAVES_COMMON, age);
+    assert.match(t.must_say, /اگر خیلی بالا باشد/, age);
+    assert.doesNotMatch(t.must_say, /گذرا/, age);
+  }
+});
+
+test("P185-R3 hCGِ کم یا بسیار بالا: سازوکار مشروط است و اطمینانِ «گذراست» داده نمی‌شود", () => {
+  for (const [v, patient] of [["120", { pregnant: true, gestWeeks: 8 }], ["850000", { pregnant: true, gestWeeks: 12 }], ["850000", {}]]) {
+    const t = thyroid(run([TSH, FT4_HIGH, hcg(v)], patient));
+    assert.match(t.must_say, /اگر خیلی بالا باشد/, v);
+    assert.doesNotMatch(t.must_say, /گذرا/, v);
+  }
+});
+
+test("P185-R4 آنتی‌بادیِ مثبتِ کیفی یا خوانده‌نشده دروازه را می‌بندد؛ TPOِ منفی نه", () => {
+  const preg = { pregnant: true, gestWeeks: 10 };
+  for (const row of [["Anti TPO", "Positive", "", ""], ["Anti-TPO Ab", "Positive", "", ""], ["TRAb", "12", "IU/L", ""]]) {
+    const t = thyroid(run([TSH, FT4_HIGH, row], preg));
+    assert.match(t.must_say, GRAVES_COMMON, row[0]);
+    assert.doesNotMatch(t.must_say, GTT, row[0]);
+  }
+  assert.match(thyroid(run([TSH, FT4_HIGH, ["Anti TPO", "Negative", "", ""]], preg)).must_say, GTT);
 });

@@ -179,6 +179,9 @@ export function pregnancyHint(e) {
   return e.sex === "F" && !prepubertalGirl(e) && !postmenopausalWoman(e) && hcgState(e)?.positive ? "hcg" : null;
 }
 
+// P185-R: hCGِ «منفی»ِ همان برگه توضیحِ «هورمونِ بارداری» را رد می‌کند، حتی با بارداریِ اعلام‌شده (پروفایلِ کهنه، سقط).
+export const hcgNegative = (e) => hcgState(e)?.positive === false;
+
 // سنی که هم اپ (۱۷–۴۵) و هم سایت (۱۰–۴۹) گزینهٔ بارداری دارند — بیرون از آن «وارد کنید» دستوری است که شدنی نیست.
 const canDeclarePregnancy = (e) => e.age == null || (e.age >= 17 && e.age <= 45);
 
