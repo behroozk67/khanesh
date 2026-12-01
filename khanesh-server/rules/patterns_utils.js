@@ -1204,6 +1204,16 @@ function urineBiliSentence(e, { direct = true } = {}) {   // direct=false: ما�
   return "";
 }
 
+// P188 (برگهٔ S06): زردیِ انسدادی — بیلی‌روبینِ تامِ بالا، بیشترش مستقیم (> ۵۰٪، همان مرزِ bilirubin_direct_dominant)، کنارِ ALPِ بالا با الگوی انسدادی.
+//   در این حالت بیلی‌روبینِ بالا و INRِ طولانی (کم‌جذبیِ ویتامین K بی‌صفرا) با خودِ انسداد توضیح داده می‌شوند، نه با «کاهشِ عملکردِ مزمنِ کبد».
+export function cholestaticJaundice(e) {
+  const g = (k) => e.graded.find((x) => x.test === k);
+  const hi = (k) => g(k)?.abnormal && g(k).dir === "high";
+  const bt = g("BILI_T"), bd = g("BILI_D");
+  // بازبینیِ بالینی: GGT و سهمِ مستقیم در زردیِ کبدی (سیروز، هپاتیتِ الکلی) هم بالاست؛ انسداد را ALP می‌گوید (R ≤ 2، همان مرزِ liver_cholestatic).
+  const R = e.indices?.r_ratio;
+  return !!(hi("BILI_T") && bd && bt.value > 0 && bd.value / bt.value > 0.5 && hi("ALP") && (R == null || R <= 2));
+}
 export { urineBiliValueState, urobilValueState, EQUIVOCAL_RE, squamousSentence };
 export { isSgKey, sgValue, sgState, SG_KEY, SG_DILUTE_MAX, SG_CONCENTRATED_MIN, isCrystalKey, crystalTypeOf, crystalRoute, crystalAxis,
   CRYSTAL_FA, epithelialKind, epithelialRoute, epithelialState, RTEC_UPPER_HPF, SQUAMOUS_CONTAM_HPF, urineBiliState, urobilState,

@@ -1456,6 +1456,23 @@ const SEX_UNKNOWN_OWN_POLICY = new Set(["CREAT", "PRL", "U_CA"]);   // M11 (P106
 // M24 (P106): صدکِ ۹۹ِ hs-cTnT = ۱۴ ng/L = ۰٫۰۱۴ µg/L (Roche Elecsys hs-TnT؛ Fourth Universal Definition of MI، ۲۰۱۸).
 export const TNT_HS_99TH_UGL = 0.014;
 
+// P189 (job 2bbaed80، ۲۰۲۶-۱۲-۰۱): مدلِ خواندنِ عکس عددِ ردیفِ TIBC (۳۲۳) را جلوی «Fe (Iron)» با بازهٔ چاپیِ ۴۰–۱۲۰ گذاشت و TIBC را
+//   «ناخوانا» برگرداند؛ موتور «آهن ۳۲۳، بالا» گفت. وقتی ردیفِ TIBC/UIBC روی برگه هست ولی عددش خوانده نشده، و عددِ آهن بیش از دو برابرِ
+//   سقفِ چاپ‌شدهٔ خودش است و در بازهٔ معمولِ TIBC می‌نشیند، آهن تفسیر نمی‌شود («تفسیر نشدند»).
+//   بازبینیِ بالینی: سقفِ پنجره ۳۵۰ µg/dL (۶۳ µmol/L) است، چون مسمومیتِ آهن (به‌ویژه کودک) از حدودِ ۳۵۰ شروع می‌شود و نباید پنهان شود؛
+//   و فقط ردیفِ TIBC/UIBCِ *خالی* حساب است، نه جای‌نگهدارِ دستگاه («---»)، که وقتی ترانسفرین اشباع است (اضافه‌بارِ واقعیِ آهن) چاپ می‌شود.
+function ironLooksShiftedFromTibc(ocr, t) {
+  const tibcUnread = (ocr?.tests ?? []).some((x) => {
+    const k = norm(x?.name ?? "");
+    return (mapKey(k) === "TIBC" || /uibc|ironbinding/.test(k)) && (x.value == null || String(x.value).trim() === "");
+  });
+  if (!tibcUnread) return false;
+  const v = toNum(t.value);
+  const hi = t.reference ? parseReference(t.reference, null)?.hi : null;
+  if (!(v > 0) || !(hi > 0) || v <= 2 * hi) return false;
+  const molar = /mol/i.test(`${t.unit ?? ""} ${t.value ?? ""}`);
+  return molar ? v >= 36 && v < 63 : v >= 200 && v < 350;   // پایینِ بازهٔ TIBC (~۲۵۰–۴۵۰ µg/dL) تا پیش از آستانهٔ مسمومیت
+}
 function toNum(v) {
   if (v == null) return null;
   const pre = commaToDot(String(v)
@@ -1954,6 +1971,7 @@ export function ocrToEngineInput(ocr) {
       continue;
     }
     if (key === "total" && diffPctOnSheet && Math.abs(toNum(t.value) - 100) <= 2) continue;
+    if (mapKey(key) === "IRON" && ironLooksShiftedFromTibc(ocr, t)) { unmapped.push(t.name); continue; }
     // ═══ P111: متنِ چاپیِ غیرآزمایش (سلبِ مسئولیتِ آزمایشگاه) ردیفِ آزمایش نیست ═══
     //   «تفسیر نتایج آزمایشات بر عهده پزشک معالج می باشد» پیش‌تر unmapped می‌شد و در فهرستِ «تفسیر نشدند»
     //   به‌عنوان یک آزمایشِ ناخوانا به بیمار نشان داده می‌شد. نامِ جمله‌ای با این نشانه‌ها، ردیف نیست.

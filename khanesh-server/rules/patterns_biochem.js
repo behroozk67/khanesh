@@ -1,6 +1,6 @@
 import { isYoungChild } from "./neonatal.js";
 import { onInpatient } from "./inpatient.js";
-import { serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, levelGrade, albLowMarker, amylaseEmergencyOwns, biliEmergencyOwns , urineBiliSentence , urineBiliState, macroMcvCut, has, BILI_T_EMERGENCY_MGDL } from "./patterns_utils.js";
+import { serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, levelGrade, albLowMarker, amylaseEmergencyOwns, biliEmergencyOwns , urineBiliSentence , urineBiliState, macroMcvCut, has, BILI_T_EMERGENCY_MGDL, cholestaticJaundice } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { preanalyticalCaveats, attachPreanalytical, pseudoHyponaOsm } from "./preanalytical.js";
 import { repeatDeltaFa } from "./biovar.js";
@@ -2338,7 +2338,8 @@ export const RULES_BIOCHEM = [
       const ckUl = ck?.range ? parseFloat(String(ck.range).split("–")[1]) : NaN;
       const ckFold = !!(visit && ckHigh && urgency === "routine" && Number.isFinite(ckUl) && ck.value < 5 * ckUl && !(e.age != null && e.age < 16));
       // باگِ ۶ (LIS ۲۰۲۶-۱۰-۰۶، [38]): «این اعداد نشان می‌دهند…» بی‌آنکه هیچ عددی گفته شود (N5). فقط آنزیمِ سنجیده و بالا نقل می‌شود.
-      const liverNums = ["ALT", "AST", "ALP"]
+      // P188 (برگهٔ S06): GGT ِ ۶۱۰ کنارِ ALP ِ بالا هیچ‌جا نقل نمی‌شد (N18/N52: همین قاعده GGT را می‌خواند و از تور بیرونش می‌برد).
+      const liverNums = ["ALT", "AST", "ALP", "GGT"]
         .map((k) => e.graded.find((g) => g.test === k && g.abnormal && g.dir === "high"))
         .filter(Boolean)
         .map((g) => `${faName(g.test)} ${g.value} (حد طبیعی ${g.range})`);
@@ -2462,8 +2463,11 @@ export const RULES_BIOCHEM = [
       const visiblePhrase = visible
         ? " — در این حد معمولاً زردیِ سفیدیِ چشم و گاهی پوست هم دیده می‌شود"
         : "";
+      // P188 (برگهٔ S06): عددِ بیلی‌روبینِ مستقیمِ چاپ‌شده (۴٫۴) نقل نمی‌شد؛ فقط «بیشترش مستقیم است» (N5).
+      const bdG = e.graded.find((g) => g.test === "BILI_D");
+      const directTxt = bdG && directDominant ? ` و بیلی‌روبینِ مستقیم ${bdG.value}${bdG.range ? ` (حد طبیعی ${bdG.range})` : ""}` : "";
       const magHead = total != null
-        ? `بیلی‌روبین تامِ خون شما ${total}${rangeTxt} است${visiblePhrase}. `
+        ? `بیلی‌روبین تامِ خون شما ${total}${rangeTxt}${directTxt} است${visiblePhrase}. `
         : "";
 
       if (directDominant) {
@@ -2851,12 +2855,25 @@ export const RULES_BIOCHEM = [
     build: (e) => ({
       pattern: "chronic_liver_disease_pattern",
       urgency: "this_week",
-      headline: "چند شاخص با هم به مشکل مزمن کبد اشاره دارند",
-      must_say:
-        cirrhosisNumbers(e) +
-        "ترکیبی از نتایج (پروتئین سازنده کبد پایین، پلاکت پایین، و شاخص‌های دیگر) " +
-        "می‌تواند نشانه‌ای از کاهش عملکرد کبد در طول زمان باشد. این یک تشخیص قطعی نیست، " +
-        "ولی الگویی است که حتماً باید توسط پزشک بررسی شود.",
+      // P188 (برگهٔ S06، بازبینیِ بالینی): زردیِ انسدادی (cholestaticJaundice: مستقیمِ غالب + الگوی ALP) بی‌پلاکتِ پایین «مشکل مزمن کبد»
+      //   و «پلاکت پایین»ی می‌گفت که روی برگه نبود (N4). کارت می‌ماند (فوریت و هشدارها همان)؛ فقط متن هر دو توضیح را می‌گوید.
+      ...(cholestaticJaundice(e) && !e.graded.some((g) => g.test === "PLT" && g.abnormal && g.dir === "low")
+        ? {
+          headline: "چند شاخصِ کبد با هم غیرطبیعی‌اند",
+          must_say:
+            cirrhosisNumbers(e) +
+            "بیشترِ بیلی‌روبینِ این برگه از نوعِ مستقیم است و الگوی آنزیم‌ها به مسیرِ خروجِ صفرا می‌خورد؛ بیلی‌روبینِ بالا و طولانی‌شدنِ زمانِ انعقاد " +
+            "می‌توانند از خودِ گیرِ صفرا باشند (بی‌جریانِ صفرا ویتامین K کم جذب می‌شود). همین ترکیب در کاهشِ عملکردِ کبد در طولِ زمان هم دیده می‌شود، " +
+            "و پزشک این دو را با سونوگرافی و بررسیِ بیشتر از هم جدا می‌کند. این یک تشخیص قطعی نیست، ولی الگویی است که حتماً باید توسط پزشک بررسی شود.",
+        }
+        : {
+          headline: "چند شاخص با هم به مشکل مزمن کبد اشاره دارند",
+          must_say:
+            cirrhosisNumbers(e) +
+            "ترکیبی از نتایج (پروتئین سازنده کبد پایین، پلاکت پایین، و شاخص‌های دیگر) " +
+            "می‌تواند نشانه‌ای از کاهش عملکرد کبد در طول زمان باشد. این یک تشخیص قطعی نیست، " +
+            "ولی الگویی است که حتماً باید توسط پزشک بررسی شود.",
+        }),
       action: "این هفته با پزشک وقت بگیرید. لیست کامل داروها، مکمل‌ها و سابقه مصرف الکل را همراه ببرید.",
       suggest: ["سونوگرافی کبد", "آنزیم‌های کبدی", "هپاتیت B و C", "فیبرواسکن"],
       warnings: [
@@ -2882,7 +2899,10 @@ export const RULES_BIOCHEM = [
         action: "این هفته با پزشک وقت بگیرید و فهرستِ داروها و مکمل‌هایتان را همراه ببرید.",
         suggest: ["سونوگرافی کبد", "هپاتیت B و C"],
         warnings: [
-          "اگر زردی، گیجی یا خواب‌آلودگیِ غیرعادی، خونریزی یا تورمِ شکم دارید، همان روز به اورژانس بروید.",
+          // P188 (بازبینیِ بالینی): با بیلی‌روبینِ بالای همین برگه، «اگر زردی دارید… اورژانس» زردیِ مورد انتظار را اورژانس می‌کرد؛ بقیهٔ هشدار می‌ماند.
+          (e.graded.some((g) => g.test === "BILI_T" && g.abnormal && g.dir === "high")
+            ? "اگر گیجی یا خواب‌آلودگیِ غیرعادی، خونریزی یا تورمِ شکم دارید، همان روز به اورژانس بروید."
+            : "اگر زردی، گیجی یا خواب‌آلودگیِ غیرعادی، خونریزی یا تورمِ شکم دارید، همان روز به اورژانس بروید."),
           "تا وقتی پزشک بررسی نکرده، از داروهای بدون نسخه (به‌خصوص استامینوفن) و مکمل گیاهی پرهیز کنید.",
         ],
       };

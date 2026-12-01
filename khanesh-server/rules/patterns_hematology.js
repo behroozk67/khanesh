@@ -3,7 +3,7 @@ import { isYoungChild } from "./neonatal.js";
 import { isthDdimerPoints, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, isthScore, ISTH_OVERT_FROM, ISTH_DDIMER_MODERATE_NGML, ISTH_PLT_1, ISTH_PLT_2, anemiaCrisisOwns, actionUnlessAnemiaCrisis as actionUnlessAnemiaCrisisBase, urineBiliSentence, crisisArm, ferritinBelowIdCut, ferritinIdCut, isPedAge, ironLowForAcd, hba2State, hba2Measured, hba2Clause, ferritinMicroClause, mayMenstruate, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, macroMcvCut, microMcvCut, hctRecord } from "./patterns_utils.js";
 // P117: فهرستِ بستهٔ رنگِ سیاه از یک منبع (stool.js) — قاعدهٔ ملنا و رنگِ مدفوع یک واژگان دارند.
 import { STOOL_BLACK_RE } from "./stool.js";
-import { THYROTOX_RECHECK_FA, absQuoteFa } from "./patterns_utils.js";
+import { THYROTOX_RECHECK_FA, absQuoteFa, cholestaticJaundice } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 // ═══ P148 (تصمیمِ کاربر ۲۰۲۶-۱۱-۱۴؛ ATA 2016: «low WBC counts are common in patients with GD») ═══
 // WBC ≥ ۳ کنارِ پرکاریِ آشکار و نوتروفیلِ مطلقِ ≥ ۱۵۰۰ (یا ناسنجیده) ⇒ جملهٔ «مغز استخوان» جایش را به توضیحِ پرکاری می‌دهد.
@@ -335,7 +335,9 @@ function coagPlainClause(e) {
   if (!hi.length) return "";
   const liverHigh = ["ALT", "AST"].some((k) => g(k)?.abnormal && g(k).dir === "high");
   return " " + hi.map(([x, fa]) => `${fa} ${x.value} (حد طبیعی ${x.range})`).join("، ") + " بالاتر از حد طبیعی است." +
-    (liverHigh ? " بیشترِ عواملِ انعقادی را کبد می‌سازد؛ کنارِ آنزیم‌های بالای کبدِ همین برگه، طولانی‌شدنِ این زمان می‌تواند از کم‌شدنِ ساختِ این عوامل در کبد هم باشد و پزشک آن را کنارِ آزمایش‌های کبد می‌خواند." : "");
+    (liverHigh ? " بیشترِ عواملِ انعقادی را کبد می‌سازد؛ کنارِ آنزیم‌های بالای کبدِ همین برگه، طولانی‌شدنِ این زمان می‌تواند از کم‌شدنِ ساختِ این عوامل در کبد هم باشد و پزشک آن را کنارِ آزمایش‌های کبد می‌خواند." : "") +
+    // P188 (برگهٔ S06): با زردیِ انسدادی، علتِ شایع‌ترِ INRِ بالا جا افتاده بود: ویتامین K برای جذب به صفرا نیاز دارد.
+    (cholestaticJaundice(e) ? " وقتی خروجِ صفرا مختل است، ویتامین K (که کبد برای ساختِ عواملِ انعقادی لازم دارد و جذبش از روده به صفرا وابسته است) هم کم جذب می‌شود؛ پزشک این علت را از کم‌شدنِ توانِ کبد جدا می‌کند." : "");
 }
 // تصمیمِ کاربر ۲۰۲۶-۱۱-۰۸: INRی که داخلِ بازهٔ چاپ‌شدهٔ همان آزمایشگاه است (برگه: ۱٫۳ با بازهٔ ۱–۱٫۳) را آزمایشگاه طبیعی می‌داند؛ «این هفته» نمی‌گیرد.
 //   فقط وقتی aPTT/فیبرینوژن غیرطبیعی نیستند؛ soon/emergency (INR ≥ آستانه‌ها) دست‌نخورده می‌ماند.

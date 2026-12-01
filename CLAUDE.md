@@ -359,6 +359,14 @@ Rules:
   - A name regex is an identity claim: antigen, antibody and RNA/DNA of one virus are three readers, not one (N25).
   - An owner listed in a hand-off table must quote the key in the text the patient sees, or the hand-off is an orphan (N18/N20).
   - Re-routing a misread row can lower urgency (here `this_week` → «تفسیر نشد»). Say so in the decision record; don't let the probe hide it.
+- **Repeated in P188** (sheet S06, commit: this change): GGT 610 and direct bilirubin 4.4 were read by owners but quoted nowhere, and
+  `cirrhosis_pattern` counted an obstructive bilirubin plus a vitamin-K INR as «مشکل مزمن کبد» with no platelet row. **A sign that one
+  owner already explains (obstruction) is not a vote for a second diagnosis.**
+
+**N63 — The vision model put the TIBC number on the iron row.** (P189, job 2bbaed80; commit: this change.) «Fe (Iron) 323» with the
+iron range 40–120 printed beside it, and «T.I.B.C.» returned unreadable; the patient read «آهن 323 بالا». The prompt already said
+"never assign a row's value to another row". **A prompt rule is not a guard: when a neighbour row is unreadable and a value fits the
+neighbour's range far better than its own, the engine declines to grade it** (`ironLooksShiftedFromTibc`).
 
 **N53 — A 3-year-old was graded in the 1–3-year row, and the text quoted an adult man's Hct range.** (P135; commit: this change.)
 - **The bugs.**
