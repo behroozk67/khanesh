@@ -82,7 +82,7 @@ const MAP = {
   B2GPI_IGG: "serology", B2GPI_IGM: "serology", LUPUS_AC: "serology", ASMA: "serology", ANTI_LKM1: "serology", ANTI_SLA: "serology",
   AMA: "serology", AMA_M2: "serology", TTG_IGA: "serology", TTG_IGG: "serology", DGP_IGA: "serology", DGP_IGG: "serology",
   EMA_IGA: "serology", IGG: "serology", IGA_TOTAL: "serology", IGM: "serology", IGE: "serology", ANTI_GAD: "serology",
-  ANTI_IA2: "serology", ANTI_DNASEB: "serology", ACHR: "serology", ANTI_MUSK: "serology",
+  ANTI_IA2: "serology", ANTI_DNASEB: "serology", APL: "serology", APL_IGG: "serology", APL_IGM: "serology", ACHR: "serology", ANTI_MUSK: "serology",
 };
 
 /**

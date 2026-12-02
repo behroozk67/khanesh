@@ -401,7 +401,7 @@ function ResultsCard({ id, systems, focus, onClearFocus, hasNumbers, unread = []
                   <React.Fragment key={t.id}>
                     <button type="button" className={`kd-row${isSel ? ' is-sel' : ''}`}
                       aria-expanded={isSel} onClick={() => setSel(isSel ? null : t.id)}
-                      aria-label={`${t.name}: ${fmtNum(t.value)} ${t.unit}، ${t.label}`}>
+                      aria-label={`${t.name}: ${t.text ?? fmtNum(t.value)} ${t.unit}، ${t.label}`}>
                       <span className="kd-row__name">{t.name}</span>
                       <span className={`kd-track${p == null ? ' kd-track--none' : ''}`}>
                         <i className="kd-band kd-band--out" />
@@ -412,7 +412,7 @@ function ResultsCard({ id, systems, focus, onClearFocus, hasNumbers, unread = []
                           </>
                         )}
                         <b className={`kd-val kd-val--${t.state}`} style={{ left: `${p == null ? 50 : axis(p)}%` }}>
-                          {over && '▲'}{under && '▼'}{fmtNum(t.value)}{t.corrected && '*'}
+                          {over && '▲'}{under && '▼'}{t.text ? <bdi dir="ltr">{t.text}</bdi> : fmtNum(t.value)}{t.corrected && '*'}
                         </b>
                       </span>
                     </button>

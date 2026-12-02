@@ -227,7 +227,7 @@ function Insights({ rows }) {
               <span className="krep__insight-body">
                 <b>{t.name}</b>
                 <small>
-                  {fmtNum(t.value)}{t.unit ? ` ${t.unit}` : ''} ·{' '}
+                  {t.text ?? fmtNum(t.value)}{t.unit ? ` ${t.unit}` : ''} ·{' '}
                   {t.rangeText !== '—'
                     ? <>محدودهٔ مرجع <bdi dir="ltr">{t.rangeText}</bdi></>
                     : t.label}
@@ -428,7 +428,7 @@ export default function ResultReport({ result, asText, asList }) {
                     )}
                   </span>
                   <b className={`krep__val krep-t-${tone}`}>
-                    {over && '▲'}{under && '▼'}{fmtNum(t.value)}
+                    {over && '▲'}{under && '▼'}{t.text ?? fmtNum(t.value)}
                     {t.unit && <small>{t.unit}</small>}
                   </b>
                   {tone === 'good' ? (

@@ -222,11 +222,12 @@ export function autoAbRows(engineOut) {
     const verdict = abnormal === null ? (unreadable ? "unreadable" : gene ? "gene" : a.state) : null;
     const quoted = !a.assay || a.titreRow || a.value == null;
     const value = quoted ? a.raw : a.cmp ? a.shown : a.value;
+    const ref = a.reference ?? engineOut?.serologyRef?.[a.name];   // ردیفِ واژه‌ای بازه‌اش در serologyRef است
     // سایت از value فقط عدد رسم می‌کند: تیترِ «1/640» می‌شد «1». تیتر در برچسب می‌آید.
     const titre = TITRE_TEXT.test(String(value));
     const word = unreadable ? FA.unreadable : FA[label] ?? label;
     return [{ key, name: faName(key), value: titre ? "—" : value, ...(titre ? { titreText: String(value) } : {}), unit: a.unit ?? null,
-      range: printed(a.reference) ? String(a.reference).trim() : null, refSource: "printed", abnormal, dir: gene ? null : d,
+      range: printed(ref) ? String(ref).trim() : null, refSource: "printed", abnormal, dir: gene ? null : d,
       fa: titre ? `${word} (${value})` : word, level: null, ctcaeGrade: null, nearLimit: false,
       source: "tumor_marker_printed", ...(verdict ? { verdict } : {}) }];
   });

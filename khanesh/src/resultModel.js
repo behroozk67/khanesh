@@ -152,6 +152,8 @@ export function normTest(t, i, asText, hasNumbers = true, indices = null) {
     key: t.key ?? null,
     corrected: correctionOf(t.key, indices),
     name, value, unit: asText(t.unit), low, high, pos, dir, state, label, rangeText, deviation,
+    // تیتر («1/640») عدد نیست؛ نوار خودِ متن را نشان می‌دهد.
+    text: String(t.titreText ?? '').match(/1\s*[:/]\s*\d+/)?.[0] ?? null,
     raw: t,
   };
 }

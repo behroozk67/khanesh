@@ -85,6 +85,19 @@ function lineOf(a, id) {
 const faNum = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
 const CRITERIA_NOTE = "معیارهای طبقه‌بندی (EULAR/ACR و ...) برای پژوهش و کمک به تشخیص‌اند و جایگزینِ قضاوتِ پزشک نیستند.";
 
+// P211 (برگهٔ S26): با جمع‌بندیِ لوپوس سه کارت هر کدام متنِ کامل می‌نوشتند (۱۷ جمله). اینجا عدد فقط یک بار گفته می‌شود و
+//   «تشخیص نیست» را فقط کارتِ جمع‌بندی می‌گوید. معیارهای EULAR/ACR به نمای تخصصی رفت (pro_text).
+const SHORT = { ANA: "ANA", ANTI_DSDNA: "anti-dsDNA", ANTI_SM: "anti-Sm", ANTI_RNP: "anti-RNP", ANTI_RO: "anti-Ro", ANTI_LA: "anti-La", ANTI_HISTONE: "آنتی‌بادی ضدِ هیستون" };
+const refShort = (r) => { const m = String(r ?? "").match(/^\s*<\s*(\S+)\s*$/); return m ? `کمتر از ${m[1]}` : String(r ?? "").trim(); };
+function shortLine(a, id) {
+  if (!isPos(a)) return lineOf(a, id);
+  const nm = SHORT[id];
+  if (a.assay) return `${nm} بالاست (${a.shown}؛ مرزِ برگه ${refShort(a.reference)}).`;
+  const m = id === "ANA" ? String(a.raw).match(/^\s*(1\s*[\/:]\s*\d+)\s*(.*)$/) : null;
+  const inside = m ? m[1] + (m[2] && a.patterns?.length ? `، الگوی ${m[2].trim()}` : "") : `«${a.raw}»`;
+  return `${nm} مثبت است (${inside}).`;
+}
+
 // ═══════════ ۱) ANA و آنتی‌بادی‌های اختصاصیِ هسته‌ای ═══════════
 // specs/023: ANTI_HISTONE در همین خانواده (یک یافته، N20) ولی «اختصاصی» نیست (SPECIFIC).
 const ANA_IDS = ["ANA", "ANTI_DSDNA", "ANTI_SM", "ANTI_RNP", "ANTI_RO", "ANTI_LA", "ANTI_HISTONE"];
@@ -113,25 +126,26 @@ function anaBuild(e, { pregnant }) {
   const anaCut = Number(String(st.ANA.reference ?? "").replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).match(/\d+(?:\.\d+)?/)?.[0]);
   const anaHigh = st.ANA.assay && st.ANA.state === "above" && Number.isFinite(anaCut) && anaCut > 0 && Number(st.ANA.value) >= 10 * anaCut;
   const urgency = urgencyOf(specificPos || anaHigh);
-  const parts = ANA_IDS.filter((id) => present(st[id])).map((id) => lineOf(st[id], id));
-  if (anaHigh) parts.push(`این عدد حدود ${Math.round(Number(st.ANA.value) / anaCut)} برابرِ مرزِ چاپ‌شدهٔ برگه (${st.ANA.reference}) است، یعنی مثبتِ ضعیف یا مرزی نیست. در این سطح معمولاً ارجاع به روماتولوژیست و بررسیِ علائمِ مفصلی (درد و تورمِ مفصل، خشکیِ صبحگاهی)، پوستی (بثورات، حساسیت به نور) و خشکیِ چشم و دهان لازم است؛ این موضوع از اختلالاتِ جزئیِ دیگرِ برگه (مثلاً تیروئیدِ خفیف یا HDL کمی پایین) اولویتِ بیشتری دارد.`);
+  const linked = lupusLinkFires(e);   // P211
+  const parts = ANA_IDS.filter((id) => present(st[id])).map((id) => (linked ? shortLine : lineOf)(st[id], id));
+  if (anaHigh && !linked) parts.push(`این عدد حدود ${Math.round(Number(st.ANA.value) / anaCut)} برابرِ مرزِ چاپ‌شدهٔ برگه (${st.ANA.reference}) است، یعنی مثبتِ ضعیف یا مرزی نیست. در این سطح معمولاً ارجاع به روماتولوژیست و بررسیِ علائمِ مفصلی (درد و تورمِ مفصل، خشکیِ صبحگاهی)، پوستی (بثورات، حساسیت به نور) و خشکیِ چشم و دهان لازم است؛ این موضوع از اختلالاتِ جزئیِ دیگرِ برگه (مثلاً تیروئیدِ خفیف یا HDL کمی پایین) اولویتِ بیشتری دارد.`);
 
-  if (anaPos) {
+  if (anaPos && !linked) {
     for (const p of st.ANA.patterns ?? []) if (PATTERN_FA[p]) parts.push(`${PATTERN_FA[p]}.`);
-    parts.push(`در معیارهای طبقه‌بندیِ لوپوس (EULAR/ACR 2019) ANA با تیتر ۱:۸۰ یا بیشتر شرطِ ورود به بررسی است و ANAِ منفی برای آن معیارها ورودی نیست؛ ${CRITERIA_NOTE}`);
+    parts.push(`در معیارهای طبقه‌بندیِ لوپوس (EULAR/ACR 2019) ANA با تیتر ۱:۸۰ یا بیشتر شرطِ ورود به بررسی است؛ ${CRITERIA_NOTE}`);
   }
-  if (isPos(st.ANTI_DSDNA) || isPos(st.ANTI_SM)) {
+  if (!linked && (isPos(st.ANTI_DSDNA) || isPos(st.ANTI_SM))) {
     parts.push("در همان معیارها anti-dsDNA یا anti-Sm هر کدام ۶ امتیاز دارند، به شرطی که آزمایش اختصاصیتِ بالا (دست‌کم ۹۰٪) داشته باشد؛ ولی امتیازدهی علائمِ بالینی هم می‌خواهد و از روی آزمایش به‌تنهایی حساب نمی‌شود.");
   }
-  if (isPos(st.ANTI_DSDNA) && CLIFT_RE.test(`${st.ANTI_DSDNA.name ?? ""}`)) parts.push("روشِ CLIFT (روی کریتیدیا) اختصاصی‌ترین روشِ سنجشِ anti-dsDNA است و نتیجهٔ مثبتش شرطِ اختصاصیتِ معیار را برآورده می‌کند.");
-  if (isPos(st.ANTI_SM)) parts.push("anti-Sm از آنتی‌بادی‌های بسیار اختصاصی‌تر برای لوپوس است.");
+  if (!linked && isPos(st.ANTI_DSDNA) && CLIFT_RE.test(`${st.ANTI_DSDNA.name ?? ""}`)) parts.push("روشِ CLIFT (روی کریتیدیا) اختصاصی‌ترین روشِ سنجشِ anti-dsDNA است و نتیجهٔ مثبتش شرطِ اختصاصیتِ معیار را برآورده می‌کند.");
+  if (!linked && isPos(st.ANTI_SM)) parts.push("anti-Sm از آنتی‌بادی‌های بسیار اختصاصی‌تر برای لوپوس است.");
   if (isPos(st.ANTI_HISTONE)) parts.push(HISTONE_TEXT);
-  if (isPos(st.ANTI_RNP)) {
+  if (!linked && isPos(st.ANTI_RNP)) {
     parts.push("تیترِ بالای anti-U1RNP پیش‌شرطِ تقریباً همهٔ معیارهای «بیماری مختلطِ بافت‌همبند» (MCTD) است" +
       (isPos(st.ANTI_SM) ? "؛ ولی در معیار Sharp مثبت‌بودنِ anti-Sm این تشخیص را کنار می‌گذارد، و اینجا هر دو مثبت‌اند" : "") +
       ". تنها از روی این آزمایش حکمی داده نمی‌شود.");
   }
-  if (isPos(st.ANTI_RO)) {
+  if (!linked && isPos(st.ANTI_RO)) {
     parts.push("در معیارهای شوگرن (ACR/EULAR 2016) فقط anti-SSA/Ro امتیاز دارد (۳ امتیاز؛ anti-SSB امتیاز ندارد) و مجموعِ ۴ یا بیشتر شوگرنِ اولیه را طبقه‌بندی می‌کند؛ بقیهٔ امتیازها از علائمِ خشکیِ چشم و دهان و بررسی‌های تخصصی می‌آید.");
   }
   if (isPos(st.ANTI_RO) || isPos(st.ANTI_LA)) {
@@ -144,7 +158,9 @@ function anaBuild(e, { pregnant }) {
     if (typeof e.age === "number" && e.age < 1) parts.push("در شیرخوار این آنتی‌بادی‌ها ممکن است از مادر رسیده باشند و لزوماً نشانهٔ بیماریِ خودِ کودک نیستند.");
   }
 
-  if (specificPos) {
+  if (linked) {
+    // جمع‌بندی و قیدِ «تشخیص نیست» با lupus_activity_link است.
+  } else if (specificPos) {
     parts.push(
       "آنتی‌بادی‌های اختصاصی‌تر از ANA، وقتی مثبت‌اند، معمولاً باید توسط روماتولوژیست یا متخصص داخلی با علائم شما و آزمایش‌های دیگر (شمارش خون، کلیه، ادرار) تفسیر شوند. " +
       "این نتیجه به‌تنهایی نامِ بیماری نمی‌گذارد؛ مثبت‌شدنِ این آنتی‌بادی‌ها در برخی افرادِ بی‌علامت هم گزارش شده است.");
@@ -179,7 +195,7 @@ function anaBuild(e, { pregnant }) {
     urgency, action: ACTION[urgency],
     ...(anaPos || specificPos ? { keep_under_blocker: true } : {}),   // P147-۲
     headline: specificPos
-      ? "آنتی‌بادی‌های اختصاصیِ هسته‌ای (anti-dsDNA / Sm / RNP / Ro / La) در آزمایش شما مثبت یا بالاتر از مرز است"
+      ? `${SPECIFIC.filter((id) => isPos(st[id])).length > 1 ? "آنتی‌بادی‌های اختصاصیِ هسته‌ای" : "آنتی‌بادیِ اختصاصیِ هسته‌ای"} (${SPECIFIC.filter((id) => isPos(st[id])).map((id) => SHORT[id]).join("، ")}) در آزمایش شما مثبت یا بالاتر از مرز است`
       : anaPos ? "آزمایش ANA شما مثبت است"
         : isPos(st.ANTI_HISTONE) ? "آنتی‌بادی ضدِ هیستون در آزمایش شما مثبت یا بالاتر از مرز است"
         : ANA_IDS.some((id) => isUnsure(st[id])) ? "نتیجهٔ آزمایش‌های ANA / آنتی‌بادی‌های هسته‌ای شما" : "آزمایش‌های ANA / آنتی‌بادی‌های هسته‌ای شما منفی است",
@@ -329,13 +345,16 @@ function complementBuild(e) {
   const low = items.some(([, a]) => a.state === "below") || ch50Low;
   const c34Low = items.some(([, a]) => a.state === "below");
   const bothLow = c3.state === "below" && c4.state === "below";
-  const lines = all.map(([id, a]) => {
-    if (isUnsure(a)) return lineOf(a, id);   // بی‌محدودهٔ چاپی / مرزی: «داخل/بالا/پایین» نگو
+  const linked = lupusLinkFires(e);   // P211
+  const together = linked && bothLow;
+  const lines = all.filter(([id]) => !(together && id !== "CH50")).map(([id, a]) => {
+    if (isUnsure(a)) return lineOf(a, id);
+    if (linked && id !== "CH50" && a.state === "below") return `${id} پایین است (${a.shown}؛ مرزِ برگه ${refShort(a.reference)}).`;   // بی‌محدودهٔ چاپی / مرزی: «داخل/بالا/پایین» نگو
     const num = `${a.shown}${a.unit ? ` ${a.unit}` : ""}`;
     const where = a.state === "below" ? "پایین‌تر از" : a.state === "above" ? "بالاتر از" : "داخلِ";
     return `${faName(id)} روی برگهٔ شما ${num} است و ${where} محدودهٔ چاپ‌شدهٔ همان ردیف است.`;
   });
-  const parts = [...lines];
+  const parts = [...(together ? [`C3 و C4 هر دو پایین‌اند (${c3.shown} و ${c4.shown}).`] : []), ...lines];
   // specs/023 (P136): CH50ِ پایین کنارِ C3 و C4ِ داخلِ محدوده الگوی کمبودِ ارثیِ یکی از اجزای کمپلمان است، نه مصرف در فعالیتِ لوپوس.
   if (ch50Low && !c34Low) {
     const c34Normal = c3.state === "within" && c4.state === "within";
@@ -344,6 +363,8 @@ function complementBuild(e) {
       : "CH50 فعالیتِ کلِ مسیرِ کلاسیکِ کمپلمان را می‌سنجد و پایین بودنش یعنی یکی از اجزای این مسیر کم است یا مصرف شده؛ C3 و C4 کمک می‌کنند معلوم شود کدام. " +
         (items.length ? "" : "C3 و C4 روی این برگه نیست. ")) +
       "نمونهٔ دیرمانده یا گرم‌شده هم CH50 را به‌طورِ کاذب پایین نشان می‌دهد، پس معمولاً تکرار می‌شود. این نتیجه را با متخصصِ ایمونولوژی بالینی یا روماتولوژی مطرح کنید.");
+  } else if (c34Low && linked) {
+    if (autoAbState(e, "ANTI_DSDNA").state === "absent") parts.push("anti-dsDNA روی این برگه نیست.");
   } else if (c34Low) {
     parts.push(
       "کمپلمان بخشی از دستگاه ایمنی است و در بعضی بیماری‌های خودایمنی با فعالیتِ بیماری مصرف می‌شود و پایین می‌آید؛ " +
@@ -361,7 +382,7 @@ function complementBuild(e) {
   return {
     pattern: "complement_result", urgency, action: ACTION[urgency],
     ...(c34Low ? { keep_under_blocker: true } : {}),   // P147-۲
-    headline: c34Low ? "کمپلمان C3 یا C4 شما پایین‌تر از محدودهٔ چاپ‌شده است" : ch50Low ? "فعالیتِ کلِ کمپلمان (CH50) شما پایین‌تر از محدودهٔ چاپ‌شده است" : present(ch50) && !items.length ? "نتیجهٔ کمپلمانِ کل (CH50) شما" : "نتیجهٔ کمپلمان (C3 / C4) شما",
+    headline: c34Low ? (bothLow ? "کمپلمان C3 و C4 شما پایین‌تر از محدودهٔ چاپ‌شده است" : c3.state === "below" ? "کمپلمان C3 شما پایین‌تر از محدودهٔ چاپ‌شده است" : "کمپلمان C4 شما پایین‌تر از محدودهٔ چاپ‌شده است") : ch50Low ? "فعالیتِ کلِ کمپلمان (CH50) شما پایین‌تر از محدودهٔ چاپ‌شده است" : present(ch50) && !items.length ? "نتیجهٔ کمپلمانِ کل (CH50) شما" : "نتیجهٔ کمپلمان (C3 / C4) شما",
     must_say: parts.join(" "),
     suggest: [], warnings: low ? [CAUTION_DRUG] : [],
     explains: all.map(([id]) => id),
@@ -425,7 +446,9 @@ function jo1Build(e) {
 }
 
 // ═══════════ ۸) آنتی‌فسفولیپید ═══════════
-const APL_IDS = ["LUPUS_AC", "ACL_IGG", "ACL_IGM", "ACL", "B2GPI_IGG", "B2GPI_IGM", "B2GPI", "ACL_IGA"];
+const APL_GENERIC = ["APL_IGG", "APL_IGM", "APL"];
+const APL_IDS = ["LUPUS_AC", "ACL_IGG", "ACL_IGM", "ACL", "B2GPI_IGG", "B2GPI_IGM", "B2GPI", "ACL_IGA", ...APL_GENERIC];
+const APL_GENERIC_NOTE = "آزمایشِ کلیِ آنتی‌فسفولیپید جزو سه آزمایشِ معیارِ سندرم آنتی‌فسفولیپید نیست و منفی‌بودنش آن را رد نمی‌کند؛ آن سه لوپوس‌آنتی‌کوآگولان، آنتی‌کاردیولیپین و بتا-۲ گلیکوپروتئین I هستند.";
 // specs/023 (P136، راهنمای کاربر): تیترِ ELISA در معیارِ ACR/EULAR 2023 — ۴۰–۷۹ متوسط، ≥ ۸۰ بالا؛ زیرِ ۴۰ شمرده نمی‌شود.
 export const APS_MODERATE = 40, APS_HIGH = 80;
 const APS_BAND_IDS = ["ACL_IGG", "ACL_IGM", "B2GPI_IGG", "B2GPI_IGM"];
@@ -458,6 +481,7 @@ function aplBuild(e) {
       const b = apsBand(st[id]);
       if (b) parts.push(`${faName(id)} (${st[id].shown} ${st[id].unit}) ${APS_BAND_FA[b]}.`);
     }
+    if (APL_GENERIC.some((id) => present(st[id]))) parts.push(APL_GENERIC_NOTE);
     if (isPos(st.ACL_IGA)) parts.push("کاردیولیپین IgA جزو آنتی‌بادی‌های معیارِ طبقه‌بندیِ سندرم آنتی‌فسفولیپید نیست و به‌تنهایی وزنی ندارد.");
     if (la && acl && b2) parts.push("مثبت‌بودنِ هر سه آزمایش (لوپوس‌آنتی‌کوآگولان، کاردیولیپین و بتا-۲ گلیکوپروتئین I) پرخطرترین الگو شمرده می‌شود.");
     for (const [id, nm] of [["LUPUS_AC", "لوپوس‌آنتی‌کوآگولان"]]) if (!present(st[id])) parts.push(`${nm} روی این برگه نیست.`);
@@ -467,6 +491,8 @@ function aplBuild(e) {
     parts.push("کاردیولیپین IgA جزو آنتی‌بادی‌های معیارِ طبقه‌بندیِ سندرم آنتی‌فسفولیپید نیست و به‌تنهایی وزنی ندارد؛ آزمایش‌های معیار لوپوس‌آنتی‌کوآگولان، کاردیولیپین IgG/IgM و بتا-۲ گلیکوپروتئین I IgG/IgM‌اند و پزشک تصمیم می‌گیرد لازم است یا نه.");
   } else if (APL_IDS.some((id) => isUnsure(st[id]))) {
     parts.push(UNSURE_NOTE + " آنتی‌فسفولیپید (لوپوس‌آنتی‌کوآگولان، کاردیولیپین، بتا-۲ گلیکوپروتئین I) با خطرِ لخته و عوارضِ بارداری مرتبط است و مثبت‌بودنش باید ۱۲ هفته بعد تأیید شود.");
+  } else if (APL_IDS.every((id) => APL_GENERIC.includes(id) || !present(st[id]))) {
+    parts.push(APL_GENERIC_NOTE);
   } else {
     parts.push("این فقط دربارهٔ همین آزمایش‌هاست؛ سندرم آنتی‌فسفولیپید با سه آزمایش (لوپوس‌آنتی‌کوآگولان، کاردیولیپین، بتا-۲ گلیکوپروتئین I) بررسی می‌شود و منفی‌بودنِ یکی از آن‌ها بقیه را رد نمی‌کند.");
   }
@@ -1035,29 +1061,32 @@ function lupusLinkState(e) {
   const microcytic = (() => { const m = e.graded.find((x) => x.test === "MCV"); return !!(m && m.value < microMcvCut(e)); })();
   const blood = ["HGB", "WBC", "PLT", "LYMPH_ABS"].filter((k) => low(k) && !(k === "HGB" && microcytic));
   if (!kidney && !blood.length) return null;
-  return { kidney, anemia: blood.includes("HGB"), blood: blood.length > 0, comp: c3.state === "below" || c4.state === "below", ds: isPos(st.ANTI_DSDNA) || isPos(st.ANTI_SM) };
+  return { kidney, low: blood, anemia: blood.includes("HGB"), blood: blood.length > 0, comp: c3.state === "below" || c4.state === "below", ds: isPos(st.ANTI_DSDNA) || isPos(st.ANTI_SM) };
 }
 /** P149: آیا lupus_activity_link فعال است؟ (CRP/ESR کنارش «تکرار» و «چند هفته صبر» نمی‌گویند.) */
 export function lupusLinkFires(e) { return !!lupusLinkState(e); }
+const BLOOD_FA = [["WBC", "گلبول سفید"], ["HGB", "هموگلوبین"], ["PLT", "پلاکت"], ["LYMPH_ABS", "لنفوسیت"]];
+const joinFa = (l) => (l.length > 1 ? `${l.slice(0, -1).join("، ")} و ${l[l.length - 1]}` : l[0]);
 function lupusLinkBuild(e) {
   const s = lupusLinkState(e);
-  const sero = ["ANA مثبت", s.ds ? "آنتی‌بادیِ اختصاصی‌ترِ مثبت (anti-dsDNA یا anti-Sm)" : null, s.comp ? "کمپلمانِ پایین" : null].filter(Boolean);
-  const organ = [s.kidney ? "نشانه‌های التهابِ کلیه در ادرار و خون" : null, s.blood ? "کاهشِ رده‌های خون" : null].filter(Boolean);
+  const low = BLOOD_FA.filter(([k]) => s.low.includes(k)).map(([, fa]) => fa);
+  const organ = [s.kidney ? "خون و پروتئین در ادرار" : null, low.length ? `کم‌بودنِ ${joinFa(low)}` : null].filter(Boolean);
   return {
     pattern: "lupus_activity_link",
-    urgency: "this_week", action: ACTION.this_week,
+    urgency: "this_week",
+    action: !s.kidney ? "این هفته با متخصص روماتولوژی مطرح کنید و این برگه را همراه ببرید." : ACTION.this_week,
     keep_under_blocker: true,
     headline: "چند یافتهٔ این برگه با هم به یک بیماریِ خودایمنی اشاره دارند",
     must_say:
-      `روی همین برگه ${sero.join("، ")} کنارِ ${organ.join(" و ")} دیده می‌شود. ` +
-      "این یافته‌ها با هم در فعالیتِ بیماری‌های خودایمنی مثل لوپوس دیده می‌شوند؛ این تشخیص نیست و پزشک باید آن‌ها را با هم ببیند" +
-      (s.kidney ? "، به‌ویژه درگیریِ کلیه که درمانِ زودهنگام را مهم می‌کند." : "."),
+      `این‌ها کنارِ ${organ.join(" و ")}، الگویی است که در لوپوسِ فعال${s.kidney ? "، به‌ویژه با درگیریِ کلیه،" : ""} دیده می‌شود. ` +
+      "این تشخیص نیست؛ پزشک آن را با معاینه و علائمِ شما می‌سنجد. " +
+      (s.kidney ? "زود دیده‌شدن مهم است، چون درمانِ به‌موقع از کلیه محافظت می‌کند." : "زود دیده‌شدن مهم است."),
     suggest: [
       "بررسی توسط متخصص روماتولوژی",
       ...(s.kidney ? ["بررسی توسط پزشک (احتمالاً نفرولوژی)", "نسبت پروتئین به کراتینین ادرار"] : []),
       ...(s.anemia ? ["تست کومبس"] : []),
     ],
-    warnings: [CAUTION_DRUG],
+    warnings: [CAUTION_DRUG, ...(canBePregnant(e) ? ["اگر باردار هستید یا قصدش را دارید، پیش از شروعِ هر دارو به پزشک بگویید."] : [])],
   };
 }
 

@@ -66,8 +66,8 @@ test("P147-2: زیرِ اورژانسِ دیگر (PLT 15) یافته‌های خ
     const f = byId(p, id);
     assert.ok(f && !f.supplementary, `${id} فشرده یا پنهان شد: ${p.suppressed_ids}`);
   }
-  assert.match(byId(p, "ana_family_result").must_say, /anti-dsDNA روی برگهٔ شما 145\.0/);
-  assert.match(byId(p, "complement_result").must_say, /C4 روی برگهٔ شما 7/);
+  assert.ok(byId(p, "ana_family_result").must_say.includes("anti-dsDNA بالاست (145.0"));   // P211: خطِ کوتاه زیرِ جمع‌بندیِ لوپوس
+  assert.match(byId(p, "complement_result").must_say, /(C4 پایین است .7|هر دو پایین‌اند .*و 7)/);
   assert.match(byId(p, "glomerulonephritis_pattern").must_say, /سیلندرِ گلبولِ قرمز/);
   const all = recs.join("\n");
   assert.match(all, /روماتولوژی/);

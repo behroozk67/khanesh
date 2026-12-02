@@ -68,7 +68,7 @@ export const FA_NAMES = {
   // P76: خودایمنی — بی‌نمره، فقط در برابرِ مرزِ چاپ‌شدهٔ همان ردیف (ungraded، assay_printed)
   ANA: "آنتی‌بادی ضدهسته‌ای (ANA)", ANTI_DSDNA: "آنتی‌بادی anti-dsDNA", ANTI_RO: "آنتی‌بادی Ro (SSA)", ANTI_LA: "آنتی‌بادی La (SSB)",
   C_ANCA: "c-ANCA", P_ANCA: "p-ANCA", ANCA: "ANCA", MPO: "آنتی‌بادی MPO", PR3: "آنتی‌بادی PR3", HLA_B27: "HLA-B27",
-  ANTI_CCP: "آنتی‌بادی Anti-CCP", C3: "کمپلمان C3", C4: "کمپلمان C4",
+  ANTI_CCP: "آنتی‌بادی Anti-CCP", APL_IGG: "آنتی‌فسفولیپید IgG", APL_IGM: "آنتی‌فسفولیپید IgM", APL: "آنتی‌بادی آنتی‌فسفولیپید", C3: "کمپلمان C3", C4: "کمپلمان C4",
   // P77
   ANTI_SM: "آنتی‌بادی Anti-Sm", ANTI_RNP: "آنتی‌بادی Anti-RNP (U1-RNP)", SCL70: "آنتی‌بادی Scl-70", ANTI_CENTROMERE: "آنتی‌بادی سانترومر", JO1: "آنتی‌بادی Anti-Jo-1",
   ACL_IGG: "کاردیولیپین IgG", ACL_IGM: "کاردیولیپین IgM", ACL: "آنتی‌کاردیولیپین", B2GPI_IGG: "آنتی-β2 گلیکوپروتئین I (IgG)", B2GPI_IGM: "آنتی-β2 گلیکوپروتئین I (IgM)", B2GPI: "آنتی-β2 گلیکوپروتئین I", LUPUS_AC: "لوپوس‌آنتی‌کوآگولان",
