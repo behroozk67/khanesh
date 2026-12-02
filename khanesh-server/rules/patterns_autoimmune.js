@@ -21,7 +21,7 @@
 // ⚠️ N20: دستورِ زمان‌بندی فقط از urgency می‌آید؛ جملهٔ شرطیِ «اگر … پیدا کردید» در warnings است.
 // ============================================================
 import { autoAbState } from "./serology.js";
-import { ageBandSegment } from "./tumor_markers.js";
+import { ageBandSegment, isAgeBandedRange } from "./tumor_markers.js";
 import { faName } from "./names.js";
 import { parseReference } from "./units.js";
 import { canBePregnant, isGlomerulonephritis, microMcvCut } from "./patterns_utils.js";
@@ -570,6 +570,9 @@ function psaBuild(e) {
   // Free PSA بی‌بازه به‌تنهایی حکمی ندارد؛ وقتی درصدش خوانده می‌شود «نمی‌توان گفت» نمی‌گوییم.
   const parts = items.map((id) =>
     id === "PSA_TOTAL" && seg ? `${faName(id)} روی برگهٔ شما ${tot.shown}${tot.unit ? ` ${tot.unit}` : ""} است و داخلِ بازهٔ چاپ‌شده برای سنِ شما (${seg}) است.`
+      // P195-R: بازه خوانده شد ولی برحسبِ سن است و سن معلوم نیست (یا بیرونِ همهٔ باندها) — «خوانده نشد» نادرست بود.
+      : id === "PSA_TOTAL" && tot.assay && tot.state === "noref" && isAgeBandedRange(tot.reference)
+        ? `${faName(id)} روی برگهٔ شما ${tot.shown}${tot.unit ? ` ${tot.unit}` : ""} است؛ بازهٔ چاپ‌شدهٔ این ردیف برحسبِ سن است و ${e.age == null ? "سنِ شما برای ما معلوم نیست" : "سنِ شما در هیچ‌کدام از بازه‌های سنیِ چاپ‌شده نیست"}، پس از همین برگه بالا یا پایین بودنش را نمی‌توان گفت — برگه را به پزشک نشان دهید.`
       : id === "PSA_FREE" && fr.state === "noref" && pct != null ? `${faName(id)} روی برگهٔ شما ${fr.shown}${fr.unit ? ` ${fr.unit}` : ""} است؛ این عدد به‌تنهایی بازه ندارد و از راهِ درصدش نسبت به PSA کل خوانده می‌شود.`
       : lineOf(st[id], id));
   const totV = num(tot);
@@ -578,7 +581,8 @@ function psaBuild(e) {
     band = freePsaBand(pct);
     // P195: درصدِ چاپ‌شده یک بار گفته شده (lineOf)؛ «حدود X٪ (Free PSA ÷ PSA کل)» فقط وقتی خودمان حسابش کرده‌ایم.
     parts.push((printedPct == null ? `درصدِ Free PSA حدود ${pct.toFixed(1)}٪ است (Free PSA ÷ PSA کل). ` : "") +
-      (seg ? "با این حال PSA کلِ شما از مرزِ رایجِ ۴ ng/mL بالاتر است. " : "") + `در ناحیهٔ خاکستری (PSA کل ۴ تا ۱۰) این نسبت کمک می‌کند: در یک مطالعه، احتمالِ یافتنِ سرطان در بیوپسی برای این دسته حدود ${band.p}٪ بود (نسبتِ بیش از ۲۵٪ حدود ۸٪ و تا ۱۰٪ حدود ۵۶٪). این احتمال است، نه تشخیص؛ نسبتِ بالا خطر را صفر نمی‌کند و تصمیم (چگالیِ PSA، MRI، بیوپسی) با پزشک است.`);
+      // P195-R: ۴٫۰ «بالاتر از ۴» نیست؛ واحد همان واحدِ چاپ‌شده (N61).
+      (seg && totV > 4 ? `با این حال PSA کلِ شما از مرزِ رایجِ ۴${tot.unit ? ` ${tot.unit}` : ""} بالاتر است. ` : "") + `در ناحیهٔ خاکستری (PSA کل ۴ تا ۱۰) این نسبت کمک می‌کند: در یک مطالعه، احتمالِ یافتنِ سرطان در بیوپسی برای این دسته حدود ${band.p}٪ بود (نسبتِ بیش از ۲۵٪ حدود ۸٪ و تا ۱۰٪ حدود ۵۶٪). این احتمال است، نه تشخیص؛ نسبتِ بالا خطر را صفر نمی‌کند و تصمیم (چگالیِ PSA، MRI، بیوپسی) با پزشک است.`);
   } else if (pct != null) {
     parts.push(`درصدِ Free PSA حدود ${pct.toFixed(1)}٪ است؛ تفسیرِ این نسبت فقط وقتی PSA کل بین ۴ تا ۱۰ ng/mL باشد (با واحدِ چاپی) معتبر است، پس درباره‌اش حکمی نمی‌دهیم.`);
   }

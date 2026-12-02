@@ -167,7 +167,8 @@ test("TMM11: کلسی‌تونین بی‌بازه ⇒ noref/abnormal:null؛ ب�
   assert.deepEqual([row20(c, "CALCITONIN")?.verdict, row20(c, "CALCITONIN")?.abnormal, row20(c, "CALCITONIN")?.range], ["noref", null, null]);
   const p = go20(M60, [T20("PSA", 3.0, "ng/mL", "40-49 y: <2.5 / 50-59 y: <3.5")]);
   assert.deepEqual([row20(p, "PSA_TOTAL")?.verdict, row20(p, "PSA_TOTAL")?.abnormal], ["unreadable", null]);
-  assert.match(say20(p, "psa_result"), /بازهٔ مرجعِ چاپ‌شده روی همان ردیف خوانده نشد/);
+  // P195-R (عمدی): بازه خوانده می‌شود ولی برحسبِ سن است و سنِ ۶۰ در هیچ باندی نیست — متن همین را می‌گوید، نه «خوانده نشد».
+  assert.match(say20(p, "psa_result"), /برحسبِ سن است و سنِ شما در هیچ‌کدام از بازه‌های سنیِ چاپ‌شده نیست/);
   assert.equal(say20(p, "psa_result").includes("محدودهٔ مرجع روی همان ردیف چاپ نشده"), false);
 });
 

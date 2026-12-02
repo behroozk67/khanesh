@@ -73,10 +73,14 @@ function ageBands(s) {
   return out;
 }
 /** بخشِ چاپ‌شدهٔ مالِ این سن («60-69 y: < 4.5») یا null — برای نقل در متن (N53: بازه‌ای که حکم داد). */
+const inBand = (age) => (x) => age >= x.from && age < x.to + 1;
 export function ageBandSegment(text, age) {
   const ab = age == null ? null : ageBands(norm(text));
-  return ab?.find((x) => age >= x.from && age < x.to + 1)?.seg ?? null;
+  const hits = ab?.filter(inBand(age)) ?? [];
+  return hits.length ? hits.map((x) => x.seg).join(" / ") : null;
 }
+/** بازهٔ چاپ‌شده برحسبِ سن است (همهٔ بخش‌ها برچسبِ سن دارند) — برای جملهٔ «به سن بستگی دارد» وقتی سن نامعلوم است. */
+export const isAgeBandedRange = (text) => !!ageBands(norm(text));
 
 export function parseTmRange(text, sex = null, age = null) {
   const s = norm(text);
@@ -84,8 +88,11 @@ export function parseTmRange(text, sex = null, age = null) {
   const ab = ageBands(s);
   if (ab) {
     if (age == null) return { kind: "aged", bands: [], opts: ab.map((x) => ({ kind: "single", bands: [x.band] })) };
-    const hit = ab.find((x) => age >= x.from && age < x.to + 1);
-    return hit ? { kind: "single", bands: [hit.band] } : { kind: "unreadable", bands: [] };
+    // P195-R: باندهای هم‌پوشان («40-50 / 50-60») ⇒ هر باندِ شاملِ سن سنجیده می‌شود و حکم فقط با توافق (N50).
+    const hits = ab.filter(inBand(age));
+    return hits.length === 1 ? { kind: "single", bands: [hits[0].band] }
+      : hits.length ? { kind: "aged", bands: [], opts: hits.map((x) => ({ kind: "single", bands: [x.band] })) }
+      : { kind: "unreadable", bands: [] };
   }
   const labels = [...s.matchAll(LABEL_RE)];
   if (labels.length) {

@@ -75,3 +75,36 @@ test("P195: تورِ عددِ غیرطبیعیِ افتاده — جملهٔ ا�
   const all = o.findings.map((x) => x.must_say).join(" ");
   assert.equal(droppedAbnormalSentences(o.findings, e, all).length, 0);
 });
+
+// P195-R (بازبینیِ مستقل): بارداری/دیالیز/کراتینینِ تنها، تورِ عدد با نامِ آزمایش، باندِ سنیِ هم‌پوشان، PSA = ۴٫۰، سنِ نامعلوم.
+test("P195-R: جملهٔ ACE/ARB فقط با ACRِ بالا، نه در بارداری، نه دیالیز؛ کراتینینِ تنها فقط جملهٔ کلیه", () => {
+  const K = r("Potassium", 5.6, "mmol/L", "3.5 - 5.1"), ACR = r("Albumin/Creatinine Ratio", 40, "mg/mmol", "< 3.0");
+  const say = (tests, patient) => f(run(tests, patient).o, "potassium_critical").must_say;
+  assert.match(say([K, ACR], { age: 60, sex: "M" }), /ACE و ARB/);
+  assert.doesNotMatch(say([K, ACR], { age: 30, sex: "F", pregnant: true, gestWeeks: 30 }), /ACE و ARB/);
+  assert.doesNotMatch(say([K, r("Creatinine", 8, "mg/dL", "0.7 - 1.3")], { age: 60, sex: "M", conditions: ["dialysis"] }), /درگیریِ کلیه|ACE و ARB/);
+  const cr = say([K, r("Creatinine", 1.6, "mg/dL", "0.7 - 1.3")], { age: 60, sex: "M" });
+  assert.match(cr, /کراتینینِ بالا\)/);
+  assert.doesNotMatch(cr, /ACE و ARB/);
+});
+
+test("P195-R: تور فقط جملهٔ همان آزمایش را برمی‌گرداند — سقفِ بازهٔ دیگری یا «٫» تکرار نمی‌سازد", () => {
+  const { e, o } = run([r("Potassium", 5.6, "mmol/L", "3.5 - 5"), r("TSH", 5, "mIU/L", "0.4 - 4.0")]);
+  const lost = droppedAbnormalSentences(o.findings, e, "پتاسیم شما 5.6 است و بالاست.");
+  assert.ok(!lost.some((d) => /پتاسیم/.test(d.sent)), lost.map((d) => d.sent).join(" | "));
+  const s9 = run();
+  const fa = droppedAbnormalSentences(s9.o.findings, s9.e, "کراتینین شما ۱٫۴ است. اوره ۵۲ است.");
+  assert.ok(!fa.some((d) => /کراتینین شما 1\.4/.test(d.sent)), fa.map((d) => d.sent).join(" | "));
+});
+
+test("P195-R: باندهای سنیِ هم‌پوشان حکم را فقط با توافق می‌دهند؛ PSA ۴٫۰ «بالاتر از ۴» نیست؛ سنِ نامعلوم «برحسبِ سن»", () => {
+  const OV = "40-50 y: < 2.5 / 50-60 y: < 3.5 / 60-70 y: < 4.5";
+  assert.equal(tmVerdict(3.0, null, parseTmRange(OV, "M", 50)), "unknown");
+  assert.equal(tmVerdict(4.2, null, parseTmRange(OV, "M", 60)), "unknown");
+  assert.equal(tmVerdict(2.0, null, parseTmRange(OV, "M", 50)), "within");
+  const at4 = f(run([r("PSA Total", "4.0", "ng/mL", PSA_REF), r("Free PSA / Total PSA", 30, "%", "> 25")]).o, "psa_result").must_say;
+  assert.doesNotMatch(at4, /بالاتر است\. در ناحیهٔ/);
+  const noAge = f(run(S09, { sex: "M" }).o, "psa_result").must_say;
+  assert.match(noAge, /برحسبِ سن است و سنِ شما برای ما معلوم نیست/);
+  assert.doesNotMatch(noAge, /خوانده نشد/);
+});

@@ -10,7 +10,7 @@
 //         → gpt-4o-mini کافی است.
 // ============================================================
 
-import { alreadyMeasured, SUGGEST_TESTS } from "./patterns.js";
+import { alreadyMeasured, SUGGEST_TESTS, textNamesTest } from "./patterns.js";
 import { normalizeFa } from "./coverage.js";
 import { TEST_MEDLINE_MAP, formatMedlineContext } from "./medline.js";
 import { levelGrade } from "./patterns_utils.js";
@@ -917,14 +917,16 @@ function buildNormalResultAdult(engineOut) {
  * وقتی که عدد در کلِ متن غایب است (پس هرگز تکرار نمی‌سازد)، و فقط همان جمله.
  */
 export function droppedAbnormalSentences(findings, engineOut, text) {
-  const lat = (s) => String(s ?? "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  const lat = (s) => String(s ?? "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/(\d)٫(\d)/g, "$1.$2");
   let T = lat(text);
-  const vals = [...new Set((engineOut?.graded ?? []).filter((g) => g.abnormal && Number.isFinite(g.value)).map((g) => String(g.value)))];
+  // P195-R (بازبینی): عدد فقط وقتی «نقلِ همان آزمایش» است که نامِ خودش در همان جمله باشد و عدد بیرونِ پرانتز (بازه) بیاید؛
+  //   وگرنه «5»ِ TSH با سقفِ بازهٔ پتاسیم (3.5–5) جفت می‌شد و جملهٔ اشتباه دوباره می‌آمد.
+  const rows = (engineOut?.graded ?? []).filter((g) => g.abnormal && Number.isFinite(g.value));
   const out = [];
   for (const f of findings ?? []) {
     for (const raw of String(f.must_say ?? "").split(/(?<=[.؟!])\s+/)) {
-      const s = raw.trim(), S = lat(s);
-      if (!s || !vals.some((v) => keyNumberAppears(S, v) && !keyNumberAppears(T, v))) continue;
+      const s = raw.trim(), S = lat(s), bare = S.replace(/\([^)]*\)/g, " ");
+      if (!s || !rows.some((g) => keyNumberAppears(bare, String(g.value)) && textNamesTest(s, g.test) && !keyNumberAppears(T, String(g.value)))) continue;
       out.push({ f, sent: s });
       T += " " + S;
     }

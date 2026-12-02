@@ -398,7 +398,7 @@ for (const rule of RULES) {
  * لاتین با مرزِ واژه. مرزِ واژه لازم است وگرنه `PT` داخلِ `aPTT` می‌افتد و
  * تستِ دیگری را «توضیح‌داده‌شده» جا می‌زند — یعنی سکوت، که خطرناک‌ترین جهت است.
  */
-function textNamesTest(text, key) {
+export function textNamesTest(text, key) {
   const fa = faName(key);
   if (fa && fa !== key && text.includes(fa)) return true;
   const faCore = String(fa).replace(/\s*\([^)]*\)\s*/g, " ").trim();
