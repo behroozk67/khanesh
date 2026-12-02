@@ -74,10 +74,30 @@ test('P211-6: کنارِ الگوی لوپوس، «موقتی»، «مغز اس�
   const said = r.text + ' ' + r.all;
   for (const bad of ['اغلب موقت', 'مغز استخوان', 'فقط پیگیری', 'هپارین']) assert.ok(!said.includes(bad), bad);
   assert.ok(r.by.leukopenia.must_say.includes('کنارِ یافته‌های ایمنی'));
-  assert.ok(r.by.thrombocytopenia.must_say.includes('کاهشِ پلاکت را هم پزشک'));
+  assert.ok(r.by.thrombocytopenia.must_say.includes('کاهشِ پلاکت را پزشک کنارِ یافته‌های ایمنی'));
   const plain = run([WBC, PLT]);
   assert.ok(plain.text.includes('مغز استخوان') && plain.text.includes('فقط پیگیری'));
   assert.ok(plain.all.includes('هپارین'));
+});
+
+test('P211-9: بی درگیریِ کلیه هم توصیهٔ اول متخصصِ روماتولوژی را نام می‌برد و ارجاع تکرار نمی‌شود', () => {
+  for (const tests of [[ANA, DS, C3, WBC, HGB, PLT], [ANA, DS, C3, HGB], [ANA, DS, C3, PLT]]) {
+    const r = run(tests);
+    assert.ok(r.recs[0].startsWith('این هفته با متخصص روماتولوژی مطرح کنید و'), r.all);
+    assert.ok(!r.all.includes('بررسی توسط متخصص روماتولوژی'), r.all);
+  }
+});
+
+test('P211-10: باردارِ معلوم «اگر باردار هستید» نمی‌خواند', () => {
+  const r = run(S26, { sex: 'زن', age: '26', pregnant: true });
+  assert.ok(!r.all.includes('اگر باردار هستید یا قصدش را دارید'), r.all);
+  assert.ok(r.all.includes('بگویید باردارید'), r.all);
+});
+
+test('P211-11: غربالگریِ کلیِ آنتی‌فسفولیپیدِ مثبت — «این هفته»، با قیدِ غیرِ معیار بودن', () => {
+  const r = run([row('Anti Phospholipid IgG', '40 U/mL', '< 12')]);
+  assert.equal(r.patternOut.overall_urgency, 'this_week');
+  assert.ok(r.text.includes('جزو سه آزمایشِ معیار'), r.text);
 });
 
 test('P211-7: «Anti Phospholipid IgG» خوانده می‌شود، کلیدِ خودش را دارد و کاردیولیپین فرض نمی‌شود', () => {

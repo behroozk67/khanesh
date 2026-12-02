@@ -87,7 +87,7 @@ const CRITERIA_NOTE = "معیارهای طبقه‌بندی (EULAR/ACR و ...) �
 
 // P211 (برگهٔ S26): با جمع‌بندیِ لوپوس سه کارت هر کدام متنِ کامل می‌نوشتند (۱۷ جمله). اینجا عدد فقط یک بار گفته می‌شود و
 //   «تشخیص نیست» را فقط کارتِ جمع‌بندی می‌گوید. معیارهای EULAR/ACR به نمای تخصصی رفت (pro_text).
-const SHORT = { ANA: "ANA", ANTI_DSDNA: "anti-dsDNA", ANTI_SM: "anti-Sm", ANTI_RNP: "anti-RNP", ANTI_RO: "anti-Ro", ANTI_LA: "anti-La", ANTI_HISTONE: "آنتی‌بادی ضدِ هیستون" };
+const SHORT = { ANA: "ANA", ANTI_DSDNA: "anti-dsDNA", ANTI_SM: "anti-Sm", ANTI_RNP: "anti-RNP", ANTI_RO: "anti-Ro", ANTI_LA: "anti-La", ANTI_HISTONE: "آنتی‌بادی ضدِ هیستون", C3: "C3", C4: "C4" };
 const refShort = (r) => { const m = String(r ?? "").match(/^\s*<\s*(\S+)\s*$/); return m ? `کمتر از ${m[1]}` : String(r ?? "").trim(); };
 function shortLine(a, id) {
   if (!isPos(a)) return lineOf(a, id);
@@ -192,7 +192,7 @@ function anaBuild(e, { pregnant }) {
   const ex = explainsOf(e, st);
   return {
     pattern: "ana_family_result",
-    urgency, action: ACTION[urgency],
+    urgency, action: (urgency === "this_week" && lupusAction(e)) || ACTION[urgency],
     ...(anaPos || specificPos ? { keep_under_blocker: true } : {}),   // P147-۲
     headline: specificPos
       ? `${SPECIFIC.filter((id) => isPos(st[id])).length > 1 ? "آنتی‌بادی‌های اختصاصیِ هسته‌ای" : "آنتی‌بادیِ اختصاصیِ هسته‌ای"} (${SPECIFIC.filter((id) => isPos(st[id])).map((id) => SHORT[id]).join("، ")}) در آزمایش شما مثبت یا بالاتر از مرز است`
@@ -349,7 +349,7 @@ function complementBuild(e) {
   const together = linked && bothLow;
   const lines = all.filter(([id]) => !(together && id !== "CH50")).map(([id, a]) => {
     if (isUnsure(a)) return lineOf(a, id);
-    if (linked && id !== "CH50" && a.state === "below") return `${id} پایین است (${a.shown}؛ مرزِ برگه ${refShort(a.reference)}).`;   // بی‌محدودهٔ چاپی / مرزی: «داخل/بالا/پایین» نگو
+    if (linked && id !== "CH50" && a.state === "below") return `${SHORT[id]} پایین است (${a.shown}؛ مرزِ برگه ${refShort(a.reference)}).`;   // بی‌محدودهٔ چاپی / مرزی: «داخل/بالا/پایین» نگو
     const num = `${a.shown}${a.unit ? ` ${a.unit}` : ""}`;
     const where = a.state === "below" ? "پایین‌تر از" : a.state === "above" ? "بالاتر از" : "داخلِ";
     return `${faName(id)} روی برگهٔ شما ${num} است و ${where} محدودهٔ چاپ‌شدهٔ همان ردیف است.`;
@@ -380,7 +380,7 @@ function complementBuild(e) {
   // N18: CH50ِ تنها هم یافته می‌سازد؛ متنِ «بالا/داخل» برای CH50ِ تنها از شاخهٔ پیش‌فرض می‌آید.
   const urgency = urgencyOf(low);
   return {
-    pattern: "complement_result", urgency, action: ACTION[urgency],
+    pattern: "complement_result", urgency, action: (urgency === "this_week" && lupusAction(e)) || ACTION[urgency],
     ...(c34Low ? { keep_under_blocker: true } : {}),   // P147-۲
     headline: c34Low ? (bothLow ? "کمپلمان C3 و C4 شما پایین‌تر از محدودهٔ چاپ‌شده است" : c3.state === "below" ? "کمپلمان C3 شما پایین‌تر از محدودهٔ چاپ‌شده است" : "کمپلمان C4 شما پایین‌تر از محدودهٔ چاپ‌شده است") : ch50Low ? "فعالیتِ کلِ کمپلمان (CH50) شما پایین‌تر از محدودهٔ چاپ‌شده است" : present(ch50) && !items.length ? "نتیجهٔ کمپلمانِ کل (CH50) شما" : "نتیجهٔ کمپلمان (C3 / C4) شما",
     must_say: parts.join(" "),
@@ -1067,6 +1067,13 @@ function lupusLinkState(e) {
 export function lupusLinkFires(e) { return !!lupusLinkState(e); }
 const BLOOD_FA = [["WBC", "گلبول سفید"], ["HGB", "هموگلوبین"], ["PLT", "پلاکت"], ["LYMPH_ABS", "لنفوسیت"]];
 const joinFa = (l) => (l.length > 1 ? `${l.slice(0, -1).join("، ")} و ${l[l.length - 1]}` : l[0]);
+/** P211: دستورِ «این هفته» زیرِ جمع‌بندیِ لوپوس — هر کارتی که دستورِ نهایی را بگیرد (کلیه، گلبولِ سفید، پلاکت) همین را می‌گوید. */
+export function lupusAction(e) {
+  const s = lupusLinkState(e);
+  if (!s) return null;
+  return s.kidney ? "این هفته با متخصص روماتولوژی و کلیه (نفرولوژی) مطرح کنید و این برگه را همراه ببرید. اگر ورم، کاهش ادرار، فشار خون بالا یا تب دارید، زودتر مراجعه کنید."
+    : "این هفته با متخصص روماتولوژی مطرح کنید و این برگه را همراه ببرید.";
+}
 function lupusLinkBuild(e) {
   const s = lupusLinkState(e);
   const low = BLOOD_FA.filter(([k]) => s.low.includes(k)).map(([, fa]) => fa);
@@ -1074,7 +1081,7 @@ function lupusLinkBuild(e) {
   return {
     pattern: "lupus_activity_link",
     urgency: "this_week",
-    action: !s.kidney ? "این هفته با متخصص روماتولوژی مطرح کنید و این برگه را همراه ببرید." : ACTION.this_week,
+    action: lupusAction(e),
     keep_under_blocker: true,
     headline: "چند یافتهٔ این برگه با هم به یک بیماریِ خودایمنی اشاره دارند",
     must_say:
@@ -1086,7 +1093,8 @@ function lupusLinkBuild(e) {
       ...(s.kidney ? ["بررسی توسط پزشک (احتمالاً نفرولوژی)", "نسبت پروتئین به کراتینین ادرار"] : []),
       ...(s.anemia ? ["تست کومبس"] : []),
     ],
-    warnings: [CAUTION_DRUG, ...(canBePregnant(e) ? ["اگر باردار هستید یا قصدش را دارید، پیش از شروعِ هر دارو به پزشک بگویید."] : [])],
+    warnings: [CAUTION_DRUG, ...(e.pregnant ? ["پیش از شروع یا تغییرِ هر دارو بگویید باردارید."]
+      : canBePregnant(e) ? ["اگر باردار هستید یا قصدش را دارید، پیش از شروعِ هر دارو به پزشک بگویید."] : [])],
   };
 }
 
