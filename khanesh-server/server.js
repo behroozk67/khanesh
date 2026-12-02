@@ -950,35 +950,11 @@ export function mergePages(pageResults) {
     }
   }
 
-  // چک ناسازگاری بیمار.
-  // نکته: پرامپت OCR عمداً نام و کد ملی را نمی‌خواند (حریم خصوصی).
-  // پس فقط سن و جنسیت را داریم — همان برای هشدار کافی است.
-  let mismatch = null;
-  // مقایسه روی مقدارِ نرمال‌شده (inferAge/inferSex)، نه رشتهٔ خامِ OCR: «51 سال» ≡ «51» ≡ «۵۱ سال»، «مرد» ≡ «Male».
-  //   نمایش همان رشتهٔ خامِ اولین صفحه است. مقدارِ ناخواناشدنی به رشتهٔ خام برمی‌گردد (حدس نمی‌زنیم).
-  const distinctBy = (raws, norm) => {
-    const seen = new Map();
-    for (const raw of raws) {
-      const r = String(raw ?? "").trim();
-      if (!r) continue;
-      // P107l: ناخواناشدنی (جنسِ «unknown»، سنِ «1990») وقتی صفحهٔ دیگری مقدارِ خواناشدنی دارد ناسازگاری نیست (۴۲۲ کاذب)؛
-      //   اگر هیچ صفحه‌ای خواناشدنی نیست، رشتهٔ خام مقایسه می‌شود (رفتارِ پیشین).
-      const k = norm(r) ?? `raw:${r}`;
-      if (!seen.has(k)) seen.set(k, r);
-    }
-    if ([...seen.keys()].some((k) => !k.startsWith("raw:"))) return [...seen.entries()].filter(([k]) => !k.startsWith("raw:")).map(([, v]) => v);
-    return [...seen.values()];
-  };
-  const ages = distinctBy(patients.map((p) => p.age), (r) => {
-    const a = inferAge({ patient: { age: r } });
-    return a == null ? null : `a:${Math.round(a * 1000) / 1000}`;
-  });
-  const sexes = distinctBy(patients.map((p) => p.sex), (r) => inferSex({ patient: { sex: r } }));
-  if (ages.length > 1 || sexes.length > 1) {
-    mismatch = { ages, sexes };
-  }
-
-  const patient = patients.find((p) => p.age || p.sex) || patients[0] || null;
+  // P190 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): سن و جنسِ برگه فقط از صفحهٔ اول خوانده می‌شود؛ سن/جنسِ صفحه‌های دیگر مبنا نیست و ۴۲۲
+  //   بینِ صفحه‌ها نمی‌سازد (خطای رقمِ OCR کلِ برگه را رد می‌کرد). مبنای اول سنِ پروفایل است (ageBandMismatch/sexMismatch در مسیر).
+  //   پرامپت OCR عمداً نام و کد ملی را نمی‌خواند (حریم خصوصی).
+  const mismatch = null;
+  const patient = patients[0] || null;
   // P108-ج: تاریخِ نمونه از هر صفحه‌ای که چاپش کرده؛ دو تاریخِ متفاوت ⇒ null (حدس نمی‌زنیم کدام).
   const sampleDates = [...new Set(patients.map((p) => parseSampleDate(p.sample_date)).filter(Boolean))];
   const sampleDate = sampleDates.length === 1 ? sampleDates[0] : null;

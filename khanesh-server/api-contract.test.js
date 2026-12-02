@@ -1542,21 +1542,17 @@ test("P105-M33: جملهٔ درستِ موتور دربارهٔ Hbِ بی‌جن
   assert.match(r.body.interpretation, /برای زن طبیعی ولی برای مرد/, r.body.interpretation);
 });
 
-test("T58: mergePages — سن و جنسِ هم‌ارز («51 سال»≡«۵۱»، «مرد»≡«Male») ناسازگاری نیست؛ سن/جنسِ واقعاً متفاوت هست (۴۲۲ کاذب)", async () => {
+test("T58: mergePages — سن و جنس فقط از صفحهٔ اولِ برگه؛ سن/جنسِ صفحه‌های دیگر مبنا نیست و ۴۲۲ نمی‌سازد (P190)", async () => {
   const { mergePages } = await import("./server.js");
+  const { inferAge, inferSex } = await import("./rules/adapter.js");
   const page = (n, patient) => ({ ok: true, page: n, ocr: { patient, tests: [] } });
-  const same = mergePages([page(1, { age: "51 سال", sex: "مرد" }), page(2, { age: "۵۱", sex: "Male" })]);
-  assert.equal(same.mismatch, null, JSON.stringify(same.mismatch));
-  const diff = mergePages([page(1, { age: "51 سال", sex: "مرد" }), page(2, { age: "30", sex: "Female" })]);
-  assert.ok(diff.mismatch);
+  const m = mergePages([page(1, { age: "36 سال", sex: "مرد" }), page(2, { age: "46 Year", sex: "Female" }), page(3, { age: "9", sex: "زن" })]);
+  assert.equal(m.mismatch, null, JSON.stringify(m.mismatch));
+  assert.equal(inferAge({ patient: m.patient }), 36);
+  assert.equal(inferSex({ patient: m.patient }), "M");
+  assert.equal(mergePages([{ ok: false, page: 1 }, page(2, { age: "40", sex: "مرد" })]).patient.age, "40");
 });
 
-test("T58b: mergePages — ناخواناشدنی («unknown»، «1990») وقتی صفحهٔ دیگر مقدارِ خواناشدنی دارد ۴۲۲ کاذب نمی‌سازد؛ دو مقدارِ خواناشدنیِ متفاوت هنوز ناسازگار است (P107l)", async () => {
-  const { mergePages } = await import("./server.js");
-  const page = (n, patient) => ({ ok: true, page: n, ocr: { patient, tests: [] } });
-  assert.equal(mergePages([page(1, { age: "35", sex: "unknown" }), page(2, { age: "1990", sex: "Male" })]).mismatch, null);
-  assert.ok(mergePages([page(1, { age: "35", sex: "Male" }), page(2, { age: "40", sex: "Male" })]).mismatch);
-});
 
 test("T60: P108-ج — priorFromStoredResult: فقط ALT/AST از _engine.tests، تاریخِ SQLite ⇒ UTC، جنس از context؛ بی‌_engine ⇒ null", async () => {
   const { priorFromStoredResult } = await import("./server.js");
