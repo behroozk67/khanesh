@@ -24,7 +24,8 @@ import { classify, CLASSIFIERS } from './interpret.js';
 export const MODE = { SEVERITY: 'severity', CLASSIFIER: 'classifier', BINARY: 'binary', UNKNOWN: 'unknown' };
 
 const CTCAE_LEVEL = ['normal', 'mild', 'moderate', 'marked', 'critical'];
-const NCEP_HIGH = { CHOL: 240, TG: 200 };   // mg/dL — P200
+// mg/dL: از این عدد برچسبِ جدول «بالا» است. CHOL/TG: NCEP ATP III (P200) · قند ناشتا: حدِ دیابتِ ADA (P201)
+const LABEL_HIGH = { CHOL: 240, TG: 200, GLU_F: 126 };
 
 const FA = {
   normal:          'طبیعی',
@@ -93,9 +94,9 @@ export function evaluate(testKey, value, lln, uln, isCancer = false) {
     if (c && c.grade != null) {
       const level = CTCAE_LEVEL[c.grade];
       let key = c.grade === 0 ? 'normal' : `${level}_${dir}`;
-      // P200: NCEP ATP III از ۲۴۰ (کلسترول) و ۲۰۰ (TG) «بالا» است؛ G1ِ CTCAE آن را «کمی» می‌خواند (S11: کلسترول ۲۶۷).
+      // P200/P201: G1ِ CTCAE عددِ بالای این آستانه‌ها را «کمی» می‌خواند (S11: کلسترول ۲۶۷؛ S14: قند ناشتا ۱۳۸).
       // فقط برچسبِ جدول عوض می‌شود؛ level/tag و فوریت دست نمی‌خورد.
-      if (key === 'mild_high' && !isCancer && value >= NCEP_HIGH[testKey]) key = 'moderate_high';
+      if (key === 'mild_high' && !isCancer && value >= LABEL_HIGH[testKey]) key = 'moderate_high';
       return { mode: MODE.SEVERITY, abnormal: c.grade > 0, dir, fa: FA[key],
                tag: c.grade > 0 ? level : 'normal', patient: null, level,
                ctcaeGrade: isCancer ? c.grade : null, ctcaeTerm: isCancer ? c.term : null,

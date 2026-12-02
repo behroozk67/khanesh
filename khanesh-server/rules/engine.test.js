@@ -6451,7 +6451,7 @@ test("M104d: برگه‌های فقط-ادرار و فقط-CBC — تفسیر ب
   const P = {
     U1: [{ age: 30, sex: "F" }, [["Color", "Yellow"], ["Appearance", "Clear"], ["Specific Gravity", "1.020"], ["pH", "6"], ["WBC", "15-20", "/hpf"], ["RBC", "8-10", "/hpf"]], "9eca1da29a677a67"], // ⚠️ بند ۵ (۲۰۲۶-۱۰-۰۶، عمدی): Color/Appearance از unmapped به qual («Urine Color/Appearance»)؛ با حذفِ همین دو کلید از qual همان b0107ea1f6ce3285 برمی‌گردد — یافته/فوریت/نمره یکسان
     U2: [{ age: 30, sex: "F" }, [["Specific Gravity", "1.015"], ["Nitrite", "Positive"], ["Leukocyte Esterase", "Positive"], ["WBC", "20-25"]], "7c70c5473cb2f281"],
-    U3: [{ age: 50, sex: "M" }, [["Urine Protein", "3+"], ["Urine Glucose", "2+"], ["Ketone", "2+"]], "84811a0618256be2"],
+    U3: [{ age: 50, sex: "M" }, [["Urine Protein", "3+"], ["Urine Glucose", "2+"], ["Ketone", "2+"]], "168c7692214c68b2" /* P201 عمدی: فقط «دیابت کنترل‌نشده» ← «دیابت یا کنترل‌نبودنِ قندِ آن»؛ با جملهٔ پیشین 84811a0618256be2 برمی‌گردد */],
     U4: [{ age: 30, sex: "M" }, [["pH", "5"], ["Specific Gravity", "1.030"], ["Bacteria", "Many"]], "af1dba53d8bbe636"], // ⚠️ ۲۰۲۶-۱۰-۰۱: «اگر باردار هستید» از برگهٔ مرد حذف شد (M276b)؛ اثبات: با canBePregnant≡true همین هشِ قبلی برمی‌گشت
     U5: [{ age: 60, sex: "M" }, [["Urine Blood", "2+"], ["RBC", "10-12", "/hpf"], ["Pus cells", "2-3"]], "8db1cc5912992f1f"], // ⚠️ P146 عمدی (fdiff146، ada0266 در برابرِ درختِ کاری): فقط hematuria — «(مثلاً در دوره‌ی قاعدگی …)» و «(در خانم‌ها …)» از برگهٔ مرد حذف شد؛ قبلی 562daaa177d9d3a6
     U6: [{ age: 30, sex: "F" }, [["Specific Gravity", "1.010"], ["pH", "7"]], "030bb4f5e6f4a91f"],

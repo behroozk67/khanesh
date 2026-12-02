@@ -230,12 +230,14 @@ export class GroupedText {
     for (const g of ORDER) {
       if (!this.texts[g]) continue;
       const keep = [];
+      // P201 (S14): جمله‌ای که عیناً از must_sayِ همین گروه است جابه‌جا نمی‌شود؛ متنِ قندِ ادرار («…قند خون…») دو تکه می‌شد.
+      const own = normalizeFa(this.#deterministic(g));
       for (const s of splitSentences(this.texts[g])) {
         const m = groupsMentioned(s);
         const others = [...m].filter((x) => x !== g);
         // P148: جملهٔ پرانتزی دنبالهٔ جملهٔ قبل است، نه جملهٔ مستقل — «(این مقدار با آلبومین تصحیح شده؛ … 10.6.)» فقط «آلبومین» را
         //   نام می‌برد و از بندِ کلسیم به پاراگرافِ کبد می‌رفت؛ بیمار ۱۱٫۲ را بی‌توضیح دید.
-        if (/^\s*\(/.test(s)) keep.push(s);
+        if (/^\s*\(/.test(s) || own.includes(normalizeFa(s))) keep.push(s);
         else if (others.length === 1 && !m.has(g) && this.active.has(others[0])) moved.push([others[0], s]);
         else keep.push(s);
       }
