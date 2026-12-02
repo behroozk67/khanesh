@@ -361,3 +361,4 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **What was tried:** P110 folded a mildly high CK into liver_pattern with its own shorter sentence.
 - **What it did:** a 66-year-old cardiac patient was told only «ورزش»; statins, named by ck_elevated_alone, vanished, and nothing said not to stop the drug.
 - **Rule:** when one card absorbs another, diff what the absorbed card says (causes, warnings) and carry over what still applies.
+- **P206 review** (commit `4369110`, caught before deploy): the «do not stop your statin» gate read total bilirubin only, so it fired beside a high direct bilirubin; the printed-range note sat next to «muscle origin likely». **A safety gate reads every row that signals the same thing; a new sentence is read inside each card it lands in.**

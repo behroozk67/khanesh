@@ -24,6 +24,7 @@ test('P206-2: جایی که ادامهٔ دارو امن نیست گفته نم�
   assert.doesNotMatch(run({ age: '12' }).warn, KEEP);
   assert.doesNotMatch(run({ sex: 'زن', age: '30', pregnant: true, ck: null }).warn, KEEP);
   assert.doesNotMatch(run({ extra: [row('Bilirubin Total', '2.0 mg/dL', '0.3 - 1.2')] }).warn, KEEP);
+  assert.doesNotMatch(run({ extra: [row('Bilirubin Direct', '1.5 mg/dL', '0 - 0.3')] }).warn, KEEP);
 });
 
 test('P206-3: CKِ بالا استاتین را هم علتِ ممکن می‌داند', () => {

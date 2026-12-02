@@ -3674,7 +3674,7 @@ function statinMayContinue(e, enzymes, ck) {
   const times = (g) => (isHigh(g) ? g.value / parseFloat(String(g.range).split("–")[1]) : 0);
   const aminos = enzymes.filter(isHigh);
   return !e.pregnant && !(e.age != null && e.age < 18) && aminos.length > 0 && aminos.every((g) => times(g) < 3)
-    && !(times(ck) >= 5) && !isHigh(gOf(e, "BILI_T"));
+    && !(times(ck) >= 5) && !isHigh(gOf(e, "BILI_T")) && !isHigh(gOf(e, "BILI_D"));
 }
 /** جملهٔ AST کنارِ CK ِ بالا: طبیعی / بالا و بیشتر از ALT / بالا ولی کمتر از ALT / روی برگه نیست. */
 function ckAstClause(e) {
