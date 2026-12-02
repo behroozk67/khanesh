@@ -367,6 +367,13 @@ Rules:
 iron range 40–120 printed beside it, and «T.I.B.C.» returned unreadable; the patient read «آهن 323 بالا». The prompt already said
 "never assign a row's value to another row". **A prompt rule is not a guard: when a neighbour row is unreadable and a value fits the
 neighbour's range far better than its own, the engine declines to grade it** (`ironLooksShiftedFromTibc`).
+**Repeated in P191** (commit: this change): the same sheet, photographed sideways, was read three ways by three jobs (AST/ALT swapped
+twice, iron 323 or 158 against a real 153, once the whole reference column one row down). P189's guard treated one symptom. In my
+first report I called the correct read the swapped one, from database values alone; only the user's photos settled it. Two fixes I
+tried did nothing on the real photos: re-reading risky row pairs (rejected) and a per-row `line` transcription (0 disagreements in 3
+runs: the model builds the line from the same misaligned columns). Straightening the photo first gave 3/3 correct reads.
+**Reproduce an OCR defect on the original photo before designing a fix; a database row is not ground truth. Asking the model "which
+edge is up" was wrong on 8 of 15 rotated photos; "which of these 4 rotations is upright" was 20/20** (`uprightImage`).
 
 **N53 — A 3-year-old was graded in the 1–3-year row, and the text quoted an adult man's Hct range.** (P135; commit: this change.)
 - **The bugs.**

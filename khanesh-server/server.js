@@ -39,6 +39,7 @@ import "./env.js";
 import { parseSampleDate } from "./rules/sampledate.js";
 import { priorFromStoredResult } from "./rules/priorStored.js";
 export { priorFromStoredResult };
+import jpeg from "jpeg-js";
 import { runEngine, isSemenPage, isHbElectroPage, isHbAmbiguousName, isPlaceholderValue, inferAge, inferSex, mergeIdentityTag } from "./rules/adapter.js";
 import { bareUrineShape } from "./rules/specimen.js";
 // P117: کلیدهای مشاهدهٔ برگهٔ مدفوع (یک منبع با موتور) — برای جداکردنِ خطِ «مشاهدهٔ چاپ‌شده» از «بی‌بازه»ها.
@@ -826,6 +827,62 @@ async function readImage(imageDataUrl, label = "") {
 }
 
 // ============================================================
+// [۱۰-الف] P191: صاف‌کردنِ عکسِ کج پیش از خواندن
+// برگهٔ ۵ صفحه‌ایِ کاربر ۳ (۲۰۲۶-۱۲-۰۱/۰۲) به پهلو عکس گرفته شده بود. همان صفحه سه بار سه جور خوانده شد: AST/ALT جابه‌جا،
+//   ستونِ بازه یک ردیف پایین (ALP «40–120»، آهن «220–450»). همان صفحهٔ صاف‌شده سه بار از سه بار درست. پرسیدنِ «بالای متن کدام
+//   لبه است» در ۸ از ۱۵ عکسِ کج غلط بود؛ «از این ۴ چرخش کدام صاف است» با همین دستورِ فارسی ۲۰ از ۲۰ (۵ صفحه × ۴ چرخش).
+//   پس: ۴ چرخشِ کوچک در یک فراخوانی؛ صاف ⇒ همان عکس؛ هر شکست یا پاسخِ نامعتبر ⇒ عکسِ اصلی (هرگز بدتر از قبل نمی‌شود).
+// shortcut: فقط JPEG چرخانده می‌شود (فرانت و PDF همیشه JPEG می‌فرستند)؛ PNG/WebP بی‌تغییر می‌ماند.
+const UPRIGHT_PROMPT = `چهار عکس با شمارهٔ ۱ تا ۴ می‌بینی. هر چهار همان عکسِ یک برگهٔ آزمایشِ چاپی‌اند که هر کدام جور دیگری چرخیده است. دقیقاً یکی متنِ چاپی را صاف و خوانا نشان می‌دهد (کلمه‌های انگلیسیِ مثلِ "Test" و "Result" از چپ به راست عادی خوانده می‌شوند، نه به پهلو و نه وارونه). فقط JSON برگردان: {"upright": 1|2|3|4}`;
+const ROTATIONS = [0, 90, 180, 270];   // درجه، ساعت‌گرد؛ ۰ اول است تا اگر مدل مطمئن نبود و «۱» گفت، عکس دست نخورد
+
+// RGBA را ساعت‌گرد می‌چرخاند.
+export function rotateRgba({ width: w, height: h, data }, deg) {
+  if (deg === 0) return { width: w, height: h, data };
+  const W = deg === 180 ? w : h, H = deg === 180 ? h : w, out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [nx, ny] = deg === 90 ? [h - 1 - y, x] : deg === 180 ? [w - 1 - x, h - 1 - y] : [y, w - 1 - x];
+    out.set(data.subarray((y * w + x) * 4, (y * w + x) * 4 + 4), (ny * W + nx) * 4);
+  }
+  return { width: W, height: H, data: out };
+}
+function shrinkRgba({ width: w, height: h, data }, max) {
+  const k = Math.max(w, h) / max;
+  if (k <= 1) return { width: w, height: h, data };
+  const W = Math.round(w / k), H = Math.round(h / k), out = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sx = Math.min(w - 1, Math.floor(x * k)), sy = Math.min(h - 1, Math.floor(y * k));
+    out.set(data.subarray((sy * w + sx) * 4, (sy * w + sx) * 4 + 4), (y * W + x) * 4);
+  }
+  return { width: W, height: H, data: out };
+}
+const toJpegUrl = (img, q) => "data:image/jpeg;base64," + Buffer.from(jpeg.encode(img, q).data).toString("base64");
+
+export async function uprightImage(dataUrl, label = "", call = callAvalAI) {
+  const m = /^data:image\/jpe?g;base64,(.+)$/i.exec(String(dataUrl));
+  if (!m) return dataUrl;
+  try {
+    const img = jpeg.decode(Buffer.from(m[1], "base64"), { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 16, maxMemoryUsageInMB: 256 });
+    const small = shrinkRgba(img, 512);
+    const content = ROTATIONS.flatMap((deg, i) => [
+      { type: "text", text: `عکس ${i + 1}:` },
+      { type: "image_url", image_url: { url: toJpegUrl(rotateRgba(small, deg), 80) } },
+    ]);
+    const raw = await call({ model: VISION_MODEL, temperature: 0, maxTokens: 300,
+      messages: [{ role: "system", content: UPRIGHT_PROMPT }, { role: "user", content }] });
+    const n = Number(safeParseJson(raw)?.upright);
+    const deg = ROTATIONS[n - 1];
+    if (deg == null) { console.warn(`OCR ${label}: پاسخِ صاف‌کردن نامعتبر — عکسِ اصلی`); return dataUrl; }
+    if (deg === 0) return dataUrl;
+    console.log(`OCR ${label}: عکس ${deg}° ساعت‌گرد صاف شد (P191)`);
+    return toJpegUrl(rotateRgba(img, deg), 90);
+  } catch (e) {
+    console.warn(`OCR ${label}: صاف‌کردن شکست (${e.message}) — عکسِ اصلی`);
+    return dataUrl;
+  }
+}
+
+// ============================================================
 // [۱۰-ب] خواندن چند عکس — همزمانی محدود
 //
 // چرا Promise.all خام نه:
@@ -844,7 +901,7 @@ async function readImages(imageDataUrls, onPage) {
       const i = cursor++;
       const label = `صفحه ${i + 1}`;
       try {
-        const ocr = await readImage(imageDataUrls[i], label);
+        const ocr = await readImage(await uprightImage(imageDataUrls[i], label), label);
         results[i] = { page: i + 1, ok: true, ocr };
         onPage?.(i + 1, Array.isArray(ocr?.tests) ? ocr.tests.length : null);
       } catch (e) {

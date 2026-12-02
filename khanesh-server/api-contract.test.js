@@ -1765,3 +1765,41 @@ test("T66b: ردیفِ «context» در تاریخچه می‌ماند (همان
   ] } });
   assert.deepEqual(obs.map((o) => [o.marker_key, o.value, o.abnormal]), [["GLU_F", 96, false]]);
 });
+
+test("T191: P191 — عکسِ کج پیش از خواندن صاف می‌شود (۴ چرخش در یک فراخوانی)؛ پاسخِ «۱»/نامعتبر/شکست/غیرِ JPEG ⇒ عکسِ اصلی", async () => {
+  const { uprightImage, rotateRgba } = await import("./server.js");
+  const jpeg = (await import("jpeg-js")).default;
+  // ۳۲×۱۶: نیمهٔ چپ قرمز، نیمهٔ راست آبی
+  const w = 32, h = 16, data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set(x < 16 ? [255, 0, 0, 255] : [0, 0, 255, 255], (y * w + x) * 4);
+  const url = "data:image/jpeg;base64," + Buffer.from(jpeg.encode({ width: w, height: h, data }, 95).data).toString("base64");
+  // rotateRgba: ۹۰° ساعت‌گرد ⇒ ۱۶×۳۲، قرمزِ چپ بالا می‌رود
+  const r90 = rotateRgba({ width: w, height: h, data }, 90);
+  assert.deepEqual([r90.width, r90.height], [16, 32]);
+  assert.deepEqual([...r90.data.subarray(0, 3)], [255, 0, 0]);
+  assert.deepEqual([...r90.data.subarray((31 * 16) * 4, (31 * 16) * 4 + 3)], [0, 0, 255]);
+  let req = null;
+  const says = (txt) => async (r) => { req = r; return txt; };
+  const out = await uprightImage(url, "", says('{"upright": 2}'));
+  assert.equal(req.messages[1].content.filter((c) => c.type === "image_url").length, 4, "چهار چرخش در یک فراخوانی");
+  const d = jpeg.decode(Buffer.from(out.split(",")[1], "base64"), { useTArray: true, formatAsRGBA: true });
+  assert.deepEqual([d.width, d.height], [16, 32], "گزینهٔ ۲ = ۹۰° ساعت‌گرد");
+  assert.ok(d.data[0] > 200 && d.data[2] < 60, "بالای عکسِ صاف‌شده قرمز است");
+  assert.equal(await uprightImage(url, "", says('{"upright": 1}')), url, "صاف ⇒ همان رشته");
+  assert.equal(await uprightImage(url, "", says("نمی‌دانم")), url, "پاسخِ نامعتبر ⇒ عکسِ اصلی");
+  assert.equal(await uprightImage(url, "", says('{"upright": 7}')), url);
+  assert.equal(await uprightImage(url, "", async () => { throw new Error("upstream_timeout"); }), url, "شکست ⇒ عکسِ اصلی");
+  req = null;
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  assert.equal(await uprightImage(png, "", says('{"upright": 2}')), png);
+  assert.equal(req, null, "غیرِ JPEG ⇒ بی‌فراخوانی");
+  assert.equal(await uprightImage("data:image/jpeg;base64,AAAA", "", says('{"upright": 2}')), "data:image/jpeg;base64,AAAA", "JPEGِ خراب ⇒ عکسِ اصلی");
+  // ابعادِ اعلام‌شدهٔ بزرگ (۲۰۰۰۰×۲۰۰۰۰) پیش از تخصیصِ حافظه رد می‌شود ⇒ عکسِ اصلی، بی‌فراخوانی
+  const big = Buffer.from(url.split(",")[1], "base64");
+  const sof = big.findIndex((b, i) => b === 0xff && big[i + 1] === 0xc0);
+  big.writeUInt16BE(20000, sof + 5); big.writeUInt16BE(20000, sof + 7);
+  const bigUrl = "data:image/jpeg;base64," + big.toString("base64");
+  req = null;
+  assert.equal(await uprightImage(bigUrl, "", says('{"upright": 2}')), bigUrl);
+  assert.equal(req, null, "عکسِ بیش از ۱۶ مگاپیکسل به مدل نمی‌رود");
+});
