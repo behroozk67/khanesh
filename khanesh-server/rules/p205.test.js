@@ -43,6 +43,13 @@ test('P205-3: با تری‌گلیسریدِ بالا شرطی گفته نمی�
   assert.match(normalTg.text, /به‌ویژه اگر دیابت یا تری‌گلیسرید بالا داشته باشید/);
 });
 
+test('P205-5: با TG ≥ ۵۰۰ هم LDLِ مستقیمِ بالا گفته می‌شود؛ محاسبه‌ای و طبیعی نه', () => {
+  const sheet = (name, ldl) => SHEET.map((t) => (t.name === 'Triglyceride' ? row(t.name, '600 mg/dL', '< 150') : t.name.startsWith('LDL') ? row(name, ldl) : t));
+  assert.match(run(sheet('LDL (Direct)', '156 mg/dL')).text, /مستقیم اندازه‌گیری شده 156/);
+  assert.doesNotMatch(run(sheet('LDL', '156 mg/dL')).text, /مستقیم اندازه‌گیری شده/);
+  assert.doesNotMatch(run(sheet('LDL (Direct)', '90 mg/dL')).text, /مستقیم اندازه‌گیری شده/);
+});
+
 test('P205-4: با TG بالای ۴۰۰، LDLِ مستقیم «محاسبه‌ای و غیرقابل‌اعتماد» خوانده نمی‌شود', () => {
   const tg = (name) => SHEET.map((t) => (t.name === 'Triglyceride' ? row(t.name, '450 mg/dL', '< 150') : t.name.startsWith('LDL') ? row(name, '156 mg/dL') : t));
   assert.doesNotMatch(run(tg('LDL Cholesterol (Direct)')).text, /محاسبه‌ای است/);

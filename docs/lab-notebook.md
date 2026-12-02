@@ -355,3 +355,4 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N69 — A printed LDL 156 was called «not on this sheet».** (P205; sheet S18.)
 - **What it did:** «LDL Cholesterol (Direct)» had no mapping (the method-suffix strip lists assay names only), so the rule saw no LDL and asserted its absence.
 - **Rule:** a qualifier that does not change the analyte is stripped per analyte, never globally («Bilirubin (Direct)» is another test). A sentence saying a test is absent checks the unread rows, not only the mapped keys.
+- **Repeated in P205 review** (commit `b096bf8`, caught before deploy): mapping the Direct LDL row removed its «تفسیرنشده» warning, and the TG ≥ 500 branch never mentions LDL, so 156 was said nowhere. **Making a row readable removes a warning: check that every branch that can now receive it says it.**
