@@ -143,7 +143,10 @@ export function buildExpertView(engineOut, patternOut, score) {
   // P110-ج: یافته می‌تواند متنِ تخصصیِ همین برگه را خودش بسازد (f.pro، مثلاً liver_pattern: افتراقیِ «کم‌احتمال» و پیگیریِ مرحله‌ای)؛ مقدم بر rule.pro.
   const proOf = (rule, f) => {
     const p = f?.pro && typeof f.pro === "object" ? f.pro : rule?.pro;
-    return p ? { cautions: asStrings(p.cautions), differential: asStrings(p.differential), workup: asStrings(p.workup), sources: cite(p.sources) } : null;
+    if (!p) return null;
+    // P202: برای دیابتیِ گزارش‌شده تشخیص پرسش نیست — نه افتراقیِ «پیش‌دیابت»، نه هشدارِ «تشخیص دو نتیجه می‌خواهد».
+    const knownDm = rule?.id === "glycemia" && f?.applied_conditions?.includes("dm2");
+    return { cautions: asStrings(p.cautions).filter((c) => !(knownDm && c.startsWith("تشخیصِ دیابت"))), differential: knownDm ? [] : asStrings(p.differential), workup: asStrings(p.workup), sources: cite(p.sources) };
   };
 
   // قندِ بسیار بالا زیرِ صاحبِ اورژانسی (DKA/HHS/>500) پنهان می‌شود و فوریتِ موتورش عمداً emergency نیست (M91c: دو emergency برای

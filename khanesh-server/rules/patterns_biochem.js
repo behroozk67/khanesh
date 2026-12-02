@@ -1916,7 +1916,7 @@ export const RULES_BIOCHEM = [
       return {
         pattern: "prediabetes_range",
         urgency: "routine",
-        headline: "قند خون شما کمی بالاتر از حد طبیعی است",
+        headline: known && t.HBA1C != null && !a1cBad && t.HBA1C < A1C_TARGET ? "HbA1c شما در محدودهٔ هدفِ رایجِ درمان است" : "قند خون شما کمی بالاتر از حد طبیعی است",
         must_say: eagPhrase + (known ? dmClause
           : preNums.join("") + (preNums.length + (eagPhrase ? 1 : 0) > 1 ? "این عددها در محدودهٔ «پیش‌دیابت» هستند." : "این در محدودهٔ «پیش‌دیابت» است.") + " در این مرحله تغییر رژیم غذایی و تحرک بیشترین اثر را دارد و می‌تواند از پیشرفت به دیابت جلوگیری کند." +
             // P148 (تصمیمِ کاربر): پرکاریِ آشکارِ تیروئید قند را کمی بالا می‌برد (Tietz/Williams)؛ برچسب می‌ماند، با قید.

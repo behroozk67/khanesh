@@ -801,6 +801,9 @@ function resolveAlias(key) {
   }
   // «Vitamin» تنها ویتامینِ خاصی نیست؛ بدونِ این، قاعدهٔ «e پایانی» پایین آن را VIT_E می‌کرد (specs/004، M148).
   if (key === "vitamin" || key === "ویتامین") return undefined;
+  // P202: «2 Hours Post Prandial» — جمعِ «hour» وسطِ نام است و قاعدهٔ s پایانی آن را نمی‌دید.
+  const oneHour = key.replace(/([123])(hour|hr)s/, "$1$2");
+  if (oneHour !== key) return NAME_MAP[oneHour] ?? resolveAlias(oneHour);
   // جمعِ انگلیسی و «e» پایانیِ اختیاری: cholesterols → cholesterol
   if (key.endsWith("s") && NAME_MAP[key.slice(0, -1)]) return NAME_MAP[key.slice(0, -1)];
   if (NAME_MAP[key + "e"]) return NAME_MAP[key + "e"];
@@ -1083,6 +1086,14 @@ function mapKey(key) {
   return NAME_MAP[key] ?? resolveAlias(key);
 }
 /** نامِ چاپ‌شده ⇒ کلیدِ موتور، فقط از روی نام (بی‌زمینهٔ صفحه/واحد). برای تست و پروبِ املاها (P137). */
+// P202: غلظتِ آلبومینِ ادرار (mg/L) عمداً تفسیر نمی‌شود؛ وقتی ACRِ همین برگه سنجیده شده، هشدارِ «حتماً با پزشک بررسی کنید» لازم نیست.
+const URINE_ALBUMIN_CONC = /micro[\s-]*alb|urin\S*\s+alb|alb\S*[\s,(]+urin|میکرو[\s‌]*آلبومین|آلبومین\s*ادرار/i;
+const NOT_CONC = /ratio|creat|\/|acr|24|نسبت|کراتینین|۲۴/i;
+export function splitUrineAlbumin(unmapped, graded) {
+  const hasAcr = (graded ?? []).some((g) => g.test === "ACR");
+  const covered = hasAcr ? unmapped.filter((n) => URINE_ALBUMIN_CONC.test(n) && !NOT_CONC.test(n)) : [];
+  return { covered, rest: unmapped.filter((n) => !covered.includes(n)) };
+}
 export const keyForName = (name) => mapKey(norm(name)) ?? null;
 
 // ---------- پارسِ تیتر ----------

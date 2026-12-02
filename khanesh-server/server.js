@@ -40,7 +40,7 @@ import { parseSampleDate } from "./rules/sampledate.js";
 import { priorFromStoredResult } from "./rules/priorStored.js";
 export { priorFromStoredResult };
 import jpeg from "jpeg-js";
-import { runEngine, isSemenPage, isHbElectroPage, isHbAmbiguousName, isPlaceholderValue, inferAge, inferSex, mergeIdentityTag } from "./rules/adapter.js";
+import { runEngine, splitUrineAlbumin, isSemenPage, isHbElectroPage, isHbAmbiguousName, isPlaceholderValue, inferAge, inferSex, mergeIdentityTag } from "./rules/adapter.js";
 import { bareUrineShape } from "./rules/specimen.js";
 // P117: کلیدهای مشاهدهٔ برگهٔ مدفوع (یک منبع با موتور) — برای جداکردنِ خطِ «مشاهدهٔ چاپ‌شده» از «بی‌بازه»ها.
 import { STOOL_OBS_KEYS, stoolFieldOf } from "./rules/stool.js";
@@ -1616,13 +1616,15 @@ const analyzeHandler = async (req, res) => {
       //    مثال واقعی: Procalcitonin=12 و Lactate=6.2 (نشانگرهای سپسیس)
       //    در NAME_MAP نبودند → از تفسیر حذف شدند و کاربر هرگز نفهمید.
       //    حالا: در «مقادیر خوانده‌شده» هست، و صریحاً می‌گوییم تفسیر نشد.
-      if (engineOut.unmapped.length) {
-        console.warn(`موتور: نگاشت نشد → ${engineOut.unmapped.join(", ")}`);
+      if (engineOut.unmapped.length) console.warn(`موتور: نگاشت نشد → ${engineOut.unmapped.join(", ")}`);
+      const { covered: urineAlb, rest: notRead } = splitUrineAlbumin(engineOut.unmapped, engineOut.graded);
+      if (urineAlb.length) ocrWarnings.push("غلظتِ آلبومینِ ادرار جداگانه تفسیر نمی‌شود؛ ملاک، نسبتِ آلبومین به کراتینین (ACR) همین برگه است.");
+      if (notRead.length) {
         ocrWarnings.push(
           (hasImage
             ? `این تست‌ها از برگه خوانده شدند ولی موتور تفسیرشان نمی‌کند: `
             : `این تست‌ها را وارد کردید ولی موتور تفسیرشان نمی‌کند: `) +
-          `${engineOut.unmapped.join("، ")}. ` +
+          `${notRead.join("، ")}. ` +
           // ورود دستی فهرست «مقادیر خوانده‌شده» ندارد؛ فقط عکس آن فهرست را می‌سازد.
           (hasImage
             ? `مقادیرشان در فهرست بالا هست — حتماً با پزشک بررسی کنید.`
