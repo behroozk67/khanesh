@@ -218,7 +218,7 @@ export function buildExpertView(engineOut, patternOut, score) {
     ...graded.filter((g) => !g.abnormal).map((g) => testRow(g, engineOut)),
     ...Object.entries(engineOut?.ungraded ?? {}).map(([k, u]) => ungradedRow(k, u, abRows.get(k))),
     // P210: نتیجهٔ واژه‌ایِ خودایمنی (ANA «Negative») در ungraded نمی‌نشیند.
-    ...autoRows.filter((r) => !engineOut?.ungraded?.[r.key]).map((r) => ungradedRow(r.key, { value: r.value, unit: r.unit }, r)),
+    ...autoRows.filter((r) => !engineOut?.ungraded?.[r.key]).map((r) => ungradedRow(r.key, { value: r.titreText ?? r.value, unit: r.unit }, r)),
     // P198-۴: CRPِ کیفی — همان خوانندهٔ جدولِ نمای ساده (crpQualRow).
     ...((c) => (c ? [{ name: nameOf(c.key), printed: { value: c.raw, unit: null }, graded: null, derived_from: null, engine_range: null,
       printed_range: null, range_source: null, status_fa: c.fa, level: null, ctcae_grade: null, grading_source: null }] : []))(crpQualRow(engineOut)),

@@ -134,6 +134,9 @@ export const RULES_ENDOCRINE_RHEUM = [
                      qualPositive(e, CRP_RE);
       const ccp = ccpPositive(e);   // P210
       const ccpOnSheet = autoAbState(e, "ANTI_CCP").state !== "absent";
+      // CRPِ کیفیِ مثبت کنارِ ESRِ طبیعی مالِ acute_inflammation_recent است نه crp_elevated؛ آن دستور جملهٔ مفصل ندارد.
+      const esr = e.graded.find((g) => g.test === "ESR");
+      const crpSaysJoints = ccp && crpPos && (e.graded.some((g) => g.test === "CRP_Q" && g.abnormal) || !(esr && !esr.abnormal));
       return {
         pattern: "rf_positive",
         urgency: "routine",
@@ -148,7 +151,7 @@ export const RULES_ENDOCRINE_RHEUM = [
             ? "Anti-CCP هم روی همین برگه سنجیده شده است."
             : "تشخیصِ روماتیسم مفصلی بر پایهٔ علائم (تورم و خشکیِ صبحگاهیِ مفاصل)، معاینه و آزمایشِ اختصاصی‌ترِ Anti-CCP گذاشته می‌شود، نه RF تنها."),
         // P210: با Anti-CCPِ مثبت و CRPِ بالا دستورِ نهایی همین جملهٔ مفصل را می‌گوید؛ دو بار نه.
-        action: ccp && crpPos ? "نوبت عادی با پزشک."
+        action: crpSaysJoints ? "نوبت عادی با پزشک."
           : "نوبت عادی با پزشک. اگر تورم، خشکی صبحگاهی بیش از نیم‌ساعت، یا درد قرینه در مفاصل کوچک دست دارید، حتماً مطرح کنید — این علائم تعیین‌کننده‌ترند تا خودِ عدد.",
         suggest: ["Anti-CCP", "CRP کمی (mg/L)", "ESR"],
         warnings: [],

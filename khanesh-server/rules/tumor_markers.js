@@ -210,6 +210,7 @@ const AUTO_VERDICT = {
   pos: ["مثبت", true, "high"], neg: ["منفی", false, null],
   noref: ["noref", null, null], equiv: ["مرزی یا نامشخص", null, null],
 };
+const TITRE_TEXT = /[1۱١]\s*[:\/]\s*[\d۰-۹٠-٩]/;
 export function autoAbRows(engineOut) {
   return AI_KEYS.filter((key) => !TM_KEYS.has(key)).flatMap((key) => {
     const a = autoAbState(engineOut, key);
@@ -220,9 +221,13 @@ export function autoAbRows(engineOut) {
     const abnormal = gene ? null : abn;
     const verdict = abnormal === null ? (unreadable ? "unreadable" : gene ? "gene" : a.state) : null;
     const quoted = !a.assay || a.titreRow || a.value == null;
-    return [{ key, name: faName(key), value: quoted ? a.raw : a.cmp ? a.shown : a.value, unit: a.unit ?? null,
+    const value = quoted ? a.raw : a.cmp ? a.shown : a.value;
+    // سایت از value فقط عدد رسم می‌کند: تیترِ «1/640» می‌شد «1». تیتر در برچسب می‌آید.
+    const titre = TITRE_TEXT.test(String(value));
+    const word = unreadable ? FA.unreadable : FA[label] ?? label;
+    return [{ key, name: faName(key), value: titre ? "—" : value, ...(titre ? { titreText: String(value) } : {}), unit: a.unit ?? null,
       range: printed(a.reference) ? String(a.reference).trim() : null, refSource: "printed", abnormal, dir: gene ? null : d,
-      fa: unreadable ? FA.unreadable : FA[label] ?? label, level: null, ctcaeGrade: null, nearLimit: false,
+      fa: titre ? `${word} (${value})` : word, level: null, ctcaeGrade: null, nearLimit: false,
       source: "tumor_marker_printed", ...(verdict ? { verdict } : {}) }];
   });
 }

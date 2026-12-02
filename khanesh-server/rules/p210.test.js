@@ -84,6 +84,19 @@ test('P210-6: Anti-CCPِ قوی با CRPِ طبیعی — جملهٔ مفصل د
   assert.equal(times(all, JOINT), 1, all);
 });
 
+test('P210-11: تیترِ ANA در ردیفِ نتیجه «1» نشان داده نمی‌شود', () => {
+  for (const v of ['1/640 Homogeneous', '1:320', '۱:۳۲۰']) {
+    const r = run([row('ANA', v, '< 1/40')]).rows.find((x) => x.key === 'ANA');
+    assert.equal(r.value, "—", v);   // موبایل خودِ value را چاپ می‌کند؛ null «null» می‌شد
+    assert.ok(r.fa.includes(v), r.fa);
+  }
+});
+
+test('P210-10: CRPِ کیفی کنارِ ESRِ طبیعی (کارتِ دیگری دستور می‌دهد) — جملهٔ مفصل گم نمی‌شود', () => {
+  const { all } = run([RF, CCP, row('CRP', 'Positive 2+', 'Negative'), row('ESR', '8 mm/h', '< 20')]);
+  assert.equal(times(all, JOINT), 1, all);
+});
+
 test('P210-7: کارتِ RF با Anti-CCPِ روی برگه آن را «انجام‌نشده» جلوه نمی‌دهد', () => {
   const withCcp = run(S25).text;
   assert.ok(withCcp.includes('Anti-CCP هم روی همین برگه سنجیده شده است.'));
