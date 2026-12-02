@@ -460,7 +460,9 @@ function compactText(f, named = [], e = null) {
   const lacking = named.filter((a) => !says(a));
   const causes = typeof f.causes_brief === "string" && f.causes_brief ? ` ${f.causes_brief}` : "";   // P103: علتِ کوتاهِ تأییدشده
   if (!lacking.length) return body + causes;
-  const list = lacking.map((a) => (e ? ((said(a) && absOnlyQuoteFa(e, a)) || rowQuoteFa(e, a)) : `${faName(a.test)} ${a.value}${a.range ? ` (طبیعی ${a.range})` : ""}`)).join("، ");
+  // P194 (S08): «— pH خون 7.1 (طبیعی 7.35–7.45)» بی‌حکم بود؛ جهت از graded.dir (N12).
+  const dirTail = (a) => (a.dir === "low" ? " که پایین‌تر از حد طبیعی است" : a.dir === "high" ? " که بالاتر از حد طبیعی است" : "");
+  const list = lacking.map((a) => (e ? ((said(a) && absOnlyQuoteFa(e, a)) || rowQuoteFa(e, a)) : `${faName(a.test)} ${a.value}${a.range ? ` (طبیعی ${a.range})` : ""}`) + dirTail(a)).join("، ");
   return `${body.replace(/[.؟!]+$/, "")} — ${list}.${causes}`;
 }
 

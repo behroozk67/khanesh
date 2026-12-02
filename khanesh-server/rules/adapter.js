@@ -2241,7 +2241,13 @@ export function ocrToEngineInput(ocr) {
       const hco3Only = secKind !== "blood" && hco3OnlyPages.has(t._page ?? 0);
       const isBloodPh = bloodEligible && (!hco3Only || (v >= 7.35 && v <= 7.45));
       if (!isBloodPh) {
-        if (bloodEligible && hco3Only) { if (!ambiguousPh) ambiguousPh = { value: v, hco3: hco3OnlyPages.get(t._page ?? 0) ?? null }; continue; }
+        // P194 (برگهٔ S08 بی PCO2): شاهدِ بازهٔ چاپیِ خون (P173) پیش از P107j سنجیده می‌شود؛ pH 7.30 با «7.35–7.45» کنارِ قند/کتون/HCO3
+        //   پیش‌تر «نوعِ pH نامعلوم» می‌شد و از متنِ کتواسیدوز می‌افتاد. بازهٔ ادرار (~۵–۸) این شاهد را نمی‌سازد.
+        const pr0 = t.reference ? parseReference(t.reference, inferSex(ocr)) : null;
+        const rangeSaysBlood = pr0?.lo != null && pr0?.hi != null && pr0.lo >= BLOOD_PH_MIN && pr0.hi <= BLOOD_PH_MAX &&
+          pr0.lo <= BLOOD_PH_RANGE_CENTRE && pr0.hi >= BLOOD_PH_RANGE_CENTRE && v != null && (v < pr0.lo || v > pr0.hi) &&
+          !onUrinePage && !onStripPage && !(secStool || stoolPages.has(t._page ?? 0) || fluidPages.has(t._page ?? 0));
+        if (bloodEligible && hco3Only && !rangeSaysBlood) { if (!ambiguousPh) ambiguousPh = { value: v, hco3: hco3OnlyPages.get(t._page ?? 0) ?? null }; continue; }
         // P173 (R4): بازهٔ چاپیِ خون (کاملاً داخلِ ۶٫۸–۷٫۸؛ بازهٔ ادرار از ~۴٫۵–۵ شروع می‌شود) و عددِ بیرونِ آن روی صفحهٔ غیرادراری
         //   pHِ ادرار نیست: داخلِ دامنهٔ حیات ⇒ pHِ خون، بیرونِ آن ⇒ «تفسیر نشد». پیش‌تر pHِ ۷٫۱۰ تنها «Urine pH» و برگه «منفی» می‌شد.
         //   عددِ داخلِ بازهٔ چاپی همان رفتارِ قبلی را دارد (وریدیِ طبیعیِ ۷٫۳۳ با بازهٔ شریانی سنجیده نمی‌شود).
