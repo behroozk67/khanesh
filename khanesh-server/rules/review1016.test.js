@@ -88,7 +88,9 @@ test("V3: کراتینینِ درجهٔ ۱ با eGFR ≥ ۶۰ ⇒ روتین، �
   // P196 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): eGFR برگشت، *فقط متن*. فوریت همان روتین می‌ماند (نگرانیِ بالا)؛ eGFRِ ۳۷ (زیرِ ۴۵) با ردهٔ KDIGO
   //   و قیدِ «تخمینی، با تکرار تأیید می‌شود» گفته می‌شود.
   const low = find(run([r("Creatinine", "1.6", "mg/dL")], { age: 60, sex: "F" }).p, "kidney_impairment");
-  assert.equal(low?.urgency, "routine", "eGFR فوریت را عوض نمی‌کند");
+  // P197 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): زیرِ ۴۵ ⇒ «این هفته» (کنترلِ اصلیِ این آزمون برگشت)؛ ۴۵–۵۹ روتین می‌ماند.
+  assert.equal(low?.urgency, "this_week", "P197: eGFR < ۴۵ ⇒ این هفته");
+  assert.match(low.action, /این هفته/);
   assert.match(low.must_say, /eGFR؛ از همین کراتینین، سن و جنس حساب شده و روی برگه نیست\) حدود 37 .*G3b.*تخمینی است/);
   // ۴۵–۵۹ بی نشانهٔ دیگرِ آسیب ⇒ حکمِ «کم شده» نه؛ تأیید با تکرار و سیستاتین C
   const mid = find(run([r("Creatinine", "1.2", "mg/dL")], { age: 60, sex: "F" }).p, "kidney_impairment");

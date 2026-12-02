@@ -66,6 +66,15 @@ test("P196-R: قندِ دو ساعتهٔ ≥ ۲۵۰ و hCGِ مثبتِ بی پ�
   assert.ok(anyEgfr(run([C, r("Beta HCG", 2, "mIU/mL")], F).o));
 });
 
+test("P197: eGFRِ زیرِ ۴۵ کنارِ کراتینینِ کمی بالا ⇒ «این هفته»؛ ۴۵–۵۹ همان روتین؛ با اورهٔ کم‌آبی هم پایین نمی‌آید", () => {
+  const k38 = kid(run([CR(1.9)], { age: 68, sex: "M" }).o);
+  assert.equal(k38.urgency, "this_week");
+  assert.match(k38.action, /این هفته/);
+  const k56 = kid(run([CR(1.4)]).o);
+  assert.equal(k56.urgency, "routine");
+  assert.equal(kid(run([CR(1.9), r("Urea", 140, "mg/dL", "15 - 45")], { age: 68, sex: "M" }).o).urgency, "this_week");
+});
+
 test("P196-R: ۶۰–۸۹ ⇒ «ردهٔ G2… به‌تنهایی بیماری حساب نمی‌شود»، نه «پایین‌تر از طبیعی»", () => {
   const m = kid(run([r("Creatinine", 1.35, "mg/dL", "0.7 - 1.3")], { age: 25, sex: "M" }).o).must_say;
   assert.match(m, /حدود 75 است \(ردهٔ G2/);
