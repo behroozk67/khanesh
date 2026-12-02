@@ -168,6 +168,9 @@ const FA = {
   noref: "محدودهٔ مرجع روی برگه چاپ نشده",
   unreadable: "محدودهٔ چاپ‌شده خوانده نشد",
 };
+// P195-R2: بازهٔ سنیِ خوانده‌شده با سنِ نامعلوم/بیرون از باندها/باندهای ناهمخوان — حکم همان unreadable (resultStates.js آن را می‌شناسد)،
+//   ولی برچسب همان دلیلی را می‌گوید که متنِ psa_result می‌گوید، نه «خوانده نشد».
+const faOf = (verdict, u) => (verdict === "unreadable" && isAgeBandedRange(u?.reference) ? "بازهٔ چاپ‌شده برحسبِ سن است؛ بی سنِ مشخص حکم داده نمی‌شود" : FA[verdict]);
 const printed = (r) => !!r && String(r).trim() && String(r) !== "undefined";
 
 /** حکمِ نمایشیِ یک ورودیِ ungraded: above|below|within|between|noref|unreadable، یا null اگر تومورمارکرِ چاپی نیست. */
@@ -179,7 +182,7 @@ export function tmVerdictOf(key, u) {
 /** برچسبِ فارسیِ حکم + بازهٔ چاپ‌شده — نمای تخصصی (expert.js) همین را می‌خواند تا با نمای ساده دو روایت نشود. */
 export function tmDisplay(key, u) {
   const verdict = tmVerdictOf(key, u);
-  return verdict ? { verdict, fa: FA[verdict], range: printed(u.reference) ? String(u.reference).trim() : null } : null;
+  return verdict ? { verdict, fa: faOf(verdict, u), range: printed(u.reference) ? String(u.reference).trim() : null } : null;
 }
 
 /**
@@ -201,7 +204,7 @@ export function tumorMarkerRows(engineOut) {
       refSource: "printed",
       abnormal: verdict === "above" || verdict === "below" ? true : verdict === "within" ? false : null,
       dir: verdict === "above" ? "high" : verdict === "below" ? "low" : null,
-      fa: FA[verdict],
+      fa: faOf(verdict, u),
       level: null,
       ctcaeGrade: null,
       nearLimit: false,

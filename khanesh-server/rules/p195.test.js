@@ -6,7 +6,7 @@ import { runEngine } from "./adapter.js";
 import { runPatterns } from "./patterns.js";
 import { buildEngineRecommendations, condenseRecommendations, droppedAbnormalSentences } from "./prompt.js";
 import { engineClosingBlocks } from "./printed.js";
-import { parseTmRange, tmVerdict } from "./tumor_markers.js";
+import { parseTmRange, tmVerdict, tumorMarkerRows } from "./tumor_markers.js";
 
 const r = (name, value, unit, reference) => ({ name, value: String(value), ...(unit ? { unit } : {}), ...(reference ? { reference } : {}) });
 const PSA_REF = "40-49 y: < 2.5 / 50-59 y: < 3.5 / 60-69 y: < 4.5";
@@ -107,4 +107,20 @@ test("P195-R: باندهای سنیِ هم‌پوشان حکم را فقط با 
   const noAge = f(run(S09, { sex: "M" }).o, "psa_result").must_say;
   assert.match(noAge, /برحسبِ سن است و سنِ شما برای ما معلوم نیست/);
   assert.doesNotMatch(noAge, /خوانده نشد/);
+});
+
+// P195-R2 (بازبینیِ دوم): نامِ با کسره/املای دیگر در تور؛ باندهای ناهمخوان؛ برچسبِ جدول هم‌دلیلِ متن.
+test("P195-R2: تور عددِ قند/تری‌گلیسریدِ افتاده را برمی‌گرداند (کسره و املای «تری‌گلیسرید»)", () => {
+  const { e, o } = run();
+  assert.ok(droppedAbnormalSentences(o.findings, e, "HbA1c شما 7.8 است.").some((d) => /قندِ ناشتای شما 152/.test(d.sent)));
+  const tg = run([r("Triglyceride", 600, "mg/dL", "< 150")], { age: 50, sex: "M" });
+  assert.ok(droppedAbnormalSentences(tg.o.findings, tg.e, "چربی خون شما بالاست.").some((d) => /600/.test(d.sent)));
+});
+
+test("P195-R2: سنِ داخلِ دو باندِ ناهمخوان ⇒ همین گفته می‌شود؛ ردیفِ جدول «برحسبِ سن»، نه «خوانده نشد»", () => {
+  const OV = "40-50 y: < 2.5 / 50-60 y: < 3.5 / 60-70 y: < 4.5";
+  const { e, o } = run([r("PSA Total", "3.0", "ng/mL", OV)], { age: 50, sex: "M" });
+  assert.match(f(o, "psa_result").must_say, /در بیش از یک بازهٔ سنیِ چاپ‌شده می‌افتد/);
+  const rows = tumorMarkerRows(e);
+  assert.match(rows.find((x) => x.key === "PSA_TOTAL").fa, /برحسبِ سن/);
 });

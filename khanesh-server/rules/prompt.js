@@ -922,11 +922,16 @@ export function droppedAbnormalSentences(findings, engineOut, text) {
   // P195-R (بازبینی): عدد فقط وقتی «نقلِ همان آزمایش» است که نامِ خودش در همان جمله باشد و عدد بیرونِ پرانتز (بازه) بیاید؛
   //   وگرنه «5»ِ TSH با سقفِ بازهٔ پتاسیم (3.5–5) جفت می‌شد و جملهٔ اشتباه دوباره می‌آمد.
   const rows = (engineOut?.graded ?? []).filter((g) => g.abnormal && Number.isFinite(g.value));
+  // P195-R2: متنِ قاعده‌ها نام را با کسره/املای دیگر می‌نویسد («قندِ ناشتای»، «تری‌گلیسرید»)؛ مقایسه پس از normalizeFa و با چند نامِ
+  //   هم‌معنا. عمداً جدا از textNamesTest، تا پوششِ RULE_READS و کفِ فوریتِ patterns.js دست نخورد.
+  const ALIAS = { TG: ["تری‌گلیسرید"], GLU_RANDOM: ["قند تصادفی"], GLU_F: ["قند ناشتا"], GLU_2H: ["قند دو ساعته"] };
+  const names = (s, key) => textNamesTest(s, key) ||
+    [faName(key), ...(ALIAS[key] ?? [])].some((n) => n && n !== key && normalizeFa(s).includes(normalizeFa(n)));
   const out = [];
   for (const f of findings ?? []) {
     for (const raw of String(f.must_say ?? "").split(/(?<=[.؟!])\s+/)) {
       const s = raw.trim(), S = lat(s), bare = S.replace(/\([^)]*\)/g, " ");
-      if (!s || !rows.some((g) => keyNumberAppears(bare, String(g.value)) && textNamesTest(s, g.test) && !keyNumberAppears(T, String(g.value)))) continue;
+      if (!s || !rows.some((g) => keyNumberAppears(bare, String(g.value)) && names(s, g.test) && !keyNumberAppears(T, String(g.value)))) continue;
       out.push({ f, sent: s });
       T += " " + S;
     }
