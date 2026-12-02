@@ -24,6 +24,7 @@ import { classify, CLASSIFIERS } from './interpret.js';
 export const MODE = { SEVERITY: 'severity', CLASSIFIER: 'classifier', BINARY: 'binary', UNKNOWN: 'unknown' };
 
 const CTCAE_LEVEL = ['normal', 'mild', 'moderate', 'marked', 'critical'];
+const NCEP_HIGH = { CHOL: 240, TG: 200 };   // mg/dL — P200
 
 const FA = {
   normal:          'طبیعی',
@@ -91,7 +92,10 @@ export function evaluate(testKey, value, lln, uln, isCancer = false) {
     const c = ctcaeGrade(testKey, value, lln, uln);
     if (c && c.grade != null) {
       const level = CTCAE_LEVEL[c.grade];
-      const key = c.grade === 0 ? 'normal' : `${level}_${dir}`;
+      let key = c.grade === 0 ? 'normal' : `${level}_${dir}`;
+      // P200: NCEP ATP III از ۲۴۰ (کلسترول) و ۲۰۰ (TG) «بالا» است؛ G1ِ CTCAE آن را «کمی» می‌خواند (S11: کلسترول ۲۶۷).
+      // فقط برچسبِ جدول عوض می‌شود؛ level/tag و فوریت دست نمی‌خورد.
+      if (key === 'mild_high' && !isCancer && value >= NCEP_HIGH[testKey]) key = 'moderate_high';
       return { mode: MODE.SEVERITY, abnormal: c.grade > 0, dir, fa: FA[key],
                tag: c.grade > 0 ? level : 'normal', patient: null, level,
                ctcaeGrade: isCancer ? c.grade : null, ctcaeTerm: isCancer ? c.term : null,
