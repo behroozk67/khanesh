@@ -3,7 +3,8 @@
 // فقط به names.js و faText.js وابسته است تا هم patterns.js هم prompt.js هم expert.js بدونِ دور وارد کنند.
 import { faName } from "./names.js";
 import { joinFaNumber } from "./faText.js";
-import { printedRangeLabel, printedRangeAgrees, pctStates, qualNegative, CRP_RE } from "./patterns_utils.js";
+import { isNeonate } from "./refs.js";
+import { printedRangeLabel, printedRangeAgrees, pctStates, qualNegative, CRP_RE, qualVerdict } from "./patterns_utils.js";
 
 /**
  * عددِ روی برگه و دلیلِ تفاوتش با عددِ سنجیده‌شده. فقط وقتی پر می‌شود که موتور عددِ برگه را *واقعاً* نگه داشته و
@@ -176,4 +177,24 @@ export function tableRangeOverride(e, g) {
 /** دو بلوکِ پایانی با \n\n؛ رشتهٔ خالی اگر چیزی نبود. */
 export function engineClosingBlocks(engineOut, patterns) {
   return [supplementaryParagraph(patterns), minorParagraph(patterns), normalRangeParagraph(engineOut, { exclude: notNormalKeys(patterns), said: (patterns?.findings ?? []).map((f) => f.must_say ?? "").join(" ") })].filter(Boolean).join("\n\n");
+}
+
+// P198-۴: CRPِ کیفی («Negative»/«Positive») در جدولِ نتایج و نمای تخصصی ردیف نداشت؛ فقط متن آن را می‌گفت.
+//   یک خواننده برای هر دو نما. CRPِ عددی (graded CRP_Q) ردیفِ خودش را دارد ⇒ null. «+/-» و نامعلوم ⇒ null (N4: بی‌حکم ادعا نمی‌شود).
+export function crpQualRow(e) {
+  if ((e?.graded ?? []).some((g) => g.test === "CRP_Q")) return null;
+  const norm = (k) => String(k).toLowerCase().replace(/[\s.\-_()/%#:]/g, "");
+  const hit = Object.entries(e?.qual ?? {}).find(([k]) => CRP_RE.test(norm(k)));
+  if (!hit) return null;
+  const st = qualVerdict(hit[1]).state;
+  if (st !== "neg" && st !== "pos") return null;
+  return { key: "CRP_Q", raw: String(hit[1]), positive: st === "pos", fa: st === "pos" ? "مثبت" : "منفی" };
+}
+
+// P198-۱ (فقط نمایش): قندِ تصادفی/دوساعتهٔ نوزاد بازهٔ نوزادی در موتور ندارد و با ۷۰–۱۴۰ِ بزرگسال نشان داده می‌شد («36 در 70–140»).
+//   حکم و یافته‌ها دست نمی‌خورند (بازهٔ نوزادیِ RCPCH قندِ ۵۰ و ۶۵ را «طبیعی» می‌کرد — پرسشِ بازبین در P198)؛ فقط عددِ بزرگسال
+//   جلوی چشمِ والد نمی‌آید. GLU_F بازهٔ نوزادیِ خودش را دارد و بیرون است.
+export const NEONATAL_GLUCOSE_RANGE_FA = "در نوزاد به ساعتِ تولد بستگی دارد";
+export function neonatalGlucoseRange(e, g) {
+  return isNeonate(e?.age) && (g?.test === "GLU_RANDOM" || g?.test === "GLU_2H") ? { range: NEONATAL_GLUCOSE_RANGE_FA, refSource: null } : null;
 }

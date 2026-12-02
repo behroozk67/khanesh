@@ -120,3 +120,18 @@ test("P198-R: «برای نوزادِ رسیده و بی عاملِ خطر زی�
     assert.equal(says, v < AAP2022.photo37none(band.hl), `${d} روز، ${v}`);
   }
 });
+
+import { neonatalGlucoseRange } from "./printed.js";
+test("P198-۱: قندِ تصادفیِ نوزاد بازهٔ بزرگسال (۷۰–۱۴۰) را در جدول و متن نشان نمی‌دهد؛ حکم و یافته همان", () => {
+  for (const v of [36, 50, 65]) {
+    const { e, o } = run([r("Blood Sugar", v, "mg/dL")]);
+    const g = e.graded.find((x) => x.test === "GLU_RANDOM");
+    assert.equal(g.abnormal, true, `${v}: حکم «پایین» می‌ماند`);
+    assert.equal(neonatalGlucoseRange(e, g).range, "در نوزاد به ساعتِ تولد بستگی دارد");
+    const text = o.findings.map((f) => `${f.must_say} ${f.action}`).join(" ") + closingSuffix(e, o);
+    assert.doesNotMatch(text, /70.?140|۷۰.?۱۴۰/, `${v}: ${text}`);
+    assert.ok(o.findings.some((f) => /hypoglycemia/.test(f.rule_id)), `${v}: یافتهٔ قندِ پایین خاموش نشد`);
+  }
+  const adult = run([r("Blood Sugar", 60, "mg/dL")], 40).e;
+  assert.equal(neonatalGlucoseRange(adult, adult.graded[0]), null);
+});

@@ -54,7 +54,7 @@ const NEWBORN_MEDLINE_URL = "https://medlineplus.gov/infantandnewborncare.html";
 import { runPatterns } from "./rules/patterns.js";
 import { healthScore } from "./rules/score.js";
 import { ENGINE_SYSTEM_PROMPT, NEONATAL_PROMPT_ADDENDUM, INPATIENT_PROMPT_ADDENDUM, buildEnginePrompt, buildNormalResult, buildUninterpretedResult, buildEngineFallbackResult, closingSuffix, engineSummary, buildEngineRecommendations, condenseRecommendations, tidyRecommendations, missingSuggestions, unexplainedNoRef, specimenLine, mixedLine, buildAllNegativeResult, valueConflictLines, keyNumberAppears, droppedAbnormalSentences } from "./rules/prompt.js";
-import { glossQualText } from "./rules/patterns_utils.js";
+import { glossQualText, CRP_RE } from "./rules/patterns_utils.js";
 import { isFecalBloodName } from "./rules/serology.js";
 
 // ═══ P113 (۲۰۲۶-۱۰-۲۷): ردِ حسابرسیِ تحلیل‌ها، بی‌دادهٔ بیمار ═══
@@ -74,7 +74,7 @@ function auditAnalysis(rec) {
 import { faName } from "./rules/names.js";
 import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
 import { tumorMarkerRows } from "./rules/tumor_markers.js";
-import { notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, tableRangeOverride } from "./rules/printed.js";
+import { notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, tableRangeOverride, crpQualRow, neonatalGlucoseRange } from "./rules/printed.js";
 import { sourceList } from "./rules/guidelines.js";
 import rateLimit from "express-rate-limit";
 import { createAvalAIClient, createFailoverClient, safeParseJson } from "./avalaiClient.js";
@@ -361,13 +361,17 @@ function serializeGraded(engineOut, patternOut) {
     nearLimit: !!g.nearLimit,
     source: g.source ?? null,
     ...tableRangeOverride(engineOut, g),   // P187
+    ...neonatalGlucoseRange(engineOut, g),   // P198-۱: نه ۷۰–۱۴۰ِ بزرگسال برای نوزاد (بعد از P187 تا بازهٔ چاپیِ هم‌خوان هم آن را نپوشاند)
     ...((fa) => (fa ? { fa } : {}))(pctMismatchFa(engineOut, g)),
     // P185: بی‌حکم (N46) — verdict لازم است، وگرنه سایت از عدد و بازه دوباره «طبیعی» می‌سازد.
     ...(!g.abnormal && notNormal.has(g.test) ? { abnormal: null, verdict: "context", fa: NOT_NORMAL_FA, nearLimit: false,
       // P198 (S10): یافته عدد را با بازهٔ برگه سنجیده («زیرِ 17–24»)؛ ردیف «14.5 در 14–28» نشان می‌داد. بارداری بیرون (بازهٔ برگه غیربارداری است).
       //   P198-R: فقط HCO3 — مالک‌های دیگرِ not_normal (LDL با هدفِ دیابت، MCV با مرزِ ۸۰، قندِ بارداری) با آستانهٔ خودشان می‌سنجند، نه با بازهٔ برگه.
       ...(g.test === "HCO3" && engineOut.printedRanges?.[g.test] && !engineOut.pregnant ? { range: engineOut.printedRanges[g.test], refSource: "بازهٔ چاپ‌شدهٔ همین برگه" } : {}) } : {}),
-  })), ...urineAbnormalRows(engineOut), ...tumorMarkerRows(engineOut)];
+  })), ...urineAbnormalRows(engineOut), ...tumorMarkerRows(engineOut),
+  // P198-۴: CRPِ کیفی. مقدارِ عددی ندارد؛ برچسب (fa) «منفی»/«مثبت» است. مثبت مالکش crp_elevated است.
+  ...((c) => (c ? [{ key: c.key, name: faName(c.key), value: c.raw, range: null, refSource: null, abnormal: c.positive, dir: null,
+    fa: c.fa, level: null, ctcaeGrade: null, nearLimit: false, source: "qualitative" }] : []))(crpQualRow(engineOut))];
 }
 
 const app = express();
@@ -1394,7 +1398,10 @@ const analyzeHandler = async (req, res) => {
           // «Color»/«رنگ»ِ برهنه در پنلِ دارای نشانگرِ مدفوع، رنگِ مدفوع است (بی‌این، «Black» به رنگِ ادرار می‌رفت).
           const bareColor = /^(colou?r|رنگ)$/.test(normName(nm));
           const stoolBare = bareColor && manualStoolPanel && !urine;
-          const textual = qual || stoolObs || stoolBare;
+          // P198-۳: CRPِ کیفی («Negative»، «Positive»، «<6») در ورودِ دستی هم متن می‌ماند، مثلِ مسیرِ عکس؛ parseFloat آن را NaN و حذف می‌کرد.
+          //   همان نام‌یابِ crp_elevated / qualNegative (CRP_RE روی نامِ بی‌فاصله و کوچک).
+          const crpText = CRP_RE.test(String(nm).toLowerCase().replace(/[\s.\-_()/%#:]/g, "")) && typeof t?.value === "string" && !Number.isFinite(Number(t.value.trim()));
+          const textual = qual || stoolObs || stoolBare || crpText;
           const val = textual || urine
             ? String(t?.value ?? "").trim()
             : typeof t?.value === "number" ? t.value : parseFloat(t?.value);

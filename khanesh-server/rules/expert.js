@@ -16,7 +16,7 @@ import { sourceList } from "./guidelines.js";
 import { RULES, HIDDEN_FINDINGS, alreadyMeasured } from "./patterns.js";
 import { dropSubsumedTests, URGENCY_FA, buildEngineRecommendations, phraseSuggestion } from "./prompt.js";
 import { findingKeys } from "./score.js";
-import { printedOf, notNormalKeys, NOT_NORMAL_FA, pctMismatchFa } from "./printed.js";
+import { printedOf, notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, crpQualRow, neonatalGlucoseRange } from "./printed.js";
 import { tmDisplay } from "./tumor_markers.js";
 
 const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
@@ -74,9 +74,10 @@ function testRow(g, engineOut) {
     ...(unit_assumed !== undefined ? { unit_assumed } : {}),
     graded: { value: g.value, unit: getUnit(g.test) ?? null },
     derived_from,
-    engine_range: g.range ?? null,
+    // P198-۱: بازهٔ بزرگسالِ قندِ تصادفی برای نوزاد نشان داده نمی‌شود (همان خوانندهٔ جدولِ نمای ساده)؛ بازهٔ برگه می‌ماند.
+    engine_range: neonatalGlucoseRange(engineOut, g)?.range ?? g.range ?? null,
     printed_range: engineOut.printedRanges?.[g.test] ?? g.printedRange ?? null,
-    range_source: g.refSource ?? null,
+    range_source: neonatalGlucoseRange(engineOut, g) ? null : g.refSource ?? null,
     status_fa: g.fa ?? null,
     level: g.level ?? null,
     ctcae_grade: g.ctcaeGrade ?? null,
@@ -210,6 +211,9 @@ export function buildExpertView(engineOut, patternOut, score) {
     ...graded.filter((g) => g.abnormal).map((g) => testRow(g, engineOut)),
     ...graded.filter((g) => !g.abnormal).map((g) => testRow(g, engineOut)),
     ...Object.entries(engineOut?.ungraded ?? {}).map(([k, u]) => ungradedRow(k, u)),
+    // P198-۴: CRPِ کیفی — همان خوانندهٔ جدولِ نمای ساده (crpQualRow).
+    ...((c) => (c ? [{ name: nameOf(c.key), printed: { value: c.raw, unit: null }, graded: null, derived_from: null, engine_range: null,
+      printed_range: null, range_source: null, status_fa: c.fa, level: null, ctcae_grade: null, grading_source: null }] : []))(crpQualRow(engineOut)),
   ];
 
   const ix = engineOut?.indices ?? {};

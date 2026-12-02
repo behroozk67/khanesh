@@ -1831,8 +1831,32 @@ test("T198: P198 (S10، مسیرِ عکس) — نوزادِ اورژانسی: خ
   const h = body._engine.tests.find((t) => t.key === "HCO3");
   assert.equal(h.verdict, "context");
   assert.equal(h.range, "17–24");
+  assert.equal(body._engine.tests.find((t) => t.key === "GLU_RANDOM").range, "در نوزاد به ساعتِ تولد بستگی دارد");   // P198-۱
   assert.match(body.interpretation, /CRP منفی/);
   assert.match(body.interpretation, /منفی‌بودنِ CRP این احتمال را رد نمی‌کند/);
   assert.match(body.interpretation, /AAP 2022/);
   assert.doesNotMatch(body.interpretation, /کبد: /, "برچسبِ «کبد:» جلوی کارتِ بیلی‌روبینِ نوزاد");
+});
+
+test("T198b: P198-۳ — ورودِ دستی: CRPِ «Negative» به موتور می‌رسد و در طبیعی‌ها می‌آید؛ «Positive» یافتهٔ CRP می‌گیرد؛ عددِ CRP همان مسیرِ عددی", async () => {
+  const base = [{ name: "Sodium", value: "139", unit: "mmol/L" }, { name: "Hemoglobin", value: "10.5", unit: "g/dL" }];   // یک ردیفِ غیرطبیعی تا متنِ کامل (نه پاسخِ آمادهٔ «همه طبیعی») ساخته شود
+  const neg = await analyze({ patient: { age: 40, sex: "M" }, tests: [...base, { name: "CRP", value: "Negative" }] });
+  assert.equal(neg.status, 200);
+  assert.match(neg.body.interpretation, /CRP منفی/);
+  const pos = await analyze({ patient: { age: 40, sex: "M" }, tests: [...base, { name: "CRP", value: "Positive" }] });
+  assert.ok(pos.body._engine.patterns.includes("crp_elevated"), pos.body._engine.patterns.join(","));
+  const num = await analyze({ patient: { age: 40, sex: "M" }, tests: [...base, { name: "CRP", value: "48", unit: "mg/L" }] });
+  assert.ok((num.body._engine.tests ?? []).some((t) => t.key === "CRP_Q" && t.value === 48), JSON.stringify(num.body._engine.tests));
+});
+
+test("T198c: P198-۴ — CRPِ کیفی در جدولِ نتایج و نمای تخصصی ردیف دارد (منفی ⇒ abnormal:false، مثبت ⇒ true)؛ «+/-» ردیف نمی‌گیرد", async () => {
+  const run = async (v) => (await analyzePhoto({ sex: "مرد", age: "40" }, { sex: "مرد", age: "40 سال" },
+    [{ name: "Hemoglobin", value: "10.5", unit: "g/dL", reference: "13.5 - 17.5" }, { name: "CRP", value: v, unit: "", reference: "" }])).body;
+  const neg = await run("Negative");
+  const row = neg._engine.tests.find((t) => t.key === "CRP_Q");
+  assert.deepEqual([row?.name, row?.fa, row?.abnormal], ["CRP", "منفی", false]);
+  assert.ok(neg._engine.expert.tests.some((t) => t.name === "CRP" && t.status_fa === "منفی"), JSON.stringify(neg._engine.expert.tests.map((t) => t.name)));
+  const pos = await run("Positive");
+  assert.equal(pos._engine.tests.find((t) => t.key === "CRP_Q")?.abnormal, true);
+  assert.ok(!(await run("+/-"))._engine.tests.some((t) => t.key === "CRP_Q"));
 });

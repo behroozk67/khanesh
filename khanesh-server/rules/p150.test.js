@@ -64,9 +64,13 @@ test("P152-1: خلاصهٔ برگهٔ اورژانسی از موتور می‌آ
   assert.match(s, /همین حالا به اورژانس/);
   assert.doesNotMatch(s, /برخی مقادیر|توضیح داده نشدند/);
 });
-test("P152-2: برگهٔ غیراورژانسی خلاصهٔ مدل را نگه می‌دارد (null)؛ نوزادِ اورژانسی از P198 خلاصهٔ موتور دارد (p198.test.js)", () => {
-  const { e, p } = run([T("Potassium (K)", "5.9 mmol/L", "3.5 - 5.1")]);
-  assert.equal(engineSummary(e, p), null);
+test("P152-2: برگهٔ this_week خلاصهٔ مدل را نگه می‌دارد (null)؛ از P198-۲ برگهٔ soon هم خلاصهٔ موتور دارد", () => {
+  const soon = run([T("Potassium (K)", "5.9 mmol/L", "3.5 - 5.1")]);
+  assert.equal(soon.p.overall_urgency, "soon");
+  assert.match(engineSummary(soon.e, soon.p), /پتاسیم خون شما بالاست.*۲۴ تا ۴۸ ساعت/);
+  const week = run([T("Hemoglobin", "9.5 g/dL", "13.5 - 17.5")]);
+  assert.equal(week.p.overall_urgency, "this_week");
+  assert.equal(engineSummary(week.e, week.p), null);
 });
 
 // P153 (ایرادِ ۴): کتونِ ادرار کنارِ قندِ ۴۸۵ «روزه‌داری، رژیم، استفراغ» و «اگر دیابت دارید» می‌گرفت (در بندِ «موارد دیگرِ این برگه»).
