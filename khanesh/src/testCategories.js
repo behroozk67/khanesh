@@ -58,7 +58,7 @@ const MAP = {
 
   // تیروئید
   TSH: "thyroid", T3: "thyroid", T4: "thyroid", FT3: "thyroid", FT4: "thyroid",
-  ANTI_TPO: "thyroid",
+  ANTI_TPO: "thyroid", ANTI_TG: "thyroid", TRAB: "thyroid",
 
   // انعقاد
   PT: "coag", APTT: "coag", INR: "coag", FIB: "coag", ATIII: "coag", DDIMER: "coag",

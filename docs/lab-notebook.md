@@ -367,3 +367,4 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **What was tried:** FT4 stayed on Henry 0.7–2 while TSH and Anti-TPO on the same card used the printed range.
 - **What it did:** a sheet printing `L 0.7` was listed under «طبیعی» and overt hypothyroidism was called «تحت‌بالینی», dropping the pregnancy sentence.
 - **Rule:** when one panel member is graded on the printed range, check its partners; a verdict that flips the sheet's flag must at least be said.
+- **Same S22 review (P208):** an antibody explained in the text was missing from the results list and abnormal count (`ungraded` is not serialized), and a link card's action survived the timeline stripper only as «به هر دو یافته اشاره کنید.». Check `_engine.tests` and the final recommendation list, not only the card text.

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { runEngine } from './adapter.js';
 import { runPatterns } from './patterns.js';
 import { buildEngineRecommendations } from './prompt.js';
+import * as tm from './tumor_markers.js';
 
 const row = (name, value, reference) => ({ name, value, reference });
 const WOMAN = { sex: 'زن', age: '33' };
@@ -51,4 +52,12 @@ test('P208-5: کم‌کاریِ تحت‌بالینی با TPOِ مثبت یا T
   assert.doesNotMatch(say({ tsh: '6' }), PLAN);
   for (const patient of [{ sex: 'مرد', age: '33' }, { sex: 'زن', age: '70' }, { ...WOMAN, pregnant: true }])
     assert.doesNotMatch(say({ patient }), PLAN, JSON.stringify(patient));
+});
+
+test('P208-6: Anti-Tg با همان حکمِ متن در فهرستِ نتایج می‌آید', () => {
+  const tg = (v) => tm.thyroidAbRows(run({ extra: [row('Anti Thyroglobulin', v + ' IU/mL', '< 115')] }).e);
+  const [high] = tg('210');
+  assert.deepEqual([high.key, high.value, high.range, high.abnormal, high.dir], ['ANTI_TG', 210, '< 115', true, 'high']);
+  assert.equal(tg('20')[0].abnormal, false);
+  assert.deepEqual(tm.thyroidAbRows(run().e), []);
 });

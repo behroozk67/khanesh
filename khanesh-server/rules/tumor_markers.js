@@ -10,6 +10,7 @@
 //    (حدِ غیرسیگاری) را برمی‌گرداند ⇒ CEA ۷ بی‌صدا «بالا» می‌شد. اینجا برچسب‌ها روی *کلِ رشته* پیش از هر شکستن پیدا می‌شوند.
 import { faName } from "./names.js";
 import { parseReference } from "./units.js";
+import { thyroidAbState } from "./serology.js";
 
 // specs/020 (P132): هفت کلیدِ P77 که پیش‌تر از abVerdict می‌گذشتند — آن خواننده «> N» را مرزِ مثبت‌شدنِ آنتی‌بادی می‌خواند
 //   (نسبتِ Free PSA ۱۸٪ در برابرِ «> 25» ⇒ «داخل») و ردیفی در `_engine.tests` نمی‌ساخت. CALPROTECTIN عمداً نیست (تومورمارکر نیست).
@@ -183,6 +184,23 @@ export function tmVerdictOf(key, u) {
 export function tmDisplay(key, u) {
   const verdict = tmVerdictOf(key, u);
   return verdict ? { verdict, fa: faOf(verdict, u), range: printed(u.reference) ? String(u.reference).trim() : null } : null;
+}
+
+const AB_FA = { above: FA.above, within: FA.within, below: FA.within, pos: "مثبت", neg: "منفی" };
+/**
+ * P208 (برگهٔ S22): Anti-Tg/TRAb در متن توضیح داده می‌شد ولی در «نتایج شما» و شمارشِ غیرطبیعی‌ها نبود (ungraded).
+ * همان حکمِ thyroidAbState (متنِ کارت)، تا دو روایت نشود. فقط نمایش. source همان تومورمارکر: کلاینت آن را «قرمزِ امروز» نمی‌کند.
+ */
+export function thyroidAbRows(engineOut) {
+  return ["ANTI_TG", "TRAB"].flatMap((key) => {
+    const a = thyroidAbState(engineOut, key);
+    const fa = AB_FA[a.state];
+    if (!fa) return [];
+    const high = a.state === "above" || a.state === "pos";
+    return [{ key, name: faName(key), value: a.state === "pos" || a.state === "neg" ? a.raw : a.cmp ? a.shown : a.value, unit: a.unit ?? null,
+      range: printed(a.reference) ? String(a.reference).trim() : null, refSource: "printed", abnormal: high, dir: high ? "high" : null,
+      fa, level: null, ctcaeGrade: null, nearLimit: false, source: "tumor_marker_printed" }];
+  });
 }
 
 /**
