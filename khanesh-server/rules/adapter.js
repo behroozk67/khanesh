@@ -3200,6 +3200,15 @@ function alpPrintedPair(printed, sex, age, conv) {
   return printedBothScaled([p.lo ?? 0, p.hi], conv);
 }
 
+// P208 (برگهٔ S22): FT4 به‌شدت کیت‌به‌کیت است؛ «0.7» با برگهٔ «0.8–1.8» کنارِ TSH 12 «طبیعی» و «تحت‌بالینی» خوانده می‌شد.
+//   هر دو لبه از برگه، فقط وقتی هر دو چاپ شده‌اند و در مقیاسِ ng/dL معقول‌اند؛ «8–18»ِ غلط‌خوانده یا pmol/Lِ تبدیل‌نشده همان بازهٔ موتور.
+function ft4PrintedPair(printed, sex, age, conv) {
+  const p = parseReference(String(printed), sex ?? null, age);
+  if (!p || p.lo == null || p.hi == null) return null;
+  const pair = printedBothScaled([p.lo, p.hi], conv);
+  return pair[0] >= 0.5 && pair[0] <= 1.2 && pair[1] >= 1 && pair[1] <= 2.5 ? pair : null;
+}
+
 function printedBothScaled(pair, conv) {
   if (!pair) return null;
   const f = conv && typeof conv.raw === "number" && conv.raw > 0 && typeof conv.value === "number" ? conv.value / conv.raw : 1;
@@ -3627,6 +3636,8 @@ export function runEngine(ocr, opts = {}) {
       //   بزرگسال ⇒ بازهٔ چاپ‌شدهٔ همان ردیف (با جنس و سن) هر دو لبه را تعیین می‌کند؛ بی‌بازهٔ چاپی همان ۳۰۰ می‌ماند.
       //   زیرِ ۱۸ هرگز: برگه اغلب بازهٔ بزرگسال را برای نوجوان هم چاپ می‌کند و ALPِ رشد (پسرِ ۱۶–۱۷ ساله تا ~۳۶۵) «بالا» می‌شد (N53).
       : key === "ALP" && !(age != null && age < 18) && printedRefsAll.ALP ? alpPrintedPair(printedRefsAll.ALP, sex, age, unitConversions.find((c) => c.test === key))
+      // P208: FT4ِ بزرگسال. زیرِ ۱۸ ردیفِ سنیِ موتور؛ در بارداری برگه معمولاً بازهٔ غیربارداری چاپ می‌کند ⇒ دست‌نخورده.
+      : key === "FT4" && !(age != null && age < 18) && !pregnantF && printedRefsAll.FT4 ? ft4PrintedPair(printedRefsAll.FT4, sex, age, unitConversions.find((c) => c.test === key))
       : null;
     const ref = absRef ?? printedOwn ?? ((NO_RANGE_KEYS.has(key) || ungradedByAge) ? null : getRef(key, sex, age, { pregnant: pregnantF, gestWeeks: gestWeeksF }));
     if (!ref) {

@@ -362,3 +362,8 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **What it did:** a 66-year-old cardiac patient was told only «ورزش»; statins, named by ck_elevated_alone, vanished, and nothing said not to stop the drug.
 - **Rule:** when one card absorbs another, diff what the absorbed card says (causes, warnings) and carry over what still applies.
 - **P206 review** (commit `4369110`, caught before deploy): the «do not stop your statin» gate read total bilirubin only, so it fired beside a high direct bilirubin; the printed-range note sat next to «muscle origin likely». **A safety gate reads every row that signals the same thing; a new sentence is read inside each card it lands in.**
+
+**N71 — A kit-dependent analyte graded on a fixed range contradicted the sheet's own flag** (S22 review, fixed in P208).
+- **What was tried:** FT4 stayed on Henry 0.7–2 while TSH and Anti-TPO on the same card used the printed range.
+- **What it did:** a sheet printing `L 0.7` was listed under «طبیعی» and overt hypothyroidism was called «تحت‌بالینی», dropping the pregnancy sentence.
+- **Rule:** when one panel member is graded on the printed range, check its partners; a verdict that flips the sheet's flag must at least be said.
