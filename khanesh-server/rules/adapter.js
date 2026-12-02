@@ -1971,7 +1971,7 @@ export function ocrToEngineInput(ocr) {
       continue;
     }
     if (key === "total" && diffPctOnSheet && Math.abs(toNum(t.value) - 100) <= 2) continue;
-    if (mapKey(key) === "IRON" && ironLooksShiftedFromTibc(ocr, t)) { unmapped.push(t.name); continue; }
+    if (mapKey(key) === "IRON" && ironLooksShiftedFromTibc(ocr, t)) { unmapped.push(t.name); unreadableKeys.add("IRON"); continue; }
     // ═══ P111: متنِ چاپیِ غیرآزمایش (سلبِ مسئولیتِ آزمایشگاه) ردیفِ آزمایش نیست ═══
     //   «تفسیر نتایج آزمایشات بر عهده پزشک معالج می باشد» پیش‌تر unmapped می‌شد و در فهرستِ «تفسیر نشدند»
     //   به‌عنوان یک آزمایشِ ناخوانا به بیمار نشان داده می‌شد. نامِ جمله‌ای با این نشانه‌ها، ردیف نیست.
@@ -3769,9 +3769,11 @@ export function runEngine(ocr, opts = {}) {
     const f = convFactor.get(g.test) ?? 1;
     const pr = { lo: pr0.lo == null ? null : pr0.lo * f, hi: pr0.hi == null ? null : pr0.hi * f };
     const lo = Number(m[1]), hi = Number(m[2]);
-    if (!pr || pr.lo == null || pr.hi == null || !(lo > 0) || !(hi > 0) || !(pr.lo > 0) || !(pr.hi > 0)) continue;
+    // P188-باز: کفِ ۰ِ موتور (بیلی‌روبین ۰–۱٫۴) نسبت ندارد؛ آن‌وقت فقط سقف هم‌مقیاس سنجیده می‌شود و کفِ چاپی ≥ ۰ کافی است.
+    const zeroLo = lo === 0 && pr.lo >= 0 && pr.lo < pr.hi;
+    if (!pr || pr.lo == null || pr.hi == null || !(lo > 0 || zeroLo) || !(hi > 0) || !(pr.lo > 0 || zeroLo) || !(pr.hi > 0)) continue;
     const near = (a, b) => a / b <= 1.5 && b / a <= 1.5;
-    if (!near(pr.lo, lo) || !near(pr.hi, hi) || (pr.lo === lo && pr.hi === hi)) continue;
+    if ((!zeroLo && !near(pr.lo, lo)) || !near(pr.hi, hi) || (pr.lo === lo && pr.hi === hi)) continue;
     // همان واحدِ سنجیده‌شده (متعارف) تا با engine_range قابلِ مقایسه بماند؛ عددِ برگه در «تأیید اعداد» آمده است.
     const round = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.abs(x) >= 10 ? +x.toFixed(1) : +x.toFixed(2));
     printedRanges[g.test] = `${round(pr.lo)}–${round(pr.hi)}`;
@@ -3862,6 +3864,8 @@ export function runEngine(ocr, opts = {}) {
     // P116: ردیف‌هایی که بازهٔ چاپ‌شدهٔ برگه «تخفیف» داد (فقط با diagnostics؛ برای حسابرسی).
     ...(wantDiag && relaxed.length ? { printedRelaxed: relaxed } : {}),
     unmapped,
+    // P189-باز: آهنِ کنارگذاشته (ردیفش روی برگه هست) دوباره پیشنهاد نشود (N8). فقط وقتی هست، تا فریزها دست نخورند.
+    ...(unreadableKeys.has("IRON") && !tests.IRON ? { withheld: ["IRON"] } : {}),
     // دو عددِ متفاوت برای یک آزمایش (۲۰۲۶-۱۰-۰۶): server.js هشدار می‌سازد. فقط وقتی هست، تا فریزها دست نخورند.
     ...(valueConflicts.length ? { valueConflicts } : {}),
     // P107j: pHِ بی‌نوع (خون یا ادرار؟) — فقط وقتی هست، تا فریزها دست نخورند. خواننده: ph_type_ambiguous.

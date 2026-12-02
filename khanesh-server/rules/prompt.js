@@ -511,7 +511,8 @@ export function buildEngineRecommendations(patterns, engineOut) {
 // هشدارها («اگر …»)، دستورِ نهایی و هر موردی که با الگو نمی‌خواند بایت‌به‌بایت می‌مانند.
 // ⚠️ buildEngineRecommendations عمداً دست‌نخورده است: expert.js، missingSuggestions و ~۴۰ تست فهرستِ تکی را می‌خوانند.
 const TEST_REQUEST = /^درخواست\s+(تکرارِ?\s+)?(?:آزمایش\s+)?(.+?)\s+از پزشک$/;
-const MED_LIST = /^فهرستِ?\s+داروهایتان.*همراه ببرید\.?$/;
+// P188-باز: «لیست کامل داروها…» (کبد، سیروز) همان جمله است و سه بار در یک برگه می‌آمد.
+const MED_LIST = /^(?:فهرستِ?\s+داروهایتان|لیست کامل داروها).*همراه ببرید\.?$/;
 export function condenseRecommendations(list) {
   const items = [...(list ?? [])];
   const fresh = [], repeat = [];

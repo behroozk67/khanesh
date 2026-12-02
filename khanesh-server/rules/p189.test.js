@@ -25,3 +25,12 @@ test("P189-3 آهنِ محدودهٔ مسمومیت (≥ ۳۵۰، کودک)، آ
   assert.equal(iron(eng([{ name: "Iron", value: "90", unit: "µg/dL", reference: "60 - 170" }, { name: "TIBC", value: null }]))?.value, 90);
   assert.equal(iron(eng([{ name: "Iron", value: "300", unit: "µg/dL", reference: "60 - 120" }, { name: "UIBC", value: "---.-" }]))?.value, 300);
 });
+
+test("P189-4 آهنِ کنارگذاشته (ردیفش روی برگه هست) دوباره «آهن سرم» پیشنهاد نمی‌شود؛ بی‌ردیفِ آهن هنوز پیشنهاد می‌شود (N8)", async () => {
+  const { runPatterns } = await import("./patterns.js");
+  const base = [{ name: "Hb", value: "10.1", unit: "g/dL", reference: "13.5-17.5" }, { name: "MCV", value: "72", reference: "80-100" },
+    { name: "MCH", value: "23", reference: "27-33" }, { name: "T.I.B.C.", value: null }];
+  const sugg = (rows) => runPatterns(runEngine({ patient: { sex: "مرد", age: "40" }, tests: [...base, ...rows] })).findings.flatMap((f) => f.suggest ?? []);
+  assert.ok(!sugg([{ name: "Fe (Iron)", value: "323 mcg/dl", reference: "40 - 120" }]).includes("آهن سرم"));
+  assert.ok(sugg([]).includes("آهن سرم"));
+});

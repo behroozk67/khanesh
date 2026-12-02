@@ -695,7 +695,7 @@ export function runPatterns(engineOut) {
   // P76: آزمایش‌های خودایمنیِ روی برگه (کیفی در qual یا عددیِ بی‌نمره در ungraded) هم «اندازه‌گیری‌شده»‌اند.
   // P88: ردیفِ چاپ‌شده ولی بی‌نمره (واحدِ نامعلوم و …) هم «اندازه‌گیری‌شده» است — دوباره درخواست نمی‌شود (N8، گارد L8).
   const measured = new Set([...(engineOut?.graded ?? []).map((g) => g.test), ...Object.keys(engineOut?.hemostasis ?? {}),
-    ...Object.keys(engineOut?.ungraded ?? {}),
+    ...Object.keys(engineOut?.ungraded ?? {}), ...(engineOut?.withheld ?? []),
     ...AI_KEYS.filter((id) => autoAbState(engineOut ?? {}, id).state !== "absent")]);
   { // کاملِ ادرار = پدِ خون (همان که قاعدهٔ عضله برایش ادرار می‌خواهد) یا دست‌کم دو نشانگرِ قویِ نوار؛ یک ردیف (مثلاً کتونِ سرم که «Urine Ketone» می‌شود) نه
     const q = Object.keys(engineOut?.qual ?? {});
