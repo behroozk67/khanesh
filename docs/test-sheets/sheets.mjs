@@ -7,6 +7,14 @@ const URINE_OK = ["Urine Analysis", [
   ["WBC", "1-2", "/HPF", "0 - 5", ""], ["RBC", "0-1", "/HPF", "0 - 2", ""], ["Bacteria", "Not Seen", "", "", ""],
 ]];
 
+// یک برگهٔ تک‌صفحه‌ای از ردیف‌های "نام|نتیجه|واحد|محدوده|پرچم".
+function one(id, title, sex, years, conditions, sections) {
+  const age = `${years} سال`;
+  return { id, title,
+    profile: { label: `${sex}، ${years} ساله`, sex, age, conditions },
+    pages: [{ patient: { sex, age }, sections: Object.entries(sections).map(([t, rows]) => [t, rows.map((r) => r.split("|"))]) }] };
+}
+
 export const SHEETS = [
   {
     id: "S01", title: "کاملاً طبیعی",
@@ -194,6 +202,90 @@ export const SHEETS = [
       ]],
     ] }],
   },
+  // S14–S33: بیمارانِ سرپاییِ مزمن و غیراورژانسی. ردیف: "نام|نتیجه|واحد|محدوده|پرچم".
+  one("S14", "دیابتِ تازه‌کشف", "مرد", 48, [], {
+    Biochemistry: ["F.B.S|138|mg/dL|70 - 99|H", "BS 2hpp|236|mg/dL|< 140|H", "Hb A1c|7.1|%|4.0 - 5.6|H", "Triglycerides|190|mg/dL|< 150|H", "Creatinine|1.0|mg/dL|0.7 - 1.3|"],
+    "Urine Analysis": ["Glucose|1+||Negative|", "Protein|Negative||Negative|", "Ketone|Negative||Negative|"],
+  }),
+  one("S15", "دیابتِ کنترل‌شده با متفورمین", "زن", 58, ["dm2"], {
+    Biochemistry: ["Fasting Blood Sugar|112|mg/dL|70 - 99|H", "2 Hours Post Prandial Glucose|152|mg/dL|< 140|H", "HbA1c|6.4|%|4.0 - 5.6|H", "Creatinine|0.8|mg/dL|0.5 - 0.9|", "Vitamin B12|186|pg/mL|200 - 900|L", "LDL Cholesterol|82|mg/dL|< 130|"],
+    "Urine Chemistry": ["Urine Albumin (Microalbumin)|12|mg/L|< 20|", "Albumin/Creatinine Ratio|14|mg/g|< 30|"],
+  }),
+  one("S16", "پیش‌دیابت و مقاومت به انسولین", "زن", 36, [], {
+    Biochemistry: ["Fasting Blood Sugar|108|mg/dL|70 - 99|H", "HbA1c|5.9|%|4.0 - 5.6|H", "Insulin (Fasting)|22|µIU/mL|2.6 - 24.9|", "HOMA-IR|5.9||< 2.5|H", "Triglyceride|165|mg/dL|< 150|H", "HDL Cholesterol|42|mg/dL|> 50|L", "Uric Acid|6.3|mg/dL|2.6 - 6.0|H"],
+  }),
+  one("S17", "دیابت با درگیریِ زودرسِ کلیه", "مرد", 61, ["dm2"], {
+    Biochemistry: ["HbA1c|9.4|%|4.0 - 5.6|H", "Fasting Blood Sugar|214|mg/dL|70 - 99|H", "Creatinine|1.3|mg/dL|0.7 - 1.3|", "Urea|44|mg/dL|15 - 45|", "Potassium|4.8|mmol/L|3.5 - 5.1|", "eGFR|58|mL/min/1.73m2|> 60|L"],
+    "Urine Chemistry": ["Urine Albumin/Creatinine Ratio|186|mg/g|< 30|H"],
+  }),
+  one("S18", "چربیِ مخلوط", "مرد", 45, [], {
+    "Lipid Profile": ["Cholesterol Total|248|mg/dL|< 200|H", "Triglyceride|310|mg/dL|< 150|H", "HDL Cholesterol|34|mg/dL|> 40|L", "LDL Cholesterol (Direct)|156|mg/dL|< 130|H", "VLDL|62|mg/dL|< 30|H", "Non-HDL Cholesterol|214|mg/dL|< 130|H", "Cholesterol/HDL Ratio|7.3||< 5|H"],
+    Biochemistry: ["Fasting Blood Sugar|96|mg/dL|70 - 99|", "TSH|2.1|mIU/L|0.4 - 4.2|"],
+  }),
+  one("S19", "بیمارِ قلبی روی استاتین", "مرد", 66, ["chd", "lipid"], {
+    "Lipid Profile": ["Cholesterol|138|mg/dL|< 200|", "LDL Cholesterol|68|mg/dL|< 130|", "HDL Cholesterol|41|mg/dL|> 40|", "Triglyceride|128|mg/dL|< 150|"],
+    Biochemistry: ["SGPT (ALT)|58|U/L|< 41|H", "SGOT (AST)|44|U/L|< 40|H", "CPK|290|U/L|39 - 308|", "Creatinine|1.1|mg/dL|0.7 - 1.3|", "NT-proBNP|96|pg/mL|< 125|"],
+  }),
+  one("S20", "خطرِ ارثی: LDL خیلی بالا", "زن", 31, [], {
+    "Lipid Profile": ["Cholesterol|342|mg/dL|< 200|H", "LDL Cholesterol|252|mg/dL|< 130|H", "HDL Cholesterol|55|mg/dL|> 50|", "Triglyceride|118|mg/dL|< 150|", "Apo B|162|mg/dL|60 - 117|H", "Apo A1|140|mg/dL|108 - 225|", "Lipoprotein (a)|78|mg/dL|< 30|H"],
+    Hormone: ["TSH|2.6|mIU/L|0.4 - 4.2|"],
+  }),
+  one("S21", "غربالگریِ قلب و عروق", "مرد", 54, ["htn"], {
+    Biochemistry: ["Cholesterol|205|mg/dL|< 200|H", "LDL Cholesterol|131|mg/dL|< 130|H", "HDL Cholesterol|44|mg/dL|> 40|", "hs-CRP|4.6|mg/L|< 1.0|H", "Homocysteine|19|µmol/L|5 - 15|H", "Uric Acid|7.8|mg/dL|3.5 - 7.2|H", "Sodium|141|mmol/L|136 - 145|", "Potassium|3.4|mmol/L|3.5 - 5.1|L"],
+  }),
+  one("S22", "کم‌کاریِ تیروئیدِ هاشیموتو", "زن", 33, [], {
+    Hormone: ["TSH|12.4|µIU/mL|0.4 - 4.2|H", "Free T4|0.7|ng/dL|0.8 - 1.8|L", "Anti TPO|480|IU/mL|< 34|H", "Anti Thyroglobulin|210|IU/mL|< 115|H"],
+    Biochemistry: ["Cholesterol|232|mg/dL|< 200|H", "LDL Cholesterol|148|mg/dL|< 130|H"],
+  }),
+  one("S23", "کم‌کاریِ درمان‌شده (طبیعی)", "زن", 50, ["hypothyroid"], {
+    Hormone: ["TSH|2.2|µIU/mL|0.4 - 4.2|", "T4|8.4|µg/dL|4.5 - 12|", "T3|1.2|ng/mL|0.8 - 2.0|", "T3 Uptake|30|%|24 - 37|"],
+    Biochemistry: ["Fasting Blood Sugar|92|mg/dL|70 - 99|", "25 OH Vitamin D|34|ng/mL|30 - 100|"],
+  }),
+  one("S24", "پرکاریِ تیروئید (گریوز)", "زن", 27, [], {
+    Hormone: ["TSH|0.01|µIU/mL|0.4 - 4.2|L", "Free T4|3.1|ng/dL|0.8 - 1.8|H", "Free T3|9.8|pg/mL|2.0 - 4.4|H", "TRAb|8.2|IU/L|< 1.75|H"],
+    Hematology: ["WBC|5.1|10*3/µL|4.0 - 11.0|", "Neutrophils|52|%|40 - 70|"],
+    Biochemistry: ["SGPT (ALT)|36|U/L|< 31|H", "Alkaline Phosphatase|320|U/L|64 - 306|H"],
+  }),
+  one("S25", "آرتریتِ روماتوئید", "زن", 44, [], {
+    Serology: ["RF (Quantitative)|86|IU/mL|< 15|H", "Anti CCP|240|U/mL|< 20|H", "CRP|28|mg/L|< 6|H", "ANA|Negative||Negative|"],
+    Hematology: ["ESR 1st hr|52|mm/h|< 20|H", "Hemoglobin|11.0|g/dL|12 - 16|L", "MCV|84|fL|80 - 100|", "Platelet|468|10*3/µL|150 - 450|H"],
+    Biochemistry: ["Uric Acid|4.4|mg/dL|2.6 - 6.0|", "SGPT (ALT)|22|U/L|< 31|"],
+  }),
+  one("S26", "شکِ لوپوس", "زن", 26, [], {
+    Serology: ["ANA (IFA)|1/640 Homogeneous||< 1/80|H", "Anti ds-DNA|180|IU/mL|< 30|H", "C3|58|mg/dL|90 - 180|L", "C4|6|mg/dL|10 - 40|L", "Anti Phospholipid IgG|8|U/mL|< 12|"],
+    Hematology: ["WBC|3.2|10*3/µL|4.0 - 11.0|L", "Hemoglobin|10.8|g/dL|12 - 16|L", "Platelet|128|10*3/µL|150 - 450|L"],
+    "Urine Analysis": ["Protein|2+||Negative|", "RBC|10-12|/HPF|0 - 2|H"],
+    Biochemistry: ["Creatinine|0.8|mg/dL|0.5 - 0.9|"],
+  }),
+  one("S27", "سلیاک با کم‌خونی", "زن", 29, [], {
+    Serology: ["Anti tTG IgA|120|U/mL|< 10|H", "Total IgA|210|mg/dL|70 - 400|", "HLA-B27|Negative|||"],
+    Hematology: ["Hemoglobin|10.2|g/dL|12 - 16|L", "MCV|72|fL|80 - 100|L"],
+    Biochemistry: ["Ferritin|7|ng/mL|13 - 150|L", "Folic Acid|3.1|ng/mL|4.6 - 18.7|L", "Vitamin D (25-OH)|16|ng/mL|30 - 100|L", "Calcium|8.7|mg/dL|8.6 - 10.2|"],
+  }),
+  one("S28", "پنلِ تومورمارکرِ چکاپ، همه طبیعی", "زن", 47, [], {
+    "Tumor Marker": ["CEA|1.8|ng/mL|< 5|", "CA 125|18|U/mL|< 35|", "CA 15-3|14|U/mL|< 31|", "CA 19-9|11|U/mL|< 37|", "AFP|3.0|ng/mL|< 8.5|", "HE4|48|pmol/L|< 70|"],
+  }),
+  one("S29", "مارکرِ کمی بالا در فردِ بی‌سابقه", "زن", 39, [], {
+    "Tumor Marker": ["CA 125|52|U/mL|< 35|H", "CA 19-9|44|U/mL|< 37|H", "CEA|2.4|ng/mL|< 5|", "AFP|2.1|ng/mL|< 8.5|"],
+    Hematology: ["Hemoglobin|12.6|g/dL|12 - 16|", "Platelet|260|10*3/µL|150 - 450|"],
+  }),
+  one("S30", "پایشِ شیمی‌درمانی", "زن", 55, ["cancer"], {
+    Hematology: ["WBC|3.1|10*3/µL|4.0 - 11.0|L", "Neutrophils|48|%|40 - 70|", "Hemoglobin|10.4|g/dL|12 - 16|L", "Platelet|132|10*3/µL|150 - 450|L"],
+    Biochemistry: ["SGPT (ALT)|52|U/L|< 31|H", "Creatinine|0.9|mg/dL|0.5 - 0.9|", "Magnesium|1.5|mg/dL|1.6 - 2.6|L"],
+    "Tumor Marker": ["CA 15-3|48|U/mL|< 31|H", "CEA|6.2|ng/mL|< 5|H"],
+  }),
+  one("S31", "عفونتِ سادهٔ ادرار", "زن", 28, [], {
+    "Urine Analysis": ["Appearance|Cloudy||Clear|", "Nitrite|Positive||Negative|H", "Leukocyte Esterase|2+||Negative|H", "WBC|25-30|/HPF|0 - 5|H", "RBC|4-6|/HPF|0 - 2|H", "Bacteria|Many||Not Seen|", "Epithelial Cells|1-2|/HPF||"],
+    "Urine Culture": ["Culture|E. coli|||", "Colony Count|> 100000|CFU/mL||"],
+  }),
+  one("S32", "نمونهٔ ادرارِ آلوده", "زن", 35, [], {
+    "Urine Analysis": ["Appearance|Semi Turbid||Clear|", "Nitrite|Negative||Negative|", "Leukocyte Esterase|1+||Negative|", "WBC|8-10|/HPF|0 - 5|H", "RBC|1-2|/HPF|0 - 2|", "Bacteria|Moderate|||", "Epithelial Cells|Many|/HPF||", "Mucus|Moderate|||", "Crystals|Ca Oxalate (Few)|||"],
+    "Urine Culture": ["Culture|Mixed growth|||"],
+  }),
+  one("S33", "سنگِ ادراری و نقرس", "مرد", 42, [], {
+    "Urine Analysis": ["Specific Gravity|1.030||1.005 - 1.030|", "pH|5.0||5.0 - 8.0|", "Blood|2+||Negative|H", "RBC|15-20|/HPF|0 - 2|H", "WBC|2-4|/HPF|0 - 5|", "Nitrite|Negative||Negative|", "Crystals|Uric Acid (Many)|||"],
+    Biochemistry: ["Uric Acid|8.9|mg/dL|3.5 - 7.2|H", "Calcium|9.6|mg/dL|8.6 - 10.2|", "Creatinine|1.1|mg/dL|0.7 - 1.3|", "Urea|34|mg/dL|15 - 45|"],
+  }),
 ];
 
 export const imageName = (s, i) => `${s.id}${s.pages.length > 1 ? `-p${i + 1}` : ""}.png`;

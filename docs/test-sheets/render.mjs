@@ -29,7 +29,8 @@ ${p.sections.map(([title, rows]) => `<tr><td class="s" colspan="4">${esc(title)}
   `<tr><td><bdi>${esc(n)}</bdi></td><td>${f ? `<b>${f}</b> ` : ""}<bdi>${esc(v)}</bdi></td><td><bdi dir="ltr">${esc(u)}</bdi></td><td><bdi dir="ltr">${esc(r)}</bdi></td></tr>`).join("")).join("")}
 </table>${p.note ? `<div class="note">Comment: ${esc(p.note)}</div>` : ""}</div>${s.degrade ? '<div class="shade"></div>' : ""}`;
 
-for (const s of SHEETS) s.pages.forEach((p, i) => {
+const want = process.argv.slice(2);
+for (const s of SHEETS.filter((x) => !want.length || want.includes(x.id))) s.pages.forEach((p, i) => {
   const html = path.join(TMP, imageName(s, i).replace(".png", ".html"));
   const png = path.join(OUT, imageName(s, i));
   fs.writeFileSync(html, page(s, p, i));
