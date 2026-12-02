@@ -282,7 +282,8 @@ const AI_RE = {
   // P211: «Anti Phospholipid IgG» غربالگریِ کلی است، نه آنتی‌کاردیولیپین (N25) — کلیدِ خودش.
   APL_IGG: /^(anti)?phospholipids?(ab|antibody|antibodies)?igg$/,
   APL_IGM: /^(anti)?phospholipids?(ab|antibody|antibodies)?igm$/,
-  APL: /^(anti)?phospholipids?(ab|antibody|antibodies)?$/,
+  // بی «anti» یا «antibody»، «Phospholipids» آزمایشِ چربی است (N25).
+  APL: /^(antiphospholipids?(ab|antibody|antibodies)?|phospholipids?(ab|antibody|antibodies))$/,
   LUPUS_AC: /^(lupusanticoagulant|lac|lupusac|drvvt|dilutedrussellsviperventime|lupusanticoagulantscreen)$/,
   // ═══ specs/023 (P136، راهنمای گوگل‌درایوِ کاربر): کلیدهای تازهٔ خودایمنی — همه فقط در برابرِ بازهٔ چاپ‌شدهٔ همان ردیف (C1) ═══
   // 🔴 پیش از این همه unmapped بودند («تفسیر نشدند»)، حتی tTG-IgAِ ۱۵ برابرِ حدِ بالا (N2).

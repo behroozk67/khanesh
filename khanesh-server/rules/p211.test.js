@@ -100,6 +100,17 @@ test('P211-11: غربالگریِ کلیِ آنتی‌فسفولیپیدِ مث�
   assert.ok(r.text.includes('جزو سه آزمایشِ معیار'), r.text);
 });
 
+test('P211-12: وقتی کارتِ دیگری دستورِ اول را دارد، متخصص در فهرست می‌ماند', () => {
+  const r = run([...S26, row('CRP', '28 mg/L', '< 6'), row('FBS', '180 mg/dL', '70 - 100')]);
+  assert.match(r.all, /با متخصص روماتولوژی و کلیه/);
+  assert.ok(!r.recs.some((x) => x.startsWith('این برگه را همراه ببرید')), r.all);
+});
+
+test('P211-13: «Phospholipids» (چربی) آنتی‌بادی خوانده نمی‌شود', () => {
+  for (const n of ['Phospholipids', 'Phospholipid']) assert.equal(run([row(n, '220 mg/dL', '150 - 250')]).engineOut.ungraded.APL, undefined, n);
+  assert.ok(run([row('Anti Phospholipid Ab', '8 U/mL', '< 12')]).engineOut.ungraded.APL);
+});
+
 test('P211-7: «Anti Phospholipid IgG» خوانده می‌شود، کلیدِ خودش را دارد و کاردیولیپین فرض نمی‌شود', () => {
   const r = run([APL]);
   assert.ok(r.engineOut.ungraded.APL_IGG);

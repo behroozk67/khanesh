@@ -408,6 +408,8 @@ function nonFinalRemainder(action, finalStrength, finalUrgent = false) {
       if (finalUrgent && WAIT_SUFFICES.test(s)) return null;
       if (CONDITIONAL.test(s)) return redundantConditional(s, finalStrength) ? null : s;
       if (!isTimelineSentence(s)) return s;
+      // P211: «این هفته با متخصص روماتولوژی… مطرح کنید» زیرِ دستورِ دیگر هم متخصص را نگه می‌دارد (contentTail فقط «برگه را همراه ببرید» می‌گذاشت).
+      if (!finalIsEr && /با متخصص روماتولوژی/.test(s)) return s.replace(TIMELINE_HEAD, "");
       const tail = contentTail(s);
       if (tail) return tail;
       if (DANGLING_REQUEST.test((s.match(DIRECTIVE_TAIL) ?? s.match(VISIT_AND_TAIL))?.[1]?.trim() ?? "")) return null;   // P147
