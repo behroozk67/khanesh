@@ -489,7 +489,8 @@ export const GUIDELINES = {
   //   ۲۰۲۶-۱۲-۰۲؛ متنِ مقاله باز است ولی جدول‌ها فقط شکل‌اند و با آن‌ها تطبیق داده نشده — پرسشِ بازبین.
   AAP_HYPERBILI_2022: {
     // ⚠️ منبعِ خوانده‌شده PediTools است (پیاده‌سازیِ AAP 2022)، نه جدول‌های خودِ مقاله (که فقط شکل‌اند و باز نشدند) — rules-engine.md:
-    //   منبعی که خوانده نشده ادعا نمی‌شود. تطبیق با شکل‌های مقاله پرسشِ بازبینِ P198 است.
+    //   منبعی که خوانده نشده ادعا نمی‌شود. P198-R3: با بازنشرِ شکل‌های ۲، ۳، ۵ و ۶ ِ مقاله در راهنمای NCCC (mombaby.org، دسامبرِ ۲۰۲۵،
+//   پیوستِ A و B) تطبیق داده شد: ۴۰ هفته/بی‌خطر 21.8 از ۹۶ ساعت، ۳۷ هفته 20.0 و ۳۵ هفته 18.6 در ۹۶ ساعت، ۳۵ هفته/با خطر 16.1 در ۹۶ و تعویضِ خون 20.1 در ۷۲.
     org: 'AAP (via PediTools)',
     fa: 'آکادمی اطفال آمریکا — از طریقِ ابزارِ PediTools',
     title: 'PediTools Bilirubin tool — implementation of the AAP 2022 Clinical Practice Guideline: Management of Hyperbilirubinemia in the Newborn Infant ≥35 Weeks (Pediatrics 2022;150(3):e2022058859)',
