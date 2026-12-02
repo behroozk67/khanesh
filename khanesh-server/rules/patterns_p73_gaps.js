@@ -10,7 +10,7 @@
 //    مالک‌ها صریحاً فهرست شده‌اند، نه با «قاعده این کلید را خواند» (N18: خواندن ≠ گفتن) — `M313` وجودشان را می‌سنجد.
 // ⚠️ هر جمله‌ای که از آزمایشِ دیگر حرف می‌زند سه‌حالته است (بالا/پایین/طبیعی/غایب) — `comp()` (N4، M156).
 // ============================================================
-import { isPedAge, CHILD_RBC_CAUSES_FA, mayMenstruate } from "./patterns_utils.js";
+import { isPedAge, CHILD_RBC_CAUSES_FA, mayMenstruate, ckPrintedNote } from "./patterns_utils.js";
 import { isYoungChild } from "./neonatal.js";
 import { acidBaseDoubt, acidBaseNeutralFa, levelGrade, anemiaInflammationFa, anemiaInflammationSuggest, anemiaSeverityFa, infantAnemiaNoGrade, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ungradedFa, ketoneReading, bicarbKetoneClauseFa } from "./patterns_utils.js";
 import { isNeonate } from "./neonatal.js";
@@ -218,7 +218,7 @@ const ckElevatedAlone = {
       sources: ["MERCK_PRO"],
       headline: big ? "CK شما چند برابرِ حد طبیعی است" : "CK شما کمی بالاتر از حد طبیعی است",
       must_say:
-        `CK شما ${ck.value} است (حد طبیعی ${ck.range})` + (big ? `، یعنی حدودِ ${Math.round(mult)} برابرِ حدِ بالای طبیعی` : "") + ". CK آنزیمی در عضله‌هاست که با آسیبِ عضله به خون می‌ریزد. " +
+        `CK شما ${ck.value} است (حد طبیعی ${ck.range})` + (big ? `، یعنی حدودِ ${Math.round(mult)} برابرِ حدِ بالای طبیعی` : "") + ". " + (big ? "" : ckPrintedNote(e, ck)) + "CK آنزیمی در عضله‌هاست که با آسیبِ عضله به خون می‌ریزد. " +
         (big
           ? "وقتی از حدودِ ۵ برابرِ حدِ بالا بیشتر شود، در حدِ آسیبِ قابل‌توجهِ عضله (رابدومیولیز) است که می‌تواند به کلیه آسیب بزند. "
           : "") +

@@ -3986,6 +3986,8 @@ export function runEngine(ocr, opts = {}) {
     ...(Object.keys(printedRanges).length ? { printedRanges } : {}),
     // P184: سقفِ چاپیِ LDL (مثلاً «< 100») در printedRanges نمی‌آید؛ جملهٔ «LDL بالا نیست» باید آن را ببیند.
     ...(printedRefsAll.LDL ? { ldlPrintedRef: String(printedRefsAll.LDL) } : {}),
+    // P206: بازهٔ چاپیِ CK، تا متن اختلافش با بازهٔ موتور را بگوید.
+    ...(printedRefsAll.CK ? { ckPrintedRef: String(printedRefsAll.CK) } : {}),
     ...(Object.keys(derivedAbs).length ? { derivedAbs } : {}),
     ...(Object.keys(derivedAbsRefs).length ? { derivedAbsRefs } : {}),
     abnormal: graded.filter((g) => g.abnormal),

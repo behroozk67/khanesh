@@ -18,6 +18,13 @@ import { SURVIVAL_LIMITS, printedVerdict, parseReference } from "./units.js";
 import { GERIATRIC_REFS, GERIATRIC_FROM_AGE } from "./refs.js";
 import { getPedRef } from "./refs_ped.js";
 
+// P206 (برگهٔ S19): بازهٔ موتور CK را «بالا» می‌خواند ولی برگهٔ خودِ بیمار آن را طبیعی چاپ کرده — حکم عوض نمی‌شود، اختلاف گفته می‌شود.
+export function ckPrintedNote(e, ck) {
+  const r = parseReference(e.ckPrintedRef, e.sex, e.age);
+  if (!ck || r?.hi == null || ck.value > r.hi || (r.lo != null && ck.value < r.lo)) return "";
+  return (r.lo != null ? `برگهٔ شما بازهٔ ${r.lo} تا ${r.hi} را چاپ کرده` : `برگهٔ شما حدِ بالای ${r.hi} را چاپ کرده`) + " که این عدد در آن طبیعی است. ";
+}
+
 // ─── مرزِ «گلبولِ درشت» (ماکروسیتیک) — تصمیمِ کاربر ۲۰۲۶-۰۹-۲۴ ───
 // 🔴 پیش‌تر ۱۰۰ برای همه: مردِ ۷۶ ساله با MCV 101 در فهرستِ اعداد «طبیعی» (بازهٔ سالمندِ ۸۲–۱۰۲) و در متن «بزرگ‌تر از حد
 //    معمول» می‌دید. از ۷۵ سالگی مرز همان سقفِ GERIATRIC_REFS.MCV است — عدد اینجا دوباره نوشته نمی‌شود (M91e).

@@ -356,3 +356,8 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **What it did:** «LDL Cholesterol (Direct)» had no mapping (the method-suffix strip lists assay names only), so the rule saw no LDL and asserted its absence.
 - **Rule:** a qualifier that does not change the analyte is stripped per analyte, never globally («Bilirubin (Direct)» is another test). A sentence saying a test is absent checks the unread rows, not only the mapped keys.
 - **Repeated in P205 review** (commit `b096bf8`, caught before deploy): mapping the Direct LDL row removed its «تفسیرنشده» warning, and the TG ≥ 500 branch never mentions LDL, so 156 was said nowhere. **Making a row readable removes a warning: check that every branch that can now receive it says it.**
+
+**N70 — Folding the CK card into the liver card dropped causes the standalone card states** (found in S19 review, fixed in P206).
+- **What was tried:** P110 folded a mildly high CK into liver_pattern with its own shorter sentence.
+- **What it did:** a 66-year-old cardiac patient was told only «ورزش»; statins, named by ck_elevated_alone, vanished, and nothing said not to stop the drug.
+- **Rule:** when one card absorbs another, diff what the absorbed card says (causes, warnings) and carry over what still applies.

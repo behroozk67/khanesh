@@ -11,7 +11,7 @@ import { SURVIVAL_LIMITS, parseReference } from "./units.js";
 import { THYROTOX_RECHECK_FA } from "./patterns_utils.js";
 import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, phSayFa, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid, acidBaseReading, ketoneReading, ketoneSentenceFa, bicarbKetoneClauseFa, ketoneStripNegative } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
-import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa } from "./patterns_utils.js";
+import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa, ckPrintedNote } from "./patterns_utils.js";
 import { hemolysisRuleFires, hemolyticAnemiaFires } from "./patterns_hematology.js";   // P105 (M7): ژیلبرِ «بی‌خطرترین» کنارِ همولیزِ فعال گفته نمی‌شود
 
 // P173 (specs/028 US2): متنِ dka_pattern. وضعیتِ قند از topGlucose (ناشتا، تصادفی یا دوساعته): ≥ ۲۵۰، همه زیرِ ۲۵۰، یا نبود (N4).
@@ -2335,7 +2335,7 @@ export const RULES_BIOCHEM = [
               ? `CK شما ${ck.value} است، یعنی چند برابرِ حدِ بالای طبیعی؛ این بیشتر از اثرِ ورزشِ معمول است و آسیبِ قابل‌توجهِ عضله (رابدومیولیز) می‌تواند به کلیه آسیب بزند، پس باید زود بررسی شود.`
               : ckChild
                 ? `CK شما ${ck.value} (حد طبیعی ${ck.range}) است. ${CK_CHILD_SENTENCE}`
-                : `CK شما ${ck.value} (حد طبیعی ${ck.range}) است. ورزش سنگین چند روز اخیر هم می‌تواند این را بسازد.`),
+                : `CK شما ${ck.value} (حد طبیعی ${ck.range}) است. ${ckPrintedNote(e, ck)}ورزش سنگین چند روز اخیر هم می‌تواند این را بسازد.`),
           action: muscleUrgency === "emergency"
             ? "همین امروز به اورژانس مراجعه کنید و این برگه را همراه ببرید."
             : ckChild && muscleUrgency === "this_week"
@@ -2417,8 +2417,8 @@ export const RULES_BIOCHEM = [
             ? ckFold
               // P110-ج (تصمیمِ کاربر ۲۰۲۶-۱۰-۱۶): با منشأ عضلانی AST معمولاً بیشتر از ALT بالا می‌رود؛ AST ِ طبیعی کنارِ ALT ِ بالا یعنی
               //   کبدِ چرب یا دارو هم محتمل است — پس «منشأ عضلانی محتمل است» به‌تنهایی نیمی از ماجرا بود. سه‌حالته روی AST (N4).
-              ? `CK (آنزیم مخصوص عضله) هم ${ck.value} است (حد طبیعی ${ck.range}). CK ِ بالا اغلب از ورزشِ سنگین یا فعالیتِ عضلانیِ چند روزِ اخیر است. ` + ckAstClause(e) + " "
-              : `CK (آنزیم مخصوص عضله) هم بالاست (${ck.value})، پس منشأ عضلانی محتمل است؛ با این حال تکرارِ آزمایشِ کبد لازم است. `
+              ? `CK (آنزیم مخصوص عضله) هم ${ck.value} است (حد طبیعی ${ck.range}). ${ckPrintedNote(e, ck)}CK ِ بالا اغلب از ورزشِ سنگین یا فعالیتِ عضلانیِ چند روزِ اخیر است؛ بعضی داروها، از جمله استاتین‌ها، هم می‌توانند آن را بالا ببرند. ` + ckAstClause(e) + " "
+              : `CK (آنزیم مخصوص عضله) هم بالاست (${ck.value})، پس منشأ عضلانی محتمل است؛ با این حال تکرارِ آزمایشِ کبد لازم است. ${ckPrintedNote(e, ck)}`
             : "") +
           (marked
             ? "آنزیم‌های کبدی خیلی بالا هستند، که می‌تواند نشانه‌ی یک آسیب فعال و قابل‌توجه کبد باشد (مثلاً التهاب حاد کبد). این حتماً و سریع باید بررسی شود. " +
@@ -2460,7 +2460,8 @@ export const RULES_BIOCHEM = [
         // P110-ج: الکل، استامینوفن و مکملِ گیاهی یک بار و فقط همین‌جا (action دیگر تکرارشان نمی‌کند).
         warnings: thyro ? [] : [isYoungChild(e)
           ? "تا وقتی پزشک نگفته، به کودک مکملِ گیاهی یا دوزِ بالای استامینوفن ندهید."
-          : "تا تکرارِ آزمایش الکل ننوشید، و تا وقتی پزشک نگفته مکملِ گیاهی یا دوزِ بالای استامینوفن مصرف نکنید."],
+          : "تا تکرارِ آزمایش الکل ننوشید، و تا وقتی پزشک نگفته مکملِ گیاهی یا دوزِ بالای استامینوفن مصرف نکنید.",
+          ...(!hy && !marked && maxG < 4 && statinMayContinue(e, [alt, ast], ck) ? [STATIN_KEEP_WARNING] : [])],
         // P110-ج: متنِ تخصصیِ همین برگه (expert.js این را بر rule.pro مقدم می‌گیرد) — افتراقی به ترتیبِ احتمال و پیگیریِ مرحله‌ای، هم‌مرحله با نمای ساده.
         pro: liverPro(e, { ckHigh: !!ckHigh, stage: narrowWorkup ? 0 : 1, ckFold }),
       };
@@ -3666,6 +3667,15 @@ export const RULES_BIOCHEM_NEW = [
 const gOf = (e, k) => e.graded?.find((g) => g.test === k);
 const isHigh = (g) => !!(g?.abnormal && g.dir === "high");
 const isLow = (g) => !!(g?.abnormal && g.dir === "low");
+// P206 (برگهٔ S19): بیمارِ روی استاتین نباید آنزیمِ کمی‌بالا را دلیلِ قطعِ خودسرانه بگیرد. فقط وقتی «ادامه» حرفِ امنی است:
+//   ALT/AST زیرِ ۳×سقف، CK زیرِ ۵×سقف، بیلی‌روبین طبیعی، بزرگسال و غیرباردار (استاتین در بارداری منع دارد، P106).
+const STATIN_KEEP_WARNING = "اگر داروی چربی (استاتین) می‌خورید، بدونِ نظرِ پزشک قطعش نکنید. درد یا ضعفِ بی‌دلیلِ عضله یا ادرارِ تیره را زود خبر بدهید.";
+function statinMayContinue(e, enzymes, ck) {
+  const times = (g) => (isHigh(g) ? g.value / parseFloat(String(g.range).split("–")[1]) : 0);
+  const aminos = enzymes.filter(isHigh);
+  return !e.pregnant && !(e.age != null && e.age < 18) && aminos.length > 0 && aminos.every((g) => times(g) < 3)
+    && !(times(ck) >= 5) && !isHigh(gOf(e, "BILI_T"));
+}
 /** جملهٔ AST کنارِ CK ِ بالا: طبیعی / بالا و بیشتر از ALT / بالا ولی کمتر از ALT / روی برگه نیست. */
 function ckAstClause(e) {
   const ast = gOf(e, "AST"), alt = gOf(e, "ALT");
