@@ -239,8 +239,8 @@ export function profileMismatchNotes(sheet, form) {
   const sA = inferAge({ patient: sheet }), fA = inferAge({ patient: form });
   if (sA != null && fA != null) {
     const differ = Math.min(sA, fA) < 1 ? Math.abs(sA - fA) * 365.25 >= 1 : Math.abs(sA - fA) >= 1;   // P110-ج: ۳۶ کنارِ ۳۵ (یک سال، معمولاً تولدِ گذشته) هم گفته می‌شود
-    const used = ageBand(sA) === ageBand(fA) ? "سنِ چاپ‌شده روی برگه" : "سنِ پروفایل";
-    if (differ) notes.push(`سنِ چاپ‌شده روی برگه (${ageText(sA)}) با سنِ پروفایل (${ageText(fA)}) فرق دارد؛ تفسیر با ${used} انجام شد.${used === "سنِ چاپ‌شده روی برگه" ? " اگر سنِ پروفایل‌تان قدیمی است، آن را در پروفایل به‌روز کنید." : ""}`);
+    // P190: مبنا همیشه سنِ پروفایل است؛ برگهٔ اول فقط برای گفتنِ مغایرت خوانده می‌شود.
+    if (differ) notes.push(`سنِ چاپ‌شده روی برگه (${ageText(sA)}) با سنِ پروفایل (${ageText(fA)}) فرق دارد؛ تفسیر با سنِ پروفایل انجام شد. اگر سنِ پروفایل‌تان قدیمی است، آن را در پروفایل به‌روز کنید.`);
   }
   return notes;
 }
@@ -1038,10 +1038,7 @@ export function mergePatient(sheet, form) {
   // P110 (تصمیمِ کاربر ۲۰۲۶-۱۰-۱۶، «سن هنوز ۳۵ است و برگه ۳۶ می‌گوید»): سنِ چاپ‌شده سنِ روزِ نمونه‌گیری است و بر سنِ پروفایل
   //   (که با هر تولد کهنه می‌شود) مقدم است — فقط وقتی هر دو در یک گروهِ سنی‌اند. گروهِ متفاوت ⇒ ۴۲۲ِ ageBandMismatch و پروفایل (FR-017).
   //   جنسیت همچنان مالِ پروفایل است.
-  if (sheet?.age != null && sheet.age !== "" && filled.age != null) {
-    const sA = inferAge({ patient: sheet }), fA = inferAge({ patient: filled });
-    if (sA != null && fA != null && ageBand(sA) === ageBand(fA)) out.age = sheet.age;
-  }
+  // P190 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): P110 برگشت — سنِ پروفایل مبنا است؛ سنِ برگهٔ اول فقط وقتی می‌آید که پروفایل سن نداشته باشد.
   return Object.keys(out).length ? out : null;
 }
 
