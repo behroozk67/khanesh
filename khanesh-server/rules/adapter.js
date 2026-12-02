@@ -9,7 +9,7 @@
 // ============================================================
 
 import { ketoneReading } from "./patterns_utils.js";
-import { getRef, getRefSource, getUnit, REPRO_HORMONE_KEYS, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE,
+import { getRef, getRefSource, getUnit, ckdEpiEgfr, REPRO_HORMONE_KEYS, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE,
   inNeonatalRedCellPeriod, NEONATAL_NO_ADULT_FALLBACK, isNeonate, TSH_PREGNANCY_SOURCE } from "./refs.js";
 import { evaluate } from "./grade.js";
 import { CLASSIFIERS } from "./interpret.js";
@@ -3725,6 +3725,9 @@ export function runEngine(ocr, opts = {}) {
       idx.osm_gap = +(tests.OSM - idx.osm_calc).toFixed(0);
     }
   }
+  // R3 — eGFR با CKD-EPI 2021 (فقط بزرگسال، جنسِ معلوم). P196 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): برگشت پس از حذفِ عمدیِ ۲۰۲۶-۱۰-۱۶ (V3)؛
+  //   فقط متنِ `kidney` آن را می‌خواند و فوریت را عوض نمی‌کند. INDEX_INFO (نمای تخصصی، P114) همان بی eGFR می‌ماند.
+  if (tests.CREAT != null && age != null && age >= 18 && sex) idx.egfr = ckdEpiEgfr(tests.CREAT, age, sex);
   // non-HDL کلسترول = کلسترول تام − HDL (Kenwright, «Lipids and Lipoproteins»).
   //   همهٔ ذرات آتروژنِ حاوی ApoB را پوشش می‌دهد، در حالت غیرناشتا هم معتبر است،
   //   و برخلاف LDLِ فریدوالد با تری‌گلیسریدِ بالا خراب نمی‌شود. هدف ≈ هدفِ LDL + ۳۰.

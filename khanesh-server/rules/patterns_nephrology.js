@@ -636,6 +636,23 @@ const RULES_NEPHROLOGY_B = [
       //   گلومرولونفریت فعال است، زمان‌بندی مالِ آن است و این یافته فقط عدد را می‌گوید.
       const gnOwns = !severe && isGlomerulonephritis(e);
       const urgency = severe ? "emergency" : moderate ? "this_week" : mildCrOnly ? "routine" : "this_week";
+      // P195 (S09): eGFR فقط وقتی نقل می‌شود که کراتینین احتمالاً پایدار است (P114: CKD-EPI با کراتینینِ ناپایدار گمراه‌کننده است، N5):
+      //   نه اورژانس، نه بارداری، نه قندِ ≥ ۲۵۰ (DKA/HHS)، نه CKِ > ۱۰۰۰، نه نسبتِ اوره به کراتینینِ کم‌آبی. فوریت دست نمی‌خورد.
+      const ck = e.graded.find((g) => g.test === "CK");
+      const egfr = e.indices.egfr;
+      const egfrOk = egfr != null && !severe && !e.pregnant && !prerenal && !bloodGlucoseHigh250(e) && !(ck?.value > 1000);
+      // P196 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): زیرِ ۶۰ فقط وقتی «کم شده» گفته می‌شود که نشانهٔ دیگری از آسیبِ کلیه روی برگه باشد (آلبومین/پروتئینِ
+      //   ادرار) یا عدد زیرِ ۴۵ باشد؛ ۴۵–۵۹ بی نشانهٔ دیگر در سالمند/زن ممکن است فقط از عضلهٔ کم باشد ⇒ تأیید با تکرار و سیستاتین C
+      //   (KDIGO 2024: PP 1.1.1.2 تکرار برای تأیید، PP 1.1.3.2 یک عدد مزمن‌بودن را ثابت نمی‌کند، Rec 1.2.2.1 eGFRcr-cys وقتی eGFRcr دقیق نیست).
+      const acrRow = e.graded.find((g) => g.test === "ACR");
+      const marker = (acrRow?.abnormal && acrRow.dir === "high") || !!urineProteinSeen(e);
+      const egfrLow = egfrOk && egfr < 60 && (marker || egfr < 45);
+      const urineState = acrRow ? (acrRow.abnormal ? "" : "آلبومینِ ادرارِ همین برگه طبیعی است") : urineProteinSeen(e) ? "" : "آلبومینِ ادرار روی این برگه اندازه‌گیری نشده است";
+      const egfrTxt = !egfrOk ? "" : `کارکردِ تخمینیِ کلیه (eGFR؛ از همین کراتینین، سن و جنس حساب شده و روی برگه نیست) حدود ${egfr} است` + (
+        egfr >= 90 ? " و در محدودهٔ طبیعی است. "
+          : egfr >= 60 ? " و کمی پایین‌تر از حدِ طبیعی است. "
+          : egfrLow ? `؛ عددِ زیرِ ۶۰ یعنی کارکردِ کلیه ${egfr >= 45 ? "به‌طورِ متوسط" : egfr >= 30 ? "به‌طورِ متوسط تا شدید" : egfr >= 15 ? "به‌طورِ شدید" : "خیلی شدید"} کم شده است (ردهٔ ${egfr >= 45 ? "G3a" : egfr >= 30 ? "G3b" : egfr >= 15 ? "G4" : "G5"} در طبقه‌بندیِ KDIGO)؛ این عدد تخمینی است. `
+          : `؛ این عدد زیرِ ۶۰ است، ولی تخمینی است و به سن و تودهٔ عضلانی حساس است${urineState ? `، و ${urineState}` : ""}. پزشک آن را با تکرارِ آزمایش و در صورت نیاز با سیستاتین C (که کمتر به عضله وابسته است) تأیید می‌کند. `);
       return {
         pattern: prerenal ? "prerenal_pattern" : "kidney_impairment",
         urgency,
@@ -644,7 +661,7 @@ const RULES_NEPHROLOGY_B = [
           ? "کراتینین شما کمی بالاتر از حد طبیعی است"
           : "شاخص کار کلیه بالاتر از حد طبیعی است",
         must_say: (
-          `کراتینین شما ${cr.value}${cr.range ? ` (حد طبیعی ${cr.range})` : ""} است و بالاتر از حد طبیعی است. ` +
+          `کراتینین شما ${cr.value}${cr.range ? ` (حد طبیعی ${cr.range})` : ""} است و بالاتر از حد طبیعی است. ` + egfrTxt +
           // P145-۱ (تصمیمِ کاربر ۲۰۲۶-۱۱-۱۳، N20): در اورژانس جملهٔ اورژانس بلافاصله پس از عدد می‌آید و جملهٔ «یک آزمایش قطعی نمی‌کند… سه ماه»
           //   نمی‌آید — آن جمله برای کراتینینِ اندکی بالا درست است و کنارِ «اورژانس پزشکی» اطمینانِ متناقض می‌داد.
           (crEmergencyOwns(e) ? `${CR_EMERGENCY_SENTENCE} `
@@ -653,7 +670,9 @@ const RULES_NEPHROLOGY_B = [
           (gnOwns
             ? "در همین برگه ادرار هم خون و هم پروتئین دارد، پس این عدد کنارِ یافتهٔ «التهابِ کلیه» سنجیده می‌شود. "
             : mildCrOnly && urineProteinSeen(e)
-            ? `در همین برگه ${urineProteinSeen(e)} در ادرار هم دیده شده است؛ پس این افزایشِ جزئی را نباید جداگانه بی‌اهمیت دانست و پزشک این دو را کنارِ هم می‌سنجد. `
+            ? `در همین برگه ${urineProteinSeen(e)} در ادرار هم دیده شده است؛ پس این ${egfrLow ? "یافته" : "افزایشِ جزئی"} را نباید جداگانه بی‌اهمیت دانست و پزشک این دو را کنارِ هم می‌سنجد. `
+            : mildCrOnly && egfrLow
+            ? "پزشک این را با آزمایشِ ادرار (آلبومین یا پروتئین) و تکرارِ کراتینین می‌سنجد. "
             : mildCrOnly
             ? "این افزایش جزئی است و اگر در آزمایش ادرار نشانه‌ای از آسیبِ کلیه (پروتئین یا خون) نباشد، به‌تنهایی بیماری کلیه حساب نمی‌شود؛ تودهٔ عضلانیِ بیشتر، ورزشِ سنگین، کم‌آبی و مصرفِ زیادِ گوشت هم کراتینین را کمی بالا می‌برند. "
             : "") +
@@ -1031,9 +1050,9 @@ export const RULES_NEPHROLOGY_NEW = [
       const u = e.graded.find((g) => (g.test === "UREA" || g.test === "UREA_N") && g.abnormal && g.dir === "high");
       if (!u) return false;
       const cr = e.graded.find((g) => g.test === "CREAT");
-      const egfr = e.indices.egfr;
-      // صاحبانِ دیگر: کراتینینِ بالا یا eGFR < ۶۰ ⇒ kidney؛ اورهٔ بسیار بالا ⇒ urea_bun_emergency (می‌پرسیم فعال می‌شود، نه آستانه).
-      if ((cr?.abnormal && cr.dir === "high") || (egfr != null && egfr < 60)) return false;
+      // صاحبانِ دیگر: کراتینینِ بالا ⇒ kidney؛ اورهٔ بسیار بالا ⇒ urea_bun_emergency (می‌پرسیم فعال می‌شود، نه آستانه).
+      // P195: شرطِ «eGFR < ۶۰» حذف شد — kidney فقط با کراتینینِ بالا فعال می‌شود؛ با برگشتِ eGFR، اورهٔ بالای سالمندِ کراتینین‌طبیعی یتیم می‌شد.
+      if (cr?.abnormal && cr.dir === "high") return false;
       return !RULES_NEPHROLOGY_NEW.find((r) => r.id === "urea_bun_emergency").match(e);
     },
     build: (e) => {

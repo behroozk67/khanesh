@@ -273,14 +273,17 @@ test("R3: ckdEpiEgfr مقدار معقول می‌دهد", () => {
   assert.ok(egfr >= 88 && egfr <= 96, `eGFR باید ~۹۲ باشد، شد ${egfr}`);
 });
 
-test("R3: eGFR محاسبه نمی‌شود و کراتینین طبیعی الگوی کلیه فعال نمی‌کند", () => {
+// P196 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): eGFR دوباره حساب می‌شود ولی فقط کارتِ kidney (کراتینینِ بالا) آن را نقل می‌کند؛ کراتینینِ طبیعی
+//   با eGFRِ زیرِ ۶۰ (زنِ ۸۰ ساله) هنوز کارتِ کلیه نمی‌سازد و فوریتی نمی‌گیرد — همان نگرانیِ تصمیمِ ۲۰۲۶-۱۰-۱۶ (V3).
+test("R3: eGFR حساب می‌شود ولی کراتینینِ طبیعی الگوی کلیه فعال نمی‌کند", () => {
   const e = runEngine({ patient: { age: 80, sex: "F" }, tests: [{ name: "Creatinine", value: "1.1", unit: "mg/dL" }] });
   const cr = e.graded.find((g) => g.test === "CREAT");
   assert.equal(cr.abnormal, false, "کراتینین ۱.۱ برای بزرگسال طبیعی است");
-  assert.equal(e.indices.egfr, undefined, "eGFR نباید محاسبه شود");
+  assert.ok(e.indices.egfr < 60, String(e.indices.egfr));
   const p = runPatterns(e);
   const kidney = p.findings.find((f) => f.pattern === "kidney_impairment" || f.pattern === "prerenal_pattern");
-  assert.equal(kidney, undefined, "با کراتینین طبیعی و عدم محاسبهٔ eGFR، الگوی کلیه فعال نمی‌شود");
+  assert.equal(kidney, undefined, "با کراتینین طبیعی الگوی کلیه فعال نمی‌شود");
+  assert.ok(!p.findings.some((f) => /eGFR/.test(f.must_say ?? "")));
 });
 
 // ---------- R4: آستانهٔ اورژانس پتاسیم ----------
@@ -812,7 +815,9 @@ test("M14: قاعدهٔ کلیه با کراتینینِ بالا فعال می�
   const p = runPatterns(e);
   const f = p.findings.find((x) => x.pattern === "kidney_impairment");
   assert.ok(f, "باید الگوی کلیه فعال شود");
-  assert.equal(e.indices.egfr, undefined, "eGFR محاسبه نمی‌شود");
+  // P196: eGFR دوباره حساب و در متنِ کلیه نقل می‌شود (۳۸، زیرِ ۴۵ ⇒ G3b).
+  assert.equal(e.indices.egfr, 38);
+  assert.match(f.must_say, /حدود 38 .*G3b/);
   assert.match(f.must_say, /کراتینین شما 1\.9/);
 });
 
@@ -1714,7 +1719,8 @@ test("M26: در رابدومیولیز عددِ eGFR در متن نمی‌آید
   assert.ok(/کراتینین شما 2.4/.test(f.must_say), "کراتینینِ بالا باید با عدد بیاید");
   assert.ok(!/برآوردِ کارِ کلیه|eGFR/.test(f.must_say),
     "eGFR در حالتِ ناپایدارِ حاد گمراه‌کننده است و نباید نقل شود");
-  assert.equal(e.indices?.egfr, undefined, "eGFR محاسبه نمی‌شود");
+  // P196: eGFR حساب می‌شود ولی در زمینهٔ حادِ رابدومیولیز در هیچ متنی نقل نمی‌شود (P114، N5).
+  assert.ok(!runPatterns(e).findings.some((x) => /eGFR/.test(x.must_say ?? "")));
 });
 
 // ═══════════════════════════════════════════════════════════
@@ -3662,8 +3668,8 @@ test("M56: با ACR بالا و بدونِ کراتینین، ادعای «eGFR 
     "دربارهٔ تستِ اندازه‌گیری‌نشده ادعای «طبیعی» نکن (N4)");
 });
 
-// M56b — نیمهٔ دومِ همان نقص: وقتی کراتینین هست، eGFR محاسبه نمی‌شود
-test("M56b: وقتی کراتینین هست، eGFR محاسبه نمی‌شود و در متنِ albuminuria نمی‌آید", () => {
+// M56b — نیمهٔ دومِ همان نقص. P196: eGFR حالا حساب می‌شود؛ متنِ albuminuria همچنان آن را نقل نمی‌کند (فقط kidney، یک بار).
+test("M56b: وقتی کراتینین هست، eGFR فقط در کارتِ کلیه می‌آید، نه در متنِ albuminuria", () => {
   const e = runEngine({
     patient: { age: "60", sex: "M" },
     tests: [
@@ -3671,7 +3677,8 @@ test("M56b: وقتی کراتینین هست، eGFR محاسبه نمی‌شود
       { name: "Creatinine", value: "1.9", unit: "mg/dL" },
     ],
   });
-  assert.equal(e.indices.egfr, undefined, "برای این پنل eGFR نباید محاسبه شود");
+  assert.equal(typeof e.indices.egfr, "number");
+  assert.equal(runPatterns(e).findings.filter((x) => /eGFR/.test(x.must_say ?? "")).map((x) => x.rule_id).join(), "kidney");
 
   const p = runPatterns(e);
   const f = p.findings.find((x) => x.rule_id === "albuminuria_pattern");   // P107 (L19): قابِ eGFR به این قاعده منتقل شد
@@ -6557,7 +6564,7 @@ test("M111: قاعده‌های تکراریِ فصل ۲۶ — خروجیِ ام
     //   پیشوند هش بایت‌به‌بایت همان db536cbb6c334e6e است.
     // بازپایهٔ عمدی (P108، ۲۰۲۶-۱۰-۱۶): کراتینینِ ۱٫۲ِ زن با eGFR ۶۳ ⇒ kidney «routine» + سرتیترِ «کراتینین … کمی بالاتر» + جملهٔ بازهٔ ۶۰–۸۹
     //   به‌جای «مرحلهٔ ۲». diffِ کاملِ خروجی (درختِ HEAD برای همین هفت فایل): فقط همان یافته عوض شد و به‌خاطرِ فوریتِ کمترش جابه‌جا شد. قبلی 3272562e0b81615b.
-    pe_components: [{ age: 29, sex: "F" }, [["PLT", "90"], ["Creatinine", "1.2", "mg/dL"], ["AST", "90"], ["ALT", "80"]], "d9e253b7e66a4de4"], /* specs/022 P134-G4 عمدی: فقط جملهٔ «AST بیشتر از ALT» و CK در suggest؛ با خاموش‌کردنِ astLeadNoCk همان 01a81da67ceaaa1c */ // بازپایه عمدی (حذف محاسبه eGFR)
+    pe_components: [{ age: 29, sex: "F" }, [["PLT", "90"], ["Creatinine", "1.2", "mg/dL"], ["AST", "90"], ["ALT", "80"]], "f1c2c0e445d26c74" /* P196 عمدی (fdiff): فقط افزودنِ eGFR — indices و/یا جملهٔ eGFR در kidney؛ قبلی d9e253b7e66a4de4 */], /* specs/022 P134-G4 عمدی: فقط جملهٔ «AST بیشتر از ALT» و CK در suggest؛ با خاموش‌کردنِ astLeadNoCk همان 01a81da67ceaaa1c */ // بازپایه عمدی (حذف محاسبه eGFR)
     uprot2: [{ age: 29, sex: "F" }, [["Urine Protein", "2+"]], "66d2d90325afa534"],
     thyroid: [{ age: 40, sex: "F" }, [["TSH", "8"], ["FT4", "0.6", "ng/dL"]], "6333f161ce12ce58"], /* P144 US6 عمدی: فقط رشتهٔ «0.5–4.5» ⇒ «0.4–4.5» (TSH 8، دور از هر دو کف)؛ قبلی 0da3c35337661135 */
     // prl_thyroid برداشته شد (۲۰۲۶-۱۰-۰۳): پرولاکتین با تأییدِ P46 بند ۱ بازه و قاعده گرفت (hyperprolactinemia، M101–M101e)،
@@ -7177,7 +7184,7 @@ test("M125: واحدِ چاپ‌شده بایت‌به‌بایت بی‌تغی�
   // ⚠️ پنلِ ششم (Creatinine 1.9 + Urea 70) عمداً بازپایه شد (specs/021، P133، G2): اوره در متنِ kidney نام برده می‌شود و خطِ
   //   «توضیح داده نشدند» برای اوره حذف شد؛ فوریت همان. اثبات: کپیِ درخت با فقط hunkهای G2 برگردانده‌شده، هشِ قبلی (9f92862b01304e03) را عیناً می‌دهد.
   const EXPECTED = ["6c9c0b13f8bedb08", "64e5d9bacf2b4164", "4cf12f06147a9f54", "7cb502f1cb1d5b22" /* P195 عمدی (fdiff): فقط «مطلوب: بالای ۴۰» برای مرد و حذفِ suggestِ تکراریِ «مشاوره… خطر قلبی‌عروقی»؛ قبلی bd45550d31afb2f3 */, "0e196f9d5da2d686" /* P183 عمدی: فقط جملهٔ «کلسترولِ بد (LDL) اضافی» برای کلسترولِ تامِ بالا بی‌LDL؛ قبلی 4436e94e10c7ae54 */,
-    "2598d2591d1f5da6", "3e42dc52c5b43bdc",
+    "8fe61ea297ed3940" /* P196 عمدی (fdiff): فقط افزودنِ eGFR — indices و/یا جملهٔ eGFR در kidney؛ قبلی 2598d2591d1f5da6 */, "207ea2562ce21c60" /* P196 عمدی (fdiff): فقط افزودنِ eGFR — indices و/یا جملهٔ eGFR در kidney؛ قبلی 3e42dc52c5b43bdc */,
     /* P146 عمدی (fdiff146): کلسیمِ ۱۱٫۴ درجهٔ ۱ ⇒ فقط جملهٔ «بی‌نظمی ضربان قلب» جای خود را به «تغییرِ خفیف معمولاً علامتی ایجاد نمی‌کند» داد؛ قبلی‌ها 995fad1290b5833e و edac66e5fd40ebf2 */
     "ffcd05f0b0cf6abb", "f9c0f4a0b983bd1c", "828f93cc73d99bfe" /* P188-باز عمدی: بی‌ALP جملهٔ «بیشتر به انسداد» خنثی شد (قبلی 137555491618fdda؛ با برگرداندنِ همان جمله در patterns_biochem برمی‌گردد). P188 عمدی: فقط عددِ بیلی‌روبینِ مستقیم در جملهٔ اول (با خاموش‌کردنِ همان رشته هشِ قبلی 4231b77939cd3a67 برمی‌گردد) */,
     "5a3b00c577ab6abf", "691b709ee6e0fa68" /* P144 US6 عمدی: TSH 8.5 — فقط رشتهٔ بازهٔ TSH (۰٫۵ ⇒ ۰٫۴)؛ قبلی c2ef8cb631aa6acb */, "09889f9ef3323ae1", "47ef5a64951b1422", "5b07fadd8750eee7" /* P186 عمدی: فقط تیترِ microcytic_ida_likely (با تیترِ قدیمی هشِ قبلی برمی‌گردد) */]; // ⚠️ آخری دوباره: P53 پرسش ۱۶ — بازهٔ MCV و جملهٔ فریتینِ روی برگه (freezediff). // ⚠️ آخری: specs/008 (Q1): از سهمِ specs/008 فقط رشتهٔ بازهٔ Hb در متن عوض شد (هش‌های فعلی متنِ هم‌زمانِ microcytic_anemia از نشستِ دیگر را هم دارند — این دو تغییر جدا commit نشوند) — سنجیده شد پیش از متنِ microcytic_anemia (M187): خروجیِ کاملِ پنل روی 9deba20 و درختِ کاری، پس از حذفِ رشتهٔ بازه، یکسان بود؛ از آن پس فرقِ دیگر فقط همان متن است (بازبینیِ دور ۲، CR11)
