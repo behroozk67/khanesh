@@ -3770,7 +3770,8 @@ export function runEngine(ocr, opts = {}) {
     const pr = { lo: pr0.lo == null ? null : pr0.lo * f, hi: pr0.hi == null ? null : pr0.hi * f };
     const lo = Number(m[1]), hi = Number(m[2]);
     // P188-باز: کفِ ۰ِ موتور (بیلی‌روبین ۰–۱٫۴) نسبت ندارد؛ آن‌وقت فقط سقف هم‌مقیاس سنجیده می‌شود و کفِ چاپی ≥ ۰ کافی است.
-    const zeroLo = lo === 0 && pr.lo >= 0 && pr.lo < pr.hi;
+    //   کفِ چاپی باید مثبت بماند: «< X» (کفِ ۰) مثلِ پیش بیرون می‌ماند (خواننده‌های printedRanges، P184 LDL، فرضشان همین است).
+    const zeroLo = lo === 0 && pr.lo > 0 && pr.lo < pr.hi;
     if (!pr || pr.lo == null || pr.hi == null || !(lo > 0 || zeroLo) || !(hi > 0) || !(pr.lo > 0 || zeroLo) || !(pr.hi > 0)) continue;
     const near = (a, b) => a / b <= 1.5 && b / a <= 1.5;
     if ((!zeroLo && !near(pr.lo, lo)) || !near(pr.hi, hi) || (pr.lo === lo && pr.hi === hi)) continue;
