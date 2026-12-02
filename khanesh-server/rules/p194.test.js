@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { runEngine } from "./adapter.js";
 import { runPatterns } from "./patterns.js";
+import { buildEngineRecommendations } from "./prompt.js";
 
 const r = (name, value, unit, reference) => ({ name, value: String(value), ...(unit ? { unit } : {}), ...(reference ? { reference } : {}) });
 const base = [r("Blood Sugar (Random)", 468, "mg/dL", "70 - 140"), r("BHB", 5.4, "mmol/L", "< 0.6"), r("HCO3", 9, "mmol/L", "22 - 26"), r("pH", "7.10", "", "7.35 - 7.45")];
@@ -53,4 +54,10 @@ test("P194-R: شکافِ آنیونی با pHِ پایین ⇒ pH در متنِ 
   const o = run([r("HCO3", 16, "mmol/L", "22 - 26"), r("pH", "7.30", "", "7.35 - 7.45"), r("Sodium", 140, "mmol/L", "136 - 145"), r("Chloride", 100, "mmol/L", "98 - 107")], 30);
   assert.ok(!o.findings.some((f) => f.rule_id === "unexplained_abnormal"));
   assert.match(o.findings.find((f) => f.rule_id === "high_anion_gap").must_say, /pHِ خونِ شما 7\.3 است .*پایین‌تر از حد طبیعی است/);
+});
+
+test("P194-R: جملهٔ علامتیِ پتاسیم در کتواسیدوز به فهرستِ توصیه‌ها می‌رسد (یک بار)", () => {
+  const e = runEngine({ patient: { age: 24, sex: "M" }, tests: [...base, r("Potassium", 5.9, "mmol/L", "3.5 - 5.1")] });
+  const recs = buildEngineRecommendations(runPatterns(e), e).join(" | ");
+  assert.equal((recs.match(/بی‌حسی/g) ?? []).length, 1, recs);
 });
