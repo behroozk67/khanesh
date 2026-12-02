@@ -10,7 +10,7 @@
 //    مالک‌ها صریحاً فهرست شده‌اند، نه با «قاعده این کلید را خواند» (N18: خواندن ≠ گفتن) — `M313` وجودشان را می‌سنجد.
 // ⚠️ هر جمله‌ای که از آزمایشِ دیگر حرف می‌زند سه‌حالته است (بالا/پایین/طبیعی/غایب) — `comp()` (N4، M156).
 // ============================================================
-import { isPedAge, CHILD_RBC_CAUSES_FA } from "./patterns_utils.js";
+import { isPedAge, CHILD_RBC_CAUSES_FA, mayMenstruate } from "./patterns_utils.js";
 import { isYoungChild } from "./neonatal.js";
 import { acidBaseDoubt, acidBaseNeutralFa, levelGrade, anemiaInflammationFa, anemiaInflammationSuggest, anemiaSeverityFa, infantAnemiaNoGrade, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ungradedFa, ketoneReading, bicarbKetoneClauseFa } from "./patterns_utils.js";
 import { isNeonate } from "./neonatal.js";
@@ -594,7 +594,7 @@ const anemiaHbAlone = {
         ? "این هفته با پزشکِ زنان یا مامای خود مطرح کنید؛ کم‌خونی در این حد در بارداری نیاز به بررسی و درمانِ زودتر دارد."
         : ACT[urgency],
       suggest: ["شاخص‌های گلبول قرمز (MCV، MCH)", "فریتین", "رتیکولوسیت", ...anemiaInflammationSuggest(e)],
-      warnings: ["اگر ضعفِ شدید، تپشِ قلبِ تند، تنگیِ نفس، سرگیجه یا دردِ قفسهٔ سینه دارید، یا خونریزی (مدفوعِ سیاه، قاعدگیِ بسیار زیاد) دارید، زودتر مراجعه کنید."],
+      warnings: [`اگر ضعفِ شدید، تپشِ قلبِ تند، تنگیِ نفس، سرگیجه یا دردِ قفسهٔ سینه دارید، یا خونریزی (مدفوعِ سیاه${mayMenstruate(e) || isNeonate(e.age) ? "، قاعدگیِ بسیار زیاد" : ""}) دارید، زودتر مراجعه کنید.`],
     };
   },
 };
