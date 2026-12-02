@@ -1,6 +1,6 @@
 import { CHILD_RBC_CAUSES_FA } from "./patterns_utils.js";
 import { isYoungChild } from "./neonatal.js";
-import { isthDdimerPoints, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, isthScore, ISTH_OVERT_FROM, ISTH_DDIMER_MODERATE_NGML, ISTH_PLT_1, ISTH_PLT_2, anemiaCrisisOwns, actionUnlessAnemiaCrisis as actionUnlessAnemiaCrisisBase, urineBiliSentence, crisisArm, ferritinBelowIdCut, ferritinIdCut, isPedAge, ironLowForAcd, hba2State, hba2Measured, hba2Clause, ferritinMicroClause, mayMenstruate, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, macroMcvCut, microMcvCut, hctRecord } from "./patterns_utils.js";
+import { isthDdimerPoints, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, isthScore, ISTH_OVERT_FROM, ISTH_DDIMER_MODERATE_NGML, ISTH_PLT_1, ISTH_PLT_2, anemiaCrisisOwns, actionUnlessAnemiaCrisis as actionUnlessAnemiaCrisisBase, urineBiliSentence, crisisArm, ferritinBelowIdCut, ferritinIdCut, isPedAge, ironLowForAcd, hba2State, hba2Measured, hba2Clause, ferritinMicroClause, mayMenstruate, canBePregnant, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, macroMcvCut, microMcvCut, hctRecord } from "./patterns_utils.js";
 // P117: فهرستِ بستهٔ رنگِ سیاه از یک منبع (stool.js) — قاعدهٔ ملنا و رنگِ مدفوع یک واژگان دارند.
 import { STOOL_BLACK_RE } from "./stool.js";
 import { THYROTOX_RECHECK_FA, absQuoteFa, pctStates, cholestaticJaundice } from "./patterns_utils.js";
@@ -42,7 +42,7 @@ function wbcThyroSentence(e) {
     `این آزمایش ${THYROTOX_RECHECK_FA}.`;
 }
 import { anemiaInflammationFa, anemiaInflammationSuggest, rbcMorphOf, bandNeutDiscordance, anemiaSeverityFa, infantAnemiaNoGrade, levelGrade, ungradedFa, MCHC_PLAUSIBLE_GDL, MCH_PLAUSIBLE_PG } from "./patterns_utils.js";
-import { printedVerdict } from "./units.js";
+import { printedVerdict, parseReference } from "./units.js";
 import { onInpatient } from "./inpatient.js";
 import { faName } from "./names.js";
 import { preanalyticalCaveats, attachPreanalytical, hemolysisLdhAstSuspected } from "./preanalytical.js";
@@ -50,7 +50,7 @@ import { repeatDeltaFa } from "./biovar.js";
 import { getPedRef, isPediatricRCPCH } from "./refs_ped.js";
 import { RULES_MALIGNANCY, mahaMarkers } from "./patterns_malignancy.js";
 import { factorOwnsAptt } from "./patterns_hemostasis.js";
-import { lupusLinkFires, lupusAction } from "./patterns_autoimmune.js";   // P211
+import { lupusLinkFires, lupusAction, celiacHit, celiacAction } from "./patterns_autoimmune.js";   // P211
 // P211 (برگهٔ S26): کنارِ الگوی لوپوس «اغلب موقت/ویروسی» و «مغز استخوان» دلگرمی یا هراسِ بی‌جا بود.
 const LUPUS_COUNT_FA = "این کاهش را پزشک کنارِ یافته‌های ایمنی می‌سنجد.";
 
@@ -520,6 +520,28 @@ function printedOf(e, key, value) {
   // units.js واحد را کوچک‌شده نگه می‌دارد («nmol/l»)؛ لیتر را به شکلِ چاپیِ رایج برگردان.
   return `${c.raw} ${String(c.from).replace(/\/l$/, "/L")}`;
 }
+// P212 (برگهٔ S27): دو کارتِ آهن یک چیز را دو بار می‌گفتند. وقتی کم‌خونیِ میکروسیتیکِ آهنی فعال است، علت و پرسشِ خونریزی با آن است.
+function microIdaOwns(e) {
+  const hgb = e.graded.find((g) => g.test === "HGB");
+  if (!(hgb?.abnormal && hgb.dir === "low" && val(e).MCV < microMcvCut(e))) return false;
+  const mi = e.indices.mentzer;
+  return !((mi != null && mi < 13) || ["trait", "very_high"].includes(hba2State(e)));
+}
+// پرسشِ خونریزی فقط وقتی از کارتِ ذخیرهٔ آهن برداشته می‌شود که دستورِ کارتِ کم‌خونی همین حالا آن را می‌پرسد (زیرِ بحرانِ Hb نمی‌پرسد، P107m).
+function microAsksBleeding(e) {
+  const mc = RULES_HEMATOLOGY.find((r) => r.id === "microcytic_anemia");
+  // Hb ≤ ۸٫۵ (HB_SOON_MAX در patterns.js): دستورِ آن کارت با «۲۴ تا ۴۸ ساعت» عوض می‌شود و پرسش از آن می‌افتد.
+  const low = e.graded.some((g) => g.test === "HGB" && g.value <= 8.5);
+  return !low && mc.match(e) && /مدفوعِ سیاه|خونریزی پنهان/.test(mc.build(e).action);
+}
+const IRON_CAUSE_WARNING = "تا پیدا شدنِ علت، خودسرانه قرصِ آهن شروع نکنید.";
+const celiacIronFa = (e) => { const h = celiacHit(e); return h && ferritinBelowIdCut(e) ? ` آنتی‌بادیِ سلیاکِ همین برگه (${h}) هم مثبت است؛ سلیاک جذبِ آهن را کم می‌کند و می‌تواند علتِ این کمبود باشد.` : ""; };
+// P212 (تأییدِ کاربر ۲۰۲۶-۱۲-۰۳؛ USPSTF 2023: ۰٫۴ تا ۰٫۸ میلی‌گرم برای هر کس که ممکن است باردار شود — فقط خلاصهٔ جست‌وجو دیده شد).
+const FOLIC_PREG = "چون باردارید، کمبودِ فولات را همین هفته به پزشک بگویید. فولیک اسید برای رشدِ جنین مهم است؛ شروعش را برای آزمایشِ B12 عقب نیندازید و B12 هم‌زمان سنجیده شود. اگر داروی ضدتشنج می‌خورید یا در بارداریِ قبلی نقصِ لولهٔ عصبی بوده، دوز فرق می‌کند.";
+const FOLIC_MAY = "اگر باردار هستید، احتمالش را دارید یا قصدش را دارید، منتظر نمانید: همین هفته به پزشک بگویید تا B12 هم‌زمان سنجیده شود و شروعِ فولیک اسید عقب نیفتد؛ پیش از بارداری معمولاً روزی ۰٫۴ تا ۰٫۸ میلی‌گرم توصیه می‌شود.";
+const FOLIC_WARNING_MAY = "تا بررسیِ B12، خودسرانه دوزِ بالای اسید فولیک شروع نکنید؛ اگر قصدِ بارداری دارید، منتظر نمانید و همین هفته بپرسید.";
+const FOLIC_WARNING_PREG = "چون باردارید، فولیک اسید را به تعویق نیندازید؛ همین هفته دوزش را از پزشک بپرسید.";
+const folicWarning = (e) => (e.pregnant ? FOLIC_WARNING_PREG : canBePregnant(e) ? FOLIC_WARNING_MAY : FOLIC_WARNING);
 // B12 از نگاهِ فولات: کمبودش رد نشده (اندازه‌نشده، واحدِ نامعلوم یا مرزی)؟ زیرِ ۱۵۰ را overt_b12_deficiency
 // با هشدارِ فولیکِ خودش می‌گوید.
 function b12Unsettled(e) {
@@ -537,7 +559,9 @@ function folateClause(e, mode) {
   const low = f.abnormal && f.dir === "low";
   const shown = printedOf(e, "FOLATE", f.value);
   if (mode === CLAUSE_FOR.own) {
-    const lo = String(f.range ?? "").split(/[–-]/)[0];
+    // P212: برگه «4.6 – 18.7» چاپ کرده و متن «۵» می‌گفت. حکم عوض نمی‌شود.
+    const printed = shown === `${f.value}` ? parseReference(e.printedRanges?.FOLATE ?? "", e.sex, e.age)?.lo : null;
+    const lo = printed != null && printed > f.value ? printed : String(f.range ?? "").split(/[–-]/)[0];
     const conv = shown === `${f.value}` ? `${f.value} ng/mL` : `${shown} (برابرِ ${f.value} ng/mL)`;
     return `فولاتِ سرمِ شما ${conv} است و از حدِ پایینِ طبیعی (${lo} ng/mL) کمتر است.`;
   }
@@ -1941,7 +1965,8 @@ export const RULES_HEMATOLOGY = [
           "این نوع کم‌خونی («ماکروسیتیک») اغلب از کمبود ویتامین B12 یا فولات می‌آید — این ویتامین‌ها برای ساخت درست سلول لازم‌اند و بدون آن‌ها گلبول‌ها بزرگ و ناقص ساخته می‌شوند. " +
           // specs/004، N21: علت‌ها را فهرست کردن بس نیست — عددی که میانشان داوری می‌کند روی همین برگه است.
           `${folateClause(e, CLAUSE_FOR.macro)} ${b12Clause(e, CLAUSE_FOR.macro)} ` +
-          (folicRisk && t.B12 == null ? `${FOLIC_CAUTION} ` : "") +
+          (folicRisk && t.B12 == null && !e.pregnant ? `${FOLIC_CAUTION} ` : "") +
+          (folicRisk && e.pregnant ? `${FOLIC_PREG} ` : "") +
           "کم‌کاری تیروئید هم می‌تواند علت باشد. " +
           (rdwHigh
             ? "تفاوت اندازهٔ گلبول‌ها هم زیاد است (RDW بالا) که سرنخ مهمی است."
@@ -1955,7 +1980,7 @@ export const RULES_HEMATOLOGY = [
         forbid: ["آهن", "فریتین", "iron", "ferritin"],
         warnings: [
           "خودتان مکمل B12 شروع نکنید — اگر قبل از آزمایش مصرف کنید، نتیجه گمراه‌کننده می‌شود.",
-          ...(folicRisk ? [FOLIC_WARNING] : []),
+          ...(folicRisk ? [folicWarning(e)] : []),
         ],
       };
     },
@@ -1977,7 +2002,11 @@ export const RULES_HEMATOLOGY = [
       // فولاتِ تنها همیشه routine است (clarify Q4). ولی کنارِ B12ِ زیرِ ۱۵۰، overt_b12_deficiency همین
       // B12 را «این هفته» می‌گوید و این یافته هم از همان B12 حرف می‌زند — یک عدد، یک زمان‌بندی
       // (بازبینی B3، N20). فوریت از قاعدهٔ موجود گرفته می‌شود، نه عددِ تازه.
-      const urgency = b12 != null && b12 < B12_OVERT_BELOW ? "this_week" : "routine";
+      const b12Low = b12 != null && b12 < B12_OVERT_BELOW;
+      const preg = e.pregnant && !b12Low;   // B12ِ آشکارا پایین: همان ترتیبِ قبلی (اول B12)
+      const may = !e.pregnant && !b12Low && canBePregnant(e);
+      const urgency = b12Low || preg ? "this_week" : "routine";
+      const hit = celiacHit(e);
       return {
         pattern: "folate_deficiency",
         urgency,
@@ -1986,14 +2015,16 @@ export const RULES_HEMATOLOGY = [
           `${folateClause(e, CLAUSE_FOR.own)} ` +
           "فولات یکی از ویتامین‌های گروهِ B است که بدن برای ساختنِ گلبول‌های قرمز و سلول‌های تازه لازم دارد. " +
           b12Clause(e, CLAUSE_FOR.own) +
-          (b12 == null ? ` ${FOLIC_CAUTION}` : ""),
-        action: actionFor(urgency, {
+          (b12 == null && !preg ? ` ${FOLIC_CAUTION}` : "") +
+          (preg ? ` ${FOLIC_PREG}` : may ? ` ${FOLIC_MAY}` : "") +
+          (hit ? ` بیماریِ سلیاک (${hit} روی همین برگه مثبت است) هم می‌تواند جذبِ فولات را کم کند.` : ""),
+        action: preg ? "همین هفته با پزشک مطرح کنید و دوزِ فولیک اسید را بپرسید." : actionFor(urgency, {
           week: "همراه با یافتهٔ ویتامین B12، این هفته با پزشک مطرح کنید و پیش از شروعِ هر مکملی این برگه را به پزشک نشان دهید.",
           routine: "در نوبتِ عادی با پزشک مطرح کنید و پیش از شروعِ هر مکملی این برگه را به پزشک نشان دهید.",
         }),
         ...(b12 == null ? { suggest: ["ویتامین B12"] } : {}),
         // زیرِ ۱۵۰ همان هشدار را overt_b12_deficiency (با همان فوریت) می‌دهد؛ بالای ۳۹۹ لازم نیست.
-        warnings: b12Unsettled(e) ? [FOLIC_WARNING] : [],
+        warnings: preg ? [] : b12Unsettled(e) ? [may ? FOLIC_WARNING_MAY : FOLIC_WARNING] : [],
         key_number: f.value,
       };
     },
@@ -2172,7 +2203,7 @@ export const RULES_HEMATOLOGY = [
           mag +
           // MCVِ داخلِ بازه (مرزی) «یعنی میکروسیتیک» نیست.
           (mcvG && !mcvG.abnormal ? "این کم‌خونی به سمتِ کم‌خونیِ میکروسیتیک (گلبولِ کوچک) است. " : "این یعنی کم‌خونیِ میکروسیتیک (گلبولِ کوچک). ") +
-          (thal ? mechThal : hbfRaised(e) ? MECH_MIXED_HBF + (fc ? ` ${fc.text}.` : "") : mechIda + idaWomanSentence(e, { mentzerKnown: mi != null, a2Measured: !!a2, ferritinKnown: !!fc })) +
+          (thal ? mechThal : hbfRaised(e) ? MECH_MIXED_HBF + (fc ? ` ${fc.text}.` : "") : mechIda + idaWomanSentence(e, { mentzerKnown: mi != null, a2Measured: !!a2, ferritinKnown: !!fc }) + celiacIronFa(e)) +
           hba2Clause(e, { idaBranch: !thal, owner: true }),
         action: actionUnlessAnemiaCrisis(
           e,
@@ -2180,7 +2211,7 @@ export const RULES_HEMATOLOGY = [
             ? (thalWorkup.length
               ? `${sev === "شدید" ? "چون کم‌خونی شدید است، همین چند روز با پزشک وقت بگیرید" : "نوبت عادی با پزشک"}. آزمایش ${thalWorkup.join(" و ")} را مطرح کنید${a2 || fc ? " و نتیجهٔ همین برگه را همراه ببرید" : ""}.`
               : `${sev === "شدید" ? "چون کم‌خونی شدید است، همین چند روز با پزشک وقت بگیرید" : "نوبت عادی با پزشک"}. نتیجهٔ همین برگه را همراه ببرید.`)
-            : `${sev === "شدید" ? "چون کم‌خونی شدید است، همین چند روز با پزشک وقت بگیرید" : "این هفته با پزشک وقت بگیرید"}؛ ${isPedAge(e)
+            : (sev !== "شدید" && celiacAction(e)) || `${sev === "شدید" ? "چون کم‌خونی شدید است، همین چند روز با پزشک وقت بگیرید" : "این هفته با پزشک وقت بگیرید"}؛ ${isPedAge(e)
               // P183 (N39): کودک و نوجوان «در بزرگسالان…» و خونِ مخفیِ مدفوع نمی‌گیرند.
               ? "علتِ کمبودِ آهن باید پیدا شود؛ اگر خون در مدفوع، مدفوعِ سیاه، دردِ شکم یا خون‌ریزیِ زیاد دارید، حتماً به پزشک بگویید."
               : idaYoungWoman(e)
@@ -2193,9 +2224,10 @@ export const RULES_HEMATOLOGY = [
             isPedAge(e) || (idaYoungWoman(e) && e.age < IDA_FOBT_MIN_AGE) ? null : "بررسی خون مخفی در مدفوع (FOBT)",
             // P148 (BSG 2021 توصیهٔ ۲۵، سلیاک تا ۴٪): زنِ جوان با کمبودِ آهنِ تأییدشده یا پوشیده در التهاب ⇒ سرولوژیِ سلیاک.
             idaYoungWoman(e) && ["low", "masked"].includes(fc?.state) ? "آنتی‌بادی tTG-IgA (سلیاک)" : null].filter(Boolean),
-        forbid: ["B12", "فولات"],
+        // P212: دستورِ سلیاک «آهن و فولات» می‌گوید؛ فیلترِ forbid آن را از فهرست برمی‌داشت.
+        forbid: celiacAction(e) ? ["B12"] : ["B12", "فولات"],
         warnings: [
-          "بدون تجویز پزشک قرص آهن نخورید. اگر علت آهن نباشد، آهن اضافی به بدن آسیب می‌زند.",
+          !thal && ferritinBelowIdCut(e) ? IRON_CAUSE_WARNING : "بدون تجویز پزشک قرص آهن نخورید. اگر علت آهن نباشد، آهن اضافی به بدن آسیب می‌زند.",
           ...(sev === "شدید"
             ? ["اگر تنگی نفس، تپش قلب، یا احساس ضعف و سرگیجهٔ شدید دارید، زودتر به پزشک مراجعه کنید."]
             : []),
@@ -2909,17 +2941,18 @@ export const RULES_HEMATOLOGY = [
                 ? ` (فریتین شما ${t.FERRITIN} است؛ در محدودهٔ مرجع جا می‌گیرد ولی نزدیکِ لبهٔ پایینِ آن است و ` +
                   "زیرِ حدی است که معمولاً برای کمبودِ آهن در نظر گرفته می‌شود)"
                 : "") +
-            ironCauseFa(e) +
+            (microIdaOwns(e) ? "." : ironCauseFa(e) + celiacIronFa(e)) +
             (inflam ? " توجه: نشانه‌های التهاب هم بالاست و ممکن است تصویر آهن را پیچیده کند — پزشک باید تفسیر کند." : "")) + mcvClause + ixClause,
         ...(ix ? { explains: ["STFR"] } : {}),
-        action: mayMenstruate(e)
+        action: celiacAction(e) ?? (microAsksBleeding(e) ? "این هفته با پزشک وقت بگیرید."
+          : mayMenstruate(e)
           ? "این هفته با پزشک وقت بگیرید. اگر خون‌ریزی گوارشی یا قاعدگی سنگین دارید حتماً بگویید."
-          : "این هفته با پزشک وقت بگیرید. اگر مدفوعِ سیاه یا خونی، یا خون‌ریزیِ دیگری دارید حتماً بگویید.",
+          : "این هفته با پزشک وقت بگیرید. اگر مدفوعِ سیاه یا خونی، یا خون‌ریزیِ دیگری دارید حتماً بگویید."),
         suggest: whoOnly
           ? ["اشباع ترانسفرین (TSAT)", "گیرندهٔ محلول ترانسفرین (sTfR)", "بررسی علت التهاب"]
           : ["پنل کامل آهن", "بررسی علت خون‌ریزی"],
         warnings: [
-          "قبل از تأیید پزشک و مشخص شدن علت، خودتان دوز بالای آهن شروع نکنید.",
+          ferrLow ? IRON_CAUSE_WARNING : "قبل از تأیید پزشک و مشخص شدن علت، خودتان دوز بالای آهن شروع نکنید.",
         ],
       };
     },

@@ -409,7 +409,7 @@ function nonFinalRemainder(action, finalStrength, finalUrgent = false) {
       if (CONDITIONAL.test(s)) return redundantConditional(s, finalStrength) ? null : s;
       if (!isTimelineSentence(s)) return s;
       // P211: «این هفته با متخصص روماتولوژی… مطرح کنید» زیرِ دستورِ دیگر هم متخصص را نگه می‌دارد (contentTail فقط «برگه را همراه ببرید» می‌گذاشت).
-      if (!finalIsEr && /با متخصص روماتولوژی/.test(s)) return s.replace(TIMELINE_HEAD, "");
+      if (!finalIsEr && /با متخصص روماتولوژی|ترجیحاً متخصص گوارش/.test(s)) return s.replace(TIMELINE_HEAD, "");
       const tail = contentTail(s);
       if (tail) return tail;
       if (DANGLING_REQUEST.test((s.match(DIRECTIVE_TAIL) ?? s.match(VISIT_AND_TAIL))?.[1]?.trim() ?? "")) return null;   // P147
@@ -475,7 +475,7 @@ export function buildEngineRecommendations(patterns, engineOut) {
   const finalStrength = final ? actionStrength(final.action) : 0;
   const erNow = finalStrength === 5;
   for (const f of patterns.findings) {
-    if (f.action && f !== final) {
+    if (f.action && f !== final && f.action !== final?.action) {
       // 🔴 کد #4: جمله‌ای که در فهرست هست («این برگه را همراه ببرید» در دستورِ نهایی) دوباره نمی‌آید.
       const soFar = normalizeRec(texts().join(" "));
       const rest = nonFinalRemainder(f.action, finalStrength, (URGENCY_RANK[final?.urgency] ?? 0) >= URGENCY_RANK.soon)
@@ -494,6 +494,7 @@ export function buildEngineRecommendations(patterns, engineOut) {
       const named = (re) => built.some((b) => re.test(b.text));
       if (t === "بررسی توسط متخصص روماتولوژی" && named(/با متخصص روماتولوژی/)) continue;
       if (t === "بررسی توسط پزشک (احتمالاً نفرولوژی)" && named(/با متخصص روماتولوژی و کلیه/)) continue;
+      if (t === "بررسی توسط متخصص گوارش" && named(/متخصص گوارش/)) continue;
       if ((erNow && /ناشتا/.test(t)) || (final && t === "بررسی توسط پزشک")) continue;
       built.push({ text: phraseSuggestion(t), src: f });
     }

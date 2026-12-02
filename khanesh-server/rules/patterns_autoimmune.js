@@ -24,7 +24,7 @@ import { autoAbState } from "./serology.js";
 import { ageBandSegment, isAgeBandedRange } from "./tumor_markers.js";
 import { faName } from "./names.js";
 import { parseReference } from "./units.js";
-import { canBePregnant, isGlomerulonephritis, microMcvCut } from "./patterns_utils.js";
+import { canBePregnant, isGlomerulonephritis, microMcvCut, ferritinBelowIdCut, mayMenstruate } from "./patterns_utils.js";
 
 const ACTION = {
   routine: "در نوبتِ عادی با پزشک مطرح کنید.",
@@ -276,8 +276,10 @@ function b27Build(e) {
     pattern: "hla_b27_result", urgency: "routine", action: ACTION.routine,
     headline: "آزمایش HLA-B27 شما منفی است",
     must_say:
-      `نتیجهٔ ${nm} روی برگهٔ شما «${a.raw}» است. منفی‌بودنِ این ژن بیماری‌های التهابیِ مفصل و ستون فقرات را رد نمی‌کند؛ ` +
-      "اگر علائمِ مداوم دارید، تصمیم با پزشک است.",
+      celiacPresent(e)
+        ? `نتیجهٔ ${nm} روی برگهٔ شما «${a.raw}» است. HLA-B27 آزمایشِ سلیاک نیست؛ منفی‌بودنش بیماری‌های التهابیِ مفصل و ستون فقرات را هم رد نمی‌کند.`
+        : `نتیجهٔ ${nm} روی برگهٔ شما «${a.raw}» است. منفی‌بودنِ این ژن بیماری‌های التهابیِ مفصل و ستون فقرات را رد نمی‌کند؛ ` +
+          "اگر علائمِ مداوم دارید، تصمیم با پزشک است.",
     suggest: [], warnings: [],
   };
 }
@@ -820,6 +822,26 @@ function weakBand(a) {
   if (a.state === "noref") return { ...a, state: a.value > hi ? "above" : "within" };
   return a;
 }
+// P212 (برگهٔ S27): سلیاکِ مثبت علتِ محتملِ کمبودهای همان برگه است. IgG فقط وقتی IgA تام پایین است شمرده می‌شود.
+const CELIAC_SHORT = { TTG_IGA: "tTG-IgA", EMA_IGA: "EMA", TTG_IGG: "tTG-IgG", DGP_IGG: "DGP-IgG" };
+export function celiacHit(e) {
+  const ids = autoAbState(e, "IGA_TOTAL").state === "below" ? ["TTG_IGA", "EMA_IGA", "TTG_IGG", "DGP_IGG"] : ["TTG_IGA", "EMA_IGA"];
+  for (const id of ids) {
+    const a = weakBand(autoAbState(e, id));
+    if (isPos(a)) return `${CELIAC_SHORT[id]} ${a.assay ? `برابرِ ${a.shown}` : `«${a.raw}»`}`;
+  }
+  return null;
+}
+const folateLow = (e) => e.graded.some((g) => g.test === "FOLATE" && g.abnormal && g.dir === "low");
+/** دستورِ «این هفته» وقتی سلیاکِ مثبت کنارِ کمبودِ آهن یا فولات است؛ هر کارتی که دستورِ نهایی را بگیرد همین را می‌گوید. */
+export function celiacAction(e) {
+  const hit = celiacHit(e);
+  const iron = ferritinBelowIdCut(e), folate = folateLow(e);
+  if (!hit || !(iron || folate)) return null;
+  const what = iron && folate ? "آهن و فولات" : iron ? "آهن" : "فولات";
+  return `این هفته با پزشک، ترجیحاً متخصص گوارش، مطرح کنید. آنتی‌بادیِ سلیاکِ همین برگه (${hit}) می‌تواند علتِ کمبودِ ${what} باشد. ` +
+    (mayMenstruate(e) && !e.pregnant ? "اگر قاعدگیِ پرحجم، خون در مدفوع یا مدفوعِ سیاه دارید، حتماً بگویید." : "اگر خون در مدفوع یا مدفوعِ سیاه دارید، حتماً بگویید.");
+}
 function celiacBuild(e) {
   const st = Object.fromEntries(CELIAC_IDS.map((id) => [id, weakBand(autoAbState(e, id))]));
   const iga = autoAbState(e, "IGA_TOTAL");
@@ -862,9 +884,11 @@ function celiacBuild(e) {
   }
   if (typeof e.age === "number" && e.age < 2) parts.push("در کودکِ زیرِ ۲ سال tTG-IgA حساسیتِ کمتری دارد و معمولاً همراهِ DGP-IgG سنجیده می‌شود.");
   parts.push(GLUTEN_NOTE);
-  parts.push("اگر اسهال یا نفخِ طولانی، کاهشِ وزن، کم‌خونیِ فقرِ آهن، یا (در کودک) کندیِ رشد دارید، آن را به پزشک بگویید.");
+  // P212: کمبودِ آهنِ همین برگه «اگر دارید» پرسیده نمی‌شود.
+  if (ferritinBelowIdCut(e)) parts.push("کمبودِ آهنِ همین برگه را هم به پزشک نشان دهید. اگر اسهال یا نفخِ طولانی، کاهشِ وزن، یا (در کودک) کندیِ رشد دارید، آن را هم بگویید.");
+  else parts.push("اگر اسهال یا نفخِ طولانی، کاهشِ وزن، کم‌خونیِ فقرِ آهن، یا (در کودک) کندیِ رشد دارید، آن را به پزشک بگویید.");
   return {
-    pattern: "celiac_serology_result", urgency, action: ACTION[urgency],
+    pattern: "celiac_serology_result", urgency, action: (urgency === "this_week" && celiacAction(e)) || ACTION[urgency],
     headline: pos ? "آنتی‌بادی‌های سلیاک در آزمایش شما مثبت یا بالاتر از مرز است" : "نتیجهٔ آزمایش‌های سلیاک شما",
     must_say: parts.filter(Boolean).join(" "),
     suggest, warnings: pos ? ["پیش از نظرِ متخصص رژیمِ بدونِ گلوتن را شروع نکنید؛ نتیجهٔ بررسی‌ها را مخدوش می‌کند."] : [],

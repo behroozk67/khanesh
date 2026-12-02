@@ -383,3 +383,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **What it did:** ~17 sentences with five «not a diagnosis» hedges and criteria points three times; headlines named antibodies never tested; a generic «Anti Phospholipid IgG» went unread.
 - **Rule:** when a link card summarizes member cards, the members drop to their numbers (gate on the link’s own firing condition). Removing a referral suggestion because an action names the specialist must be decided where the final list is built: under an emergency that action is dropped and the referral would vanish.
 - **P211 review (before deploy):** the new generic aPL pattern also matched the lipid test «Phospholipids»; and an action worded «X مطرح کنید و این برگه را همراه ببرید» lost its specialist when it was not the final one. **Probe a new name pattern with the non-antibody namesake, and read the list with another card in first place.**
+
+**N75 — Three deficiencies and a 12× tTG-IgA on one sheet, never connected** (S27, fixed in P212).
+- **What it did:** iron was blamed on menstruation and vitamin D on sunlight; iron was explained and warned twice; a pregnant woman with low folate was told only not to start folic acid.
+- **Rule:** when one result explains others, the cards that own those others must say so. An action naming «فولات» is silently dropped by another finding’s `forbid`; print the final list. A test of a new sentence about a printed range must read the field the engine actually returns (`printedRanges`, not `printedRefsAll`).

@@ -3,7 +3,7 @@ import { faName } from "./names.js";
 import { canBePregnant, qualVerdict } from "./patterns_utils.js";
 import { pregnancyHint, hcgNegative } from "./patterns_reproductive.js";
 import { thyroidAbState, isThyroglobulinKey, autoAbState } from "./serology.js";
-import { ccpPositive } from "./patterns_autoimmune.js";   // P210
+import { ccpPositive, celiacHit } from "./patterns_autoimmune.js";   // P210، P212
 import { getPedRef, PED_REFS } from "./refs_ped.js";
 import { TSH_PREGNANCY_SOURCE, ADULT_REFS } from "./refs.js";
 // P179: بازهٔ بارداری روی برگه چاپ نشده؛ هر جمله‌ای که آن را نقل می‌کند «در بارداری» می‌گوید (N5).
@@ -639,13 +639,17 @@ export const RULES_ENDOCRINE_RHEUM = [
         };
       }
       const deficient = d.tag === "deficiency";
+      const celiac = celiacHit(e);   // P212: «معمولاً جدی نیست» و آفتاب کنارِ سلیاکِ مثبت دلگرمیِ بی‌جا بود
       return {
         pattern: "vitamin_d_deficiency",
         urgency: "routine",
         headline: deficient
           ? "ویتامین D خون شما کم است"
           : "ویتامین D خون شما کمی کمتر از حد مطلوب است",
-        must_say: deficient
+        must_say: celiac
+          ? `سطح ویتامین D شما ${d.value} است (محدودهٔ مطلوب حدود ۳۰ تا ۱۰۰) — ${deficient ? "یعنی کمبود" : "کمی کمتر از حد مطلوب"}. ` +
+            `آنتی‌بادیِ سلیاکِ همین برگه (${celiac}) هم مثبت است؛ سلیاک جذبِ ویتامین D را کم می‌کند. بهتر است اصلاح شود، چون ویتامین D برای سلامت استخوان و عضله لازم است.`
+          : deficient
           ? `سطح ویتامین D شما ${d.value} است (محدودهٔ مطلوب حدود ۳۰ تا ۱۰۰) — یعنی کمبود. ` +
             "کمبود ویتامین D بسیار شایع است و معمولاً با قرار گرفتن کم در معرض آفتاب و دریافت ناکافی از غذا ارتباط دارد. این وضعیت " +
             "معمولاً جدی نیست ولی بهتر است اصلاح شود، چون ویتامین D برای سلامت استخوان و عضله لازم است."
