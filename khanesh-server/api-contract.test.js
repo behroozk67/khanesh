@@ -792,6 +792,16 @@ test("T202: غلظتِ آلبومینِ ادرار کنارِ ACR نه در هش
   assert.deepEqual(body._engine.unread, []);
 });
 
+test("T205: Non-HDLِ چاپ‌شده‌ای که متن همان عدد را توضیح داده نه در هشدار است نه در unread (P205)", async () => {
+  const { status, body } = await analyze({
+    patient: { age: 45, sex: "M" },
+    tests: [{ name: "Cholesterol Total", value: 248, unit: "mg/dL" }, { name: "HDL Cholesterol", value: 34, unit: "mg/dL" }, { name: "Non-HDL Cholesterol", value: 214, unit: "mg/dL" }],
+  });
+  assert.equal(status, 200);
+  assert.doesNotMatch((body?.ocr_warnings ?? []).join(" "), /تفسیرشان نمی‌کند/);
+  assert.deepEqual(body._engine.unread, []);
+});
+
 // ════════════════════════════════════════════════════════════
 // T17 — کلیدِ بی‌بازه نباید خام به هشدارِ بیمار برسد (N8)
 // می‌گیرد: server.js فهرستِ noRef را خام join می‌کرد. تا وقتی noRef عملاً خالی بود

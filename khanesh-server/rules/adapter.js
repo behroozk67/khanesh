@@ -799,6 +799,9 @@ function resolveAlias(key) {
       if (hit) return hit;
     }
   }
+  // P205: قیدِ روشِ LDL/HDL («Direct»، «Calculated») هویتِ تست را عوض نمی‌کند. فقط همین دو: «Bilirubin (Direct)» تستِ دیگری است.
+  const bare = key.replace(/^direct|(direct|calculated|calc|مستقیم)$/g, "");
+  if (bare !== key && (NAME_MAP[bare] === "LDL" || NAME_MAP[bare] === "HDL")) return NAME_MAP[bare];
   // «Vitamin» تنها ویتامینِ خاصی نیست؛ بدونِ این، قاعدهٔ «e پایانی» پایین آن را VIT_E می‌کرد (specs/004، M148).
   if (key === "vitamin" || key === "ویتامین") return undefined;
   // P202: «2 Hours Post Prandial» — جمعِ «hour» وسطِ نام است و قاعدهٔ s پایانی آن را نمی‌دید.
@@ -1093,6 +1096,15 @@ export function splitUrineAlbumin(unmapped, graded) {
   const hasAcr = (graded ?? []).some((g) => g.test === "ACR");
   const covered = hasAcr ? unmapped.filter((n) => URINE_ALBUMIN_CONC.test(n) && !NOT_CONC.test(n)) : [];
   return { covered, rest: unmapped.filter((n) => !covered.includes(n)) };
+}
+// P205: Non-HDLِ چاپ‌شده کلید ندارد؛ وقتی متنِ یافته همان عدد را (محاسبهٔ موتور) توضیح داده، «تفسیرنشده» نیست.
+const NON_HDL_NAME = /non[\s_-]*hdl/i;
+export function splitNonHdl(unmapped, engineOut, findings) {
+  const calc = engineOut?.indices?.non_hdl;
+  const row = engineOut?.nonHdlPrinted;
+  const covered = row && calc != null && Math.abs(row.value - calc) <= 1 &&
+    (findings ?? []).some((f) => String(f.must_say ?? "").includes(`(کلسترول تام منهای HDL) ${calc}`));
+  return covered ? unmapped.filter((n) => n !== row.name) : unmapped;
 }
 export const keyForName = (name) => mapKey(norm(name)) ?? null;
 
@@ -3905,7 +3917,12 @@ export function runEngine(ocr, opts = {}) {
   const egfrPrinted = graded.length && !pregnant && (age == null || age >= 18) && !conditions.includes("dialysis")
     ? egfrBelow60(egfrRows) : null;
   if (egfrPrinted) for (const t of egfrRows) if (unmapped.includes(t.name)) unmapped.splice(unmapped.indexOf(t.name), 1);
+  // P205
+  const nonHdlRow = (ocr?.tests ?? []).find((t) => NON_HDL_NAME.test(t?.name ?? "") && !/ratio|\//i.test(t.name) && toNum(t.value) != null);
+  const ldlDirect = (ocr?.tests ?? []).some((t) => /direct|مستقیم/i.test(t?.name ?? "") && keyForName(t.name) === "LDL");
   return {
+    ...(nonHdlRow ? { nonHdlPrinted: { name: nonHdlRow.name, value: toNum(nonHdlRow.value) } } : {}),
+    ...(ldlDirect ? { ldlDirect: true } : {}),
     ...(egfrRows.length ? { egfrOnSheet: true } : {}),
     ...(egfrPrinted ? { egfrPrinted } : {}),
     ...(homaIr ? { homaIr } : {}),

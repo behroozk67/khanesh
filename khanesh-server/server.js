@@ -40,7 +40,7 @@ import { parseSampleDate } from "./rules/sampledate.js";
 import { priorFromStoredResult } from "./rules/priorStored.js";
 export { priorFromStoredResult };
 import jpeg from "jpeg-js";
-import { runEngine, splitUrineAlbumin, isSemenPage, isHbElectroPage, isHbAmbiguousName, isPlaceholderValue, inferAge, inferSex, mergeIdentityTag } from "./rules/adapter.js";
+import { runEngine, splitUrineAlbumin, splitNonHdl, isSemenPage, isHbElectroPage, isHbAmbiguousName, isPlaceholderValue, inferAge, inferSex, mergeIdentityTag } from "./rules/adapter.js";
 import { bareUrineShape } from "./rules/specimen.js";
 // P117: کلیدهای مشاهدهٔ برگهٔ مدفوع (یک منبع با موتور) — برای جداکردنِ خطِ «مشاهدهٔ چاپ‌شده» از «بی‌بازه»ها.
 import { STOOL_OBS_KEYS, stoolFieldOf } from "./rules/stool.js";
@@ -297,7 +297,7 @@ function engineDebug(engineOut, patternOut) {
     uncovered: patternOut.findings.flatMap((f) => f.uncovered ?? []),
     // P135-3: نامِ چاپ‌شدهٔ ردیف‌هایی که موتور نشناخت (متنِ برگه، نه کلیدِ موتور) — تا کارتِ نتایج آن‌ها را بی‌صدا از شمارش نیندازد.
     // P202: غلظتِ آلبومینِ ادرار کنارِ ACR در این فهرست نیست، چون پانویسِ کارت «با پزشک بررسی کنید» می‌گوید.
-    unread: splitUrineAlbumin(engineOut.unmapped ?? [], engineOut.graded).rest,
+    unread: splitNonHdl(splitUrineAlbumin(engineOut.unmapped ?? [], engineOut.graded).rest, engineOut, patternOut.findings),
     // ⚠️ یافته‌هایی که زیرِ یک blocker (اورژانس) از متنِ کامل افتادند. `suppressed` تعدادِ همه‌شان (قراردادِ قدیمی: عدد)،
     //    `suppressed_ids` شناسه‌هایشان، و `supplementary` آن زیرمجموعه‌ای که به شکلِ فشردهٔ «یافتهٔ تکمیلی» نمایش داده شد
     //    چون عددی را توضیح می‌داد که متنِ دیگری نمی‌گفت. مابقی عمداً پنهان‌اند (محتوایشان را متنِ دیگری گفته).
@@ -1618,7 +1618,8 @@ const analyzeHandler = async (req, res) => {
       //    در NAME_MAP نبودند → از تفسیر حذف شدند و کاربر هرگز نفهمید.
       //    حالا: در «مقادیر خوانده‌شده» هست، و صریحاً می‌گوییم تفسیر نشد.
       if (engineOut.unmapped.length) console.warn(`موتور: نگاشت نشد → ${engineOut.unmapped.join(", ")}`);
-      const { covered: urineAlb, rest: notRead } = splitUrineAlbumin(engineOut.unmapped, engineOut.graded);
+      const { covered: urineAlb, rest: afterAlb } = splitUrineAlbumin(engineOut.unmapped, engineOut.graded);
+      const notRead = splitNonHdl(afterAlb, engineOut, patternOut.findings);
       if (urineAlb.length) ocrWarnings.push("غلظتِ آلبومینِ ادرار جداگانه تفسیر نمی‌شود؛ ملاک، نسبتِ آلبومین به کراتینین (ACR) همین برگه است.");
       if (notRead.length) {
         ocrWarnings.push(

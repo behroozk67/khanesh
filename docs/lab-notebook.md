@@ -351,3 +351,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **What was tried:** source edits as JS template literals inside a shell heredoc, `\\s` expected to land as `\s`.
 - **What it did:** `homa[s_.-]*ir` and `estimateds+gfr` shipped: «HOMA IR» and «Estimated GFR» stayed «تفسیرنشده», a censored value with a leading space was quoted. Every test used the one spelling with no space.
 - **Rule:** write regex-bearing patches from a file (Write tool, `String.raw`), then grep the added lines for the pattern as it landed. A name pattern is tested with every separator it claims to accept.
+
+**N69 — A printed LDL 156 was called «not on this sheet».** (P205; sheet S18.)
+- **What it did:** «LDL Cholesterol (Direct)» had no mapping (the method-suffix strip lists assay names only), so the rule saw no LDL and asserted its absence.
+- **Rule:** a qualifier that does not change the analyte is stripped per analyte, never globally («Bilirubin (Direct)» is another test). A sentence saying a test is absent checks the unread rows, not only the mapped keys.
