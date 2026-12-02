@@ -1485,23 +1485,26 @@ function ironLooksShiftedFromTibc(ocr, t) {
   const molar = /mol/i.test(`${t.unit ?? ""} ${t.value ?? ""}`);
   return molar ? v >= 36 && v < 63 : v >= 200 && v < 350;   // پایینِ بازهٔ TIBC (~۲۵۰–۴۵۰ µg/dL) تا پیش از آستانهٔ مسمومیت
 }
-const HOMA_IR_NAME = /homa[s_.-]*ir(?![a-z])/i;
+const HOMA_IR_NAME = /homa[\s_.-]*ir(?![a-z])/i;
 function homaAbovePrinted(tests) {
   for (const t of tests ?? []) {
-    if (!HOMA_IR_NAME.test(t?.name ?? "") || /^s*[<≤]/.test(String(t.value ?? ""))) continue;
+    if (!HOMA_IR_NAME.test(t?.name ?? "") || /^\s*(?:[HL]\s*)?(?:[<≤]|less than)/i.test(String(t.value ?? ""))) continue;
     const value = toNum(t.value);
     const limit = t.reference ? parseReference(t.reference, null)?.hi : null;
     if (value != null && limit != null && value > limit) return { name: t.name, value, limit };
   }
   return null;
 }
-const EGFR_NAME = /^s*(?:e[s._-]*gfr|estimateds+(?:gfr|glomerular)|gfr)(?![a-z])/i;
+const EGFR_NAME = /^\s*(?:e[\s._-]*gfr|estimated\s+(?:gfr|glomerular)|gfr)(?![a-z])/i;
+// «L <15» و «Less than 15» هم «کمتر از» است؛ پرچمِ H/L پیش از علامت می‌آید.
+const BELOW_RAW = /^\s*(?:[HL]\s*)?(?:[<≤]|less than)/i;
+const ABOVE_RAW = /^\s*(?:[HL]\s*)?(?:[>≥]|more than|greater than)/i;
 // چند ردیف (فرمول‌های مختلف): فقط وقتی همه زیرِ ۶۰اند؛ «> x» عددِ پایین نیست.
 function egfrBelow60(rows) {
   const read = rows.map((t) => ({ raw: String(t.value ?? "").trim(), value: toNum(t.value) })).filter((r) => r.value != null);
-  if (!read.length || read.some((r) => /^[>≥]/.test(r.raw) || r.value > 60 || (r.value === 60 && !/^</.test(r.raw)))) return null;
+  if (!read.length || read.some((r) => ABOVE_RAW.test(r.raw) || r.value > 60 || (r.value === 60 && !BELOW_RAW.test(r.raw)))) return null;
   const top = read.reduce((a, b) => (b.value > a.value ? b : a));
-  return { value: top.value, below: /^[<≤]/.test(top.raw) };
+  return { value: top.value, below: BELOW_RAW.test(top.raw) };
 }
 function toNum(v) {
   if (v == null) return null;

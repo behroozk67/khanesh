@@ -51,3 +51,22 @@ test('P204-2: هشدارِ کم‌خونیِ تنها هم «قاعدگی» را
   assert.doesNotMatch(warn(), /قاعدگی/);
   assert.match(warn({ sex: 'زن', age: '35' }), /مدفوعِ سیاه، قاعدگیِ بسیار زیاد/);
 });
+
+test('P204-3: املا و علامت‌های ردیف: «Estimated GFR»، «e GFR»، «L <15»، «HOMA IR»', () => {
+  for (const name of ['Estimated GFR', 'e GFR', 'Estimated Glomerular Filtration Rate']) {
+    assert.ok(run([CR, { name, value: '45' }]).find('egfr_printed_low'), name);
+  }
+  for (const value of ['L <15', 'Less than 15']) {
+    assert.match(run([CR, EGFR(value)]).find('egfr_printed_low').must_say, /کمتر از 15 است/);
+  }
+  const fbs = { name: 'Fasting Blood Sugar', value: '108 mg/dL', reference: '70 - 99' };
+  const homa = (value) => run([fbs, { name: 'HOMA IR', value, reference: '< 2.5' }]).find('homa_ir_flagged');
+  assert.ok(homa('5.9'));
+  assert.equal(homa(' <5.9'), undefined);
+});
+
+test('P204-4: کنارِ eGFRِ چاپ‌شدهٔ پایین، کارتِ کراتینین «بیماریِ کلیه حساب نمی‌شود» نمی‌گوید', () => {
+  const high = { name: 'Creatinine', value: '1.7 mg/dL', reference: '0.7 - 1.3' };
+  assert.doesNotMatch(run([high, EGFR('43')]).find('kidney').must_say, /بیماری کلیه حساب نمی‌شود/);
+  assert.match(run([high, EGFR('72')]).find('kidney').must_say, /بیماری کلیه حساب نمی‌شود/);
+});

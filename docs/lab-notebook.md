@@ -346,3 +346,8 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N67 — A man was told menstruation can raise his albuminuria; the sheet's own eGFR 58 got no word.** (P204; sheet S17.)
 - **What it did:** P146 gated «قاعدگی» in the haematuria rules only; `albuminuria_pattern` kept it for everyone. The printed eGFR was unmapped while the kidney card could quote a computed eGFR as «روی برگه نیست».
 - **Rule:** a sex/age gate added to one sentence is grepped for across every rule that says the same word. Before quoting a computed index, check whether the sheet prints it.
+
+**N68 — Regexes written through a patch script lost their backslashes, and the tests passed.** (P203 `4c05eb4`, deployed; P204 `74157a2`, caught before deploy.)
+- **What was tried:** source edits as JS template literals inside a shell heredoc, `\\s` expected to land as `\s`.
+- **What it did:** `homa[s_.-]*ir` and `estimateds+gfr` shipped: «HOMA IR» and «Estimated GFR» stayed «تفسیرنشده», a censored value with a leading space was quoted. Every test used the one spelling with no space.
+- **Rule:** write regex-bearing patches from a file (Write tool, `String.raw`), then grep the added lines for the pattern as it landed. A name pattern is tested with every separator it claims to accept.
