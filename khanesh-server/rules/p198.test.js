@@ -96,3 +96,27 @@ test("P198-5: فوریت با بالا رفتنِ بیلی‌روبین هرگز
     }
   }
 });
+
+// P198-R (بازبینی): هر جمله فقط آنچه نوارش تضمین می‌کند (N-predicate).
+test("P198-R: تشدید «ممکن است» و «هم ۳۵ هفته و هم عاملِ خطر» می‌گوید، نه «رسیده است»", () => {
+  const b = bili(run([r("Bilirubin Total", 14.5, "mg/dL")], "1 روز").o);
+  assert.equal(b.urgency, "emergency");
+  assert.match(b.must_say, /ممکن است/);
+  assert.match(b.must_say, /هم حدودِ 35 هفتگی به دنیا آمده و هم عاملِ خطر/);
+  assert.doesNotMatch(b.must_say, /رسیده است/);
+});
+
+test("P198-R: «برای نوزادِ رسیده و بی عاملِ خطر زیرِ آن» فقط وقتی عدد زیرِ آستانهٔ ۳۷ هفته در *اولِ* پنجره است", () => {
+  const term = /برای نوزادِ رسیده و بی عاملِ خطر زیرِ آن/;
+  // روزِ ۲ (۲۴–۷۲ ساعت)، 13.5: نوزادِ ۳۷ هفتهٔ بی‌خطر در ۲۴ ساعت آستانهٔ 11.7 دارد ⇒ جملهٔ اطمینان نه
+  const d2 = bili(run([r("Bilirubin Total", 13.5, "mg/dL")], "2 روز").o);
+  assert.match(d2.headline, /برای بعضی نوزادها/);
+  assert.doesNotMatch(d2.must_say, term);
+  assert.match(bili(run(S10()).o).must_say, term, "S10: 14.8 < آستانهٔ ۳۷ هفته در ۷۲ ساعت (18.1)");
+  for (let d = 2; d <= 13; d++) for (let v = 5; v < 15; v = Math.round((v + 0.1) * 10) / 10) {
+    const band = bilirubinHourBand(v, d / 365);
+    if (band.band !== "photo_some") continue;
+    const says = term.test(bili(run([r("Bilirubin Total", v, "mg/dL")], `${d} روز`).o).must_say);
+    assert.equal(says, v < AAP2022.photo37none(band.hl), `${d} روز، ${v}`);
+  }
+});

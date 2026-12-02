@@ -222,6 +222,10 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - While adding the AAP hour chart I made «14.8 on day 1» an emergency while «14.9» (above the CALIPER band, graded) stayed `soon`,
   because `bilirubin_emergency` starts at 15. The monotonic sweep in p198 caught it. **A new band inside one path has to be swept
   across the boundary into the neighbouring path.**
+- **Repeated in P198-R** (commit: this change, caught by review before deploy): the hour-chart escalation text said «… زودرس‌تر *یا* عاملِ
+  خطر … رسیده است» when only 35 weeks *and* a risk factor, at the earliest hour of the window, reaches it; and «برای نوزادِ رسیده و بی
+  عاملِ خطر زیرِ آن» was said for day 2 / 13.5 although the 37-week curve at 24 h is 11.7. **A band licenses only the sentence its own
+  bounds prove; a reassurance about a subgroup needs that subgroup's curve, checked at the worst end of the age window.**
 
 **N53 — A 3-year-old was graded in the 1–3-year row, and the text quoted an adult man's Hct range.** (P135; commit: this change.)
 - **The bugs.**

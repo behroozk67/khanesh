@@ -1835,5 +1835,4 @@ test("T198: P198 (S10، مسیرِ عکس) — نوزادِ اورژانسی: خ
   assert.match(body.interpretation, /منفی‌بودنِ CRP این احتمال را رد نمی‌کند/);
   assert.match(body.interpretation, /AAP 2022/);
   assert.doesNotMatch(body.interpretation, /کبد: /, "برچسبِ «کبد:» جلوی کارتِ بیلی‌روبینِ نوزاد");
-  if (process.env.T198_OUT) (await import("node:fs")).writeFileSync(process.env.T198_OUT, JSON.stringify({ summary: body.summary, interpretation: body.interpretation, recs: body.general_recommendations, hco3: body._engine.tests.find((t) => t.key === "HCO3") }));
 });

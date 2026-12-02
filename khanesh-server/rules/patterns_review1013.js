@@ -4,6 +4,7 @@
 // هیچ‌کدام عددِ تازه‌ای به بیمار نمی‌دهند جز آستانه‌های منبع‌دار که در P104 نوشته شده‌اند.
 import { faName } from "./names.js";
 import { qualNegative, CRP_RE } from "./patterns_utils.js";
+import { isNeonate } from "./refs.js";
 
 const g = (e, k) => e.graded?.find((x) => x.test === k);
 const upper = (x) => {
@@ -25,6 +26,8 @@ const upper = (x) => {
 const AAP_H = [12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 144, 168, 192, 216, 240, 264, 288, 312, 336];
 const AAP_PHOTO_35_ANY = [6.9, 8.9, 10.6, 12.2, 13.5, 14.6, 15.5, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.8, 16.9, 17.0, 17.1, 17.3, 17.4];
 const AAP_ESC_35_ANY = [12.6, 14.1, 15.4, 16.5, 17.4, 18.1, 18.7, 19.1, 19.2, 19.3, 19.5, 19.7, 19.9, 20.1, 20.3, 20.5, 20.6, 20.8, 20.9];
+// P198-R: ۳۷ هفته بی عاملِ خطر = پایین‌ترین آستانهٔ نوزادِ «رسیده»؛ فقط برای جملهٔ «برای نوزادِ رسیده و بی عاملِ خطر زیرِ آن».
+const AAP_PHOTO_37_NONE = [9.6, 11.7, 13.6, 15.4, 16.9, 18.1, 19.2, 20.0, 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 21.0, 21.1];
 const AAP_PHOTO_40_NONE = [11.1, 13.3, 15.3, 17.0, 18.5, 19.8, 20.9, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8];
 // زیرِ ۱۲ ساعت مقدارِ ۱۲ ساعت برگردانده می‌شود؛ فقط برای آزمونِ «تشدید» به کار می‌رود (آستانه تا ۱۲ ساعت پایین‌تر است، پس عبور از مقدارِ
 //   ۱۲ ساعت یعنی عبور در هر ساعتِ زودتر). حکمِ «زیرِ آستانه» با کفِ پنجرهٔ زیرِ ۱۲ ساعت هرگز داده نمی‌شود.
@@ -36,7 +39,7 @@ const interp = (ys) => (h) => {
   }
   return ys[ys.length - 1];
 };
-export const AAP2022 = { photo35any: interp(AAP_PHOTO_35_ANY), esc35any: interp(AAP_ESC_35_ANY), photo40none: interp(AAP_PHOTO_40_NONE) };
+export const AAP2022 = { photo35any: interp(AAP_PHOTO_35_ANY), esc35any: interp(AAP_ESC_35_ANY), photo40none: interp(AAP_PHOTO_40_NONE), photo37none: interp(AAP_PHOTO_37_NONE) };
 
 /** نوارِ AAP 2022 برای بیلی‌روبینِ تامِ v (mg/dL) در سنِ age (سال). سنِ ۰ = «زیرِ یک سال» بی جزئیات ⇒ unknown_hour. */
 export function bilirubinHourBand(v, age) {
@@ -53,7 +56,8 @@ export function bilirubinHourBand(v, age) {
   if (hl < 12) return { band: "unknown_hour", ...w };
   const photoMin = AAP2022.photo35any(hl), photoMax = AAP2022.photo40none(hh);
   if (v >= photoMax) return { band: "photo_all", photoMin, photoMax, ...w };
-  if (v >= photoMin) return { band: "photo_some", photoMin, photoMax, ...w };
+  // termBelow: زیرِ آستانهٔ ۳۷ هفته بی عاملِ خطر حتی در *اولِ* پنجره ⇒ برای هر نوزادِ رسیدهٔ بی عاملِ خطر زیرِ آستانه است (P198-R).
+  if (v >= photoMin) return { band: "photo_some", photoMin, photoMax, termBelow: v < AAP2022.photo37none(hl), ...w };
   return { band: v >= photoMin - 2 ? "below_near" : "below", photoMin, photoMax, ...w };
 }
 
@@ -71,7 +75,8 @@ function biliText(v, b) {
     case "escalation": return {
       urgency: "emergency",
       headline: "بیلی‌روبینِ نوزاد ممکن است به حدِ خطرناک رسیده باشد",
-      must_say: `${pre} ${at}، این عدد برای نوزادی که زودرس‌تر به دنیا آمده یا عاملِ خطر دارد به آستانهٔ «تشدیدِ درمان» در نمودارِ ساعتیِ AAP 2022 (حدود ${b.escMin}) رسیده است؛ در این حد نوزاد باید بی‌درنگ در بیمارستان بررسی شود. ${BILI_RISK}`,
+      // P198-R: «ممکن است» و «هم … و هم»: فقط ۳۵ هفته *و* عاملِ خطر، و فقط در اولِ پنجرهٔ سنی، به این آستانه می‌رسد.
+      must_say: `${pre} ${at}، این عدد ممکن است برای نوزادی که هم حدودِ 35 هفتگی به دنیا آمده و هم عاملِ خطر دارد به آستانهٔ «تشدیدِ درمان» در نمودارِ ساعتیِ AAP 2022 (حدود ${b.escMin}) رسیده باشد؛ تا روشن شدنِ سنِ دقیق به ساعت، هفتهٔ تولد و عواملِ خطر، نوزاد باید بی‌درنگ در بیمارستان بررسی شود. ${BILI_RISK}`,
       action: "همین حالا نوزاد را به اورژانسِ کودکان یا نزدیک‌ترین بیمارستان ببرید و این برگه را همراه ببرید.",
     };
     case "photo_all": return {
@@ -83,7 +88,7 @@ function biliText(v, b) {
     case "photo_some": return {
       urgency: "soon",
       headline: "بیلی‌روبینِ نوزاد برای بعضی نوزادها در حدِ نوردرمانی است",
-      must_say: `${pre} ${at}، آستانهٔ نوردرمانی در نمودارِ ساعتیِ AAP 2022 بسته به هفتهٔ تولد و عواملِ خطر بینِ حدود ${b.photoMin} و ${b.photoMax} است. این عدد برای نوزادِ زودرس‌تر (35 تا 37 هفته) یا نوزادی که عاملِ خطر دارد به آستانه رسیده یا نزدیکِ آن است، و برای نوزادِ رسیده و بی عاملِ خطر زیرِ آن. ${BILI_RISK}`,
+      must_say: `${pre} ${at}، آستانهٔ نوردرمانی در نمودارِ ساعتیِ AAP 2022 بسته به هفتهٔ تولد و عواملِ خطر بینِ حدود ${b.photoMin} و ${b.photoMax} است. این عدد برای بعضی نوزادها (زودرس‌تر، یعنی 35 تا 37 هفته، یا دارای عاملِ خطر) به آستانه رسیده یا نزدیکِ آن است${b.termBelow ? "، و برای نوزادِ رسیده و بی عاملِ خطر زیرِ آن" : ""}. ${BILI_RISK}`,
       action: BILI_ACTION,
     };
     case "below_near": return {
@@ -134,7 +139,7 @@ const NEO_GLU_EMERGENCY = 40;   // mg/dL — همان مرزِ neonatal_hypoglyc
 const neonatalHypoglycemiaAcidosis = {
   id: "neonatal_hypoglycemia_acidosis",
   match: (e) => {
-    if (!(e.age != null && e.age * 365 < 28)) return false;
+    if (!isNeonate(e.age)) return false;   // همان گیتِ neonatal_hypoglycemia
     const glu = (e.graded ?? []).filter((x) => ["GLU_F", "GLU_2H", "GLU_RANDOM"].includes(x.test) && x.value != null).map((x) => x.value);
     if (!glu.length || Math.min(...glu) >= NEO_GLU_EMERGENCY) return false;
     const h = g(e, "HCO3");
