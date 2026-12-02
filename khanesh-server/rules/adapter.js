@@ -8,6 +8,7 @@
 //   ۴. استنتاج سن و جنسیت
 // ============================================================
 
+import { ketoneReading } from "./patterns_utils.js";
 import { getRef, getRefSource, getUnit, REPRO_HORMONE_KEYS, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE,
   inNeonatalRedCellPeriod, NEONATAL_NO_ADULT_FALLBACK, isNeonate, TSH_PREGNANCY_SOURCE } from "./refs.js";
 import { evaluate } from "./grade.js";
@@ -2254,7 +2255,9 @@ export function ocrToEngineInput(ocr) {
         const hv = toNum(hRow?.value);
         // بازبینیِ دوم: بیرون از کتواسیدوز این خواندن کفِ soonِ «نوعِ نامعلوم» را برمی‌داشت (کودکِ ۳ ساله، pH 7.30/HCO3 16 ⇒ روتین).
         //   فقط کنارِ ردیفِ کتون/BHB (زمینهٔ همان برگهٔ S08)؛ بقیهٔ صفحه‌های فقط‌بی‌کربنات دقیقاً رفتارِ پیش از P194 را دارند.
-        const ketoneCtx = (ocr?.tests || []).some((x) => x?.name && /bhb|hydroxybutyr|keton|کتون/i.test(norm(x.name)));
+        //   کتونِ «مثبت» (همان خوانندهٔ یکتا، N30)؛ «Ketone: Negative»ِ آزمایشِ ادرار زمینه نمی‌سازد.
+        const ketoneCtx = (ocr?.tests || []).some((x) => x?.name && /bhb|hydroxybutyr|keton|کتون/i.test(norm(x.name)) &&
+          ketoneReading({ qual: { [x.name]: [x.value, x.unit].filter(Boolean).join(" ") } }).state === "present");
         const hco3Agrees = ketoneCtx && rangeSaysBlood && v < pr0.lo && hv != null && hRef?.lo != null && hv < hRef.lo;
         if (bloodEligible && hco3Only && !hco3Agrees) { if (!ambiguousPh) ambiguousPh = { value: v, hco3: hco3OnlyPages.get(t._page ?? 0) ?? null }; continue; }
         // P173 (R4): بازهٔ چاپیِ خون (کاملاً داخلِ ۶٫۸–۷٫۸؛ بازهٔ ادرار از ~۴٫۵–۵ شروع می‌شود) و عددِ بیرونِ آن روی صفحهٔ غیرادراری

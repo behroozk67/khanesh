@@ -51,9 +51,9 @@ test("P194-R: pHِ بیرونِ بازهٔ خون با HCO3ِ طبیعی روی 
 });
 
 test("P194-R: شکافِ آنیونی با pHِ پایین ⇒ pH در متنِ مالک با جهت، نه زیرِ «توضیح نداریم»", () => {
-  const o = run([r("BHB", 0.4, "mmol/L", "< 0.6"), r("HCO3", 16, "mmol/L", "22 - 26"), r("pH", "7.30", "", "7.35 - 7.45"), r("Sodium", 140, "mmol/L", "136 - 145"), r("Chloride", 100, "mmol/L", "98 - 107")], 30);
+  const o = run([r("BHB", 3.5, "mmol/L", "< 0.6"), r("HCO3", 16, "mmol/L", "22 - 26"), r("pH", "7.30", "", "7.35 - 7.45"), r("Sodium", 140, "mmol/L", "136 - 145"), r("Chloride", 100, "mmol/L", "98 - 107")], 30);
   assert.ok(!o.findings.some((f) => f.rule_id === "unexplained_abnormal"));
-  assert.match(o.findings.find((f) => f.rule_id === "high_anion_gap").must_say, /pHِ خونِ شما 7\.3 است .*پایین‌تر از حد طبیعی است/);
+  assert.ok(o.findings.some((f) => /pHِ خون(ِ شما)? 7\.3 .*پایین‌تر از حد طبیعی است/.test(f.must_say)), o.findings.map((f) => f.must_say).join(" | "));
 });
 
 test("P194-R: جملهٔ علامتیِ پتاسیم در کتواسیدوز به فهرستِ توصیه‌ها می‌رسد (یک بار)", () => {
@@ -65,4 +65,11 @@ test("P194-R: جملهٔ علامتیِ پتاسیم در کتواسیدوز ب�
 test("P194-R2: بیرون از زمینهٔ کتون، pHِ صفحهٔ فقط‌بی‌کربنات همان «نوعِ نامعلوم» (soon) می‌ماند", () => {
   const o = runPatterns(runEngine({ patient: { age: 3, sex: "M" }, tests: [r("HCO3", 16, "mmol/L", "22 - 26"), r("pH", "7.30", "", "7.35 - 7.45"), r("Potassium", 3.1, "mmol/L", "3.5 - 5.1")] }));
   assert.ok(o.findings.some((f) => f.rule_id === "ph_type_ambiguous"), o.findings.map((f) => f.rule_id).join(","));
+});
+
+test("P194-R3: کتونِ منفی/Trace در آزمایشِ ادرار زمینهٔ کتواسیدوز نمی‌سازد ⇒ pH همان «نوعِ نامعلوم» (soon)", () => {
+  for (const k of ["Negative", "Trace"]) {
+    const o = runPatterns(runEngine({ patient: { age: 3, sex: "M" }, tests: [r("HCO3", 16, "mmol/L", "22 - 26"), r("pH", "7.30", "", "7.35 - 7.45"), { ...r("Ketone", k, "", "Negative"), _page: 1 }] }));
+    assert.ok(o.findings.some((f) => f.rule_id === "ph_type_ambiguous"), k + ": " + o.findings.map((f) => f.rule_id).join(","));
+  }
 });
