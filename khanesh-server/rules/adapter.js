@@ -3847,6 +3847,14 @@ export function runEngine(ocr, opts = {}) {
   //   ضریب از خودِ unitConversions گرفته می‌شود (value/raw) — یک عدد، یک منبع. تبدیل‌های *غیرخطی* (HbA1c
   //   mmol/mol ↔ ٪NGSP) عمداً کنار گذاشته می‌شوند: نسبتِ دو عدد در آن‌ها ضریب نیست.
   const convFactor = new Map();
+  // P208 بازبینی: بازهٔ چاپیِ FT4 فقط کنارِ TSHِ غیرطبیعی. با TSHِ طبیعی، کیتِ تنگ («0.89–1.76») عددِ ۰٫۸۵ را به متنِ
+  //   «هیپوفیز، ارجاعِ غدد» می‌برد؛ آن‌جا همان بازهٔ موتور می‌ماند. TSHِ داخلِ بازهٔ برگه (که پایین‌تر تخفیف می‌گیرد) طبیعی است.
+  const ft4Own = graded.find((g) => g.test === "FT4" && g.refSource === "بازهٔ چاپ‌شدهٔ همین برگه");
+  const tshRow = graded.find((g) => g.test === "TSH");
+  if (ft4Own && !(age != null && age < 18) && !(tshRow?.abnormal && printedVerdict(String(printedRefsAll.TSH ?? ""), tshRow.value, sex, age) !== "within")) {
+    const ref = getRef("FT4", sex, age);
+    Object.assign(ft4Own, { range: `${ref[0]}–${ref[1]}`, refSource: getRefSource("FT4", age), ...evaluate("FT4", ft4Own.value, ref[0], ref[1], isCancerPatient) });
+  }
   for (const c of unitConversions) {
     if (!(typeof c.raw === "number" && typeof c.value === "number" && c.raw > 0) || c.test === "HBA1C") continue;
     convFactor.set(c.test, c.value / c.raw);

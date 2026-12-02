@@ -553,6 +553,8 @@ export const RULES_ENDOCRINE_RHEUM = [
       const tsh = e.graded.find((g) => g.test === "TSH");
       const tshHigh = tsh?.abnormal && tsh.dir === "high";
       if (!tshHigh) return false;
+      // P208 بازبینی: TSH و FT4/FT3ِ هر دو بالا کم‌کاری نیست (الگوی ناهماهنگ) ⇒ «کم‌کاری چربی را بالا برده» نه.
+      if (e.graded.some((g) => (g.test === "FT4" || g.test === "FT3") && g.abnormal && g.dir === "high")) return false;
       // چربی بالا؟ کلسترول یا LDL بالا
       const chol = e.graded.find((g) => g.test === "CHOL");
       const ldl = e.graded.find((g) => g.test === "LDL");

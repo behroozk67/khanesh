@@ -68,3 +68,17 @@ test('P208-7: نمای تخصصی همان حکمِ Anti-Tg را می‌گوید
   const x = buildExpertView(r.e, r.p, null).tests.find((t) => /Anti-Tg/.test(t.name));
   assert.deepEqual([x.status_fa, x.printed_range], ['بالاتر از محدودهٔ چاپ‌شده', '< 115']);
 });
+
+test('P208-8: با TSHِ طبیعی بازهٔ برگه FT4 را غیرطبیعی نمی‌کند', () => {
+  for (const o of [{ tsh: '2', ft4: '0.85 ng/dL', ft4Ref: '0.89 - 1.76' }, { tsh: '2', ft4: '1.9 ng/dL' }]) {
+    const r = run(o);
+    assert.deepEqual([r.ft4.range, r.ft4.abnormal, r.ids.length], ['0.7–2', false, 0], JSON.stringify(o));
+  }
+  assert.equal(run({ tsh: '0.01', ft4: '1.9 ng/dL' }).ft4.dir, 'high');
+});
+
+test('P208-9: TSH و FT4ِ هر دو بالا ⇒ نه «کم‌کاری چربی را بالا برده»، نه «اول تیروئید»', () => {
+  const o = { ft4: '1.85 ng/dL', extra: LIPID };
+  assert.ok(!run(o).ids.includes('hypothyroid_dyslipidemia_link'));
+  assert.doesNotMatch(recs(o), THYROID_FIRST);
+});

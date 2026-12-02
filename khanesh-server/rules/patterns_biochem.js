@@ -3056,7 +3056,8 @@ function thyroidFirst(e, cholHigh, ldlHigh, ldlVeryHigh) {
   const tsh = e.graded.find((g) => g.test === "TSH");
   const t = val(e);
   const diabetic = e.conditions?.includes("dm2") || t.GLU_F >= 126 || t.HBA1C >= 6.5 || t.GLU_2H >= 200 || t.GLU_RANDOM >= 200;
-  return Boolean(tsh?.abnormal && tsh.dir === "high") && (cholHigh || ldlHigh) && !ldlVeryHigh && !diabetic;
+  const hormoneHigh = e.graded.some((g) => (g.test === "FT4" || g.test === "FT3") && g.abnormal && g.dir === "high");
+  return Boolean(tsh?.abnormal && tsh.dir === "high") && !hormoneHigh && (cholHigh || ldlHigh) && !ldlVeryHigh && !diabetic;
 }
 
 function ldlAboveDmTarget(e) {
