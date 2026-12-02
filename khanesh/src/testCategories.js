@@ -64,7 +64,7 @@ const MAP = {
   PT: "coag", APTT: "coag", INR: "coag", FIB: "coag", ATIII: "coag", DDIMER: "coag",
 
   // التهاب
-  ESR: "inflam", CRP_Q: "inflam", PCT_SEPSIS: "inflam", RF: "inflam", LDH: "inflam",
+  ESR: "inflam", CRP_Q: "inflam", PCT_SEPSIS: "inflam", RF: "inflam", LDH: "inflam", ANTI_CCP: "inflam",
 
   // قلب
   TROPONIN_I: "cardiac", CK: "cardiac", CK_MB: "cardiac",
@@ -74,6 +74,15 @@ const MAP = {
 
   // سرولوژی
   WRIGHT: "serology", ME2: "serology", COOMBS_WRIGHT: "serology",
+  // خودایمنی (P210)
+  ANA: "serology", ANTI_DSDNA: "serology", ANTI_SM: "serology", ANTI_RNP: "serology", ANTI_RO: "serology", ANTI_LA: "serology",
+  ANTI_HISTONE: "serology", C_ANCA: "serology", P_ANCA: "serology", ANCA: "serology", MPO: "serology", PR3: "serology",
+  HLA_B27: "serology", SCL70: "serology", ANTI_CENTROMERE: "serology", JO1: "serology", C3: "serology", C4: "serology",
+  CH50: "serology", ACL: "serology", ACL_IGG: "serology", ACL_IGM: "serology", ACL_IGA: "serology", B2GPI: "serology",
+  B2GPI_IGG: "serology", B2GPI_IGM: "serology", LUPUS_AC: "serology", ASMA: "serology", ANTI_LKM1: "serology", ANTI_SLA: "serology",
+  AMA: "serology", AMA_M2: "serology", TTG_IGA: "serology", TTG_IGG: "serology", DGP_IGA: "serology", DGP_IGG: "serology",
+  EMA_IGA: "serology", IGG: "serology", IGA_TOTAL: "serology", IGM: "serology", IGE: "serology", ANTI_GAD: "serology",
+  ANTI_IA2: "serology", ANTI_DNASEB: "serology", ACHR: "serology", ANTI_MUSK: "serology",
 };
 
 /**

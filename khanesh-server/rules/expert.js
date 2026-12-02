@@ -17,7 +17,7 @@ import { RULES, HIDDEN_FINDINGS, alreadyMeasured } from "./patterns.js";
 import { dropSubsumedTests, URGENCY_FA, buildEngineRecommendations, phraseSuggestion } from "./prompt.js";
 import { findingKeys } from "./score.js";
 import { printedOf, notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, crpQualRow, neonatalGlucoseRange } from "./printed.js";
-import { tmDisplay, thyroidAbRows } from "./tumor_markers.js";
+import { tmDisplay, thyroidAbRows, autoAbRows } from "./tumor_markers.js";
 
 const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
 const UNTITLED = "یافتهٔ بی‌عنوان";
@@ -211,11 +211,14 @@ export function buildExpertView(engineOut, patternOut, score) {
     recommendations = recommendations.filter((r) => !asRequest.has(String(r)));
   }
 
-  const abRows = new Map(thyroidAbRows(engineOut).map((r) => [r.key, r]));
+  const autoRows = autoAbRows(engineOut);
+  const abRows = new Map([...thyroidAbRows(engineOut), ...autoRows].map((r) => [r.key, r]));
   const tests = [
     ...graded.filter((g) => g.abnormal).map((g) => testRow(g, engineOut)),
     ...graded.filter((g) => !g.abnormal).map((g) => testRow(g, engineOut)),
     ...Object.entries(engineOut?.ungraded ?? {}).map(([k, u]) => ungradedRow(k, u, abRows.get(k))),
+    // P210: نتیجهٔ واژه‌ایِ خودایمنی (ANA «Negative») در ungraded نمی‌نشیند.
+    ...autoRows.filter((r) => !engineOut?.ungraded?.[r.key]).map((r) => ungradedRow(r.key, { value: r.value, unit: r.unit }, r)),
     // P198-۴: CRPِ کیفی — همان خوانندهٔ جدولِ نمای ساده (crpQualRow).
     ...((c) => (c ? [{ name: nameOf(c.key), printed: { value: c.raw, unit: null }, graded: null, derived_from: null, engine_range: null,
       printed_range: null, range_source: null, status_fa: c.fa, level: null, ctcae_grade: null, grading_source: null }] : []))(crpQualRow(engineOut)),

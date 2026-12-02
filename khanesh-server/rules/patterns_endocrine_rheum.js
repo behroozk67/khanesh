@@ -2,7 +2,8 @@ import { serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, wh
 import { faName } from "./names.js";
 import { canBePregnant, qualVerdict } from "./patterns_utils.js";
 import { pregnancyHint, hcgNegative } from "./patterns_reproductive.js";
-import { thyroidAbState, isThyroglobulinKey } from "./serology.js";
+import { thyroidAbState, isThyroglobulinKey, autoAbState } from "./serology.js";
+import { ccpPositive } from "./patterns_autoimmune.js";   // P210
 import { getPedRef, PED_REFS } from "./refs_ped.js";
 import { TSH_PREGNANCY_SOURCE, ADULT_REFS } from "./refs.js";
 // P179: بازهٔ بارداری روی برگه چاپ نشده؛ هر جمله‌ای که آن را نقل می‌کند «در بارداری» می‌گوید (N5).
@@ -131,6 +132,8 @@ export const RULES_ENDOCRINE_RHEUM = [
       const high = rf && uln ? rf.value > 3 * uln : false;
       const crpPos = e.graded.some((g) => g.test === "CRP_Q" && g.abnormal) ||
                      qualPositive(e, CRP_RE);
+      const ccp = ccpPositive(e);   // P210
+      const ccpOnSheet = autoAbState(e, "ANTI_CCP").state !== "absent";
       return {
         pattern: "rf_positive",
         urgency: "routine",
@@ -140,9 +143,13 @@ export const RULES_ENDOCRINE_RHEUM = [
           (high ? " — بیش از سه برابرِ حد بالای طبیعی، که در طبقه‌بندی‌های تخصصی «مثبتِ قوی» شمرده می‌شود. " : ". ") +
           "نکته‌ای که باید بدانید: RFِ مثبت به‌تنهایی به‌معنای روماتیسم مفصلی نیست. " +
           "حدود ۵ درصد بزرگسالانِ سالم و تا یک‌چهارمِ سالمندانِ سالم RF مثبت دارند، و بیماری‌های دیگری مثل سندرم شوگرن، لوپوس، هپاتیت مزمن و عفونت‌های طولانی هم آن را بالا می‌برند. " +
-          (crpPos ? "شاخص التهاب (CRP) شما هم مثبت است؛ این ترکیب یعنی التهابی وجود دارد، اما همچنان علتش را مشخص نمی‌کند. " : "") +
-          "تشخیصِ روماتیسم مفصلی بر پایهٔ علائم (تورم و خشکیِ صبحگاهیِ مفاصل)، معاینه و آزمایشِ اختصاصی‌ترِ Anti-CCP گذاشته می‌شود، نه RF تنها.",
-        action: "نوبت عادی با پزشک. اگر تورم، خشکی صبحگاهی بیش از نیم‌ساعت، یا درد قرینه در مفاصل کوچک دست دارید، حتماً مطرح کنید — این علائم تعیین‌کننده‌ترند تا خودِ عدد.",
+          (crpPos && !ccp ? "شاخص التهاب (CRP) شما هم مثبت است؛ این ترکیب یعنی التهابی وجود دارد، اما همچنان علتش را مشخص نمی‌کند. " : "") +
+          (ccpOnSheet
+            ? "Anti-CCP هم روی همین برگه سنجیده شده است."
+            : "تشخیصِ روماتیسم مفصلی بر پایهٔ علائم (تورم و خشکیِ صبحگاهیِ مفاصل)، معاینه و آزمایشِ اختصاصی‌ترِ Anti-CCP گذاشته می‌شود، نه RF تنها."),
+        // P210: با Anti-CCPِ مثبت و CRPِ بالا دستورِ نهایی همین جملهٔ مفصل را می‌گوید؛ دو بار نه.
+        action: ccp && crpPos ? "نوبت عادی با پزشک."
+          : "نوبت عادی با پزشک. اگر تورم، خشکی صبحگاهی بیش از نیم‌ساعت، یا درد قرینه در مفاصل کوچک دست دارید، حتماً مطرح کنید — این علائم تعیین‌کننده‌ترند تا خودِ عدد.",
         suggest: ["Anti-CCP", "CRP کمی (mg/L)", "ESR"],
         warnings: [],
       };

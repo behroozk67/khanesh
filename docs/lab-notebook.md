@@ -373,3 +373,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N72 — The overt-hypothyroid branch warned about pregnancy; the overt-hyperthyroid branch, which names methimazole, did not** (S24 review, fixed in P209).
 - **What it did:** a 27-year-old woman with Graves' picture was told about antithyroid drugs and nothing about pregnancy; the final instruction came from the liver card and never named the thyroid; «این آنزیم‌های کبد» pointed at a paragraph not yet shown.
 - **Rule:** mirror a safety sentence across the opposite-direction branch (and its variants: T3-only), and print the whole recommendation list, not the card.
+
+**N73 — «Repeat in a few weeks is enough» sat next to a strongly positive Anti-CCP, and that number was missing from the results list** (S25 review, fixed in P210).
+- **What it did:** a woman with RF 3×, Anti-CCP 12× and CRP 28 was told waiting was fine; the RF card spoke of Anti-CCP as a test still to be done; ESR was partly blamed on a mild anemia.
+- **Rule:** a generic reassurance or «next test» sentence in one card must check what the other rows on the sheet already say. Third time for ungraded rows missing from `_engine.tests` (tumor markers, thyroid antibodies, autoimmune): a card that explains a value needs a row for it.

@@ -10,7 +10,7 @@
 //    (حدِ غیرسیگاری) را برمی‌گرداند ⇒ CEA ۷ بی‌صدا «بالا» می‌شد. اینجا برچسب‌ها روی *کلِ رشته* پیش از هر شکستن پیدا می‌شوند.
 import { faName } from "./names.js";
 import { parseReference } from "./units.js";
-import { thyroidAbState } from "./serology.js";
+import { thyroidAbState, autoAbState, AI_KEYS } from "./serology.js";
 
 // specs/020 (P132): هفت کلیدِ P77 که پیش‌تر از abVerdict می‌گذشتند — آن خواننده «> N» را مرزِ مثبت‌شدنِ آنتی‌بادی می‌خواند
 //   (نسبتِ Free PSA ۱۸٪ در برابرِ «> 25» ⇒ «داخل») و ردیفی در `_engine.tests` نمی‌ساخت. CALPROTECTIN عمداً نیست (تومورمارکر نیست).
@@ -200,6 +200,30 @@ export function thyroidAbRows(engineOut) {
     return [{ key, name: faName(key), value: a.state === "pos" || a.state === "neg" ? a.raw : a.cmp ? a.shown : a.value, unit: a.unit ?? null,
       range: printed(a.reference) ? String(a.reference).trim() : null, refSource: "printed", abnormal: high, dir: high ? "high" : null,
       fa, level: null, ctcaeGrade: null, nearLimit: false, source: "tumor_marker_printed" }];
+  });
+}
+
+// P210 (برگهٔ S25): Anti-CCP و ANA در متن توضیح داده می‌شدند ولی در «نتایج شما» نبودند. همان autoAbState ِ متنِ کارت‌ها، پس دو روایت نمی‌شود.
+//   below برای غلظت‌ها (C3/C4/IG) غیرطبیعی است؛ noref/equiv و ژنِ HLA-B27 «بی‌حکم» (abnormal:null)، نه «طبیعی». فقط نمایش.
+const AUTO_VERDICT = {
+  above: ["above", true, "high"], below: ["below", true, "low"], within: ["within", false, null],
+  pos: ["مثبت", true, "high"], neg: ["منفی", false, null],
+  noref: ["noref", null, null], equiv: ["مرزی یا نامشخص", null, null],
+};
+export function autoAbRows(engineOut) {
+  return AI_KEYS.filter((key) => !TM_KEYS.has(key)).flatMap((key) => {
+    const a = autoAbState(engineOut, key);
+    if (!AUTO_VERDICT[a.state]) return [];
+    const [label, abn, d] = AUTO_VERDICT[a.state];
+    const unreadable = a.state === "noref" && printed(a.reference);
+    const gene = key === "HLA_B27" && a.state === "pos";   // ژن است، نه یافتهٔ غیرطبیعی
+    const abnormal = gene ? null : abn;
+    const verdict = abnormal === null ? (unreadable ? "unreadable" : gene ? "gene" : a.state) : null;
+    const quoted = !a.assay || a.titreRow || a.value == null;
+    return [{ key, name: faName(key), value: quoted ? a.raw : a.cmp ? a.shown : a.value, unit: a.unit ?? null,
+      range: printed(a.reference) ? String(a.reference).trim() : null, refSource: "printed", abnormal, dir: gene ? null : d,
+      fa: unreadable ? FA.unreadable : FA[label] ?? label, level: null, ctcaeGrade: null, nearLimit: false,
+      source: "tumor_marker_printed", ...(verdict ? { verdict } : {}) }];
   });
 }
 

@@ -73,7 +73,7 @@ function auditAnalysis(rec) {
 }
 import { faName } from "./rules/names.js";
 import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
-import { tumorMarkerRows, thyroidAbRows } from "./rules/tumor_markers.js";
+import { tumorMarkerRows, thyroidAbRows, autoAbRows } from "./rules/tumor_markers.js";
 import { notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, tableRangeOverride, crpQualRow, neonatalGlucoseRange } from "./rules/printed.js";
 import { sourceList } from "./rules/guidelines.js";
 import rateLimit from "express-rate-limit";
@@ -371,7 +371,7 @@ function serializeGraded(engineOut, patternOut) {
       // P198 (S10): یافته عدد را با بازهٔ برگه سنجیده («زیرِ 17–24»)؛ ردیف «14.5 در 14–28» نشان می‌داد. بارداری بیرون (بازهٔ برگه غیربارداری است).
       //   P198-R: فقط HCO3 — مالک‌های دیگرِ not_normal (LDL با هدفِ دیابت، MCV با مرزِ ۸۰، قندِ بارداری) با آستانهٔ خودشان می‌سنجند، نه با بازهٔ برگه.
       ...(g.test === "HCO3" && engineOut.printedRanges?.[g.test] && !engineOut.pregnant ? { range: engineOut.printedRanges[g.test], refSource: "بازهٔ چاپ‌شدهٔ همین برگه" } : {}) } : {}),
-  })), ...urineAbnormalRows(engineOut), ...tumorMarkerRows(engineOut), ...thyroidAbRows(engineOut),
+  })), ...urineAbnormalRows(engineOut), ...tumorMarkerRows(engineOut), ...thyroidAbRows(engineOut), ...autoAbRows(engineOut),
   // P198-۴: CRPِ کیفی. مقدارِ عددی ندارد؛ برچسب (fa) «منفی»/«مثبت» است. مثبت مالکش crp_elevated است.
   ...((c) => (c ? [{ key: c.key, name: faName(c.key), value: c.fa, range: null, refSource: null, abnormal: c.positive, dir: null,
     fa: c.fa, level: null, ctcaeGrade: null, nearLimit: false, source: "qualitative" }] : []))(crpQualRow(engineOut))];

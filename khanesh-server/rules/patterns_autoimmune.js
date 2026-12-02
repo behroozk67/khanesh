@@ -285,6 +285,9 @@ function ccpStrength(a) {
   return a.value > 3 * uln ? "strong" : "weak";
 }
 
+// P210: «Anti-CCP مثبت» — یک منبع برای کارت‌های CRP، ESR و RF.
+export const ccpPositive = (e) => isPos(autoAbState(e, "ANTI_CCP"));
+
 function ccpBuild(e) {
   const a = autoAbState(e, "ANTI_CCP");
   const line = lineOf(a, "ANTI_CCP");

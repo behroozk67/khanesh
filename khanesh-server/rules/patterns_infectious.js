@@ -1,7 +1,8 @@
 import { isYoungChild } from "./neonatal.js";
 import { serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, CRP_RE, RF_RE, qualVerdict } from "./patterns_utils.js";
 import { faName } from "./names.js";
-import { lupusLinkFires } from "./patterns_autoimmune.js";   // P149
+import { lupusLinkFires, ccpPositive } from "./patterns_autoimmune.js";   // P149، P210
+import { RULES_ENDOCRINE_RHEUM } from "./patterns_endocrine_rheum.js";
 import { CTCAE_V5 } from "./ctcae.js";
 import { RULES_MALIGNANCY } from "./patterns_malignancy.js";
 import { preanalyticalCaveats, attachPreanalytical } from "./preanalytical.js";
@@ -341,7 +342,10 @@ export const RULES_INFECTIOUS = [
             ? "برای اینکه معلوم شود این عدد رو به بهبود است یا نه، معمولاً چند روز تا دو هفته بعد تکرار می‌شود. "
             : "برای پیگیریِ دقیق‌تر بهتر است CRP به‌صورت کمی (بر حسب mg/L) اندازه‌گیری شود تا بشود روند آن را با عدد دنبال کرد. ") +
           "پس این نتیجه به‌تنهایی تشخیص نیست؛ باید کنار علائم شما تفسیر شود.",
-        action: "این هفته با پزشک مطرح کنید؛ اگر تب، درد موضعی یا علامت مشخصی دارید حتماً بگویید تا منشأ التهاب پیدا شود.",
+        // P210 (برگهٔ S25): با Anti-CCPِ مثبت دستورِ نهایی روماتولوژی است؛ جملهٔ تب می‌ماند.
+        action: ccpPositive(e)
+          ? "این هفته با پزشک، ترجیحاً متخصص روماتولوژی، مطرح کنید. اگر مفصلی ورم کرده یا صبح‌ها خشک است، وقتِ زودتر بگیرید و بگویید از کی شروع شده. اگر تب دارید، آن را هم بگویید."
+          : "این هفته با پزشک مطرح کنید؛ اگر تب، درد موضعی یا علامت مشخصی دارید حتماً بگویید تا منشأ التهاب پیدا شود.",
         // P149 (تصمیمِ کاربر ۲۰۲۶-۱۱-۱۴): کنارِ اتصالِ لوپوس، تکرارِ CRP علتی را روشن نمی‌کند — علت روی همین برگه گفته شده.
         suggest: quant ? ["ESR", ...(lupusLinkFires(e) ? [] : ["تکرار CRP"])] : ["CRP کمی (mg/L)", "ESR"],
         warnings: [],
@@ -371,6 +375,9 @@ export const RULES_INFECTIOUS = [
       const marked = esr.value >= 100;
       const crpMeasured = e.graded.some((g) => g.test === "CRP_Q") || qualPositive(e, CRP_RE);
       const lupus = lupusLinkFires(e);   // P149
+      // P210: با RF یا Anti-CCPِ مثبت «تکرار پس از چند هفته کافی است» گفته نمی‌شود؛ با CRPِ بالا بخشی از ESR به کم‌خونی نسبت داده نمی‌شود.
+      const raAb = ccpPositive(e) || RULES_ENDOCRINE_RHEUM.find((r) => r.id === "rf_positive").match(e);
+      const crpHigh = e.graded.some((g) => g.test === "CRP_Q" && g.abnormal && g.dir === "high") || qualPositive(e, CRP_RE);
       return {
         pattern: "esr_elevated",
         urgency: marked ? "this_week" : "routine",
@@ -380,7 +387,7 @@ export const RULES_INFECTIOUS = [
         must_say:
           `ESR شما ${esr.value} است (حد طبیعی ${esr.range}). ` +
           "ESR سرعتِ ته‌نشین شدن گلبول‌های قرمز را می‌سنجد و یک شاخصِ عمومیِ التهاب است؛ وقتی التهاب باشد پروتئین‌های خون بیشتر می‌شوند و گلبول‌ها سریع‌تر ته‌نشین می‌شوند. " +
-          (anemic
+          (anemic && !crpHigh
             ? "نکتهٔ مهمی که باید بدانید: خودِ کم‌خونی ESR را بالا می‌برد، بنابراین بخشی از این عدد را همان کم‌خونیِ شما توضیح می‌دهد و لزوماً نشانهٔ یک مشکلِ جداگانه نیست. "
             : "") +
           (marked
@@ -391,7 +398,7 @@ export const RULES_INFECTIOUS = [
             : "معمولاً CRP را هم کنارش می‌سنجند: CRP سریع‌تر بالا و پایین می‌رود و برای تشخیصِ التهابِ تازه دقیق‌تر است. "),
         action: marked
           ? "این هفته با پزشک مطرح کنید تا علت پیدا شود؛ اگر تب، کاهش وزن بی‌دلیل، تعریق شبانه یا دردِ مداوم دارید حتماً بگویید."
-          : lupus ? "با پزشک مطرح کنید." : "با پزشک مطرح کنید. اگر علامتی ندارید، معمولاً تکرارِ آزمایش پس از چند هفته کافی است.",
+          : lupus || raAb ? "با پزشک مطرح کنید." : "با پزشک مطرح کنید. اگر علامتی ندارید، معمولاً تکرارِ آزمایش پس از چند هفته کافی است.",
         suggest: ["CRP کمی (mg/L)", ...(lupus ? [] : ["تکرار ESR"])],
         warnings: [],
         key_number: esr.value,
