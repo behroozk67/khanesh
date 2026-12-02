@@ -35,5 +35,8 @@ test('P206-4: CKِ طبیعی در بازهٔ چاپیِ برگه اعلام م�
   assert.match(run({ alt: '20', ast: '20' }).say, PRINTED);
   assert.doesNotMatch(run({ ckRef: '55 - 170' }).say, /را چاپ کرده/);
   assert.doesNotMatch(run({ ckRef: '' }).say, /را چاپ کرده/);
+  // کارت‌هایی که نتیجه‌شان از «CK بالاست» می‌آید («منشأ عضلانی») جملهٔ خلافِ آن را کنارش ندارند.
+  assert.doesNotMatch(run({ alt: '20', ast: '60' }).say, PRINTED);
+  assert.equal(run({ alt: '100', ast: '60' }).say.split('را چاپ کرده').length - 1, 1);
   assert.match(run({ ckRef: '< 308' }).say, /برگهٔ شما حدِ بالای 308 را چاپ کرده/);
 });
