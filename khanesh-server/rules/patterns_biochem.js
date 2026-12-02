@@ -405,15 +405,14 @@ function withArterialHypoxemia(e, f) {
   const lowPo2 = po2?.abnormal && po2.dir === "low" && po2.value < HYPOXEMIA_PO2;
   const lowSo2 = so2?.abnormal && so2.dir === "low" && so2.value < HYPOXEMIA_SO2;
   if (!arterial || !(lowPo2 || lowSo2)) return f;
-  const nums = [lowPo2 && `${faName("PO2")} ${po2.value}`, lowSo2 && `${faName("SO2")} ${so2.value}٪`].filter(Boolean).join(" و ");
   return {
     ...f,
     urgency: "soon",
     // جملهٔ «این سامانه آن را نمی‌سنجد» کنارِ حکمِ بعدی متناقض بود.
     must_say: `${String(f.must_say).replace(/تفسیرِ گازِ خون[^.]*\./g, "").replace(/\s{2,}/g, " ").trim()} ` +
-      `بازهٔ اکسیژنِ چاپ‌شده روی این برگه در حدِ خونِ شریانی است. اگر نمونه از سرخرگ گرفته شده، ${nums} پایین است و باید زود بررسی شود؛ اگر از سیاهرگ گرفته شده، اکسیژنِ آن به‌طورِ طبیعی پایین‌تر است. پزشک نوعِ نمونه را مشخص می‌کند.`,
+      `بازهٔ اکسیژنِ چاپ‌شده روی این برگه در حدِ خونِ شریانی است. اگر نمونه از سرخرگ گرفته شده، ${lowPo2 && lowSo2 ? "این دو عددِ اکسیژن پایین‌اند" : "این عددِ اکسیژن پایین است"} و باید زود بررسی شود؛ اگر از سیاهرگ گرفته شده، اکسیژنِ آن به‌طورِ طبیعی پایین‌تر است. پزشک نوعِ نمونه را مشخص می‌کند.`,
     action: "در اسرع وقت، حداکثر ظرفِ ۲۴ تا ۴۸ ساعتِ آینده، با پزشک مطرح کنید.",
-    warnings: [...(f.warnings ?? []), "اگر تنگیِ نفس، کبودیِ لب‌ها یا گیجی دارید، منتظر نمانید و همان لحظه به اورژانس بروید."],
+    warnings: [...new Set([...(f.warnings ?? []), ACID_BASE_WARNING_FA])],   // P192: یک هشدارِ اورژانس، نه دو جملهٔ نزدیک به هم
     info: undefined,
   };
 }
@@ -514,6 +513,8 @@ export const RULES_BIOCHEM = [
       if (!rows.length) return null;
       const dirFa = (g) => (g.dir === "high" ? "بالاتر" : "پایین‌تر");
       const parts = rows.map((g) => `${faName(g.test)} ${g.value} (بازهٔ چاپ‌شدهٔ برگه ${g.range}) ${dirFa(g)} از آن است`);
+      // P192: تیتر باید نامِ عددها را بگوید («برخی اعداد» مدل را به جملهٔ کلی می‌برد).
+      const namesFa = rows.map((g) => faName(g.test)).join(" و ");
       const ok = quoted.length ? [] : ["PH", "HCO3"].map((k) => e.graded.find((x) => x.test === k)).filter((g) => g && !g.abnormal);
       const okTxt = ok.length ? ` ${ok.map((g) => `${faName(g.test)} ${g.value}`).join(" و ")} در محدوده است.` : "";
       // P175: pH، PCO2 و بی‌کربنات هر سه طبیعی ⇒ گفتنِ «این سامانه نمی‌سنجد» نادرست بود. بازهٔ چاپیِ متفاوت هم باید رعایت شود.
@@ -546,7 +547,7 @@ export const RULES_BIOCHEM = [
       return {
         pattern: "blood_gas_printed_only",
         urgency: "routine",
-        headline: "برخی اعدادِ گازِ خون خارج از بازهٔ چاپ‌شدهٔ برگه است",
+        headline: `گازِ خون: ${namesFa} خارج از بازهٔ چاپ‌شدهٔ برگه است`,
         must_say:
           `${parts.join("؛ ")}.${okTxt} ` + (quoted.length
             ? `${rows.length > 1 ? "این اعداد را فقط با بازهٔ همین برگه نقل می‌کنیم و پزشک آن‌ها را" : "این عدد را فقط با بازهٔ همین برگه نقل می‌کنیم و پزشک آن را"} با شرایطِ نمونه‌گیری و حالِ بیمار می‌سنجد.`
@@ -973,17 +974,21 @@ export const RULES_BIOCHEM = [
 
       // P171: pHِ طبیعی (یا PCO2ِ هم‌جهت بی‌pH) ⇒ همان مالک و همان فوریت، بی‌ادعای «قلیایی شده» و بی‌فهرستِ علتِ فقط‌متابولیک.
       if (acidBaseDoubt(e)) {
-        const low = [clLow ? `کلر (${cl.value})` : null, kLow ? "پتاسیم" : null].filter(Boolean);   // specs/028 US5: مالکِ کلر عددش را می‌گوید (N52)
+        // P192: «ِ» بعد از پرانتزِ عدد غلط بود («کلر (94)ِ شما»)؛ نامِ بدونِ عدد + عدد در پرانتز.
+        const low = [clLow ? `کلرِ شما (${cl.value})` : null, kLow ? "پتاسیمِ شما" : null].filter(Boolean);   // specs/028 US5: مالکِ کلر عددش را می‌گوید (N52)
+        // P192: دی‌اکسیدِ کربنِ بالا کنارِ بی‌کربناتِ بالا = یافتهٔ ریوی/تنفسی؛ تیتر نباید جملهٔ اولِ must_say را تکرار کند (مدل هر دو را پشت‌سرهم می‌نوشت).
+        const pc = pco2Row(e);
+        const co2High = Boolean(pc?.abnormal && pc.dir === "high" && hco3.dir === "high");
         return {
           pattern: "metabolic_alkalosis",
           urgency,
           key_number: v,
-          headline: "بی‌کربناتِ خونِ شما بالاتر از حد طبیعی است",
-          must_say: acidBaseNeutralFa(e) + (low.length ? ` ${low.join(" و ")}ِ شما هم ${low.length > 1 ? "پایین‌اند" : "پایین است"}.` : ""),
+          headline: co2High ? "اسید و بازِ خون: دی‌اکسیدِ کربن و بی‌کربنات هر دو بالاتر از حد طبیعی‌اند" : "اسید و بازِ خون: بی‌کربنات بالاتر از حد طبیعی است",
+          must_say: acidBaseNeutralFa(e) + (low.length ? ` ${low.join(" و ")} هم ${low.length > 1 ? "پایین‌اند" : "پایین است"}${clLow ? "؛ کلرِ پایین کنارِ بی‌کربناتِ بالا معمولاً با هم دیده می‌شوند" : ""}.` : ""),
           action: urgency === "this_week"
             ? "این هفته با پزشک مطرح کنید."
             : "نتیجه را با پزشک خود در میان بگذارید تا علت بررسی شود.",
-          suggest: [...electrolytesSuggest(e), "تکرار بی‌کربنات", "بررسی توسط پزشک"],
+          suggest: [...electrolytesSuggest(e), ...(co2High ? ["بررسی تنفسی توسط پزشک", "تکرار گازِ خون"] : ["تکرار بی‌کربنات"]), "بررسی توسط پزشک"],
           warnings: [
             ACID_BASE_WARNING_FA,
             ...(kLow ? ["پایین بودنِ پتاسیم خطرِ بی‌نظمیِ ضربان قلب را بالا می‌برد؛ اگر تپش قلب یا ضعفِ شدید پیدا شد زودتر مراجعه کنید."] : []),
