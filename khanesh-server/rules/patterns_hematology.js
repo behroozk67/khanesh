@@ -1,6 +1,6 @@
 import { CHILD_RBC_CAUSES_FA } from "./patterns_utils.js";
 import { isYoungChild } from "./neonatal.js";
-import { isthDdimerPoints, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, isthScore, ISTH_OVERT_FROM, ISTH_DDIMER_MODERATE_NGML, ISTH_PLT_1, ISTH_PLT_2, anemiaCrisisOwns, actionUnlessAnemiaCrisis as actionUnlessAnemiaCrisisBase, urineBiliSentence, crisisArm, ferritinBelowIdCut, ferritinIdCut, isPedAge, ironLowForAcd, hba2State, hba2Measured, hba2Clause, ferritinMicroClause, mayMenstruate, canBePregnant, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, macroMcvCut, microMcvCut, hctRecord } from "./patterns_utils.js";
+import { isthDdimerPoints, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, isthScore, ISTH_OVERT_FROM, ISTH_DDIMER_MODERATE_NGML, ISTH_PLT_1, ISTH_PLT_2, anemiaCrisisOwns, actionUnlessAnemiaCrisis as actionUnlessAnemiaCrisisBase, urineBiliSentence, crisisArm, ferritinBelowIdCut, ferritinIdCut, isPedAge, ironLowForAcd, hba2State, hba2Measured, hba2Clause, ferritinMicroClause, mayMenstruate, canBePregnant, HB_SOON_MAX, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, macroMcvCut, microMcvCut, hctRecord } from "./patterns_utils.js";
 // P117: فهرستِ بستهٔ رنگِ سیاه از یک منبع (stool.js) — قاعدهٔ ملنا و رنگِ مدفوع یک واژگان دارند.
 import { STOOL_BLACK_RE } from "./stool.js";
 import { THYROTOX_RECHECK_FA, absQuoteFa, pctStates, cholestaticJaundice } from "./patterns_utils.js";
@@ -531,17 +531,16 @@ function microIdaOwns(e) {
 function microAsksBleeding(e) {
   const mc = RULES_HEMATOLOGY.find((r) => r.id === "microcytic_anemia");
   // Hb ≤ ۸٫۵ (HB_SOON_MAX در patterns.js): دستورِ آن کارت با «۲۴ تا ۴۸ ساعت» عوض می‌شود و پرسش از آن می‌افتد.
-  const low = e.graded.some((g) => g.test === "HGB" && g.value <= 8.5);
+  const low = !(e.age != null && e.age < 18) && e.graded.some((g) => g.test === "HGB" && g.value <= HB_SOON_MAX);
   return !low && mc.match(e) && /مدفوعِ سیاه|خونریزی پنهان/.test(mc.build(e).action);
 }
 const IRON_CAUSE_WARNING = "تا پیدا شدنِ علت، خودسرانه قرصِ آهن شروع نکنید.";
 const celiacIronFa = (e) => { const h = celiacHit(e); return h && ferritinBelowIdCut(e) ? ` آنتی‌بادیِ سلیاکِ همین برگه (${h}) هم مثبت است؛ سلیاک جذبِ آهن را کم می‌کند و می‌تواند علتِ این کمبود باشد.` : ""; };
-// P212 (تأییدِ کاربر ۲۰۲۶-۱۲-۰۳؛ USPSTF 2023: ۰٫۴ تا ۰٫۸ میلی‌گرم برای هر کس که ممکن است باردار شود — فقط خلاصهٔ جست‌وجو دیده شد).
+// P212 (تأییدِ کاربر ۲۰۲۶-۱۲-۰۳). عمداً بی عددِ دوز: متنِ هیچ منبعی باز نشد و این‌جا کمبودِ سنجیده‌شده است، نه پیشگیری.
 const FOLIC_PREG = "چون باردارید، کمبودِ فولات را همین هفته به پزشک بگویید. فولیک اسید برای رشدِ جنین مهم است؛ شروعش را برای آزمایشِ B12 عقب نیندازید و B12 هم‌زمان سنجیده شود. اگر داروی ضدتشنج می‌خورید یا در بارداریِ قبلی نقصِ لولهٔ عصبی بوده، دوز فرق می‌کند.";
-const FOLIC_MAY = "اگر باردار هستید، احتمالش را دارید یا قصدش را دارید، منتظر نمانید: همین هفته به پزشک بگویید تا B12 هم‌زمان سنجیده شود و شروعِ فولیک اسید عقب نیفتد؛ پیش از بارداری معمولاً روزی ۰٫۴ تا ۰٫۸ میلی‌گرم توصیه می‌شود.";
+const FOLIC_MAY = "اگر باردار هستید، احتمالش را دارید یا قصدش را دارید، منتظر نمانید: همین هفته به پزشک بگویید تا B12 هم‌زمان سنجیده شود و شروعِ فولیک اسید عقب نیفتد. دوز را پزشک تعیین می‌کند.";
 const FOLIC_WARNING_MAY = "تا بررسیِ B12، خودسرانه دوزِ بالای اسید فولیک شروع نکنید؛ اگر قصدِ بارداری دارید، منتظر نمانید و همین هفته بپرسید.";
 const FOLIC_WARNING_PREG = "چون باردارید، فولیک اسید را به تعویق نیندازید؛ همین هفته دوزش را از پزشک بپرسید.";
-const folicWarning = (e) => (e.pregnant ? FOLIC_WARNING_PREG : canBePregnant(e) ? FOLIC_WARNING_MAY : FOLIC_WARNING);
 // B12 از نگاهِ فولات: کمبودش رد نشده (اندازه‌نشده، واحدِ نامعلوم یا مرزی)؟ زیرِ ۱۵۰ را overt_b12_deficiency
 // با هشدارِ فولیکِ خودش می‌گوید.
 function b12Unsettled(e) {
@@ -1980,7 +1979,7 @@ export const RULES_HEMATOLOGY = [
         forbid: ["آهن", "فریتین", "iron", "ferritin"],
         warnings: [
           "خودتان مکمل B12 شروع نکنید — اگر قبل از آزمایش مصرف کنید، نتیجه گمراه‌کننده می‌شود.",
-          ...(folicRisk ? [folicWarning(e)] : []),
+          ...(folicRisk ? [e.pregnant ? FOLIC_WARNING_PREG : FOLIC_WARNING] : []),
         ],
       };
     },
@@ -2225,7 +2224,7 @@ export const RULES_HEMATOLOGY = [
             // P148 (BSG 2021 توصیهٔ ۲۵، سلیاک تا ۴٪): زنِ جوان با کمبودِ آهنِ تأییدشده یا پوشیده در التهاب ⇒ سرولوژیِ سلیاک.
             idaYoungWoman(e) && ["low", "masked"].includes(fc?.state) ? "آنتی‌بادی tTG-IgA (سلیاک)" : null].filter(Boolean),
         // P212: دستورِ سلیاک «آهن و فولات» می‌گوید؛ فیلترِ forbid آن را از فهرست برمی‌داشت.
-        forbid: celiacAction(e) ? ["B12"] : ["B12", "فولات"],
+        forbid: celiacAction(e)?.includes("فولات") ? ["B12"] : ["B12", "فولات"],
         warnings: [
           !thal && ferritinBelowIdCut(e) ? IRON_CAUSE_WARNING : "بدون تجویز پزشک قرص آهن نخورید. اگر علت آهن نباشد، آهن اضافی به بدن آسیب می‌زند.",
           ...(sev === "شدید"

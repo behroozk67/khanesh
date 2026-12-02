@@ -876,6 +876,7 @@ function crisisArm(e) {
 }
 
 /** آیا قاعدهٔ اورژانسِ کم‌خونیِ شدید مالکِ دستورِ این برگه است؟ */
+export const HB_SOON_MAX = 8.5;   // P107h: تصمیمِ کاربر (بی‌منبع؛ AABB آستانهٔ انتقالِ خون را ۷ می‌گذارد)
 function anemiaCrisisOwns(e) {
   return crisisArm(e) !== null;
 }

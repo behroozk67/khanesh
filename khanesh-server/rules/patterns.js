@@ -29,7 +29,7 @@ import { AI_KEYS, autoAbState } from "./serology.js";
 import { RULES_P73_GAPS, bindP73Owners, PH_STANDDOWN_OWNERS } from "./patterns_p73_gaps.js";
 import { RULES_REVIEW1013 } from "./patterns_review1013.js";
 import { RULES_PREGNANCY, PREGNANCY_OWNER_IDS, pregActionFor, urgMax, applyPregnancyPhysiology, PREG_HEADLINE, PE_WARNING, alpLowFa } from "./patterns_pregnancy.js";
-import { rankOf, applyQualGloss, applyPrintedRange } from "./patterns_utils.js";
+import { rankOf, applyQualGloss, applyPrintedRange, HB_SOON_MAX } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { rowQuoteFa, absOnlyQuoteFa, printedOf } from "./printed.js";
 import { applyInpatientVoice, applyInpatientContext } from "./inpatient.js";
@@ -545,7 +545,6 @@ function applyPhCitation(findings, e) {
 //   سرطانی را درجه می‌دهد؛ GGT یا ALPِ تنها، هر قدر بالا، خودش اقدامِ اورژانسی نمی‌خواهد (GGT ۱۰۰۰ تنها ⇒ اورژانس + has_critical بود).
 //   هر عددِ همراهِ خطرناک (بیلی‌روبین، آمینوترانسفراز، کلسیم) کفِ خودش را جدا می‌آورد؛ این سقف فقط کفِ همین دو کلید است.
 const FLOOR_CAP_THIS_WEEK = new Set(["CHOL", "LDL", "TG", "GGT", "ALP"]);
-const HB_SOON_MAX = 8.5;   // P107h: تصمیمِ کاربر (بی‌منبع؛ AABB آستانهٔ انتقالِ خون را ۷ می‌گذارد)
 
 // P171 (specs/028 FR-009): وقتی قاعدهٔ اسید-بازِ *نمایشی* PCO2 را نقل کرده، کارتِ گازِ خون آن را (و pH/بی‌کربنات را) تکرار نمی‌کند.
 //   مالکِ پنهان زیرِ blocker حساب نیست، وگرنه عدد گم می‌شود. ملاک متنِ خودِ مالک است، نه فهرستِ شرط‌ها (N18).

@@ -70,9 +70,10 @@ test('P212-6: باردار با فولاتِ پایین — این هفته، ب
   assert.ok(!r.text.includes('پیش از مصرفِ اسید فولیک باید B12'), r.text);
 });
 
-test('P212-7: زنِ ممکن‌البارداری دوزِ پیش از بارداری را می‌شنود؛ مرد نه', () => {
+test('P212-7: زنِ ممکن‌البارداری «منتظر نمانید» می‌شنود (بی عددِ دوز)؛ مرد نه', () => {
   const w = run([FOL]);
-  assert.ok(w.text.includes('۰٫۴ تا ۰٫۸ میلی‌گرم'), w.text);
+  assert.ok(w.text.includes('دوز را پزشک تعیین می‌کند'), w.text);
+  assert.ok(!w.text.includes('میلی‌گرم'), w.text);
   assert.ok(w.all.includes('اگر قصدِ بارداری دارید، منتظر نمانید'), w.all);
   const m = run([FOL], { sex: 'مرد', age: '29' });
   assert.ok(!m.text.includes('بارداری'), m.text);
@@ -82,6 +83,17 @@ test('P212-7: زنِ ممکن‌البارداری دوزِ پیش از بارد
 test('P212-8: B12ِ آشکارا پایین کنارِ بارداری — ترتیبِ «اول B12» می‌ماند', () => {
   const r = run([FOL, row('Vitamin B12', '90 pg/mL', '200 - 900')], { sex: 'زن', age: '29', pregnant: true });
   assert.ok(!r.text.includes('عقب نیندازید'), r.text);
+});
+
+test('P212-10: کم‌خونیِ ماکروسیتیک با فولاتِ پایین — هشدارِ «تا B12 بررسی نشده شروع نکنید» می‌ماند', () => {
+  const r = run([HGB('10'), row('MCV', '108 fL', '80 - 100'), row('Folic Acid', '2 ng/mL', '4.6 - 18.7')], { sex: 'زن', age: '30' });
+  assert.ok(r.all.includes('خودسرانه اسید فولیک شروع نکنید'), r.all);
+});
+
+test('P212-11: سلیاک و فقرِ آهن با فولاتِ طبیعی — «فولات» در forbid می‌ماند', () => {
+  const f = run([TTG, IGA, HGB(), MCV, FERR]).by.microcytic_ida_likely;
+  assert.ok(f.forbid.includes('فولات'), f.forbid.join());
+  assert.ok(!run(S27).by.microcytic_ida_likely.forbid.includes('فولات'));
 });
 
 test('P212-9: متنِ فولات حدِ پایینِ برگه را می‌گوید', () => {
