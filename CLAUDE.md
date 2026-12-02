@@ -232,6 +232,7 @@ After deploy: the new ER warning reached an inpatient as «… همان لحظه
 **Every new action or warning sentence is run through the inpatient, child and newborn voices before it ships; read the output, not the rule.**
 P172 review: the third-person converter turned a syphilis screen's «اگر تماسِ پرخطر… دارید» into «اگر نوزاد تماسِ پرخطر… دارد», dropping the mother's exposure. **Changing the voice changes whom a question is about; an exposure or history question for an infant is about the mother.** The same review showed my «ویلسون/ادرار» inpatient fix came from a per-string snapshot and changed no composed report. **Show a voice defect in a composed report before calling it fixed.**
 P173 (commit: this change): `applyPhCitation` ran after the child and newborn voices, so a parent read «pHِ خونِ شما 7.1 است» under «خون فرزندتان بیش از حد اسیدی شده». **Text appended to a finding is appended before the voices run.**
+P193 (commit: this change): P183 moved pH 7.10 and HCO3 9 into the ketoacidosis card as «pHِ خون 7.1 (حد طبیعی 7.35–7.45) و بی‌کربنات 9 … است», a number with no verdict; the patient was never told the blood was acidic. **Quoting a number next to its range is not a verdict; every quoted abnormal number says its direction.**
 
 **N13 — Never give OCR raw data to diagnostic LLMs** (models ignore "ignore these ranges"). Why `USE_GRAPH` is off.
 

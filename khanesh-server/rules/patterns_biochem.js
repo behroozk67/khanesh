@@ -9,7 +9,7 @@ import { mineralAxis, caCritical } from "./patterns_mineral_bone.js";
 import { isNeonate } from "./neonatal.js";
 import { SURVIVAL_LIMITS, parseReference } from "./units.js";
 import { THYROTOX_RECHECK_FA } from "./patterns_utils.js";
-import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid, acidBaseReading, ketoneReading, ketoneSentenceFa, bicarbKetoneClauseFa, ketoneStripNegative } from "./patterns_utils.js";
+import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, phSayFa, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid, acidBaseReading, ketoneReading, ketoneSentenceFa, bicarbKetoneClauseFa, ketoneStripNegative } from "./patterns_utils.js";
 import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
 import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa } from "./patterns_utils.js";
 import { hemolysisRuleFires, hemolyticAnemiaFires } from "./patterns_hematology.js";   // P105 (M7): ژیلبرِ «بی‌خطرترین» کنارِ همولیزِ فعال گفته نمی‌شود
@@ -25,7 +25,8 @@ function dkaSay(e, glu) {
   if (glu && glu.value >= 250) {
     // بازبینیِ بالینیِ P183 (N20): pH و بی‌کربنات، شدتِ همین اورژانس، زیرِ «موارد دیگر (جدا از دستور اورژانسی)» می‌افتادند.
     const ph = e.graded.find((g) => g.test === "PH");
-    const ab = [ph && `pHِ خون ${ph.value}${ph.range ? ` (حد طبیعی ${ph.range})` : ""}`, hco3 && `بی‌کربنات ${hco3.value}${hco3.range ? ` (حد طبیعی ${hco3.range})` : ""}`].filter(Boolean);
+    // P193 (برگهٔ S08): «pHِ خون 7.1 … و بی‌کربنات 9 … است» بی‌حکم بود؛ بیمار نمی‌خواند که خون اسیدی شده. جهت از graded.dir.
+    const ab = [ph && phSayFa(ph).slice(0, -1), hco3 && `بی‌کربنات ${hco3.value}${hco3.range ? ` (حد طبیعی ${hco3.range})` : ""} ${hco3.abnormal ? `${hco3.dir === "low" ? "پایین‌تر" : "بالاتر"} از حد طبیعی` : "در محدوده"}`].filter(Boolean);
     // بازبینیِ بالینیِ P183-R (N21): بی‌کربناتِ بالا کنارِ «کتواسیدوز» گفته می‌شود که خلافِ اسیدی‌شدن است.
     const hiBic = hco3?.abnormal && hco3.dir === "high" && !(ph?.abnormal && ph.dir === "low") ? "بی‌کربناتِ بالاتر از حد طبیعی با اسیدی‌شدنِ خون جور نیست و پزشک آن را کنارِ گازِ خون می‌سنجد. " : "";
     return `قند خون شما ${glu.value} است${glu.range ? ` (حد طبیعی ${glu.range})` : ""}. ` + (ab.length ? `${ab.join(" و ")} است. ` : "") + hiBic + (ketSay ? ketSay + " " : "") +

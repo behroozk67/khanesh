@@ -1652,6 +1652,14 @@ const sideFa = (dir) => (dir === "high" ? "بالاتر" : "پایین‌تر");
 
 export function pco2Row(e) { return gradedRow(e, "PCO2"); }
 
+/** P193: جملهٔ pH با حکمِ جهت از graded.dir (N12) و شدت از level. meaning=false ⇒ فقط جهت، بی‌«یعنی خون … شده» (مالک خودش گفته). */
+export function phSayFa(ph, meaning = true) {
+  const base = `pHِ خون ${ph.value}${ph.range ? ` (حد طبیعی ${ph.range})` : ""}`;
+  if (!ph.abnormal) return `${base} در محدوده است.`;
+  const crit = ph.level === "critical" ? "به‌شدت " : "";
+  return `${base} ${sideFa(ph.dir)} از حد طبیعی است${meaning ? `؛ یعنی خون ${crit}${ph.dir === "low" ? "اسیدی" : "قلیایی"} شده است` : ""}.`;
+}
+
 /** جهت از خودِ بی‌کربنات. pHِ هم‌جهتِ غیرطبیعی ⇒ تأیید؛ pHِ طبیعی یا مخالف ⇒ تردید؛ بی‌pH ⇒ تردید فقط با PCO2ِ هم‌جهت. */
 export function acidBaseDoubt(e) {
   const dir = gradedRow(e, "HCO3")?.dir;

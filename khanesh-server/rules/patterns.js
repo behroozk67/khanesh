@@ -528,7 +528,8 @@ function applyPhCitation(findings, e) {
   if (!ph?.abnormal || findings.some((x) => x.rule_id === "blood_ph_abnormal")) return;
   const f = findings.find((x) => PH_STANDDOWN_OWNERS.includes(x.rule_id));
   if (!f) return;
-  const s = `pHِ خونِ شما ${ph.value} است (حد طبیعی ${ph.range}).`;
+  // P193: عددِ pH با جهتش (پایین/بالا)، نه بی‌حکم. «یعنی خون اسیدی شده» را مالک خودش می‌گوید یا نمی‌گوید.
+  const s = `pHِ خونِ شما ${ph.value} است (حد طبیعی ${ph.range}) و ${ph.dir === "low" ? "پایین‌تر" : "بالاتر"} از حد طبیعی است.`;
   f.must_say = `${String(f.must_say ?? "").trim()} ${s}`;
   if (f.brief) f.brief = `${String(f.brief).trim()} ${s}`;
 }
