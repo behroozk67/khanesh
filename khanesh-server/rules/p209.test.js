@@ -18,7 +18,7 @@ const PREG = /پیش از شروعِ هر درمان به پزشک بگویید/
 
 test('P209-1: پرکاریِ آشکار و امکانِ بارداری ⇒ هشدارِ بارداری؛ باردار متنِ خودش', () => {
   assert.match(all(), PREG);
-  assert.match(all({ pregnant: true }), /چون باردار هستید و پرکاریِ تیروئید واضح است/);
+  assert.match(all({ pregnant: true }), /پیش از شروع یا تغییرِ هر دارو بگویید باردارید/);
   for (const o of [{ sex: 'مرد' }, { age: '70' }]) assert.doesNotMatch(all(o), PREG, JSON.stringify(o));
   assert.doesNotMatch(run({}, [row('TSH', '0.01 µIU/mL', '0.4 - 4.2'), row('Free T4', '1.2 ng/dL', '0.8 - 1.8')]).recs.join(), PREG);
 });
@@ -46,4 +46,10 @@ test('P209-5: پرکاریِ «فقط FT3» هم هشدارِ بارداری و 
   const s = run({}, [row('TSH', '0.01 µIU/mL', '0.4 - 4.2'), row('Free T4', '1.2 ng/dL', '0.8 - 1.8'), row('Free T3', '9.8 pg/mL', '2.0 - 4.4')]).recs.join(' | ');
   assert.match(s, PREG);
   assert.match(s, /برای پرکاریِ تیروئید وقت بگیرید/);
+});
+
+test('P209-6: بارداریِ اوایل با hCGِ بالا — توصیه‌ها «واضح» نمی‌گویند و متخصصِ غدد یک بار می‌آید', () => {
+  const s = run({ age: '29', pregnant: true, gestWeeks: 10 }, [row('TSH', '0.05 mIU/L', '0.4 - 4.2'), row('Free T4', '2.6 ng/dL', '0.8 - 1.8'), row('Beta HCG', '98000 mIU/mL')]).recs.join(' | ');
+  assert.doesNotMatch(s, /واضح است|رادیواکتیو/);
+  assert.equal(s.match(/متخصص غدد/g).length, 1);
 });
