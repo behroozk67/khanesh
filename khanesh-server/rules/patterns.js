@@ -408,6 +408,8 @@ function textNamesTest(text, key) {
   if ((key === "RDW_SD" || key === "RDW_CV") && /(^|[^A-Za-z])RDW([^A-Za-z_]|$)/.test(text)) return true;
   // P165-G7: serum_osmolality_abnormal «اسمولالیتهٔ خون» می‌گوید، faName «اسمولالیتهٔ سرم»؛ بی این زیرِ اورژانسِ سدیم پنهان می‌ماند و همان عدد «توضیح داده نشد» می‌گرفت.
   if (key === "OSM" && text.includes("اسمولالیتهٔ خون")) return true;
+  // P194-R: متنِ قاعده‌ها «pHِ خون» (با کسره) می‌نویسد، faName «pH خون»؛ بی این، pHی که کارتِ کتواسیدوز گفته بود زیرِ «توضیح نداریم» هم می‌آمد.
+  if (key === "PH" && /pHِ? خون/.test(text)) return true;
   return new RegExp(`(^|[^A-Za-z0-9_])${key}([^A-Za-z0-9_]|$)`).test(text);
 }
 
@@ -841,6 +843,10 @@ export function runPatterns(engineOut) {
         orphans = orphans.filter((a) => !textNamesTest(extra, a.test));
       }
     }
+
+    // P194-R: applyPhCitation (پایین‌تر) pH را در متنِ همان مالک (شکاف آنیونی، …) با جهتش نقل می‌کند؛ بی این، همان pH زیرِ «توضیح نداریم» هم می‌آمد.
+    const phOwner = findings.find((x) => PH_STANDDOWN_OWNERS.includes(x.rule_id));
+    if (phOwner && !hidden.has(phOwner) && !findings.some((x) => x.rule_id === "blood_ph_abnormal")) orphans = orphans.filter((a) => a.test !== "PH");
 
     if (orphans.length > 0) {
       const hasCritical = orphans.some((a) => a.level === "critical");

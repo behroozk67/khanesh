@@ -33,3 +33,24 @@ test("P194: پتاسیمِ بالا در کتواسیدوز یک هشدارِ ع
   assert.deepEqual(k.brief_warnings, []);
   assert.match(k.action, /بی‌حسی/);
 });
+
+// P194-R (بازبینی): pHِ نقل‌شده زیرِ «توضیح نداریم» نمی‌آید؛ «است است» نیست؛ وریدیِ طبیعی/HCO3ِ طبیعی همان «نامعلوم».
+test("P194-R: کتواسیدوزِ بی‌PCO2 ⇒ بی unexplained؛ بی‌کربناتِ غایب ⇒ «است است» نیست", () => {
+  const o = run(base);
+  assert.ok(!o.findings.some((f) => f.rule_id === "unexplained_abnormal"), o.findings.map((f) => f.rule_id).join(","));
+  const noH = run([base[0], base[1], base[3], r("PCO2", 22, "mmHg", "35 - 45")]);
+  assert.doesNotMatch(dka(noH), /است است/);
+});
+
+test("P194-R: pHِ بیرونِ بازهٔ خون با HCO3ِ طبیعی روی صفحهٔ فقط‌بی‌کربنات ⇒ همان «نوعِ نامعلوم» (N62)", () => {
+  for (const ph of ["7.33", "7.0"]) {
+    const o = run([r("HCO3", 24, "mmol/L", "22 - 26"), r("pH", ph, "", "7.35 - 7.45")]);
+    assert.ok(o.findings.some((f) => f.rule_id === "ph_type_ambiguous"), ph + ": " + o.findings.map((f) => f.rule_id).join(","));
+  }
+});
+
+test("P194-R: شکافِ آنیونی با pHِ پایین ⇒ pH در متنِ مالک با جهت، نه زیرِ «توضیح نداریم»", () => {
+  const o = run([r("HCO3", 16, "mmol/L", "22 - 26"), r("pH", "7.30", "", "7.35 - 7.45"), r("Sodium", 140, "mmol/L", "136 - 145"), r("Chloride", 100, "mmol/L", "98 - 107")], 30);
+  assert.ok(!o.findings.some((f) => f.rule_id === "unexplained_abnormal"));
+  assert.match(o.findings.find((f) => f.rule_id === "high_anion_gap").must_say, /pHِ خونِ شما 7\.3 است .*پایین‌تر از حد طبیعی است/);
+});

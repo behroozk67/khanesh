@@ -2247,7 +2247,13 @@ export function ocrToEngineInput(ocr) {
         const rangeSaysBlood = pr0?.lo != null && pr0?.hi != null && pr0.lo >= BLOOD_PH_MIN && pr0.hi <= BLOOD_PH_MAX &&
           pr0.lo <= BLOOD_PH_RANGE_CENTRE && pr0.hi >= BLOOD_PH_RANGE_CENTRE && v != null && (v < pr0.lo || v > pr0.hi) &&
           !onUrinePage && !onStripPage && !(secStool || stoolPages.has(t._page ?? 0) || fluidPages.has(t._page ?? 0));
-        if (bloodEligible && hco3Only && !rangeSaysBlood) { if (!ambiguousPh) ambiguousPh = { value: v, hco3: hco3OnlyPages.get(t._page ?? 0) ?? null }; continue; }
+        // P194-R (بازبینی): بازهٔ چاپی به‌تنهایی نمونهٔ شریانی/خون را ثابت نمی‌کند (N62؛ وریدیِ ۷٫۳۳ با HCO3 ۲۴، یا ۷٫۰ با HCO3 ۲۴ اورژانس می‌شد).
+        //   شاهدِ دوم: بی‌کربناتِ همین صفحه، بیرون از بازهٔ چاپیِ خودش و هم‌جهت با pH (اسیدوزِ متابولیکِ واقعی). بی‌بازهٔ خوانا ⇒ همان «نامعلوم».
+        const hRow = (ocr?.tests || []).find((x) => x?.name && (x._page ?? 0) === (t._page ?? 0) && HCO3_ONLY_KEYS.has(norm(x.name)));
+        const hRef = hRow?.reference ? parseReference(hRow.reference, inferSex(ocr)) : null;
+        const hv = toNum(hRow?.value);
+        const hco3Agrees = rangeSaysBlood && hv != null && hRef?.lo != null && hRef?.hi != null && (v < pr0.lo ? hv < hRef.lo : hv > hRef.hi);
+        if (bloodEligible && hco3Only && !hco3Agrees) { if (!ambiguousPh) ambiguousPh = { value: v, hco3: hco3OnlyPages.get(t._page ?? 0) ?? null }; continue; }
         // P173 (R4): بازهٔ چاپیِ خون (کاملاً داخلِ ۶٫۸–۷٫۸؛ بازهٔ ادرار از ~۴٫۵–۵ شروع می‌شود) و عددِ بیرونِ آن روی صفحهٔ غیرادراری
         //   pHِ ادرار نیست: داخلِ دامنهٔ حیات ⇒ pHِ خون، بیرونِ آن ⇒ «تفسیر نشد». پیش‌تر pHِ ۷٫۱۰ تنها «Urine pH» و برگه «منفی» می‌شد.
         //   عددِ داخلِ بازهٔ چاپی همان رفتارِ قبلی را دارد (وریدیِ طبیعیِ ۷٫۳۳ با بازهٔ شریانی سنجیده نمی‌شود).
