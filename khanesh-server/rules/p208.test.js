@@ -5,6 +5,7 @@ import { runEngine } from './adapter.js';
 import { runPatterns } from './patterns.js';
 import { buildEngineRecommendations } from './prompt.js';
 import * as tm from './tumor_markers.js';
+import { buildExpertView } from './expert.js';
 
 const row = (name, value, reference) => ({ name, value, reference });
 const WOMAN = { sex: 'زن', age: '33' };
@@ -60,4 +61,10 @@ test('P208-6: Anti-Tg با همان حکمِ متن در فهرستِ نتایج
   assert.deepEqual([high.key, high.value, high.range, high.abnormal, high.dir], ['ANTI_TG', 210, '< 115', true, 'high']);
   assert.equal(tg('20')[0].abnormal, false);
   assert.deepEqual(tm.thyroidAbRows(run().e), []);
+});
+
+test('P208-7: نمای تخصصی همان حکمِ Anti-Tg را می‌گوید', () => {
+  const r = run({ extra: [row('Anti Thyroglobulin', '210 IU/mL', '< 115')] });
+  const x = buildExpertView(r.e, r.p, null).tests.find((t) => /Anti-Tg/.test(t.name));
+  assert.deepEqual([x.status_fa, x.printed_range], ['بالاتر از محدودهٔ چاپ‌شده', '< 115']);
 });

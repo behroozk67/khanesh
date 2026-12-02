@@ -17,7 +17,7 @@ import { RULES, HIDDEN_FINDINGS, alreadyMeasured } from "./patterns.js";
 import { dropSubsumedTests, URGENCY_FA, buildEngineRecommendations, phraseSuggestion } from "./prompt.js";
 import { findingKeys } from "./score.js";
 import { printedOf, notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, crpQualRow, neonatalGlucoseRange } from "./printed.js";
-import { tmDisplay } from "./tumor_markers.js";
+import { tmDisplay, thyroidAbRows } from "./tumor_markers.js";
 
 const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
 const UNTITLED = "یافتهٔ بی‌عنوان";
@@ -85,8 +85,9 @@ function testRow(g, engineOut) {
   };
 }
 
-function ungradedRow(key, u) {
-  const tm = tmDisplay(key, u);   // specs/019: تومورمارکرِ دارای حکم «بدون حکم» نیست؛ همان برچسب و بازهٔ نمای ساده (دو روایت نشود)
+function ungradedRow(key, u, ab) {
+  // P208: Anti-Tg/TRAb هم همان برچسبِ نمای ساده («بدون حکم» کنارِ «بالا» دو روایت بود).
+  const tm = tmDisplay(key, u) ?? ab;   // specs/019: تومورمارکرِ دارای حکم «بدون حکم» نیست؛ همان برچسب و بازهٔ نمای ساده (دو روایت نشود)
   return {
     name: nameOf(key),
     printed: u?.value != null ? { value: u.value, unit: u.unit ?? null } : null,
@@ -210,10 +211,11 @@ export function buildExpertView(engineOut, patternOut, score) {
     recommendations = recommendations.filter((r) => !asRequest.has(String(r)));
   }
 
+  const abRows = new Map(thyroidAbRows(engineOut).map((r) => [r.key, r]));
   const tests = [
     ...graded.filter((g) => g.abnormal).map((g) => testRow(g, engineOut)),
     ...graded.filter((g) => !g.abnormal).map((g) => testRow(g, engineOut)),
-    ...Object.entries(engineOut?.ungraded ?? {}).map(([k, u]) => ungradedRow(k, u)),
+    ...Object.entries(engineOut?.ungraded ?? {}).map(([k, u]) => ungradedRow(k, u, abRows.get(k))),
     // P198-۴: CRPِ کیفی — همان خوانندهٔ جدولِ نمای ساده (crpQualRow).
     ...((c) => (c ? [{ name: nameOf(c.key), printed: { value: c.raw, unit: null }, graded: null, derived_from: null, engine_range: null,
       printed_range: null, range_source: null, status_fa: c.fa, level: null, ctcae_grade: null, grading_source: null }] : []))(crpQualRow(engineOut)),
