@@ -2252,7 +2252,10 @@ export function ocrToEngineInput(ocr) {
         const hRow = (ocr?.tests || []).find((x) => x?.name && (x._page ?? 0) === (t._page ?? 0) && HCO3_ONLY_KEYS.has(norm(x.name)));
         const hRef = hRow?.reference ? parseReference(hRow.reference, inferSex(ocr)) : null;
         const hv = toNum(hRow?.value);
-        const hco3Agrees = rangeSaysBlood && hv != null && hRef?.lo != null && hRef?.hi != null && (v < pr0.lo ? hv < hRef.lo : hv > hRef.hi);
+        // بازبینیِ دوم: بیرون از کتواسیدوز این خواندن کفِ soonِ «نوعِ نامعلوم» را برمی‌داشت (کودکِ ۳ ساله، pH 7.30/HCO3 16 ⇒ روتین).
+        //   فقط کنارِ ردیفِ کتون/BHB (زمینهٔ همان برگهٔ S08)؛ بقیهٔ صفحه‌های فقط‌بی‌کربنات دقیقاً رفتارِ پیش از P194 را دارند.
+        const ketoneCtx = (ocr?.tests || []).some((x) => x?.name && /bhb|hydroxybutyr|keton|کتون/i.test(norm(x.name)));
+        const hco3Agrees = ketoneCtx && rangeSaysBlood && v < pr0.lo && hv != null && hRef?.lo != null && hv < hRef.lo;
         if (bloodEligible && hco3Only && !hco3Agrees) { if (!ambiguousPh) ambiguousPh = { value: v, hco3: hco3OnlyPages.get(t._page ?? 0) ?? null }; continue; }
         // P173 (R4): بازهٔ چاپیِ خون (کاملاً داخلِ ۶٫۸–۷٫۸؛ بازهٔ ادرار از ~۴٫۵–۵ شروع می‌شود) و عددِ بیرونِ آن روی صفحهٔ غیرادراری
         //   pHِ ادرار نیست: داخلِ دامنهٔ حیات ⇒ pHِ خون، بیرونِ آن ⇒ «تفسیر نشد». پیش‌تر pHِ ۷٫۱۰ تنها «Urine pH» و برگه «منفی» می‌شد.
