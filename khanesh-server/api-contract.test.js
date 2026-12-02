@@ -780,6 +780,18 @@ test("T16: مسیرِ گراف با USE_GRAPH خاموش در دسترس نیس�
   assert.match(String(body.error || ""), /USE_GRAPH/, "پیام باید بگوید چه چیزی خاموش است");
 });
 
+test("T202: غلظتِ آلبومینِ ادرار کنارِ ACR نه در هشدارِ «تفسیرشان نمی‌کند» است نه در unread (P202)", async () => {
+  const { status, body } = await analyze({
+    patient: { age: 58, sex: "F" },
+    tests: [{ name: "HbA1c", value: 6.4, unit: "%" }, { name: "Urine Albumin (Microalbumin)", value: 12, unit: "mg/L" }, { name: "Albumin/Creatinine Ratio", value: 14, unit: "mg/g" }],
+  });
+  assert.equal(status, 200);
+  const w = (body?.ocr_warnings ?? []).join(" ");
+  assert.match(w, /غلظتِ آلبومینِ ادرار جداگانه تفسیر نمی‌شود/);
+  assert.doesNotMatch(w, /تفسیرشان نمی‌کند/);
+  assert.deepEqual(body._engine.unread, []);
+});
+
 // ════════════════════════════════════════════════════════════
 // T17 — کلیدِ بی‌بازه نباید خام به هشدارِ بیمار برسد (N8)
 // می‌گیرد: server.js فهرستِ noRef را خام join می‌کرد. تا وقتی noRef عملاً خالی بود

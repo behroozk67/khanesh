@@ -21,7 +21,9 @@ function run(conditions) {
 test('P202-1: «2 Hours …» (جمع) خوانده و در متن گفته می‌شود', () => {
   assert.equal(keyForName('2 Hours Post Prandial Glucose'), 'GLU_2H');
   assert.equal(keyForName('Glucose 2 Hours PP'), 'GLU_2H');
-  assert.match(run(['dm2']).gly.must_say, /قندِ دو ساعتهٔ شما 152/);
+  const text = run(['dm2']).gly.must_say;
+  assert.match(text, /قندِ دو ساعتهٔ شما 152/);
+  assert.match(text, /این عددها برای تشخیص نیستند؛ نشان می‌دهند .* پزشک آن‌ها را/);
 });
 
 test('P202-2: نکتهٔ ناشتایی برای دیابتی حرفی از پیش‌دیابت نمی‌زند؛ برای دیگران می‌ماند', () => {
