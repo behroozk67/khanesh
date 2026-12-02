@@ -50,3 +50,24 @@ test("P196: اورهٔ بالای سالمندِ کراتینین‌طبیعی �
   assert.ok(o.findings.some((f) => f.rule_id === "isolated_urea_elevation"), o.findings.map((f) => f.rule_id).join(","));
   assert.ok(!o.findings.some((f) => f.rule_id === "unexplained_abnormal"));
 });
+
+// P196-R (بازبینیِ مستقل): وضعِ ادرار چهارحالته (N4)، قندِ دو ساعته، hCGِ مثبتِ بی پرچم، ردهٔ G2 بی حکمِ «پایین».
+test("P196-R: «آلبومین اندازه‌گیری نشده» فقط وقتی هیچ ردیفِ پروتئین/آلبومینِ ادرار نیست؛ نوارِ منفی گفته می‌شود؛ Trace/بی‌واحد ⇒ بی ادعا", () => {
+  const say = (tests) => kid(run([CR(1.4), ...tests]).o).must_say;
+  assert.match(say([r("Urine Protein", "Negative")]), /پروتئینِ ادرار در نوارِ همین برگه منفی است/);
+  for (const t of [r("Urine Protein", "Trace"), r("ACR", "12")]) assert.doesNotMatch(say([t]), /اندازه‌گیری نشده|منفی است/, t.name + " " + t.value);
+});
+
+test("P196-R: قندِ دو ساعتهٔ ≥ ۲۵۰ و hCGِ مثبتِ بی پرچمِ بارداری ⇒ eGFR نقل نمی‌شود؛ hCGِ منفی ⇒ نقل می‌شود", () => {
+  assert.ok(!anyEgfr(run([CR(1.5), r("2hPP", 400, "mg/dL")]).o));
+  const F = { age: 30, sex: "F" }, C = r("Creatinine", 1.2, "mg/dL", "0.5 - 1.1");
+  assert.ok(!anyEgfr(run([C, r("Beta HCG", 5000, "mIU/mL")], F).o));
+  assert.ok(!anyEgfr(run([C, r("Pregnancy test", "Positive")], F).o));
+  assert.ok(anyEgfr(run([C, r("Beta HCG", 2, "mIU/mL")], F).o));
+});
+
+test("P196-R: ۶۰–۸۹ ⇒ «ردهٔ G2… به‌تنهایی بیماری حساب نمی‌شود»، نه «پایین‌تر از طبیعی»", () => {
+  const m = kid(run([r("Creatinine", 1.35, "mg/dL", "0.7 - 1.3")], { age: 25, sex: "M" }).o).must_say;
+  assert.match(m, /حدود 75 است \(ردهٔ G2/);
+  assert.doesNotMatch(m, /پایین‌تر از حدِ طبیعی/);
+});

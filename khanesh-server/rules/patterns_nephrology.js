@@ -1,6 +1,6 @@
 import { bloodGlucoseHigh250, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, levelGrade, castAxis, urineCellState, othersSentence , epithelialState , squamousSentence, ungradedFa } from "./patterns_utils.js";
 import { faName } from "./names.js";
-import { bunToUrea } from "./refs.js";
+import { bunToUrea, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE } from "./refs.js";
 import { canBePregnant, mayMenstruate } from "./patterns_utils.js";
 import { preanalyticalCaveats, attachPreanalytical } from "./preanalytical.js";
 import { repeatDeltaFa } from "./biovar.js";
@@ -640,17 +640,33 @@ const RULES_NEPHROLOGY_B = [
       //   نه اورژانس، نه بارداری، نه قندِ ≥ ۲۵۰ (DKA/HHS)، نه CKِ > ۱۰۰۰، نه نسبتِ اوره به کراتینینِ کم‌آبی. فوریت دست نمی‌خورد.
       const ck = e.graded.find((g) => g.test === "CK");
       const egfr = e.indices.egfr;
-      const egfrOk = egfr != null && !severe && !e.pregnant && !prerenal && !bloodGlucoseHigh250(e) && !(ck?.value > 1000);
+      // P196-R (بازبینی): قندِ دو ساعته هم قندِ بالاست (bloodGlucoseHigh250 فقط ناشتا/تصادفی را می‌خواند)؛ hCGِ مثبتِ همان برگه بی پرچمِ
+      //   بارداری هم بارداری است (فقط برای *نگفتنِ* eGFR — هیچ تصمیمِ دیگری از آن ساخته نمی‌شود).
+      const glu2h = e.graded.find((g) => g.test === "GLU_2H")?.value ?? 0;
+      const hcgPos = e.sex !== "M" && (Number(e.ungraded?.HCG?.value) > HCG_POSITIVE_ABOVE || e.graded.some((g) => /HCG/.test(g.test) && g.value > HCG_POSITIVE_ABOVE) ||
+        Object.entries(e.qual ?? {}).some(([k, v]) => HCG_QUAL_NAME_RE.test(k) && /^(pos|positive|مثبت|\+)/i.test(String(v).trim())));
+      const egfrOk = egfr != null && !severe && !e.pregnant && !hcgPos && !prerenal && !bloodGlucoseHigh250(e) && glu2h < 250 && !(ck?.value > 1000);
       // P196 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): زیرِ ۶۰ فقط وقتی «کم شده» گفته می‌شود که نشانهٔ دیگری از آسیبِ کلیه روی برگه باشد (آلبومین/پروتئینِ
       //   ادرار) یا عدد زیرِ ۴۵ باشد؛ ۴۵–۵۹ بی نشانهٔ دیگر در سالمند/زن ممکن است فقط از عضلهٔ کم باشد ⇒ تأیید با تکرار و سیستاتین C
       //   (KDIGO 2024: PP 1.1.1.2 تکرار برای تأیید، PP 1.1.3.2 یک عدد مزمن‌بودن را ثابت نمی‌کند، Rec 1.2.2.1 eGFRcr-cys وقتی eGFRcr دقیق نیست).
       const acrRow = e.graded.find((g) => g.test === "ACR");
       const marker = (acrRow?.abnormal && acrRow.dir === "high") || !!urineProteinSeen(e);
       const egfrLow = egfrOk && egfr < 60 && (marker || egfr < 45);
-      const urineState = acrRow ? (acrRow.abnormal ? "" : "آلبومینِ ادرارِ همین برگه طبیعی است") : urineProteinSeen(e) ? "" : "آلبومینِ ادرار روی این برگه اندازه‌گیری نشده است";
+      // P196-R (بازبینی، N4): «اندازه‌گیری نشده» فقط وقتی هیچ ردیفِ آلبومین/پروتئینِ ادرار (graded، ungraded، qual، unmapped) روی برگه نیست.
+      //   پروتئینِ نوارِ منفی ⇒ همان گفته می‌شود؛ ردیفِ بی‌حکم (Trace، بی‌واحد، ناخوانده) ⇒ هیچ ادعایی.
+      const URINE_PROT_RE = /protein|albumin|پروتئین|آلبومین|ACR|UPCR|MALB/i;
+      const protQual = Object.entries(e.qual ?? {}).filter(([k]) => /protein|پروتئین/i.test(k));
+      const anyUrineRow = protQual.length || Object.keys(e.ungraded ?? {}).some((k) => URINE_PROT_RE.test(k)) ||
+        (e.unmapped ?? []).some((n) => URINE_PROT_RE.test(String(n))) || e.graded.some((g) => g.test === "UPCR");
+      const urineState = acrRow ? (acrRow.abnormal ? "" : "آلبومینِ ادرارِ همین برگه طبیعی است")
+        : urineProteinSeen(e) ? ""
+        : protQual.length && protQual.every(([, v]) => /^(neg(ative)?|nil|منفی|-)$/i.test(String(v).trim())) && !e.graded.some((g) => g.test === "UPCR") ? "پروتئینِ ادرار در نوارِ همین برگه منفی است"
+        : anyUrineRow ? ""
+        : "آلبومینِ ادرار روی این برگه اندازه‌گیری نشده است";
       const egfrTxt = !egfrOk ? "" : `کارکردِ تخمینیِ کلیه (eGFR؛ از همین کراتینین، سن و جنس حساب شده و روی برگه نیست) حدود ${egfr} است` + (
         egfr >= 90 ? " و در محدودهٔ طبیعی است. "
-          : egfr >= 60 ? " و کمی پایین‌تر از حدِ طبیعی است. "
+          // P196-R: ۶۰–۸۹ (G2) بی نشانهٔ دیگر بیماری نیست و در سالمندی شایع است — «پایین‌تر از طبیعی» حکمِ بیش‌ازحد بود.
+          : egfr >= 60 ? " (ردهٔ G2، یعنی ۶۰ تا ۸۹)؛ این بازه به‌تنهایی و بی نشانهٔ دیگری از آسیبِ کلیه بیماری حساب نمی‌شود و در سنِ بالاتر شایع است. "
           : egfrLow ? `؛ عددِ زیرِ ۶۰ یعنی کارکردِ کلیه ${egfr >= 45 ? "به‌طورِ متوسط" : egfr >= 30 ? "به‌طورِ متوسط تا شدید" : egfr >= 15 ? "به‌طورِ شدید" : "خیلی شدید"} کم شده است (ردهٔ ${egfr >= 45 ? "G3a" : egfr >= 30 ? "G3b" : egfr >= 15 ? "G4" : "G5"} در طبقه‌بندیِ KDIGO)؛ این عدد تخمینی است. `
           : `؛ این عدد زیرِ ۶۰ است، ولی تخمینی است و به سن و تودهٔ عضلانی حساس است${urineState ? `، و ${urineState}` : ""}. پزشک آن را با تکرارِ آزمایش و در صورت نیاز با سیستاتین C (که کمتر به عضله وابسته است) تأیید می‌کند. `);
       return {
