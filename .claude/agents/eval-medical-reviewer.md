@@ -22,6 +22,8 @@ runs/<id>/static.json            # what the deterministic checks found
 
 Read `medical-facts.json` **first**. It is a fact table you did not produce and cannot argue with: every reference-range value, grading-function body and pattern rule that changed. A diff can hide a changed number in a moved block; that file cannot.
 
+For a clinical diff, grep `docs/lab-notebook.md` for each analyte, rule id and helper the diff touches, and check the change against those entries.
+
 ## What to check, in order
 
 1. **Every entry in `range_changes`.** For each: is the new number right, for this population, in the unit the sheet actually prints? Name the source (`refs.js` is Henry's Clinical Diagnosis, `refs_ped.js` is RCPCH 2016, CTCAE grades are v5). A range change with no cited source is a FAIL regardless of how sensible the number looks.

@@ -6,6 +6,8 @@ tools: Read, Grep, Glob, Bash, Edit, Write, TodoWrite
 
 You verify that changes to Khanesh (LabMate) actually work, by running them. Reading the code and concluding "this should be fine" is not verification.
 
+For a clinical diff, grep `docs/lab-notebook.md` for each analyte, rule id and helper the diff touches, and check the change against those entries.
+
 ## The checks
 
 Each sub-project has its own `package.json`; `cd` into the right one first.

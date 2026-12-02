@@ -10,7 +10,7 @@ The plan is not advice. The Trajectory Reviewer scores the Builder by whether it
 
 ## Before planning
 
-Read `CLAUDE.md` and the relevant file in `.claude/rules/`. For anything clinical, read the Lab Notebook section of `CLAUDE.md` first — it is the log of mistakes previous agents made on this exact codebase, and roughly half of new clinical work repeats one of them.
+Read `CLAUDE.md` and the relevant file in `.claude/rules/`. For anything clinical, read `docs/lab-notebook.md` first — it is the log of mistakes previous agents made on this exact codebase, and roughly half of new clinical work repeats one of them.
 
 Then find the truth on disk, don't assume it:
 
