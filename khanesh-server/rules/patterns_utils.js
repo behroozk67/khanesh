@@ -214,6 +214,12 @@ function qualPositive(e, nameRe) {
     return qualVerdict(v).state === "pos";   // N6: «+/-» و «Not positive» مثبت نیستند
   });
 }
+// P198: همان نام‌یابِ qualPositive برای ردیفِ *منفیِ صریح* (CRP «Negative» در S10 بی‌صدا حذف می‌شد). «+/-» و عدد منفی نیستند (N4).
+function qualNegative(e, nameRe) {
+  if (!e?.qual) return false;
+  const norm = (s) => String(s).toLowerCase().replace(/[\s.\-_()/%#:]/g, "");
+  return Object.entries(e.qual).some(([k, v]) => nameRe.test(norm(k)) && qualVerdict(v).state === "neg");
+}
 
 /** مقدارِ کیفیِ گزارش‌شده برای نمایش («3+»، «Positive») */
 function qualValue(e, nameRe, fallback = "مثبت") {
@@ -1220,7 +1226,7 @@ export { isSgKey, sgValue, sgState, SG_KEY, SG_DILUTE_MAX, SG_CONCENTRATED_MIN, 
   urineBiliSentence };
 export { isCastKey, castTypeOf, castTypesIn, castValueState, castRoute, castRows, castAxis, othersSentence,
   urineCellState, CAST_TYPES, HYALINE_CAST_UPPER_LPF };
-export { serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, ferritinIdCut, isPedAge, IRON_ACD_LOW_UGDL, ferritinBelowIdCut, ironLowForAcd, hba2State, hba2Measured, hba2Clause, HBA2_TRAIT_ABOVE, HBA2_BEYOND_TRAIT_FROM, ferritinMicroClause, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, has, CRP_RE, RF_RE, albLowMarker, ALB_LOW_MARKER_GDL,
+export { serologyReactive, qualPositive, qualNegative, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, ferritinIdCut, isPedAge, IRON_ACD_LOW_UGDL, ferritinBelowIdCut, ironLowForAcd, hba2State, hba2Measured, hba2Clause, HBA2_TRAIT_ABOVE, HBA2_BEYOND_TRAIT_FROM, ferritinMicroClause, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, has, CRP_RE, RF_RE, albLowMarker, ALB_LOW_MARKER_GDL,
          amylaseEmergencyOwns, biliEmergencyOwns, AMYLASE_EMERGENCY_UL, BILI_T_EMERGENCY_MGDL,
          anemiaCrisisOwns, actionUnlessAnemiaCrisis, ANEMIA_CRISIS_DEFER, HGB_CRISIS_GDL, hctRecord, crisisArm, HCT_CRISIS_PCT };
 

@@ -199,7 +199,10 @@ test("P104-1 (یافتهٔ ۱۹): تروپونینِ ng/mL بالای حدِ چ�
 
 test("P104-2 (یافتهٔ ۶): بیلی‌روبینِ نوزادِ < ۱۴ روز داخلِ بازه ⇒ نمودارِ ساعتی (soon)؛ بالای بازه همان اورژانس؛ بعد از ۱۴ روز بی‌تغییر", () => {
   const d1 = runP([["Total Bilirubin", "14.5", "mg/dL"]], { age: "1 day", sex: "M" });
-  assert.deepEqual(d1.ids, ["neonatal_bilirubin_hour_chart:soon"]);
+  // P198 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): نمودارِ ساعتیِ AAP 2022 — ۱۴٫۵ در روزِ اول برای نوزادِ ۳۵ هفته با عاملِ خطر به آستانهٔ تشدید
+  //   (۱۴٫۱ در ۲۴ ساعت) می‌رسد ⇒ اورژانس. پیش‌تر soon بود. نوزادِ ۴ روزه با همین عدد soon می‌ماند (p198.test.js).
+  assert.deepEqual(d1.ids, ["neonatal_bilirubin_hour_chart:emergency"]);
+  assert.deepEqual(runP([["Total Bilirubin", "14.5", "mg/dL"]], { age: "4 days", sex: "M" }).ids, ["neonatal_bilirubin_hour_chart:soon"]);
   assert.ok(!d1.o.graded.some((g) => g.test === "BILI_T"), "حکمِ «طبیعی» نباید بماند");
   assert.doesNotMatch(d1.p.findings[0].must_say, /شما|نوزادِ نوزاد/);
   assert.ok(runP([["Total Bilirubin", "18", "mg/dL"]], { age: "3 days" }).ids.includes("bilirubin_emergency:emergency"));

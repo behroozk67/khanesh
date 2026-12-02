@@ -363,7 +363,9 @@ function serializeGraded(engineOut, patternOut) {
     ...tableRangeOverride(engineOut, g),   // P187
     ...((fa) => (fa ? { fa } : {}))(pctMismatchFa(engineOut, g)),
     // P185: بی‌حکم (N46) — verdict لازم است، وگرنه سایت از عدد و بازه دوباره «طبیعی» می‌سازد.
-    ...(!g.abnormal && notNormal.has(g.test) ? { abnormal: null, verdict: "context", fa: NOT_NORMAL_FA, nearLimit: false } : {}),
+    ...(!g.abnormal && notNormal.has(g.test) ? { abnormal: null, verdict: "context", fa: NOT_NORMAL_FA, nearLimit: false,
+      // P198 (S10): یافته عدد را با بازهٔ برگه سنجیده («زیرِ 17–24»)؛ ردیف «14.5 در 14–28» نشان می‌داد. بارداری بیرون (بازهٔ برگه غیربارداری است).
+      ...(engineOut.printedRanges?.[g.test] && !engineOut.pregnant ? { range: engineOut.printedRanges[g.test], refSource: "بازهٔ چاپ‌شدهٔ همین برگه" } : {}) } : {}),
   })), ...urineAbnormalRows(engineOut), ...tumorMarkerRows(engineOut)];
 }
 

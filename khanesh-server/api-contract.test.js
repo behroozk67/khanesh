@@ -1820,3 +1820,20 @@ test("T195: P195 — مدل «اوره 52» را از یافتهٔ routineِ ک�
     if (age < 16) assert.doesNotMatch(t.split("\n\n").find((p) => /اوره 52/.test(p)) ?? "", /اوره شما/, "صدای والد (N12)");
   }
 });
+
+test("T198: P198 (S10، مسیرِ عکس) — نوزادِ اورژانسی: خلاصه از موتور، ردیفِ «طبیعی حساب نشد»ِ بی‌کربنات با بازهٔ برگه، CRPِ منفی در متن", async () => {
+  const tests = [{ name: "Blood Sugar", value: "36", unit: "mg/dL", reference: "40 - 90" }, { name: "HCO3", value: "14.5", unit: "mmol/L", reference: "17 - 24" },
+    { name: "Sodium", value: "139", unit: "mmol/L", reference: "133 - 146" }, { name: "CRP", value: "Negative", unit: "", reference: "" },
+    { name: "Bilirubin Total", value: "14.8", unit: "mg/dL", reference: "" }];
+  const { status, body } = await analyzePhoto({ sex: "مرد", age: "4 روز" }, { sex: "مرد", age: "4 روز" }, tests);
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.match(body.summary, /قند خونِ نوزاد بسیار پایین است/);
+  const h = body._engine.tests.find((t) => t.key === "HCO3");
+  assert.equal(h.verdict, "context");
+  assert.equal(h.range, "17–24");
+  assert.match(body.interpretation, /CRP منفی/);
+  assert.match(body.interpretation, /منفی‌بودنِ CRP این احتمال را رد نمی‌کند/);
+  assert.match(body.interpretation, /AAP 2022/);
+  assert.doesNotMatch(body.interpretation, /کبد: /, "برچسبِ «کبد:» جلوی کارتِ بیلی‌روبینِ نوزاد");
+  if (process.env.T198_OUT) (await import("node:fs")).writeFileSync(process.env.T198_OUT, JSON.stringify({ summary: body.summary, interpretation: body.interpretation, recs: body.general_recommendations, hco3: body._engine.tests.find((t) => t.key === "HCO3") }));
+});

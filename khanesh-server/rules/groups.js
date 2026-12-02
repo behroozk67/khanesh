@@ -34,7 +34,7 @@ export const INTERP_GROUPS = [
   { id: "glucose", fa: "قند خون", cues: ["قند"] },
   { id: "lipid", fa: "چربی‌های خون", cues: ["چربی"] },
   { id: "kidney", fa: "کلیه", cues: ["کلیه"] },
-  { id: "liver", fa: "کبد", cues: ["کبد", "لوزالمعده", "آمیلاز", "لیپاز"] },
+  { id: "liver", fa: "کبد", cues: ["کبد", "لوزالمعده", "آمیلاز", "لیپاز", "بیلی‌روبین"] },   // P198: «کبد:» جلوی کارتِ بیلی‌روبینِ نوزاد گمراه‌کننده بود
   { id: "electrolyte", fa: "الکترولیت‌ها و اسید-باز", cues: ["الکترولیت", "اسید"] },
   { id: "mineral", fa: "کلسیم و مواد معدنی", cues: ["کلسیم", "مواد معدنی"] },
   { id: "cardiac", fa: "قلب و عضله", cues: ["قلب", "عضله"] },
@@ -86,7 +86,7 @@ const RULE_GROUP_LISTS = {
     alcoholic_liver_pattern amylase_emergency bilirubin_emergency total_protein_abnormal bilirubin_total_alone albumin_low_alone
     albumin_high_alone ammonia_mild_high bilirubin_direct_high bilirubin_indirect_high neonatal_bilirubin_hour_chart
     pregnancy_hellp_severe_features pregnancy_liver bile_acids_result`),
-  electrolyte: T(`severe_acidosis neonate_bicarb_below_printed high_anion_gap osmolal_gap_high serum_osmolality_abnormal water_balance_pattern lactate_elevated normal_ag_acidosis
+  electrolyte: T(`severe_acidosis neonate_bicarb_below_printed neonatal_hypoglycemia_acidosis high_anion_gap osmolal_gap_high serum_osmolality_abnormal water_balance_pattern lactate_elevated normal_ag_acidosis
     metabolic_alkalosis potassium_critical sodium_critical bicarbonate_low_moderate blood_ph_abnormal blood_gas_printed_only chloride_abnormal_alone acid_base_reading`),
   mineral: T(`calcium_abnormal magnesium_depletion magnesium_abnormal vitamin_d_abnormal hpt_primary fhh_pattern
     hypercalcemia_pth_independent hypercalcemia_pth_indeterminate hypoparathyroidism hpt_secondary_renal hpt_secondary_nonrenal

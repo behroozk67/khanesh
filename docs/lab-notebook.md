@@ -212,6 +212,17 @@ runs: the model builds the line from the same misaligned columns). Straightening
 **Reproduce an OCR defect on the original photo before designing a fix; a database row is not ground truth. Asking the model "which
 edge is up" was wrong on 8 of 15 rotated photos; "which of these 4 rotations is upright" was 20/20** (`uprightImage`).
 
+**N64 — A 4-day-old with glucose 36 got the neutral summary, and a printed «CRP: Negative» vanished.** (P198, job a2d4ad7d; commit:
+this change.) P152 made emergency summaries engine-written but excluded newborns "for tone", although newborn findings were already
+voiced; the model copied the prompt's own neutral example («برخی مقادیر خارج از محدوده‌اند…») above an emergency. Separately, a
+negative qualitative CRP had no owner (only positive CRP did), so it appeared nowhere: not a finding, not «طبیعی», not «تفسیر نشد».
+And the bicarbonate row said «14.5 in 14–28, not counted as normal» while the text judged it against the sheet's 17–24.
+**An exclusion from a safety net needs its own reason written next to it; "tone" was already handled. A qualitative row needs an
+owner for every state, not just the abnormal one. A row and the sentence about it must use the same range.**
+- While adding the AAP hour chart I made «14.8 on day 1» an emergency while «14.9» (above the CALIPER band, graded) stayed `soon`,
+  because `bilirubin_emergency` starts at 15. The monotonic sweep in p198 caught it. **A new band inside one path has to be swept
+  across the boundary into the neighbouring path.**
+
 **N53 — A 3-year-old was graded in the 1–3-year row, and the text quoted an adult man's Hct range.** (P135; commit: this change.)
 - **The bugs.**
   - `getPedRef` used `age <= maxAge`. Intake sends whole years, so a child exactly N years old fell into the younger row at 37 integer boundaries: ALP 495 against 76–308 instead of 80–800, and Hct 34.9 against 36–44 instead of CALIPER 31.3–41.7.

@@ -3,6 +3,7 @@
 //   ۲) pregnancy_hellp_severe_features (یافتهٔ ۲۰): پلاکتِ پایین + آنزیمِ کبدیِ بالا در بارداری.
 // هیچ‌کدام عددِ تازه‌ای به بیمار نمی‌دهند جز آستانه‌های منبع‌دار که در P104 نوشته شده‌اند.
 import { faName } from "./names.js";
+import { qualNegative, CRP_RE } from "./patterns_utils.js";
 
 const g = (e, k) => e.graded?.find((x) => x.test === k);
 const upper = (x) => {
@@ -13,27 +14,150 @@ const upper = (x) => {
 // ── ۱) نوزاد: بیلی‌روبین با نمودارِ ساعتی، نه بازهٔ ثابت ──
 // adapter.js عددِ داخلِ بازهٔ ثابتِ CALIPER را برای سنِ < ۱۴ روز در ungraded.BILI_T (reason: neonatal_hour_chart) می‌گذارد.
 // عددِ بالای بازه graded می‌ماند و مالکِ خودش را دارد (bilirubin_total_alone / bilirubin_emergency)؛ این قاعده فقط حکمِ
-// «طبیعی» را برمی‌دارد. فوریت soon = «همین امروز نزدِ پزشک» (همان کفِ نوزادیِ N26)، هرگز اورژانسِ خودکار.
+// «طبیعی» را برمی‌دارد. فوریت soon = «همین امروز نزدِ پزشک» (همان کفِ نوزادیِ N26).
+//
+// P198 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): نمودارِ ساعتیِ AAP 2022 (Kemper و همکاران، Pediatrics 2022;150(3):e2022058859).
+//   موتور نه هفتهٔ تولد را دارد، نه عاملِ خطرِ نوروتوکسیسیته را؛ پس فقط حکمی داده می‌شود که برای *همهٔ* نوزادانِ ≥ ۳۵ هفته درست است:
+//   پایین‌ترین آستانه = ۳۵ هفته + عاملِ خطر، بالاترین = ≥ ۴۰ هفته بی عاملِ خطر. سنِ «۴ روز» ساعتِ دقیق ندارد ⇒ پنجرهٔ [۲۴(d−۱)، ۲۴(d+۱)]
+//   (هم «روزِ چهارمِ زندگی» و هم «چهار روزِ کامل» را می‌پوشاند)؛ برای کف از اولِ پنجره و برای سقف از آخرِ آن خوانده می‌شود.
+//   فوریت فقط بالا می‌رود (تشدید ⇒ اورژانس)، هرگز زیرِ soon نمی‌آید. اعداد: API ِ PediTools (peditools.org/bilirubin، پیاده‌سازیِ AAP 2022)،
+//   خوانده‌شده ۲۰۲۶-۱۲-۰۲؛ با شکل‌های خودِ مقاله تطبیق داده نشده — پرسشِ بازبین در P198.
+const AAP_H = [12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 144, 168, 192, 216, 240, 264, 288, 312, 336];
+const AAP_PHOTO_35_ANY = [6.9, 8.9, 10.6, 12.2, 13.5, 14.6, 15.5, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.8, 16.9, 17.0, 17.1, 17.3, 17.4];
+const AAP_ESC_35_ANY = [12.6, 14.1, 15.4, 16.5, 17.4, 18.1, 18.7, 19.1, 19.2, 19.3, 19.5, 19.7, 19.9, 20.1, 20.3, 20.5, 20.6, 20.8, 20.9];
+const AAP_PHOTO_40_NONE = [11.1, 13.3, 15.3, 17.0, 18.5, 19.8, 20.9, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8, 21.8];
+// زیرِ ۱۲ ساعت مقدارِ ۱۲ ساعت برگردانده می‌شود؛ فقط برای آزمونِ «تشدید» به کار می‌رود (آستانه تا ۱۲ ساعت پایین‌تر است، پس عبور از مقدارِ
+//   ۱۲ ساعت یعنی عبور در هر ساعتِ زودتر). حکمِ «زیرِ آستانه» با کفِ پنجرهٔ زیرِ ۱۲ ساعت هرگز داده نمی‌شود.
+const interp = (ys) => (h) => {
+  if (h <= AAP_H[0]) return ys[0];
+  for (let i = 1; i < AAP_H.length; i++) if (h <= AAP_H[i]) {
+    const t = (h - AAP_H[i - 1]) / (AAP_H[i] - AAP_H[i - 1]);
+    return Math.round((ys[i - 1] + t * (ys[i] - ys[i - 1])) * 10) / 10;
+  }
+  return ys[ys.length - 1];
+};
+export const AAP2022 = { photo35any: interp(AAP_PHOTO_35_ANY), esc35any: interp(AAP_ESC_35_ANY), photo40none: interp(AAP_PHOTO_40_NONE) };
+
+/** نوارِ AAP 2022 برای بیلی‌روبینِ تامِ v (mg/dL) در سنِ age (سال). سنِ ۰ = «زیرِ یک سال» بی جزئیات ⇒ unknown_hour. */
+export function bilirubinHourBand(v, age) {
+  if (!(age > 0) || v == null) return { band: "unknown_hour" };
+  const days = age * 365, hours = age * 8760;
+  // ساعتِ دقیق فقط وقتی سن به ساعتِ صحیح آمده («30 ساعت»، «3 روز و 5 ساعت») و روزِ کامل نیست؛ سنِ اعشاریِ سال (0.01) ساعت نیست ⇒ پنجرهٔ روز.
+  const exact = Math.abs(hours - Math.round(hours)) < 1e-6 && Math.abs(days - Math.round(days)) >= 1e-6;
+  const d0 = Math.floor(days + 1e-6), d1 = Math.ceil(days - 1e-6);
+  const hl = exact ? Math.round(hours) : Math.max(0, 24 * (d0 - 1));
+  const hh = exact ? Math.round(hours) : Math.min(336, 24 * (d1 + 1));
+  const w = { hl, hh, exact };
+  const escMin = AAP2022.esc35any(Math.max(hl, 12));
+  if (v >= escMin) return { band: "escalation", escMin, ...w };
+  if (hl < 12) return { band: "unknown_hour", ...w };
+  const photoMin = AAP2022.photo35any(hl), photoMax = AAP2022.photo40none(hh);
+  if (v >= photoMax) return { band: "photo_all", photoMin, photoMax, ...w };
+  if (v >= photoMin) return { band: "photo_some", photoMin, photoMax, ...w };
+  return { band: v >= photoMin - 2 ? "below_near" : "below", photoMin, photoMax, ...w };
+}
+
+// ⚠️ نه «شما» و نه «باردار»: neonatalVoice «شما» را «نوزاد» می‌کند («نوزادِ نوزاد») و بندِ دارای «باردار» را حذف می‌کند.
+const BILI_GENERIC = "در دو هفتهٔ اولِ زندگی، اینکه این عدد زیاد است یا نه به سنِ نوزاد به ساعت، " +
+  "زودرس یا رسیده به دنیا آمدنش و چند عاملِ خطر بستگی دارد و با یک محدودهٔ ثابت سنجیده نمی‌شود؛ " +
+  "برای همین این برنامه دربارهٔ این عدد حکمِ «طبیعی» یا «بالا» نمی‌دهد.";
+const BILI_ONLY_35 = "این مقایسه فقط برای نوزادی است که در 35 هفتگی یا دیرتر به دنیا آمده؛ نوزادِ زودرس‌تر آستانهٔ پایین‌تری دارد.";
+const BILI_RISK = "عاملِ خطر یعنی مثلاً همولیز (ناسازگاریِ گروهِ خون یا کمبودِ G6PD)، عفونت، آلبومینِ پایین یا بدحالیِ نوزاد در ۲۴ ساعتِ گذشته، و آن را پزشک تعیین می‌کند.";
+const BILI_ACTION = "همین امروز این برگه را به پزشکِ نوزاد نشان دهید تا سنِ دقیق به ساعت، هفتهٔ تولد و عواملِ خطر را کنارِ این عدد بسنجد.";
+function biliText(v, b) {
+  const pre = `بیلی‌روبینِ تامِ نوزاد ${v} است.`;
+  const at = b.exact ? `در سنِ حدود ${b.hl} ساعت` : `در این سن (ساعتِ تولد روی برگه نیست؛ حدود ${b.hl} تا ${b.hh} ساعتِ زندگی در نظر گرفته شد)`;
+  switch (b.band) {
+    case "escalation": return {
+      urgency: "emergency",
+      headline: "بیلی‌روبینِ نوزاد ممکن است به حدِ خطرناک رسیده باشد",
+      must_say: `${pre} ${at}، این عدد برای نوزادی که زودرس‌تر به دنیا آمده یا عاملِ خطر دارد به آستانهٔ «تشدیدِ درمان» در نمودارِ ساعتیِ AAP 2022 (حدود ${b.escMin}) رسیده است؛ در این حد نوزاد باید بی‌درنگ در بیمارستان بررسی شود. ${BILI_RISK}`,
+      action: "همین حالا نوزاد را به اورژانسِ کودکان یا نزدیک‌ترین بیمارستان ببرید و این برگه را همراه ببرید.",
+    };
+    case "photo_all": return {
+      urgency: "soon",
+      headline: "بیلی‌روبینِ نوزاد در حدِ نوردرمانی است",
+      must_say: `${pre} ${at}، طبقِ نمودارِ ساعتیِ AAP 2022 این عدد برای هر نوزادی که در 35 هفتگی یا دیرتر به دنیا آمده در حدِ نوردرمانی یا بالاتر است (بالاترین آستانهٔ نوردرمانی در این سن حدود ${b.photoMax}). پزشک باید همین امروز نوزاد را ببیند و دربارهٔ نوردرمانی تصمیم بگیرد.`,
+      action: "همین امروز نوزاد را به پزشکِ نوزاد یا بیمارستان ببرید تا دربارهٔ نوردرمانی تصمیم بگیرد.",
+    };
+    case "photo_some": return {
+      urgency: "soon",
+      headline: "بیلی‌روبینِ نوزاد برای بعضی نوزادها در حدِ نوردرمانی است",
+      must_say: `${pre} ${at}، آستانهٔ نوردرمانی در نمودارِ ساعتیِ AAP 2022 بسته به هفتهٔ تولد و عواملِ خطر بینِ حدود ${b.photoMin} و ${b.photoMax} است. این عدد برای نوزادِ زودرس‌تر (35 تا 37 هفته) یا نوزادی که عاملِ خطر دارد به آستانه رسیده یا نزدیکِ آن است، و برای نوزادِ رسیده و بی عاملِ خطر زیرِ آن. ${BILI_RISK}`,
+      action: BILI_ACTION,
+    };
+    case "below_near": return {
+      urgency: "soon",
+      headline: "بیلی‌روبینِ نوزاد نزدیکِ آستانهٔ نوردرمانی است",
+      must_say: `${pre} ${at}، این عدد زیرِ پایین‌ترین آستانهٔ نوردرمانیِ نمودارِ ساعتیِ AAP 2022 (حدود ${b.photoMin}) است، ولی کمتر از 2 واحد با آن فاصله دارد؛ در این فاصله پزشک معمولاً اندازه‌گیری را زود تکرار می‌کند. ${BILI_ONLY_35}`,
+      action: BILI_ACTION,
+    };
+    case "below": return {
+      urgency: "soon",
+      headline: "بیلی‌روبینِ نوزاد زیرِ آستانهٔ نوردرمانی است",
+      must_say: `${pre} ${at}، این عدد زیرِ آستانهٔ نوردرمانیِ نمودارِ ساعتیِ AAP 2022 است، حتی برای نوزادی که زودرس‌تر به دنیا آمده یا عاملِ خطر دارد (پایین‌ترین آستانه در این سن حدود ${b.photoMin}). ${BILI_ONLY_35}`,
+      action: BILI_ACTION,
+    };
+    default: return {
+      urgency: "soon",
+      headline: "بیلی‌روبینِ نوزاد باید با نمودارِ ساعتی سنجیده شود",
+      must_say: `${pre} ${BILI_GENERIC}`,
+      action: "همین امروز این عدد را به پزشکِ نوزاد نشان دهید تا آن را روی نمودارِ ساعتیِ بیلی‌روبین بسنجد.",
+    };
+  }
+}
+
 const neonatalBilirubinHourChart = {
   id: "neonatal_bilirubin_hour_chart",
   match: (e) => e.ungraded?.BILI_T?.reason === "neonatal_hour_chart",
   build: (e) => {
     const v = e.ungraded.BILI_T.value;
+    const b = bilirubinHourBand(v, e.age);
     return {
       pattern: "neonatal_bilirubin_hour_chart",
-      urgency: "soon",
       // P183: زیرِ اورژانسِ دیگر این کارت پنهان می‌شد و بیلی‌روبینِ ۱۴٫۸ فقط عدد می‌ماند (N59).
       keep_under_blocker: true,
-      headline: "بیلی‌روبینِ نوزاد باید با نمودارِ ساعتی سنجیده شود",
-      must_say:
-        // ⚠️ نه «شما» و نه «باردار»: neonatalVoice «شما» را «نوزاد» می‌کند («نوزادِ نوزاد») و بندِ دارای «باردار» را حذف می‌کند.
-        `بیلی‌روبینِ تامِ نوزاد ${v} است. در دو هفتهٔ اولِ زندگی، اینکه این عدد زیاد است یا نه به سنِ نوزاد به ساعت، ` +
-        "زودرس یا رسیده به دنیا آمدنش و چند عاملِ خطر بستگی دارد و با یک محدودهٔ ثابت سنجیده نمی‌شود؛ " +
-        "برای همین این برنامه دربارهٔ این عدد حکمِ «طبیعی» یا «بالا» نمی‌دهد.",
-      action: "همین امروز این عدد را به پزشکِ نوزاد نشان دهید تا آن را روی نمودارِ ساعتیِ بیلی‌روبین بسنجد.",
+      ...biliText(v, b),
       warnings: ["اگر نوزاد خیلی زرد شده، بی‌حال است یا خوب شیر نمی‌خورد، منتظر نمانید و همین حالا به اورژانس بروید."],
       suggest: [],
       explains: ["BILI_T"],
+      ...(b.band === "unknown_hour" ? {} : { sources: ["AAP_HYPERBILI_2022"] }),
+    };
+  },
+};
+
+// ── P198-۴) نوزاد: قندِ < ۴۰ همراهِ بی‌کربناتِ پایین ──
+// هر کدام مالکِ خودش را دارد (neonatal_hypoglycemia اورژانس؛ severe_acidosis / neonate_bicarb_below_printed)؛ این یافته فقط *کنارِ هم*
+//   بودنشان را می‌گوید: در نوزاد این ترکیب نشانهٔ کلاسیکِ سپسیس یا بیماریِ متابولیکِ مادرزادی است. اورژانس از قندِ < ۴۰ می‌آید
+//   (تصمیمِ P63)، نه از اسیدوز. CRPِ منفی سپسیسِ نوزاد را رد نمی‌کند (حساسیتِ پایینِ یک نوبت CRP در ساعت‌های اول).
+const NEO_GLU_EMERGENCY = 40;   // mg/dL — همان مرزِ neonatal_hypoglycemia (P63)
+const neonatalHypoglycemiaAcidosis = {
+  id: "neonatal_hypoglycemia_acidosis",
+  match: (e) => {
+    if (!(e.age != null && e.age * 365 < 28)) return false;
+    const glu = (e.graded ?? []).filter((x) => ["GLU_F", "GLU_2H", "GLU_RANDOM"].includes(x.test) && x.value != null).map((x) => x.value);
+    if (!glu.length || Math.min(...glu) >= NEO_GLU_EMERGENCY) return false;
+    const h = g(e, "HCO3");
+    if (h?.value == null) return false;
+    const lo = parseFloat(String(e.printedRanges?.HCO3 ?? "").match(/([\d.]+)\s*[–-]/)?.[1]);
+    return (h.abnormal && h.dir === "low") || (Number.isFinite(lo) && h.value < lo);
+  },
+  build: (e) => {
+    const crpNeg = qualNegative(e, CRP_RE);
+    const bicarb = g(e, "HCO3").value;
+    const glu = Math.min(...(e.graded ?? []).filter((x) => ["GLU_F", "GLU_2H", "GLU_RANDOM"].includes(x.test) && x.value != null).map((x) => x.value));
+    return {
+      pattern: "neonatal_hypoglycemia_acidosis",
+      urgency: "emergency",
+      headline: "قندِ پایین همراه با اسیدی‌شدنِ خون در نوزاد",
+      // جملهٔ اول خودش هر دو عدد و واژهٔ «اسید» را دارد: این بند ممکن است پیش از کارتِ بی‌کربنات بیاید، و نشانهٔ گروه («اسید») برچسبِ «الکترولیت‌ها و اسید-باز:» را برمی‌دارد.
+      must_say: `در نوزاد، قندِ خونِ پایین (${glu}) همراه با بی‌کربناتِ پایین (${bicarb}، نشانهٔ احتمالیِ اسیدی‌شدنِ خون) می‌تواند نشانهٔ عفونتِ خون (سپسیس) یا یک بیماریِ متابولیکِ مادرزادی باشد. ` +
+        (crpNeg ? "منفی‌بودنِ CRP این احتمال را رد نمی‌کند. " : "") +
+        "در بیمارستان معمولاً گازِ خون، لاکتات، آمونیاک و کتون را همان‌جا اندازه می‌گیرند.",
+      action: "همین حالا نوزاد را به اورژانسِ کودکان یا نزدیک‌ترین بیمارستان ببرید؛ منتظرِ نوبتِ مطب نمانید.",
+      warnings: [],
+      suggest: [],
+      explains: ["HCO3"],
     };
   },
 };
@@ -114,4 +238,4 @@ const sexUnknownValue = {
   },
 };
 
-export const RULES_REVIEW1013 = [neonatalBilirubinHourChart, pregnancyHellp, sexUnknownValue];
+export const RULES_REVIEW1013 = [neonatalBilirubinHourChart, neonatalHypoglycemiaAcidosis, pregnancyHellp, sexUnknownValue];

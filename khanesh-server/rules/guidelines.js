@@ -485,6 +485,18 @@ export const GUIDELINES = {
     scope: 'محدوده‌های مرجعِ پایهٔ بزرگسال',
   },
 
+  // P198: آستانه‌های نمودارِ ساعتیِ بیلی‌روبین (نوردرمانی، تشدیدِ درمان). اعداد از API ِ PediTools (پیاده‌سازیِ همین رهنمود) گرفته شده‌اند،
+  //   ۲۰۲۶-۱۲-۰۲؛ متنِ مقاله باز است ولی جدول‌ها فقط شکل‌اند و با آن‌ها تطبیق داده نشده — پرسشِ بازبین.
+  AAP_HYPERBILI_2022: {
+    org: 'AAP',
+    fa: 'آکادمی اطفال آمریکا',
+    title: 'Clinical Practice Guideline Revision: Management of Hyperbilirubinemia in the Newborn Infant 35 or More Weeks of Gestation (Pediatrics 2022;150(3):e2022058859)',
+    year: 2022,
+    url: 'https://publications.aap.org/pediatrics/article/150/3/e2022058859/188726/',
+    access: 'open',
+    scope: 'آستانهٔ نوردرمانی و تشدیدِ درمان به ساعتِ زندگی، هفتهٔ تولد (≥ ۳۵) و عاملِ خطرِ نوروتوکسیسیته',
+  },
+
   RCPCH: {
     org: 'RCPCH',
     fa: 'کالج سلطنتی اطفال و سلامت کودکان',

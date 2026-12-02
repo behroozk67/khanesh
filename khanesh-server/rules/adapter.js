@@ -8,7 +8,7 @@
 //   ۴. استنتاج سن و جنسیت
 // ============================================================
 
-import { ketoneReading } from "./patterns_utils.js";
+import { ketoneReading, BILI_T_EMERGENCY_MGDL } from "./patterns_utils.js";
 import { getRef, getRefSource, getUnit, ckdEpiEgfr, REPRO_HORMONE_KEYS, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE,
   inNeonatalRedCellPeriod, NEONATAL_NO_ADULT_FALLBACK, isNeonate, TSH_PREGNANCY_SOURCE } from "./refs.js";
 import { evaluate } from "./grade.js";
@@ -3535,7 +3535,8 @@ export function runEngine(ocr, opts = {}) {
     //   بالای بازه همان مسیرِ قبلی است (graded ⇒ bilirubin_total_alone / bilirubin_emergency) — فوریت هرگز پایین نمی‌آید.
     if (key === "BILI_T" && age != null && age * 365 < 14) {
       const r0 = getRef(key, sex, age);
-      if (r0 && value >= r0[0] && value <= r0[1]) {
+      // P198: تا مرزِ bilirubin_emergency (۱۵)، نه فقط تا سقفِ CALIPER (۱۴٫۸): «14.9» در روزِ اول soon می‌گرفت و «14.8» با نمودارِ ساعتی اورژانس.
+      if (r0 && value >= r0[0] && (value <= r0[1] || value < BILI_T_EMERGENCY_MGDL)) {
         ungraded.BILI_T = { value, reason: "neonatal_hour_chart" };
         continue;
       }

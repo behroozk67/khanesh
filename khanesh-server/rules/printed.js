@@ -3,7 +3,7 @@
 // فقط به names.js و faText.js وابسته است تا هم patterns.js هم prompt.js هم expert.js بدونِ دور وارد کنند.
 import { faName } from "./names.js";
 import { joinFaNumber } from "./faText.js";
-import { printedRangeLabel, printedRangeAgrees, pctStates } from "./patterns_utils.js";
+import { printedRangeLabel, printedRangeAgrees, pctStates, qualNegative, CRP_RE } from "./patterns_utils.js";
 
 /**
  * عددِ روی برگه و دلیلِ تفاوتش با عددِ سنجیده‌شده. فقط وقتی پر می‌شود که موتور عددِ برگه را *واقعاً* نگه داشته و
@@ -126,6 +126,8 @@ export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [], 
     //    جزئیات و اندازه‌گیریِ مرورگر: rules/faText.js.
     items.push(joinFaNumber(name, shown));
   }
+  // P198: CRPِ کیفیِ منفی (S10) هیچ مالکی نداشت و از همه‌جا حذف می‌شد؛ مثبتش crp_elevated را دارد.
+  if (qualNegative(engineOut, CRP_RE) && !seen.has("CRP")) items.push("CRP منفی");
   const urine = urineNegativeFa(engineOut);
   if (!items.length && !urine && !corrected.length && !shifted.length) return "";
   const age = engineOut?.age;
