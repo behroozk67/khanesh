@@ -96,6 +96,27 @@ test('P212-11: سلیاک و فقرِ آهن با فولاتِ طبیعی — «
   assert.ok(!run(S27).by.microcytic_ida_likely.forbid.includes('فولات'));
 });
 
+test('P212-12: HbFِ بالا — کارتِ ذخیرهٔ آهن علت و پیوندِ سلیاک را نگه می‌دارد', () => {
+  const HBF = row('HbF', '6 %', '< 2');
+  assert.ok(run([HGB('10'), MCV, FERR, HBF]).by.iron_deficiency.must_say.includes('شایع‌ترین علت'));
+  assert.ok(run([TTG, IGA, HGB('10'), MCV, FERR, HBF]).by.iron_deficiency.must_say.includes('سلیاک جذبِ آهن'));
+});
+
+test('P212-13: B12ِ طبیعی روی برگه — «B12 سنجیده شود» نمی‌آید', () => {
+  const B12 = row('Vitamin B12', '600 pg/mL', '200 - 900');
+  for (const patient of [{ sex: 'زن', age: '29' }, { sex: 'زن', age: '29', pregnant: true }]) {
+    const r = run([FOL, B12], patient);
+    assert.ok(r.text.includes('عقب'), r.text);
+    assert.ok(!r.text.includes('سنجیده شود'), r.text);
+  }
+});
+
+test('P212-14: باردار با B12ِ مرزی — «پیش از مصرف رد کند» کنارِ «عقب نیندازید» نمی‌آید', () => {
+  const r = run([FOL, row('Vitamin B12', '250 pg/mL', '200 - 900')], { sex: 'زن', age: '29', pregnant: true });
+  assert.ok(r.text.includes('عقب نیندازید'), r.text);
+  assert.ok(!r.text.includes('پیش از مصرفِ اسید فولیک'), r.text);
+});
+
 test('P212-9: متنِ فولات حدِ پایینِ برگه را می‌گوید', () => {
   assert.ok(run([FOL]).text.includes('(4.6 ng/mL)'), run([FOL]).text);
 });
