@@ -1485,6 +1485,16 @@ function ironLooksShiftedFromTibc(ocr, t) {
   const molar = /mol/i.test(`${t.unit ?? ""} ${t.value ?? ""}`);
   return molar ? v >= 36 && v < 63 : v >= 200 && v < 350;   // پایینِ بازهٔ TIBC (~۲۵۰–۴۵۰ µg/dL) تا پیش از آستانهٔ مسمومیت
 }
+const HOMA_IR_NAME = /homa[s_.-]*ir(?![a-z])/i;
+function homaAbovePrinted(tests) {
+  for (const t of tests ?? []) {
+    if (!HOMA_IR_NAME.test(t?.name ?? "") || /^s*[<≤]/.test(String(t.value ?? ""))) continue;
+    const value = toNum(t.value);
+    const limit = t.reference ? parseReference(t.reference, null)?.hi : null;
+    if (value != null && limit != null && value > limit) return { name: t.name, value, limit };
+  }
+  return null;
+}
 function toNum(v) {
   if (v == null) return null;
   const pre = commaToDot(String(v)
@@ -3876,7 +3886,11 @@ export function runEngine(ocr, opts = {}) {
   const prior = pv?.notEarlier ? null : pv;   // e.prior فقط برای نوبتِ واقعاً قبلی (V11/V13)
   const sampleDate = sampleDateOf(ocr);
 
+  // P203: HOMA-IR کلید ندارد (حدِ جهانی ندارد، P69)؛ فقط وقتی از حدِ بالای چاپ‌شدهٔ خودِ آزمایشگاه بیشتر است نقل می‌شود و از «تفسیرنشده» بیرون می‌رود.
+  const homaIr = graded.some((g) => g.test === "INSULIN" || g.test === "GLU_F") ? homaAbovePrinted(ocr?.tests) : null;
+  if (homaIr && unmapped.includes(homaIr.name)) unmapped.splice(unmapped.indexOf(homaIr.name), 1);
   return {
+    ...(homaIr ? { homaIr } : {}),
     ...(prior ? { prior } : {}),
     ...(pv?.notEarlier ? { priorNotEarlier: true } : {}),
     ...((ly) => (ly ? { liverYear: ly } : {}))(liverYearEvent(ocr, sex, age)),

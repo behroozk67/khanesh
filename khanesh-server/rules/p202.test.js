@@ -12,8 +12,8 @@ const SHEET = [
   { name: 'Urine Albumin (Microalbumin)', value: '12 mg/L', reference: '< 20' },
   { name: 'Albumin/Creatinine Ratio', value: '14 mg/g', reference: '< 30' },
 ];
-function run(conditions) {
-  const e = runEngine({ patient: { sex: 'زن', age: '58', conditions }, tests: SHEET }, { diagnostics: true });
+function run(conditions, tests = SHEET) {
+  const e = runEngine({ patient: { sex: 'زن', age: '58', conditions }, tests }, { diagnostics: true });
   const p = runPatterns(e);
   return { e, p, gly: p.findings.find((f) => f.rule_id === 'glycemia') };
 }
@@ -30,7 +30,8 @@ test('P202-2: نکتهٔ ناشتایی برای دیابتی حرفی از پی
   const dm = run(['dm2']).gly.warnings.join(' ');
   assert.match(dm, /دستِ‌کم ۸ ساعت/);
   assert.doesNotMatch(dm, /پیش‌دیابت/);
-  assert.match(run([]).gly.warnings.join(' '), /پیش‌دیابت/);
+  // P203: برای غیردیابتی هم فقط وقتی HbA1c خودش ≥ ۵٫۷ نیست می‌ماند.
+  assert.match(run([], SHEET.filter((t) => t.name !== 'HbA1c')).gly.warnings.join(' '), /پیش‌دیابت/);
 });
 
 test('P202-3: سرتیترِ دیابتیِ داخلِ هدف', () => {

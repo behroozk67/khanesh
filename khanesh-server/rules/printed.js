@@ -91,7 +91,8 @@ export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [], 
   const seen = new Set();
   const items = [], corrected = [], shifted = [];
   for (const g of engineOut?.graded ?? []) {
-    if (g.abnormal || exclude.includes(g.test)) continue;
+    // P203: انسولینی که شاخصِ حساب‌شده از آن بالای حدِ آزمایشگاه است «طبیعی» اعلام نمی‌شود.
+    if (g.abnormal || exclude.includes(g.test) || (g.test === "INSULIN" && engineOut.homaIr)) continue;
     const name = faName(g.test);
     // کلیدِ خامِ زیرخط‌دار (NEUT_PCT) نام نیست (N8)؛ اختصارِ چاپ‌شدهٔ برگه (MCH، MCHC، HDL) نامِ درست است.
     if (!name || (name === g.test && /_/.test(g.test)) || seen.has(name)) continue;

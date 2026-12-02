@@ -77,7 +77,7 @@ const RULE_GROUP_LISTS = {
   coag: T(`dic_pattern dic_isth_score d_dimer_elevated coagulation_abnormal coag_other_direction fibrinogen_pregnancy_low
     factor_activity factor_inhibitor vwf_panel antithrombin_abnormal thrombin_time_abnormal`),
   inflam: T(`crp_pos_esr_normal crp_elevated esr_elevated sepsis_markers hscrp_ascvd_risk pct_intermediate`),
-  glucose: T(`dka_pattern hhs_pattern gestational_diabetes_range random_glucose_above_range glycemia hypoglycemia
+  glucose: T(`dka_pattern hhs_pattern gestational_diabetes_range random_glucose_above_range glycemia homa_ir_flagged hypoglycemia
     severe_hyperglycemia_uncertain_ketosis eag_result bhb_result hba1c_low hypoglycemia_insulin_not_suppressed`),
   lipid: T(`lipid_profile severe_hypercholesterolemia familial_hypercholesterolemia_youth apob_elevated atherogenic_index`),
   kidney: T(`kidney albuminuria_pattern upcr_proteinuria nephrotic_pattern glomerulonephritis_pattern ckd_pattern_diagnostic creatinine_emergency

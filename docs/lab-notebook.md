@@ -338,3 +338,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **What was tried:** mapped «2 Hours …» to the 2-hour glucose, and added a «urine albumin concentration is not read separately» warning beside ACR.
 - **What it did:** a diabetic with FBS and 2-hour glucose was told «این عدد برای تشخیص نیست» after two numbers; the results card's unread footnote still told the patient to check the urine albumin with a doctor, contradicting the new warning. The first commit's tests passed; the advisor found both.
 - **Rule:** a mapping that admits one more row re-opens every sentence that counts rows (re-read number agreement). A sentence that replaces a warning must be checked against every other surface that renders the same list (`_engine.unread`, not only `ocr_warnings`).
+
+**N66 — A number was called «normal» beside the index the lab flagged from it.** (P203; found reviewing sheet S16.)
+- **What it did:** «انسولین 22» sat in «طبیعی‌اند» while the same sheet's HOMA-IR (computed from that insulin) was above the lab's limit and unexplained. P202's gate on the fasting caveat covered diabetics only, so HbA1c 5.9 was still told a repeat fasting glucose separates «پیش‌دیابت» from «طبیعی».
+- **Rule:** leaving a derived index unmapped does not license a reassuring sentence about its inputs. A caveat gated for one population is re-checked against the other analytes on the sheet that make it false.
