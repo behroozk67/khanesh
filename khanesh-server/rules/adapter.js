@@ -1495,6 +1495,14 @@ function homaAbovePrinted(tests) {
   }
   return null;
 }
+const EGFR_NAME = /^s*(?:e[s._-]*gfr|estimateds+(?:gfr|glomerular)|gfr)(?![a-z])/i;
+// چند ردیف (فرمول‌های مختلف): فقط وقتی همه زیرِ ۶۰اند؛ «> x» عددِ پایین نیست.
+function egfrBelow60(rows) {
+  const read = rows.map((t) => ({ raw: String(t.value ?? "").trim(), value: toNum(t.value) })).filter((r) => r.value != null);
+  if (!read.length || read.some((r) => /^[>≥]/.test(r.raw) || r.value > 60 || (r.value === 60 && !/^</.test(r.raw)))) return null;
+  const top = read.reduce((a, b) => (b.value > a.value ? b : a));
+  return { value: top.value, below: /^[<≤]/.test(top.raw) };
+}
 function toNum(v) {
   if (v == null) return null;
   const pre = commaToDot(String(v)
@@ -3889,7 +3897,14 @@ export function runEngine(ocr, opts = {}) {
   // P203: HOMA-IR کلید ندارد (حدِ جهانی ندارد، P69)؛ فقط وقتی از حدِ بالای چاپ‌شدهٔ خودِ آزمایشگاه بیشتر است نقل می‌شود و از «تفسیرنشده» بیرون می‌رود.
   const homaIr = graded.some((g) => g.test === "INSULIN" || g.test === "GLU_F") ? homaAbovePrinted(ocr?.tests) : null;
   if (homaIr && unmapped.includes(homaIr.name)) unmapped.splice(unmapped.indexOf(homaIr.name), 1);
+  // P204: eGFRِ چاپ‌شده کلید ندارد. وجودش روی برگه جلوی نقلِ eGFRِ حساب‌شده را می‌گیرد؛ زیرِ ۶۰ (بزرگسالِ غیرباردار و غیردیالیزی) یافته می‌سازد.
+  const egfrRows = (ocr?.tests ?? []).filter((t) => EGFR_NAME.test(t?.name ?? "") && unmapped.includes(t.name));
+  const egfrPrinted = graded.length && !pregnant && (age == null || age >= 18) && !conditions.includes("dialysis")
+    ? egfrBelow60(egfrRows) : null;
+  if (egfrPrinted) for (const t of egfrRows) if (unmapped.includes(t.name)) unmapped.splice(unmapped.indexOf(t.name), 1);
   return {
+    ...(egfrRows.length ? { egfrOnSheet: true } : {}),
+    ...(egfrPrinted ? { egfrPrinted } : {}),
     ...(homaIr ? { homaIr } : {}),
     ...(prior ? { prior } : {}),
     ...(pv?.notEarlier ? { priorNotEarlier: true } : {}),

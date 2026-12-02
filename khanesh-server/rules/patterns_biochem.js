@@ -1885,7 +1885,7 @@ export const RULES_BIOCHEM = [
           // P196: eGFRِ حساب‌شده (indices) دوباره درخواست نمی‌شود؛ کودک/بی‌جنس eGFR ندارد و پیشنهاد می‌ماند.
           suggest: (confirmed || known
             ? ["HbA1c برای پایش", "ACR ادرار", "eGFR", "پروفایل چربی", "معاینهٔ ته‌چشم"]
-            : ["تکرار قند ناشتا", "HbA1c", "ACR ادرار", "eGFR", "پروفایل چربی"]).filter((s) => s !== "eGFR" || e.indices?.egfr == null),
+            : ["تکرار قند ناشتا", "HbA1c", "ACR ادرار", "eGFR", "پروفایل چربی"]).filter((s) => s !== "eGFR" || (e.indices?.egfr == null && !e.egfrOnSheet)),
           warnings,
           ...(known ? { applied_conditions: ["dm2"] } : {}),
         };

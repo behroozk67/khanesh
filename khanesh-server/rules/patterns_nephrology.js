@@ -649,7 +649,7 @@ const RULES_NEPHROLOGY_B = [
       const glu2h = e.graded.find((g) => g.test === "GLU_2H")?.value ?? 0;
       const hcgPos = e.sex !== "M" && (Number(e.ungraded?.HCG?.value) > HCG_POSITIVE_ABOVE || e.graded.some((g) => /HCG/.test(g.test) && g.value > HCG_POSITIVE_ABOVE) ||
         Object.entries(e.qual ?? {}).some(([k, v]) => HCG_QUAL_NAME_RE.test(k) && /^(pos|positive|مثبت|\+)/i.test(String(v).trim())));
-      const egfrOk = egfr != null && !severe && !e.pregnant && !hcgPos && !prerenal && !bloodGlucoseHigh250(e) && glu2h < 250 && !(ck?.value > 1000);
+      const egfrOk = egfr != null && !e.egfrOnSheet && !severe && !e.pregnant && !hcgPos && !prerenal && !bloodGlucoseHigh250(e) && glu2h < 250 && !(ck?.value > 1000);
       // P196 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): زیرِ ۶۰ فقط وقتی «کم شده» گفته می‌شود که نشانهٔ دیگری از آسیبِ کلیه روی برگه باشد (آلبومین/پروتئینِ
       //   ادرار) یا عدد زیرِ ۴۵ باشد؛ ۴۵–۵۹ بی نشانهٔ دیگر در سالمند/زن ممکن است فقط از عضلهٔ کم باشد ⇒ تأیید با تکرار و سیستاتین C
       //   (KDIGO 2024: PP 1.1.1.2 تکرار برای تأیید، PP 1.1.3.2 یک عدد مزمن‌بودن را ثابت نمی‌کند، Rec 1.2.2.1 eGFRcr-cys وقتی eGFRcr دقیق نیست).
@@ -753,6 +753,29 @@ const RULES_NEPHROLOGY_B = [
     },
   },
   {
+    // P204: عددِ خودِ آزمایشگاه (adapter ⇒ egfrPrinted)؛ فوریت نمی‌سازد.
+    id: "egfr_printed_low",
+    match: (e) => !!e.egfrPrinted,
+    build: (e) => {
+      const { value, below } = e.egfrPrinted;
+      const alb = e.graded.some((g) => g.test === "ACR" && g.abnormal && g.dir === "high");
+      return {
+        pattern: "egfr_printed_low",
+        urgency: "routine",
+        key_number: value,
+        headline: "eGFR روی برگه کمتر از ۶۰ است",
+        must_say:
+          (below ? `eGFR روی برگه کمتر از ${value} است. ` : `eGFR روی برگه ${value} و کمتر از 60 است. `) +
+          "eGFR تخمینِ توانِ تصفیهٔ کلیه است. " +
+          `اگر این کاهش${alb ? " یا دفعِ آلبومین" : ""} بیش از سه ماه ادامه داشته باشد، بیماریِ مزمنِ کلیه به حساب می‌آید و پزشک مرحلهٔ آن را تعیین می‌کند.`,
+        sources: ["KDIGO_CKD"],
+        action: "با پزشک مطرح کنید.",
+        suggest: [],
+        warnings: [],
+      };
+    },
+  },
+  {
     id: "albuminuria_pattern",
     match: (e) => {
       const acr = e.graded.find((g) => g.test === "ACR");
@@ -793,7 +816,7 @@ const RULES_NEPHROLOGY_B = [
           "دیابت و فشارخون، حتی پیش از آنکه کراتینین تغییر کند. " +
           "نکتهٔ امیدوارکننده این است که اگر همین حالا قند و فشارخون به‌خوبی کنترل شوند، اغلب می‌توان از " +
           "پیشرفتِ آن به نارسایی کلیه جلوگیری کرد. " +
-          "یک نمونهٔ منفرد قطعی نیست؛ تب، ورزش سنگین، عفونت ادراری، قاعدگی و قند خیلی بالا هم می‌توانند " +
+          `یک نمونهٔ منفرد قطعی نیست؛ تب، ورزش سنگین، عفونت ادراری${mayMenstruate(e) ? "، قاعدگی" : ""} و قند خیلی بالا هم می‌توانند ` +
           "آن را موقتاً بالا ببرند، پس باید در ۲ نمونه از ۳ نمونه طی ۳ تا ۶ ماه تأیید شود. " +
           albEgfrFrame(e),
         action:

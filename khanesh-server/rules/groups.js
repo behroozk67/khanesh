@@ -80,7 +80,7 @@ const RULE_GROUP_LISTS = {
   glucose: T(`dka_pattern hhs_pattern gestational_diabetes_range random_glucose_above_range glycemia homa_ir_flagged hypoglycemia
     severe_hyperglycemia_uncertain_ketosis eag_result bhb_result hba1c_low hypoglycemia_insulin_not_suppressed`),
   lipid: T(`lipid_profile severe_hypercholesterolemia familial_hypercholesterolemia_youth apob_elevated atherogenic_index`),
-  kidney: T(`kidney albuminuria_pattern upcr_proteinuria nephrotic_pattern glomerulonephritis_pattern ckd_pattern_diagnostic creatinine_emergency
+  kidney: T(`kidney egfr_printed_low albuminuria_pattern upcr_proteinuria nephrotic_pattern glomerulonephritis_pattern ckd_pattern_diagnostic creatinine_emergency
     pregnancy_preeclampsia_labs urea_bun_emergency isolated_urea_elevation creatinine_low urea_low hyperuricemia uric_acid_low urine_calcium_abnormal`),
   liver: T(`hyperammonemia liver_pattern bilirubin_pattern alp_isolated ggt_isolated pancreas_pattern cirrhosis_pattern liver_synthetic_dysfunction
     alcoholic_liver_pattern amylase_emergency bilirubin_emergency total_protein_abnormal bilirubin_total_alone albumin_low_alone

@@ -342,3 +342,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N66 — A number was called «normal» beside the index the lab flagged from it.** (P203; found reviewing sheet S16.)
 - **What it did:** «انسولین 22» sat in «طبیعی‌اند» while the same sheet's HOMA-IR (computed from that insulin) was above the lab's limit and unexplained. P202's gate on the fasting caveat covered diabetics only, so HbA1c 5.9 was still told a repeat fasting glucose separates «پیش‌دیابت» from «طبیعی».
 - **Rule:** leaving a derived index unmapped does not license a reassuring sentence about its inputs. A caveat gated for one population is re-checked against the other analytes on the sheet that make it false.
+
+**N67 — A man was told menstruation can raise his albuminuria; the sheet's own eGFR 58 got no word.** (P204; sheet S17.)
+- **What it did:** P146 gated «قاعدگی» in the haematuria rules only; `albuminuria_pattern` kept it for everyone. The printed eGFR was unmapped while the kidney card could quote a computed eGFR as «روی برگه نیست».
+- **Rule:** a sex/age gate added to one sentence is grepped for across every rule that says the same word. Before quoting a computed index, check whether the sheet prints it.
