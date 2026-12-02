@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runEngine } from './adapter.js';
 import { runPatterns } from './patterns.js';
+import { buildEngineRecommendations } from './prompt.js';
 
 const row = (name, value, reference) => ({ name, value, reference });
 const WOMAN = { sex: 'زن', age: '33' };
@@ -24,4 +25,30 @@ test('P208-2: بازهٔ برگه فقط وقتی امن است — pmol/L، غ�
   for (const o of [{ ft4Ref: '8 - 18' }, { ft4Ref: '< 1.8' }, { ft4Ref: '' }, { patient: { ...WOMAN, pregnant: true } }])
     assert.equal(run({ ft4: '0.75 ng/dL', ...o }).ft4.range, '0.7–2', JSON.stringify(o));
   assert.notEqual(run({ patient: { sex: 'زن', age: '10' } }).ft4.range, '0.8–1.8');
+});
+
+const LIPID = [row('Cholesterol', '232 mg/dL', '< 200'), row('LDL Cholesterol', '148 mg/dL', '< 130')];
+const recs = (o) => buildEngineRecommendations(...((r) => [r.p, r.e])(run(o))).join(' | ');
+const THYROID_FIRST = /اول تیروئید بررسی شود/;
+
+test('P208-3: کنارِ TSHِ بالا توصیهٔ اول تیروئید است، نه استاتین؛ و جملهٔ بی‌مرجع نمی‌آید', () => {
+  const s = recs({ extra: LIPID });
+  assert.match(s.split(' | ')[0], THYROID_FIRST);
+  assert.doesNotMatch(s, /استاتین|به هر دو یافته/);
+});
+
+test('P208-4: LDL ≥ ۱۹۰، دیابت و TSHِ طبیعی توصیهٔ چربیِ پیشین را می‌گیرند', () => {
+  const high = [row('Cholesterol', '280 mg/dL', '< 200'), row('LDL Cholesterol', '195 mg/dL', '< 130')];
+  for (const o of [{ extra: high }, { extra: [...LIPID, row('HbA1c', '7.2 %', '< 5.7')] }, { extra: LIPID, tsh: '2', ft4: '1.2 ng/dL' }])
+    assert.doesNotMatch(recs(o), THYROID_FIRST, JSON.stringify(o));
+});
+
+const PLAN = /منتظرِ تکرارِ آزمایش نمانید/;
+const say = (o) => run({ ft4: '1.2 ng/dL', ...o }).p.findings.map((f) => f.must_say).join(' ');
+test('P208-5: کم‌کاریِ تحت‌بالینی با TPOِ مثبت یا TSH ≥ ۱۰ ⇒ جملهٔ قصدِ بارداری', () => {
+  assert.match(say(), PLAN);
+  assert.match(say({ tsh: '6', extra: [row('Anti TPO', '480 IU/mL', '< 34')] }), PLAN);
+  assert.doesNotMatch(say({ tsh: '6' }), PLAN);
+  for (const patient of [{ sex: 'مرد', age: '33' }, { sex: 'زن', age: '70' }, { ...WOMAN, pregnant: true }])
+    assert.doesNotMatch(say({ patient }), PLAN, JSON.stringify(patient));
 });

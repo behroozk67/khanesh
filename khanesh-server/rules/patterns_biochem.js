@@ -2266,6 +2266,8 @@ export const RULES_BIOCHEM = [
         // M14 (تصمیمِ کاربر ۲۰۲۶-۱۰-۱۳، P106): استاتین در بارداری منع دارد و چربیِ خون در بارداری به‌طورِ طبیعی بالا می‌رود ⇒ نامِ دارو نه.
         action: significant && e.pregnant
           ? "این هفته با پزشک یا مامای خود مطرح کنید. چربیِ خون در بارداری به‌طورِ طبیعی بالاتر می‌رود؛ بدونِ نظرِ پزشک هیچ دارویی برای چربی مصرف نکنید."
+          : significant && thyroidFirst(e, cholHigh, ldlHigh, ldlVeryHigh)
+          ? "این هفته با پزشک مطرح کنید. اول تیروئید بررسی شود، چون کم‌کاریِ آن می‌تواند چربیِ خون را بالا ببرد؛ دربارهٔ داروی چربی پس از آن تصمیم گرفته می‌شود."
           : significant
           ? "این هفته با پزشک مطرح کنید تا سطح خطر قلبی شما و برنامهٔ مناسب (رژیم، ورزش، احیاناً استاتین) تعیین شود."
           : "نوبت عادی با پزشک. تغذیه و تحرک را جدی بگیرید.",
@@ -3048,6 +3050,15 @@ export const RULES_BIOCHEM = [
  * ⚠️ و «قندش در محدودهٔ دیابت است» ≠ «دیابت دارد». متن هم همین را می‌گوید:
  *    تشخیصِ تأییدنشده را قطعی جا نمی‌زند.
  */
+// P208 (برگهٔ S22): کنارِ TSHِ بالا توصیهٔ اول «احیاناً استاتین» بود، در حالی که کارتِ پیوند «اول تیروئید» می‌گفت. شرط = همان matchِ
+//   hypothyroid_dyslipidemia_link. بیرون: LDL ≥ ۱۹۰ و دیابت (گزارش‌شده یا روی برگه) — تصمیمِ داروی چربیِ آن‌ها عقب نمی‌افتد.
+function thyroidFirst(e, cholHigh, ldlHigh, ldlVeryHigh) {
+  const tsh = e.graded.find((g) => g.test === "TSH");
+  const t = val(e);
+  const diabetic = e.conditions?.includes("dm2") || t.GLU_F >= 126 || t.HBA1C >= 6.5 || t.GLU_2H >= 200 || t.GLU_RANDOM >= 200;
+  return Boolean(tsh?.abnormal && tsh.dir === "high") && (cholHigh || ldlHigh) && !ldlVeryHigh && !diabetic;
+}
+
 function ldlAboveDmTarget(e) {
   const t = val(e);
   const ldl = e.graded.find((g) => g.test === "LDL");
