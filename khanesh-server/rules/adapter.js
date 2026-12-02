@@ -3919,7 +3919,9 @@ export function runEngine(ocr, opts = {}) {
   if (egfrPrinted) for (const t of egfrRows) if (unmapped.includes(t.name)) unmapped.splice(unmapped.indexOf(t.name), 1);
   // P205
   const nonHdlRow = (ocr?.tests ?? []).find((t) => NON_HDL_NAME.test(t?.name ?? "") && !/ratio|\//i.test(t.name) && toNum(t.value) != null);
-  const ldlDirect = (ocr?.tests ?? []).some((t) => /direct|مستقیم/i.test(t?.name ?? "") && keyForName(t.name) === "LDL");
+  const ldlRows = (ocr?.tests ?? []).filter((t) => keyForName(t?.name ?? "") === "LDL");
+  // همهٔ ردیف‌های LDL باید Direct باشند: کنارِ محاسبه‌ای، عددِ سنجیده‌شده ممکن است همان محاسبه‌ای باشد.
+  const ldlDirect = ldlRows.length > 0 && ldlRows.every((t) => /direct|مستقیم/i.test(t.name));
   return {
     ...(nonHdlRow ? { nonHdlPrinted: { name: nonHdlRow.name, value: toNum(nonHdlRow.value) } } : {}),
     ...(ldlDirect ? { ldlDirect: true } : {}),

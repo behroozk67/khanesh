@@ -47,4 +47,5 @@ test('P205-4: با TG بالای ۴۰۰، LDLِ مستقیم «محاسبه‌ا
   const tg = (name) => SHEET.map((t) => (t.name === 'Triglyceride' ? row(t.name, '450 mg/dL', '< 150') : t.name.startsWith('LDL') ? row(name, '156 mg/dL') : t));
   assert.doesNotMatch(run(tg('LDL Cholesterol (Direct)')).text, /محاسبه‌ای است/);
   assert.match(run(tg('LDL Cholesterol')).text, /محاسبه‌ای است/);
+  assert.match(run([...tg('LDL Cholesterol (Direct)'), row('LDL (Calculated)', '190 mg/dL')]).text, /محاسبه‌ای است/);
 });
