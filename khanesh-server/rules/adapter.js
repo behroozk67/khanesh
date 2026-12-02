@@ -2494,7 +2494,7 @@ export function ocrToEngineInput(ocr) {
     // مسیریابی و خواندن در serology.js است؛ مقدارِ مبهم یا عددِ بی‌مرزِ چاپ‌شده ⇒ unmapped («تفسیر نشدند»)، نه حدس (N6، C1).
     // کومبسِ بی‌نوع، کومبسِ مستقیم، سرخجه IgM و هلیکوباکتر IgA/IgM عمداً خواننده ندارند ⇒ unmapped، نه qualِ بی‌خواننده.
     {
-      const sr = routeSerology(key, t, sexHint);
+      const sr = routeSerology(key, t, sexHint, ageHint);
       if (sr) {
         if (sr.to === "unmapped") unmapped.push(t.name);
         else if (sr.to === "qual") { qual[t.name] = String(t.value); serologyRef[t.name] = t.reference ?? null; }

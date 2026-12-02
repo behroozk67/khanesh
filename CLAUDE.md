@@ -244,6 +244,7 @@ hid 37 red tests. Guards: `M36` (RULES integrity), `M37` (mojibake scan; `?` run
 **Never move Persian through PowerShell 5.1 `Get-Content`/`Add-Content`/`Set-Content`** — use Write/Edit, Bash `cat >>`, or `fs.appendFileSync`. Prove a mechanical repair content-neutral.
 
 **N16 — Deletion has no artefact.** Diff the rule-id set before/after a rewrite; verify the replacement is in `RULES`; write the negative control (filter the id out, watch the test go red).
+The other direction (P195, caught before commit): S09 told a 64-year-old with creatinine 1.4 (eGFR ≈ 56) «افزایشِ جزئی». I found `ckdEpiEgfr` uncalled since `f95115e`, called it an accidental deletion, and restored it; ten tests went red, including R3/M56b/V3, whose comment (2026-10-16) records the removal as a decision. **Before restoring something that looks dead, grep the tests for it: a deletion locked by a test is a decision, and reversing it is the user's call, not a bug fix.**
 
 **N17 — A rule reading a key that doesn't exist asserts instead of going quiet.** `val(e)` is graded tests only; derived values are in `e.indices`, qualitative in `e.qual`.
 Never write `x != null ? x : 'طبیعی'`.

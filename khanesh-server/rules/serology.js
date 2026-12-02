@@ -416,12 +416,12 @@ export function rangeVerdict(n, cmp, reference, sexHint = null) {
 }
 
 /** عددِ همان‌طور که چاپ شده نقل می‌شود («3.0»، نه «3» — N5) و حکم در برابرِ مرزِ چاپ‌شدهٔ همان ردیف. unknown ⇒ null. */
-function assayRoute(abKey, t, sexHint, q) {
+function assayRoute(abKey, t, sexHint, q, ageHint = null) {
   // specs/019: تومورمارکرها بازهٔ چاپ‌شده را با خوانندهٔ خودشان می‌خوانند (باندِ سیگاری/غیرسیگاری، «<» اکید، «At or below»)؛
   //   cleanPrintedRef روی «/ ; | ،» می‌شکست و نخستین بخشِ قابل‌خواندن را برمی‌داشت (CEA ۷ بی‌صدا «بالا»).
   const tm = TM_KEYS.has(abKey);
   const refClean = tm ? String(t.reference ?? "").trim() : cleanPrintedRef(t.reference);
-  let state = tm ? tmVerdict(q.n, q.cmp, parseTmRange(refClean, sexHint))
+  let state = tm ? tmVerdict(q.n, q.cmp, parseTmRange(refClean, sexHint, ageHint))
     : AI_RANGE_ONLY.has(abKey) ? rangeVerdict(q.n, q.cmp, refClean, sexHint) : abVerdict(q.n, q.cmp, refClean, sexHint);
   // P77: تومورمارکر/گوارش بی‌محدودهٔ چاپی (یا مقدارِ سانسورشده) یافتهٔ «بی‌حکمِ بالا/پایین» می‌گیرد، نه unmapped.
   if (state === "unknown" && AI_NOREF.has(abKey)) state = "noref";
@@ -451,7 +451,7 @@ export function autoAbState(e, id) {
  * @returns null (سرولوژیِ specs/012 یا P76 نیست) | {to:"qual"} | {to:"unmapped"} |
  *          {to:"assay", key, value, cmp, unit, state:"above"|"within", raw, reference}
  */
-export function routeSerology(key, t, sexHint = null) {
+export function routeSerology(key, t, sexHint = null, ageHint = null) {
   const k = k0(key);
   if (UNREAD_RE.some((re) => re.test(k))) return { to: "unmapped" };
   if (HP_IGM_RE.test(k)) return String(t.value ?? "").trim() ? { to: "qual" } : { to: "unmapped" };
@@ -493,7 +493,7 @@ export function routeSerology(key, t, sexHint = null) {
       return { to: "assay", key: aiKey, value: null, cmp: null, shown: raw, unit: null, state: v.state === "titre" ? "noref" : "equiv", raw, reference: String(t.reference) };
     }
     if (v.state !== "num" || AI_QUAL_ONLY.has(aiKey)) return { to: "unmapped" };
-    return assayRoute(aiKey, t, sexHint, v) ?? { to: "unmapped" };
+    return assayRoute(aiKey, t, sexHint, v, ageHint) ?? { to: "unmapped" };
   }
 
   if (SYPH_RE.test(k) || ICT_RE.test(k)) {

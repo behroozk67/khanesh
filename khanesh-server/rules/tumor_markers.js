@@ -57,9 +57,36 @@ function parseOneBand(seg) {
  *   labelled  : دو باندِ سیگاری/غیرسیگاری، هر دو فقط کرانِ بالا، و حدِ غیرسیگاری < حدِ سیگاری.
  *   unreadable: چاپ شده ولی کامل خوانده نمی‌شود (برچسبِ ناقص، عددِ پیش از برچسب، باندِ متناقض) — به نخستین بخش کوتاه نمی‌شود.
  */
-export function parseTmRange(text, sex = null) {
+// P195 (S09): بازهٔ سنیِ PSA («40-49 y: < 2.5 / 50-59 y: < 3.5 / 60-69 y: < 4.5») «خوانده نشد» می‌شد. هر بخش باید برچسبِ سنِ بسته داشته
+//   باشد، وگرنه حالتِ سنی نیست و همان مسیرِ قبلی («< 4.0 / 70-90 years: < 4.0»، P114) می‌ماند. سن به سالِ کامل است ⇒ «60-69» تا ۶۹٫۹۹ (N53).
+const AGE_SEG_RE = /^(\d+)\s*(?:-|–|to)\s*(\d+)\s*(?:y|yrs?|years?|سال)\.?\s*:?\s*(.+)$/;
+function ageBands(s) {
+  const parts = s.split(/[/;|،]/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2) return null;
+  const out = [];
+  for (const p of parts) {
+    const m = p.match(AGE_SEG_RE);
+    const b = m && +m[1] < +m[2] ? parseOneBand(m[3]) : null;
+    if (!b) return null;
+    out.push({ from: +m[1], to: +m[2], seg: p, band: { ...b, label: null } });
+  }
+  return out;
+}
+/** بخشِ چاپ‌شدهٔ مالِ این سن («60-69 y: < 4.5») یا null — برای نقل در متن (N53: بازه‌ای که حکم داد). */
+export function ageBandSegment(text, age) {
+  const ab = age == null ? null : ageBands(norm(text));
+  return ab?.find((x) => age >= x.from && age < x.to + 1)?.seg ?? null;
+}
+
+export function parseTmRange(text, sex = null, age = null) {
   const s = norm(text);
   if (!s || s === "undefined" || s === "null") return { kind: "none", bands: [] };
+  const ab = ageBands(s);
+  if (ab) {
+    if (age == null) return { kind: "aged", bands: [], opts: ab.map((x) => ({ kind: "single", bands: [x.band] })) };
+    const hit = ab.find((x) => age >= x.from && age < x.to + 1);
+    return hit ? { kind: "single", bands: [hit.band] } : { kind: "unreadable", bands: [] };
+  }
   const labels = [...s.matchAll(LABEL_RE)];
   if (labels.length) {
     const kinds = labels.map((m) => labelKind(m[0]));
@@ -106,6 +133,11 @@ export function tmVerdict(value, cmp, range) {
   if (range?.kind === "sexed") {
     const a = tmVerdict(value, cmp, range.m), b = tmVerdict(value, cmp, range.f);
     return a === b ? a : "unknown";
+  }
+  // P195: سنِ نامعلوم ⇒ حکم فقط اگر همهٔ باندهای سنی یکی بگویند (N50).
+  if (range?.kind === "aged") {
+    const vs = range.opts.map((r) => tmVerdict(value, cmp, r));
+    return vs.every((v) => v === vs[0]) ? vs[0] : "unknown";
   }
   if (!range || (range.kind !== "single" && range.kind !== "labelled") || !Number.isFinite(value)) return "unknown";
   const [first, last] = [range.bands[0], range.bands[range.bands.length - 1]];

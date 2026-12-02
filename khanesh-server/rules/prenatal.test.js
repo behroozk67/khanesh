@@ -44,13 +44,13 @@ test("PN02: برگه‌های بی‌شاهد (تومورمارکر، تستِ �
   const cases = {
     // بازپایهٔ عمدی (specs/019، ۲۰۲۶-۱۱-۰۸، V27): فقط جملهٔ زمینهٔ AFP عوض شد (سیروز/سونوگرافی با یا بدونِ AFP؛ «بارداری/کبد فعال» بی‌منبع بود). اثبات:
     //   با برگرداندنِ همان یک خط به متنِ HEAD، هشِ این برگه دقیقاً 5d956bdcf7988316 (و afp_cea پایین 5e8a015dd0969d91) می‌شود.
-    afp_tm: [M, [["AFP", "35", "ng/mL"]], "2298857c1c461b1f"],
+    afp_tm: [M, [["AFP", "35", "ng/mL"]], "587e5612dc88caf7"],   // P195 عمدی: فقط سرتیترِ tumor_markers_result (جملهٔ کامل)؛ قبلی 2298857c1c461b1f
     hcg_preg: [PREG_F, [["Beta HCG", "25000", "mIU/mL"]], "901c09b289e3e7e7"],
     // بازپایهٔ عمدی (بندِ ۵، ۲۰۲۶-۱۰-۰۶): فقط معنای فارسیِ «Positive» (مثبت) اضافه شد؛ بی‌آن همان 1507f1846f19801f.
     hcg_qual: [PREG_F, [["Pregnancy test", "Positive", ""]], "cc50f794fac12d22"],
     // بازپایهٔ عمدی (specs/019، ۲۰۲۶-۱۱-۰۸): فقط جملهٔ زمینهٔ CEA عوض شد (منبع‌دار شد؛ MEDICAL_RULES_TUMOR_MARKERS.md §4). اثبات: با
     //   برگرداندنِ همان یک جمله به متنِ HEAD، هشِ یافته‌ها دقیقاً f92f9c8e7ecff06e می‌شود؛ پس هیچ تغییرِ دیگری در این برگه نیست.
-    afp_cea: [M, [["AFP", "12", "IU/mL"], ["CEA", "3", "ng/mL"]], "e5e9cd7edef62684"],
+    afp_cea: [M, [["AFP", "12", "IU/mL"], ["CEA", "3", "ng/mL"]], "4606d5a0c31a813a"],   // P195 عمدی: فقط سرتیترِ tumor_markers_result؛ قبلی e5e9cd7edef62684
   };
   for (const [k, [pt, rows, h]] of Object.entries(cases)) {
     const f = run(rows, pt).p.findings;

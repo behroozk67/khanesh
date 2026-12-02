@@ -53,7 +53,7 @@ import { getRef, isNeonate } from "./rules/refs.js";
 const NEWBORN_MEDLINE_URL = "https://medlineplus.gov/infantandnewborncare.html";
 import { runPatterns } from "./rules/patterns.js";
 import { healthScore } from "./rules/score.js";
-import { ENGINE_SYSTEM_PROMPT, NEONATAL_PROMPT_ADDENDUM, INPATIENT_PROMPT_ADDENDUM, buildEnginePrompt, buildNormalResult, buildUninterpretedResult, buildEngineFallbackResult, closingSuffix, engineSummary, buildEngineRecommendations, condenseRecommendations, tidyRecommendations, missingSuggestions, unexplainedNoRef, specimenLine, mixedLine, buildAllNegativeResult, valueConflictLines, keyNumberAppears } from "./rules/prompt.js";
+import { ENGINE_SYSTEM_PROMPT, NEONATAL_PROMPT_ADDENDUM, INPATIENT_PROMPT_ADDENDUM, buildEnginePrompt, buildNormalResult, buildUninterpretedResult, buildEngineFallbackResult, closingSuffix, engineSummary, buildEngineRecommendations, condenseRecommendations, tidyRecommendations, missingSuggestions, unexplainedNoRef, specimenLine, mixedLine, buildAllNegativeResult, valueConflictLines, keyNumberAppears, droppedAbnormalSentences } from "./rules/prompt.js";
 import { glossQualText } from "./rules/patterns_utils.js";
 import { isFecalBloodName } from "./rules/serology.js";
 
@@ -2096,6 +2096,18 @@ const numbered = patternOut.findings.filter(
             findings: numbered.filter((f) => missingFindingText(f, text)).map((f) => f.rule_id),
             additions,
           });
+        }
+      }
+
+      // P195 (S09): عددِ غیرطبیعیِ نقل‌شده در must_sayِ یافتهٔ routine/this_week (اوره 52 کنارِ کراتینین) که مدل انداخته و هیچ‌جای
+      //   متن نیست — فقط همان جمله، در پاراگرافِ گروهِ خودش. تورِ بالا این یافته‌ها را نمی‌سنجد (N7: جمله‌به‌جمله پرحرف می‌شد).
+      {
+        const dropped = droppedAbnormalSentences(patternOut.findings, engineOut, `${parsed.summary || ""} ${parsed.interpretation || ""}`);
+        if (dropped.length) {
+          const beforeAb = parsed.interpretation;
+          if (gt) { for (const d of dropped) gt.add(d.f, d.sent); parsed.interpretation = gt.render(); }
+          else parsed.interpretation = (parsed.interpretation ? `${parsed.interpretation}\n\n` : "") + dropped.map((d) => d.sent).join(" ");
+          tr.net("coverage:abnormalNumber", beforeAb, parsed.interpretation, { findings: dropped.map((d) => d.f.rule_id), sentences: dropped.map((d) => d.sent) });
         }
       }
 

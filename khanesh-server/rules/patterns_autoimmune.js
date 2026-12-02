@@ -21,6 +21,7 @@
 // ⚠️ N20: دستورِ زمان‌بندی فقط از urgency می‌آید؛ جملهٔ شرطیِ «اگر … پیدا کردید» در warnings است.
 // ============================================================
 import { autoAbState } from "./serology.js";
+import { ageBandSegment } from "./tumor_markers.js";
 import { faName } from "./names.js";
 import { parseReference } from "./units.js";
 import { canBePregnant, isGlomerulonephritis, microMcvCut } from "./patterns_utils.js";
@@ -536,7 +537,9 @@ function tmBuild(e) {
     // P105 (M19): «بالاتر از محدودهٔ چاپ‌شده» فقط وقتی محدوده‌ای چاپ شده و عدد از آن بالاتر است؛ کلسی‌تونینِ > ۱۰۰ بی‌محدودهٔ چاپی
     //   سرتیترِ خودش را می‌گیرد (بدنه همان‌جا می‌گفت «محدودهٔ مرجع … چاپ نشده»).
     headline: items.some((id) => st[id].state === "above") ? "تومورمارکر روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده است"
-      : calcHi ? "کلسی‌تونینِ شما بالاتر از ۱۰۰ pg/mL است" : "نتیجهٔ تومورمارکرهای شما",
+      : calcHi ? "کلسی‌تونینِ شما بالاتر از ۱۰۰ pg/mL است"
+      // P195 (S09): سرتیترِ بی‌فعل وسطِ پاراگراف می‌نشست.
+      : between ? "حکمِ تومورمارکرِ شما به سیگاری بودنتان بستگی دارد" : "تومورمارکرهای شما روی این برگه اندازه‌گیری شده‌اند",
     must_say: parts.join(" "),
     suggest: [], warnings: [],
     ...(ex.length ? { explains: ex } : {}),
@@ -556,17 +559,26 @@ function freePsaBand(pct) {
 function psaBuild(e) {
   const st = stateOf(e, PSA_IDS);
   const items = PSA_IDS.filter((id) => present(st[id]));
-  const parts = items.map((id) => lineOf(st[id], id));
   const tot = st.PSA_TOTAL, fr = st.PSA_FREE, rt = st.PSA_RATIO;
   const num = (a) => (a.assay && !a.cmp && typeof a.value === "number" ? a.value : null);
-  let pct = num(rt);
+  const printedPct = num(rt);
+  let pct = printedPct;
   const sameUnit = (a, b) => String(a.unit ?? "").toLowerCase().replace(/\s/g, "") === String(b.unit ?? "").toLowerCase().replace(/\s/g, "");
   if (pct == null && num(tot) > 0 && num(fr) != null && sameUnit(tot, fr)) pct = (num(fr) / num(tot)) * 100;
+  // P195 (S09): بازهٔ سنیِ چاپ‌شده با سنِ بیمار خوانده می‌شود (tumor_markers.ageBands)؛ متن همان باندی را نقل می‌کند که حکم داد (N53).
+  const seg = tot.assay && tot.state === "within" ? ageBandSegment(tot.reference, e.age) : null;
+  // Free PSA بی‌بازه به‌تنهایی حکمی ندارد؛ وقتی درصدش خوانده می‌شود «نمی‌توان گفت» نمی‌گوییم.
+  const parts = items.map((id) =>
+    id === "PSA_TOTAL" && seg ? `${faName(id)} روی برگهٔ شما ${tot.shown}${tot.unit ? ` ${tot.unit}` : ""} است و داخلِ بازهٔ چاپ‌شده برای سنِ شما (${seg}) است.`
+      : id === "PSA_FREE" && fr.state === "noref" && pct != null ? `${faName(id)} روی برگهٔ شما ${fr.shown}${fr.unit ? ` ${fr.unit}` : ""} است؛ این عدد به‌تنهایی بازه ندارد و از راهِ درصدش نسبت به PSA کل خوانده می‌شود.`
+      : lineOf(st[id], id));
   const totV = num(tot);
   let band = null;
   if (pct != null && totV != null && totV >= 4 && totV <= 10) {
     band = freePsaBand(pct);
-    parts.push(`درصدِ Free PSA حدود ${pct.toFixed(1)}٪ است (Free PSA ÷ PSA کل). در ناحیهٔ خاکستری (PSA کل ۴ تا ۱۰) این نسبت کمک می‌کند: در یک مطالعه، احتمالِ یافتنِ سرطان در بیوپسی برای این دسته حدود ${band.p}٪ بود (نسبتِ بیش از ۲۵٪ حدود ۸٪ و تا ۱۰٪ حدود ۵۶٪). این احتمال است، نه تشخیص؛ نسبتِ بالا خطر را صفر نمی‌کند و تصمیم (چگالیِ PSA، MRI، بیوپسی) با پزشک است.`);
+    // P195: درصدِ چاپ‌شده یک بار گفته شده (lineOf)؛ «حدود X٪ (Free PSA ÷ PSA کل)» فقط وقتی خودمان حسابش کرده‌ایم.
+    parts.push((printedPct == null ? `درصدِ Free PSA حدود ${pct.toFixed(1)}٪ است (Free PSA ÷ PSA کل). ` : "") +
+      (seg ? "با این حال PSA کلِ شما از مرزِ رایجِ ۴ ng/mL بالاتر است. " : "") + `در ناحیهٔ خاکستری (PSA کل ۴ تا ۱۰) این نسبت کمک می‌کند: در یک مطالعه، احتمالِ یافتنِ سرطان در بیوپسی برای این دسته حدود ${band.p}٪ بود (نسبتِ بیش از ۲۵٪ حدود ۸٪ و تا ۱۰٪ حدود ۵۶٪). این احتمال است، نه تشخیص؛ نسبتِ بالا خطر را صفر نمی‌کند و تصمیم (چگالیِ PSA، MRI، بیوپسی) با پزشک است.`);
   } else if (pct != null) {
     parts.push(`درصدِ Free PSA حدود ${pct.toFixed(1)}٪ است؛ تفسیرِ این نسبت فقط وقتی PSA کل بین ۴ تا ۱۰ ng/mL باشد (با واحدِ چاپی) معتبر است، پس درباره‌اش حکمی نمی‌دهیم.`);
   }
@@ -584,7 +596,11 @@ function psaBuild(e) {
   const ex = explainsOf(e, st);
   return {
     pattern: "psa_result", urgency, action: ACTION[urgency],
-    headline: above ? "PSA شما بالاتر از محدودهٔ چاپ‌شده است" : "نتیجهٔ PSA شما",
+    // P195 (S09): «نتیجهٔ PSA شما» جملهٔ بی‌فعل بود و مدل آن را وسطِ پاراگراف می‌گذاشت.
+    headline: above ? "PSA شما بالاتر از محدودهٔ چاپ‌شده است"
+      : band?.high ? "PSA کلِ شما بین ۴ و ۱۰ است و درصدِ Free PSA پایین است"
+      : tot.state === "within" ? "PSA کلِ شما داخلِ بازهٔ چاپ‌شده است"
+      : "PSA شما روی این برگه اندازه‌گیری شده است",
     must_say: parts.join(" "),
     suggest: [], warnings: [],
     ...(ex.length ? { explains: ex } : {}),

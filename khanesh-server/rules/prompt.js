@@ -264,6 +264,7 @@ export function dropSubsumedTests(suggestions) {
  * ⚠️ باگ واقعی: روی هر رشته‌ای اعمال می‌شد و فارسیِ شکسته می‌ساخت —
  *    «درخواست آزمایش مشاوره با پزشک دربارهٔ خطر قلبی‌عروقی از پزشک».
  */
+const NON_LAB = /^(سونوگرافی|معاینه|بررسی\s|ارجاع|نوار\s?قلب|اکوکاردیوگرافی|اکو\s|عکس|رادیوگرافی|سی‌تی|ام‌آر‌آی|MRI|CT\s|آندوسکوپی|کولونوسکوپی|ماموگرافی|تراکم\s?استخوان|مشاوره|فیبرواسکن|فشار\s?خون|پایش|پیگیری|گسترش\s?خون)/;
 export function phraseSuggestion(s) {
   const text = String(s).trim();
   // اگر خودش پزشک را نام برده، یک دستورِ کامل است نه نامِ آزمایش
@@ -272,7 +273,6 @@ export function phraseSuggestion(s) {
   // job fff90f58: «آزمایش انعقادی» → «درخواست آزمایش آزمایش انعقادی از پزشک» (N8) — همان راهِ «تکرار».
   // ممیزیِ لایهٔ ۱ (P72، M306): تصویربرداری، معاینه و ارجاع آزمایش نیستند — «درخواست آزمایش سونوگرافی شکم»،
   //   «درخواست آزمایش معاینهٔ ته‌چشم»، «درخواست آزمایش بررسی توسط متخصص غدد» همان N8 بودند.
-  const NON_LAB = /^(سونوگرافی|معاینه|بررسی\s|ارجاع|نوار\s?قلب|اکوکاردیوگرافی|اکو\s|عکس|رادیوگرافی|سی‌تی|ام‌آر‌آی|MRI|CT\s|آندوسکوپی|کولونوسکوپی|ماموگرافی|تراکم\s?استخوان|مشاوره|فیبرواسکن|فشار\s?خون|پایش|پیگیری|گسترش\s?خون)/;
   const verb = /^(تکرارِ?|آزمایشِ?)\s/.test(text) || NON_LAB.test(text) ? "درخواست" : "درخواست آزمایش";
   // «GGT — برای مشخص شدن منبع ALP» → «درخواست آزمایش GGT از پزشک — برای …»
   const dash = text.match(/^(.+?)\s+[—–-]\s+(.+)$/);
@@ -515,12 +515,13 @@ const TEST_REQUEST = /^درخواست\s+(تکرارِ?\s+)?(?:آزمایش\s+)?(
 const MED_LIST = /^(?:فهرستِ?\s+داروهایتان|لیست کامل داروها).*همراه ببرید\.?$/;
 export function condenseRecommendations(list) {
   const items = [...(list ?? [])];
-  const fresh = [], repeat = [];
+  const fresh = [], repeat = [], exams = [];
   const reqIdx = [];
   items.forEach((r, i) => {
     const m = String(r).trim().match(TEST_REQUEST);
     if (!m || m[2].includes("—")) return;
-    (m[1] ? repeat : fresh).push(m[2].trim());
+    // P195 (S09): «فشارخون» و «معاینهٔ ته‌چشم» زیرِ «این آزمایش‌ها» می‌آمدند (N8)؛ جملهٔ جدا می‌گیرند.
+    (m[1] ? repeat : NON_LAB.test(m[2].trim()) ? exams : fresh).push(m[2].trim());
     reqIdx.push(i);
   });
   const drop = new Set();
@@ -528,7 +529,8 @@ export function condenseRecommendations(list) {
     const uniq = (a) => [...new Set(a)];
     const parts = [];
     if (fresh.length) parts.push(`برای روشن شدن علت، پزشک ممکن است این آزمایش‌ها را لازم بداند: ${uniq(fresh).join("، ")}.`);
-    if (repeat.length) parts.push(`${fresh.length ? "همچنین" : "پزشک"} ممکن است تکرار این موارد را بخواهد: ${uniq(repeat).join("، ")}.`);
+    if (exams.length) parts.push(`پزشک ممکن است این بررسی‌ها را ${fresh.length ? "هم " : ""}لازم بداند: ${uniq(exams).join("، ")}.`);
+    if (repeat.length) parts.push(`${fresh.length || exams.length ? "همچنین" : "پزشک"} ممکن است تکرار این موارد را بخواهد: ${uniq(repeat).join("، ")}.`);
     items[reqIdx[0]] = parts.join(" ");
     reqIdx.slice(1).forEach((i) => drop.add(i));
   }
@@ -909,6 +911,27 @@ function buildNormalResultAdult(engineOut) {
  * ویرگول فقط جداکنندهٔ هزارگان (گروه‌های سه‌رقمی) است، نه اعشار. کلیدِ غیرعددی (مثلاً «7.4/3.2») به مرزِ رقمیِ رشته‌ای برمی‌گردد.
  * متن باید رقمِ لاتین باشد (فراخوان ارقام فارسی را قبلاً تبدیل می‌کند).
  */
+/**
+ * P195 (S09، N7/N18): جمله‌ای از must_say که عددِ یک ردیفِ غیرطبیعی را نقل می‌کند و آن عدد *هیچ‌جای* متنِ نهایی نیست.
+ * مدل «اوره 52» را از یافتهٔ routineِ کلیه انداخت؛ تورِ پوشش فقط اورژانس/soon/key_number را می‌سنجید. عمداً تنگ است: فقط
+ * وقتی که عدد در کلِ متن غایب است (پس هرگز تکرار نمی‌سازد)، و فقط همان جمله.
+ */
+export function droppedAbnormalSentences(findings, engineOut, text) {
+  const lat = (s) => String(s ?? "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  let T = lat(text);
+  const vals = [...new Set((engineOut?.graded ?? []).filter((g) => g.abnormal && Number.isFinite(g.value)).map((g) => String(g.value)))];
+  const out = [];
+  for (const f of findings ?? []) {
+    for (const raw of String(f.must_say ?? "").split(/(?<=[.؟!])\s+/)) {
+      const s = raw.trim(), S = lat(s);
+      if (!s || !vals.some((v) => keyNumberAppears(S, v) && !keyNumberAppears(T, v))) continue;
+      out.push({ f, sent: s });
+      T += " " + S;
+    }
+  }
+  return out;
+}
+
 export function keyNumberAppears(text, keyNumber) {
   const key = String(keyNumber ?? "").trim();
   if (!key) return true;

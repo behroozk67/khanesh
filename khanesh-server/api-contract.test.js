@@ -1803,3 +1803,20 @@ test("T191: P191 — عکسِ کج پیش از خواندن صاف می‌شود
   assert.equal(await uprightImage(bigUrl, "", says('{"upright": 2}')), bigUrl);
   assert.equal(req, null, "عکسِ بیش از ۱۶ مگاپیکسل به مدل نمی‌رود");
 });
+
+test("T195: P195 — مدل «اوره 52» را از یافتهٔ routineِ کلیه انداخت ⇒ همان جمله یک بار به پاراگرافِ خودش برمی‌گردد؛ عددِ موجود تکرار نمی‌شود", async () => {
+  const { groupOf } = await import("./rules/groups.js");
+  for (const [age, cr] of [[64, 1.4], [8, 1.2]]) {
+    const panel = { patient: { age, sex: "M" }, tests: [{ name: "Creatinine", value: cr, unit: "mg/dL" }, { name: "Urea", value: 52, unit: "mg/dL" }] };
+    const { patterns } = engineVerdict(panel);
+    const k = patterns.findings.find((f) => f.rule_id === "kidney");
+    assert.ok(k, `${age}: ` + patterns.findings.map((f) => f.rule_id).join(","));
+    const sections = [{ group: groupOf(k), text: `کراتینین ${cr} است و کمی بالاتر از حد طبیعی است.` }];
+    const { status, body } = await analyze(panel, { ...modelSays({ text: `کراتینین ${cr} کمی بالاست.` }), sections });
+    assert.equal(status, 200);
+    const t = body.interpretation;
+    assert.equal((t.match(/اوره 52/g) ?? []).length, 1, `${age}: ${t}`);
+    assert.equal((t.match(new RegExp(`کراتینین (شما )?${cr}`, "g")) ?? []).length >= 1, true);
+    if (age < 16) assert.doesNotMatch(t.split("\n\n").find((p) => /اوره 52/.test(p)) ?? "", /اوره شما/, "صدای والد (N12)");
+  }
+});
