@@ -3029,6 +3029,7 @@ export function ocrToEngineInput(ocr) {
     age: inferAge(ocr),
     pregnant: inferPregnant(ocr),
     gestWeeks: inferGestWeeks(ocr),
+    birthGA: inferBirthGA(ocr),
   };
 }
 
@@ -3046,6 +3047,14 @@ function inferGestWeeks(ocr) {
   if (!/^\d{1,2}$/.test(raw)) return null;
   const n = Number(raw);
   return n >= GEST_WEEKS_RANGE[0] && n <= GEST_WEEKS_RANGE[1] ? n : null;
+}
+
+// P199: هفتهٔ تولدِ نوزاد (دسته) — فقط از ورودیِ خودِ کاربر (پروفایل: patient.birthGA)، هرگز از متنِ برگه. «نمی‌دانم» یا هر چیزِ دیگر ⇒ null.
+//   ⚠️ جدا از gestWeeks (هفتهٔ بارداریِ مادر که قاعده‌های بارداری را می‌گشاید).
+export const BIRTH_GA_VALUES = ["lt35", "35_37", "38plus"];
+function inferBirthGA(ocr) {
+  const v = String(ocr?.patient?.birthGA ?? "").trim();
+  return BIRTH_GA_VALUES.includes(v) ? v : null;
 }
 
 /**
@@ -3193,9 +3202,11 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, valueConflicts, ambiguousPh, glucoseNames, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
+  // P199: فقط نوزاد (< ۲۸ روز)؛ بیرون از آن اثری ندارد و در خروجی هم نمی‌آید (فریزها).
+  const birthGAF = birthGA && isNeonate(age) ? birthGA : null;
 
   // specs/011 (P66): شناسه یا برچسبِ قدیمیِ فارسی → شناسهٔ کاتالوگ. regexِ سرطان همان قبلی است (در conditions.js).
   const conditions = conditionIds(ocr?.patient?.conditions).ids;
@@ -3536,7 +3547,10 @@ export function runEngine(ocr, opts = {}) {
     if (key === "BILI_T" && age != null && age * 365 < 14) {
       const r0 = getRef(key, sex, age);
       // P198: تا مرزِ bilirubin_emergency (۱۵)، نه فقط تا سقفِ CALIPER (۱۴٫۸): «14.9» در روزِ اول soon می‌گرفت و «14.8» با نمودارِ ساعتی اورژانس.
-      if (r0 && value >= r0[0] && (value <= r0[1] || value < BILI_T_EMERGENCY_MGDL)) {
+      // P199 (موردِ ۷): با هفتهٔ تولدِ ≥ ۳۵ اعلام‌شده، ≥ ۱۵ هم با نمودار سنجیده می‌شود (bilirubin_emergency برای نوزادِ رسیدهٔ ۴ روزه بیش‌هشدار بود).
+      //   زیرِ ۳۵ هفته یا نامعلوم ⇒ همان مرزِ ۱۵ (اورژانس) می‌ماند.
+      const gaKnown = birthGAF === "35_37" || birthGAF === "38plus";
+      if (r0 && value >= r0[0] && (value <= r0[1] || value < BILI_T_EMERGENCY_MGDL || gaKnown)) {
         ungraded.BILI_T = { value, reason: "neonatal_hour_chart" };
         continue;
       }
@@ -3899,6 +3913,8 @@ export function runEngine(ocr, opts = {}) {
     ...(pregnantF ? { glucoseNames, ogtt100g } : {}),
     // سنِ بارداری (هفته) — فقط بارداریِ اعلام‌شده با هفتهٔ واردشده؛ نبودنش یعنی «نامعلوم» (تا فریزها دست نخورند).
     ...(gestWeeksF != null ? { gestWeeks: gestWeeksF } : {}),
+    // P199: هفتهٔ تولدِ نوزاد — نبودنش یعنی «نامعلوم» (فریزها دست نمی‌خورند).
+    ...(birthGAF ? { birthGA: birthGAF } : {}),
     // P96: سقفِ چاپ‌شدهٔ LDH — برای کودک ULN از بازهٔ خودِ برگه گرفته می‌شود (isolated_ldh_elevation).
     ...(printedRefs.LDH && parseReference(printedRefs.LDH, sex, age)?.hi > 0 ? { ldhPrintedHi: parseReference(printedRefs.LDH, sex, age).hi } : {}),
     unitConversions,

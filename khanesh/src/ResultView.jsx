@@ -235,12 +235,16 @@ function Provenance({ hasEngine }) {
 
 /* ---------- کامپوننت اصلی ---------- */
 
+const BIRTH_GA_CTX_FA = { lt35: "تولد زیرِ ۳۵ هفتگی", "35_37": "تولد در ۳۵ تا ۳۷ هفتگی", "38plus": "تولد در ۳۸ هفتگی یا بیشتر" };
+
 function ContextLine({ ctx, asText }) {
   if (!ctx) return null;
   const parts = [
     ctx.sex && asText(ctx.sex),
     ctx.age_text && asText(ctx.age_text),
-    ctx.pregnant && (ctx.gest_weeks != null ? `باردار، هفتهٔ ${asText(String(ctx.gest_weeks)).replace(/d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d])}` : "باردار"),
+    ctx.pregnant && (ctx.gest_weeks != null ? `باردار، هفتهٔ ${asText(String(ctx.gest_weeks)).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d])}` : "باردار"),
+    // P199: فقط وقتی سرور گفته نمودارِ ساعتی از آن استفاده کرده.
+    ctx.birth_ga && BIRTH_GA_CTX_FA[ctx.birth_ga],
     ...(Array.isArray(ctx.conditions_applied) ? ctx.conditions_applied.map((c) => asText(c?.fa)) : []),
   ].filter(Boolean);
   if (!parts.length) return null;

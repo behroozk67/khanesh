@@ -111,6 +111,12 @@ export function validatePatch(body, current) {
     }
   }
   if (!pregnantNow && current?.gestWeeks != null && !('gestWeeks' in patch)) { patch.gestWeeks = null; patch.gestRecordedAt = null; }
+  // P199: هفتهٔ تولدِ نوزاد — مجموعهٔ بسته؛ «نمی‌دانم» = null. جدا از gestWeeks (هفتهٔ بارداریِ مادر).
+  if ('birthGA' in b) {
+    if (b.birthGA == null || b.birthGA === '' || b.birthGA === 'unknown') patch.birthGA = null;
+    else if (['lt35', '35_37', '38plus'].includes(b.birthGA)) patch.birthGA = b.birthGA;
+    else return { error: 'هفتهٔ تولد باید یکی از گزینه‌ها باشد.' };
+  }
   return { patch };
 }
 

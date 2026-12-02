@@ -22,7 +22,18 @@ const TOKEN_KEY = "auth_token";
 const EMPTY = Object.freeze({
   firstName: "", lastName: "", sex: "", ageValue: null, ageUnit: "year",
   pregnant: false, gestWeeks: null, gestRecordedAt: null, conditions: [], conditionsAnswered: false,
+  birthGA: null,   // P199: هفتهٔ تولدِ نوزاد (دسته) — جدا از gestWeeks (هفتهٔ بارداریِ مادر)
 });
+
+// P199: گزینه‌های هفتهٔ تولد؛ مقدارها همان مجموعهٔ بستهٔ سرور (profile.js، rules/adapter.js BIRTH_GA_VALUES). null = «نمی‌دانم».
+export const BIRTH_GA_OPTIONS = [
+  { v: "lt35", fa: "کمتر از ۳۵ هفته" },
+  { v: "35_37", fa: "۳۵ تا ۳۷ هفته" },
+  { v: "38plus", fa: "۳۸ هفته یا بیشتر" },
+  { v: null, fa: "نمی‌دانم" },
+];
+/** پرسشِ هفتهٔ تولد فقط برای نوزادِ زیرِ ۲۸ روز (همان isNeonate ِ سرور). */
+export const asksBirthGA = (p) => p?.ageUnit === "day" && Number.isFinite(Number(p?.ageValue)) && p.ageValue !== "" && Number(p.ageValue) < 28;
 
 let cache = null;          // پروفایلِ جاری در حافظه
 let serverMode = null;     // null = هنوز از /health نپرسیده‌ایم
@@ -199,6 +210,7 @@ export function patientFromProfile(p) {
     sex: p.sex === "female" ? "زن" : p.sex === "male" ? "مرد" : null,
     pregnant: pregnancyEligible(p) && p.pregnant ? true : undefined,
     gestWeeks: currentGestWeeks(p) ?? undefined,
+    birthGA: asksBirthGA(p) && p.birthGA ? p.birthGA : undefined,
     conditions: p.conditions?.length ? p.conditions : undefined,
   };
 }

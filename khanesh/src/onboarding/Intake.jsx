@@ -8,6 +8,7 @@ import { normalizeDigits, toFaDigits } from "../digits.js";
 import { CONDITIONS, NONE_ID } from "../conditions.js";
 import {
   loadProfile, saveProfile, createMember, emptyProfile, AGE_RANGE, AGE_UNIT_FA, ageInYears, pregnancyEligible, ageIsStale, currentGestWeeks, GEST_RANGE,
+  BIRTH_GA_OPTIONS, asksBirthGA,
 } from "./profileStore.js";
 
 // ============================================================
@@ -67,6 +68,7 @@ function IntakeCard({ profile, editing, isNew, upgrade, initialPlan, onSave, onB
   const [unit, setUnit] = useState(profile.ageUnit || "year");
   const [pregnant, setPregnant] = useState(!!profile.pregnant);
   const [gest, setGest] = useState(profile.gestWeeks != null ? String(currentGestWeeks(profile) ?? profile.gestWeeks) : "");
+  const [birthGA, setBirthGA] = useState(profile.birthGA ?? null);   // P199
   const [sel, setSel] = useState(() => new Set(profile.conditionsAnswered && !profile.conditions?.length ? [NONE_ID] : profile.conditions ?? []));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -91,6 +93,7 @@ function IntakeCard({ profile, editing, isNew, upgrade, initialPlan, onSave, onB
   const draft = { sex, ageValue: n, ageUnit: unit };
   const canPregnant = Number.isFinite(n) && pregnancyEligible(draft);
   const months = Number.isFinite(n) ? (ageInYears(draft) ?? 99) * 12 : null;
+  const askGA = asksBirthGA(draft);
 
   const toggle = (id) => setSel((s) => {
     const next = new Set(s);
@@ -118,7 +121,7 @@ function IntakeCard({ profile, editing, isNew, upgrade, initialPlan, onSave, onB
     try {
       await onSave({
         firstName: first.trim().slice(0, 50), lastName: last.trim().slice(0, 50), sex,
-        ageValue: n, ageUnit: unit, pregnant: canPregnant && pregnant, gestWeeks: canPregnant && pregnant ? g : null, gestRecordedAt: canPregnant && pregnant && g != null ? Date.now() : null, conditions: [...sel],
+        ageValue: n, ageUnit: unit, pregnant: canPregnant && pregnant, gestWeeks: canPregnant && pregnant ? g : null, gestRecordedAt: canPregnant && pregnant && g != null ? Date.now() : null, birthGA: askGA ? birthGA : null, conditions: [...sel],
       }, pickedPlan || null);
     } catch (e2) {
       setErr(e2.message || "ذخیره انجام نشد. دوباره تلاش کنید.");
@@ -184,6 +187,19 @@ function IntakeCard({ profile, editing, isNew, upgrade, initialPlan, onSave, onB
             حالت نوزاد فعال می‌شود — شمارش خون با محدوده‌های مرجع ویژهٔ سن سنجیده می‌شود. گلبول قرمز (RBC) فقط در روزهای ۰ تا ۳ و ۸ تا ۲۸،
             و RDW-CV فقط در ماهِ اول، محدودهٔ نوزادی دارند؛ در بقیهٔ سه ماهِ اول سنجیده نمی‌شوند.
           </p>
+        )}
+
+        {askGA && (
+          // P199: نمودارِ ساعتیِ بیلی‌روبین با منحنیِ همین دسته سنجیده می‌شود؛ «نمی‌دانم» = همان سنجشِ محتاطانه برای همهٔ نوزادانِ ≥ ۳۵ هفته.
+          <div className="onb-field">
+            <span className="onb-label" id="bga-l">نوزاد در چند هفتگی به دنیا آمد؟</span>
+            <div className="ik-caps" role="group" aria-labelledby="bga-l">
+              {BIRTH_GA_OPTIONS.map((o) => (
+                <button key={o.v ?? "unknown"} type="button" className="ik-cap" aria-pressed={birthGA === o.v} onClick={() => setBirthGA(o.v)}>{o.fa}</button>
+              ))}
+            </div>
+            <p className="onb-note">برای سنجیدنِ بیلی‌روبین (زردی) با نمودارِ مخصوصِ همان گروه. اگر نمی‌دانید، «نمی‌دانم» را بزنید.</p>
+          </div>
         )}
 
         {canPregnant && (

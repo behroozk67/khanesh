@@ -120,6 +120,11 @@ export async function initDb() {
   for (const col of ['gest_weeks', 'gest_recorded_at']) {
     if (!pcols.some((c) => c.name === col)) await db.exec(`ALTER TABLE profiles ADD COLUMN ${col} INTEGER`);
   }
+  // P199: هفتهٔ تولدِ نوزاد (دسته: lt35 / 35_37 / 38plus) — ستونِ افزودنی در هر دو جدولی که PROFILE_COLS را می‌نویسند.
+  for (const table of ['profiles', 'family_members']) {
+    const cols = await db.all(`PRAGMA table_info(${table})`);
+    if (!cols.some((c) => c.name === 'birth_ga')) await db.exec(`ALTER TABLE ${table} ADD COLUMN birth_ga TEXT`);
+  }
 
   // ── تاریخچهٔ آزمایش‌ها (P120) ─────────────────────────────
   // چرا جدولِ جدا و نه خواندنِ `jobs.result_json`: هر تحلیل یک JSONِ کاملِ
@@ -320,7 +325,7 @@ export async function createUserWithEmail(email) {
 const PROFILE_COLS = {
   firstName: 'first_name', lastName: 'last_name', sex: 'sex', ageValue: 'age_value',
   ageUnit: 'age_unit', pregnant: 'pregnant', conditions: 'conditions', conditionsAnswered: 'conditions_answered',
-  ageRecordedAt: 'age_recorded_at', gestWeeks: 'gest_weeks', gestRecordedAt: 'gest_recorded_at',
+  ageRecordedAt: 'age_recorded_at', gestWeeks: 'gest_weeks', gestRecordedAt: 'gest_recorded_at', birthGA: 'birth_ga',
 };
 
 function rowToProfile(r) {
@@ -331,6 +336,7 @@ function rowToProfile(r) {
     conditions: JSON.parse(r.conditions || '[]'), conditionsAnswered: r.conditions_answered === 1,
     ageRecordedAt: r.age_recorded_at ?? null,
     gestWeeks: r.gest_weeks ?? null, gestRecordedAt: r.gest_recorded_at ?? null,
+    birthGA: r.birth_ga ?? null,
     phone: r.phone ?? null,
   };
 }

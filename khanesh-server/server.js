@@ -149,6 +149,8 @@ export function engineContext(engineOut, patternOut) {
     pregnant: engineOut.pregnant === true,
     // سنِ بارداری (هفته) — فقط وقتی کاربر وارد کرده؛ ResultView «باردار، هفتهٔ X» را از این می‌سازد.
     ...(engineOut.gestWeeks != null ? { gest_weeks: engineOut.gestWeeks } : {}),
+    // P199: هفتهٔ تولدِ نوزاد — فقط وقتی نمودارِ ساعتیِ بیلی‌روبین آن را به کار برده (همان قاعدهٔ conditions_applied).
+    ...((ga) => (ga ? { birth_ga: ga } : {}))((patternOut?.findings ?? []).find((f) => f.applied_birth_ga)?.applied_birth_ga),
     // P108-ج: تاریخِ نمونهٔ چاپ‌شده (میلادی، ISO) — نوبتِ بعدیِ همین کاربر فاصله را با این می‌سنجد.
     ...(engineOut.sample_date ? { sample_date: engineOut.sample_date } : {}),
     conditions_applied: [...reported].filter((id) => used.has(id)).map((id) => ({ id, fa: conditionFa(id) })),
@@ -370,7 +372,7 @@ function serializeGraded(engineOut, patternOut) {
       ...(g.test === "HCO3" && engineOut.printedRanges?.[g.test] && !engineOut.pregnant ? { range: engineOut.printedRanges[g.test], refSource: "بازهٔ چاپ‌شدهٔ همین برگه" } : {}) } : {}),
   })), ...urineAbnormalRows(engineOut), ...tumorMarkerRows(engineOut),
   // P198-۴: CRPِ کیفی. مقدارِ عددی ندارد؛ برچسب (fa) «منفی»/«مثبت» است. مثبت مالکش crp_elevated است.
-  ...((c) => (c ? [{ key: c.key, name: faName(c.key), value: c.raw, range: null, refSource: null, abnormal: c.positive, dir: null,
+  ...((c) => (c ? [{ key: c.key, name: faName(c.key), value: c.fa, range: null, refSource: null, abnormal: c.positive, dir: null,
     fa: c.fa, level: null, ctcaeGrade: null, nearLimit: false, source: "qualitative" }] : []))(crpQualRow(engineOut))];
 }
 
@@ -1400,7 +1402,7 @@ const analyzeHandler = async (req, res) => {
           const stoolBare = bareColor && manualStoolPanel && !urine;
           // P198-۳: CRPِ کیفی («Negative»، «Positive»، «<6») در ورودِ دستی هم متن می‌ماند، مثلِ مسیرِ عکس؛ parseFloat آن را NaN و حذف می‌کرد.
           //   همان نام‌یابِ crp_elevated / qualNegative (CRP_RE روی نامِ بی‌فاصله و کوچک).
-          const crpText = CRP_RE.test(String(nm).toLowerCase().replace(/[\s.\-_()/%#:]/g, "")) && typeof t?.value === "string" && !Number.isFinite(Number(t.value.trim()));
+          const crpText = CRP_RE.test(String(nm).toLowerCase().replace(/[\s.\-_()/%#:]/g, "")) && typeof t?.value === "string" && !Number.isFinite(parseFloat(t.value));
           const textual = qual || stoolObs || stoolBare || crpText;
           const val = textual || urine
             ? String(t?.value ?? "").trim()
@@ -1440,6 +1442,8 @@ const analyzeHandler = async (req, res) => {
             // P53 پرسش ۲: بارداری ورودیِ درجه‌بندیِ Hb است (کفِ ۱۱.۰)، نه فقط لحن — مسیرِ عکس کلِ patient را پاس می‌دهد.
             pregnant: patient?.pregnant === true,
             gestWeeks: patient?.gestWeeks ?? null,
+            // P199: هفتهٔ تولدِ نوزاد (دسته) — مسیرِ عکس کلِ patient را پاس می‌دهد.
+            birthGA: patient?.birthGA ?? null,
           },
           unreadable_notes: [],
         };

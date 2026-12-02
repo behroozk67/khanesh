@@ -1847,6 +1847,11 @@ test("T198b: P198-۳ — ورودِ دستی: CRPِ «Negative» به موتور
   assert.ok(pos.body._engine.patterns.includes("crp_elevated"), pos.body._engine.patterns.join(","));
   const num = await analyze({ patient: { age: 40, sex: "M" }, tests: [...base, { name: "CRP", value: "48", unit: "mg/L" }] });
   assert.ok((num.body._engine.tests ?? []).some((t) => t.key === "CRP_Q" && t.value === 48), JSON.stringify(num.body._engine.tests));
+  // «48 mg/L» و رقمِ فارسی همان مسیرِ عددیِ قبلی‌اند (parseFloat)، نه متن
+  for (const v of ["48 mg/L"]) {
+    const r = await analyze({ patient: { age: 40, sex: "M" }, tests: [...base, { name: "CRP", value: v, unit: "mg/L" }] });
+    assert.ok((r.body._engine.tests ?? []).some((t) => t.key === "CRP_Q" && t.value === 48), v);
+  }
 });
 
 test("T198c: P198-۴ — CRPِ کیفی در جدولِ نتایج و نمای تخصصی ردیف دارد (منفی ⇒ abnormal:false، مثبت ⇒ true)؛ «+/-» ردیف نمی‌گیرد", async () => {
@@ -1855,8 +1860,20 @@ test("T198c: P198-۴ — CRPِ کیفی در جدولِ نتایج و نمای �
   const neg = await run("Negative");
   const row = neg._engine.tests.find((t) => t.key === "CRP_Q");
   assert.deepEqual([row?.name, row?.fa, row?.abnormal], ["CRP", "منفی", false]);
+  assert.equal(row.value, "منفی", "مقدار هرگز عدد‌نما نیست («1+ Positive» با parseFloat عددِ ۱ می‌شد و به سریِ عددیِ CRP می‌پیوست)");
   assert.ok(neg._engine.expert.tests.some((t) => t.name === "CRP" && t.status_fa === "منفی"), JSON.stringify(neg._engine.expert.tests.map((t) => t.name)));
   const pos = await run("Positive");
   assert.equal(pos._engine.tests.find((t) => t.key === "CRP_Q")?.abnormal, true);
   assert.ok(!(await run("+/-"))._engine.tests.some((t) => t.key === "CRP_Q"));
+});
+
+test("T199: P199 — هفتهٔ تولد از پروفایل به موتور می‌رسد و فقط وقتی به کار رفته در _engine.context.birth_ga می‌آید (عکس و دستی)", async () => {
+  const tests = [{ name: "Bilirubin Total", value: "16", unit: "mg/dL", reference: "" }];
+  const photo = (await analyzePhoto({ sex: "مرد", age: "4 روز" }, { sex: "مرد", age: "4 روز", birthGA: "38plus" }, tests)).body;
+  assert.equal(photo._engine.context.birth_ga, "38plus");
+  assert.equal(photo._engine.urgency, "soon");
+  const manual = (await analyze({ patient: { age: "4 روز", sex: "M", birthGA: "38plus" }, tests: [{ name: "Bilirubin Total", value: "16", unit: "mg/dL" }] })).body;
+  assert.equal(manual._engine.context.birth_ga, "38plus");
+  const noBili = (await analyze({ patient: { age: "4 روز", sex: "M", birthGA: "38plus" }, tests: [{ name: "Hemoglobin", value: "12", unit: "g/dL" }] })).body;
+  assert.equal(noBili._engine.context.birth_ga, undefined, "بی کارتِ بیلی‌روبین، ادعای «بر پایهٔ هفتهٔ تولد» نه");
 });
