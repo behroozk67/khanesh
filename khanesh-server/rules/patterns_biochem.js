@@ -10,7 +10,7 @@ import { isNeonate } from "./neonatal.js";
 import { SURVIVAL_LIMITS, parseReference } from "./units.js";
 import { THYROTOX_RECHECK_FA } from "./patterns_utils.js";
 import { acidBaseDoubt, acidBaseNeutralFa, pco2Row, phSayFa, pco2QuoteFa, SAMPLE_TYPE_FA, ACID_BASE_WARNING_FA, bloodNotAcid, acidBaseReading, ketoneReading, ketoneSentenceFa, bicarbKetoneClauseFa, ketoneStripNegative } from "./patterns_utils.js";
-import { overtThyrotoxicosis } from "./patterns_endocrine_rheum.js";
+import { overtThyrotoxicosis, hyperAction } from "./patterns_endocrine_rheum.js";
 import { canBePregnant, qualVerdict, ungradedFa, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ferritinBelowIdCut, hbVariantState, HB_VARIANT_FA, absQuoteFa, ckPrintedNote } from "./patterns_utils.js";
 import { hemolysisRuleFires, hemolyticAnemiaFires } from "./patterns_hematology.js";   // P105 (M7): ژیلبرِ «بی‌خطرترین» کنارِ همولیزِ فعال گفته نمی‌شود
 
@@ -2404,7 +2404,7 @@ export const RULES_BIOCHEM = [
           ? "شاخص‌های کبد شما بسیار بالا هستند"
           : "بعضی از شاخص‌های کبد بالاتر از حد طبیعی هستند",
         must_say:
-          (liverNums.length ? `${liverNums.join("، ")} بالاتر از حد طبیعی است. ` : "") +
+          (liverNums.length ? `${liverNums.join("، ")} بالاتر از حد طبیعی ${liverNums.length > 1 ? "هستند" : "است"}. ` : "") +
           (hy
             ? `بیلی‌روبین تام شما هم ${hy.bili} است، یعنی بیش از دو برابرِ حدِ بالا. وقتی آسیبِ سلول‌های کبد به حدی است که دفعِ بیلی‌روبین هم مختل شده، وضعیت جدی‌تر از هر کدام به‌تنهایی است (به‌ویژه اگر علتش دارو یا مکمل باشد) و آزمایش‌ها باید ظرفِ دو سه روز تکرار و بررسی شوند. `
             : "") +
@@ -2412,7 +2412,8 @@ export const RULES_BIOCHEM = [
             ? "این افزایش کمتر از دو برابرِ حدِ بالای طبیعی است (در راهنمای کالج گوارش آمریکا «مرزی» نامیده می‌شود)؛ شایع است و اغلب با چربیِ کبد، وزن، الکل یا دارو مربوط است، ولی باید تکرار و پیگیری شود. "
             : "") +
           // P142-الف: با سابقهٔ >۲×ULN در یک سال، «تنها همین یک نتیجه نزد ماست» دروغ می‌شود؛ جملهٔ سابقه جایش می‌آید.
-          (visit && !(yearS && visit.kind === "single") ? visit.sentence + " " : "") +
+          // P209: زیرِ زمینهٔ تیروئید «۴ هفته بعد» کنارِ «پس از کنترلِ تیروئید» دو زمان بود؛ جملهٔ «فقط همین یک نتیجه» نمی‌آید.
+          (visit && !((yearS || thyro) && visit.kind === "single") ? visit.sentence + " " : "") +
           (yearS ? yearS + " " : "") +
           (astLead ? (isYoungChild(e) ? AST_LEAD_SENTENCE.replace("مصرفِ الکل و ", "") : AST_LEAD_SENTENCE) : "") +
           (visit && ckHigh
@@ -2448,7 +2449,7 @@ export const RULES_BIOCHEM = [
                 : `در نوبتِ عادی با پزشک مطرح کنید و آزمایشِ کبد را ${LIVER_REPEAT_FA} تکرار کنید. فهرستِ داروها و مکمل‌هایتان را همراه ببرید.`)
             : urgency === "routine"
               ? "در نوبتِ عادی با پزشک مطرح کنید و بخواهید آزمایشِ کبد تکرار شود. لیست کامل داروها و مکمل‌هایتان را همراه ببرید."
-              : "این هفته وقت بگیرید. لیست کامل داروها و مکمل‌هایتان را همراه ببرید.",
+              : thyro ? hyperAction(e) : "این هفته وقت بگیرید. لیست کامل داروها و مکمل‌هایتان را همراه ببرید.",
         ...(ckFold ? { ck_folded: true, explains: ["CK"] } : {}),
         suggest: [...(astLead ? ["CK"] : []), ...(thyro
           ? (thyro.alpHigh ? ["GGT"] : [])

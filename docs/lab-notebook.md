@@ -369,3 +369,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **Rule:** when one panel member is graded on the printed range, check its partners; a verdict that flips the sheet's flag must at least be said.
 - **Same S22 review (P208):** an antibody explained in the text was missing from the results list and abnormal count (`ungraded` is not serialized), and a link card's action survived the timeline stripper only as «به هر دو یافته اشاره کنید.». Check `_engine.tests` and the final recommendation list, not only the card text.
 - **P208 review (before deploy):** «اول تیروئید … کم‌کاریِ آن» was gated on high TSH alone and told a TSH-high + FT4-high patient they were hypothyroid (the link card already did). A narrow-kit FT4 also turned a normal-TSH sheet into a pituitary referral. **Gate a diagnosis word on every partner value, and probe a new grading rule with the partner normal.**
+
+**N72 — The overt-hypothyroid branch warned about pregnancy; the overt-hyperthyroid branch, which names methimazole, did not** (S24 review, fixed in P209).
+- **What it did:** a 27-year-old woman with Graves' picture was told about antithyroid drugs and nothing about pregnancy; the final instruction came from the liver card and never named the thyroid; «این آنزیم‌های کبد» pointed at a paragraph not yet shown.
+- **Rule:** mirror a safety sentence across the opposite-direction branch (and its variants: T3-only), and print the whole recommendation list, not the card.

@@ -52,7 +52,9 @@ test("P148-2: پرکاری — FT3 و TPO با عدد؛ بی‌«هاشیموت�
 test("P148-3 (ATA 2016 ۱۵/۱۶): پرکاریِ آشکار + WBC/آنزیمِ غیرطبیعی ⇒ جملهٔ پایه پیش از داروی ضدتیروئید؛ تب/گلودرد در هشدار", () => {
   const f = byId(run(GRAVES).p, "thyroid");
   assert.match(f.must_say, /پیش از درمان مبنای مقایسه است/);
-  assert.match(f.must_say, /شمارشِ گلبول سفید و آنزیم‌های کبد/);
+  // P209: همان دو عددِ پایه، حالا با «همین برگه» (جمله پیش از پاراگرافِ کبد می‌آید).
+  assert.match(f.must_say, /آنزیم‌های کبدِ همین برگه/);
+  assert.match(f.must_say, /شمارشِ گلبول سفیدِ همین برگه/);
   assert.ok(f.warnings.some((w) => /تب یا گلودرد/.test(w)));
   // بی WBC/آنزیمِ غیرطبیعی ⇒ جملهٔ پایه نیست (هشدارِ تب می‌ماند)
   const clean = swap(swap(swap(swap(GRAVES, "W.B.C", { value: "6" }), "SGOT (AST)", { value: "20" }), "SGPT (ALT)", { value: "20" }), "Alk.P", { value: "100" });
