@@ -40,6 +40,13 @@ test('P214-3: همه طبیعی ⇒ فوریت none و دستورِ بی‌پی�
   assert.ok(hi.text.includes('انسدادِ صفراوی') && !hi.text.includes('Lewis') && !hi.text.includes('سیروز'), hi.text);
 });
 
+test('P214-6: کنارِ یافتهٔ دیگر «اقدامِ خاصی لازم نیست» نمی‌آید؛ یک نشانگر ⇒ مفرد', () => {
+  const r = run([row('CEA', '1.8', 'ng/mL', '< 5'), row('Hemoglobin', '11', 'g/dL', '12 - 16')]);
+  assert.ok(!r.recs.join(' ').includes('اقدامِ خاصی لازم نیست'), r.recs.join(' | '));
+  const one = run([row('CEA', '1.8', 'ng/mL', '< 5')]);
+  assert.ok(one.text.includes('این آزمایش برای غربالگریِ سرطان') && one.recs[0].includes('اگر پزشک این آزمایش را'), one.text);
+});
+
 test('P214-5: استثناها متنِ کامل را نگه می‌دارند (AFP در بارداری، CA 125 روی مرد، بازهٔ چاپ‌نشده)', () => {
   assert.ok(run([row('AFP', '3.0', 'ng/mL', '< 8.5')], { sex: 'زن', age: '30', pregnant: true }).text.includes('در بارداری AFP'));
   assert.ok(run([row('CA 125', '18', 'U/mL', '< 35')], { sex: 'مرد', age: '50' }).text.includes('جنسِ ثبت‌شده'));

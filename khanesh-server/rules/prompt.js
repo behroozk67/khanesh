@@ -475,7 +475,8 @@ export function buildEngineRecommendations(patterns, engineOut) {
   const finalStrength = final ? actionStrength(final.action) : 0;
   const erNow = finalStrength === 5;
   for (const f of patterns.findings) {
-    if (f.action && f !== final && f.action !== final?.action) {
+    // P214: دستورِ یافتهٔ بی‌فوریت («اقدامِ خاصی لازم نیست…») کنارِ دستورِ یافتهٔ دیگر تناقض است.
+    if (f.action && f !== final && f.action !== final?.action && f.urgency !== "none") {
       // 🔴 کد #4: جمله‌ای که در فهرست هست («این برگه را همراه ببرید» در دستورِ نهایی) دوباره نمی‌آید.
       const soFar = normalizeRec(texts().join(" "));
       const rest = nonFinalRemainder(f.action, finalStrength, (URGENCY_RANK[final?.urgency] ?? 0) >= URGENCY_RANK.soon)
