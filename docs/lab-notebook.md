@@ -27,6 +27,7 @@ is invisible to `units.js`. **Convert only when the sheet prints the unit; with 
 (`decideUnit` → `unit_unknown_values`, never an emergency, urgency = minimum across readings, a *floor* not a ceiling). Decimal
 comma (`commaToDot`), digits inside units, age «48 h», printed ranges travel with the printed unit, fallbacks from paediatric to
 adult rows must be explicit. Before a range-decided unit, list every unit labs print. Derive units from sheet identities (MCHC=Hb/Hct) before magnitude guesses.
+- **Repeat (P222, 2026-12-03):** `cfuOf` ignored «/L»; «10^7 CFU/L» (= 10⁴/mL) was called «باکتریِ قابلِ‌توجه». Count parsers check the printed unit too.
 
 **N4 — Telling the patient about a test they didn't have.** `!low` is not "normal": three-way (high/normal/absent), four with
 direction. "Absent" means absent from `graded` *and* `ungraded` (`ungradedFa`, `missingFa`). Device placeholders are missing, not qualitative.
@@ -373,6 +374,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N72 — The overt-hypothyroid branch warned about pregnancy; the overt-hyperthyroid branch, which names methimazole, did not** (S24 review, fixed in P209).
 - **What it did:** a 27-year-old woman with Graves' picture was told about antithyroid drugs and nothing about pregnancy; the final instruction came from the liver card and never named the thyroid; «این آنزیم‌های کبد» pointed at a paragraph not yet shown.
 - **Rule:** mirror a safety sentence across the opposite-direction branch (and its variants: T3-only), and print the whole recommendation list, not the card.
+- **Repeat (P222):** calcitonin > 100 got «نیازمندِ ارزیابیِ تخصصی» in its body but the generic «در بیماری‌های خوش‌خیم هم دیده می‌شود» in the top summary (P216). A summary built from a finding must carry the finding's strongest sentence, not a template.
 
 **N73 — «Repeat in a few weeks is enough» sat next to a strongly positive Anti-CCP, and that number was missing from the results list** (S25 review, fixed in P210).
 - **What it did:** a woman with RF 3×, Anti-CCP 12× and CRP 28 was told waiting was fine; the RF card spoke of Anti-CCP as a test still to be done; ESR was partly blamed on a mild anemia.
@@ -410,6 +412,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N80 — A number parser assumed one thousands separator** (`7a1bdc9`, fixed in `0b87a28` before deploy).
 - **What it did:** `cfuOf("100.000 CFU/ml")` returned 100, so a significant culture would have been told «کمتر از ۱۰۰٬۰۰۰».
 - **Rule:** a sheet's number formats come from many labs. When parsing printed counts, test «100,000», «100.000», «100 000», «10^5», «10⁵» and Persian digits together.
+- **Repeat (P222):** `parseReference("150.000-450.000")` gave 150–450, so P216's net called an unread platelet count of 250000 «بیرون از محدوده». Graded rows were fine (unit conversion); only the unread-row net used the raw parse.
 
 **N81 — A later net silently disabled an earlier one** (P123 group assembly vs. P105-M35; found 2026-12-03 in the full 33-sheet review).
 - **What it did:** M35 sends an empty model reply (`{}`) to the engine fallback. P123 then started filling `interpretation` from `must_say` *before* that check, so `{}` passed it and the page had no summary — 22 of 33 reference sheets showed `SUMMARY: undefined`, and nobody read that line. The fallback path also skipped `condenseRecommendations`, so a model error returned the uncondensed 20-line request list. M35's test only asserted `interpretation`, which the assembly always fills.

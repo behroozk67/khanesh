@@ -13,13 +13,15 @@ const run = (tests, patient = { age: 28, sex: "F" }) => { const e = runEngine({ 
 const f = (p, id) => p.findings.find((x) => x.rule_id === id);
 
 test("R1203-1: «No contamination, no growth» آلوده نیست؛ «Mixed growth» هنوز آلوده است", () => {
-  for (const v of ["No contamination, no growth", "Culture negative, not contaminated"]) {
+  for (const v of ["No contamination, no growth", "Culture negative, not contaminated", "No growth, no contaminants"]) {
     const { p } = run([...UA(), row("Culture", v, "", "", "Urine Culture")]);
     assert.doesNotMatch(f(p, "uti_pattern").headline, /آلوده/, v);
     assert.doesNotMatch(f(p, "urine_culture_result")?.must_say ?? "", /مخلوط\/آلوده/, v);
   }
-  const { p } = run([...UA(), row("Culture", "Mixed growth", "", "", "Urine Culture")]);
-  assert.match(f(p, "uti_pattern").headline, /آلوده/);
+  for (const v of ["Mixed growth", "Non-pathogenic contaminants"]) {
+    const { p } = run([...UA(), row("Culture", v, "", "", "Urine Culture")]);
+    assert.match(f(p, "uti_pattern").headline, /آلوده/, v);
+  }
 });
 
 test("R1203-2: «CFU/L» به میلی‌لیتر برگردانده می‌شود", () => {

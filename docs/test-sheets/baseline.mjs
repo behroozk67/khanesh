@@ -37,7 +37,8 @@ globalThis.fetch = async (input, init) => {
   if (!url.includes("/chat/completions")) return new Response("", { status: 503 });
   const parts = JSON.parse(init.body).messages.flatMap((m) => (Array.isArray(m.content) ? m.content : []));
   const img = parts.find((x) => x.type === "image_url")?.image_url?.url;
-  if (!img) return reply({});
+  // پاسخِ متنیِ ثابت و غیرخالی ⇒ مسیرِ اصلی (گروه‌ها از must_say، همهٔ تورها). «{}» از ۲۰۲۶-۱۲-۰۳ به fallbackِ موتور می‌رود (N81).
+  if (!img) return reply({ summary: "«خلاصهٔ مدل»" });
   if (!byImage.has(img)) throw new Error("unknown image");
   return reply(byImage.get(img));
 };
