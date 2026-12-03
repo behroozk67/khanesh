@@ -1234,6 +1234,21 @@ test("L15c: برگهٔ ترکیبیِ CBC + ادرار — ردیفِ ادرار
   assert.doesNotMatch(w, /Mycelium|CRP/, w);
 });
 
+// بازبینیِ ۲۰۲۶-۱۲-۰۳ (جاروبِ غلط‌خوانی روی S26/S33): ردیفِ شمارشِ ادرارِ ناشناخته («RBC» که «RBQ» خوانده شد، 15-20) روی برگهٔ
+//   ترکیبی نه در «تفسیر نشدند» بود نه در هشدار؛ فقط فهرستِ بستهٔ نوار نام برده می‌شد.
+test("R1203-urine-unknown: برگهٔ ترکیبی — ردیفِ ادرارِ ناشناختهٔ غیرطبیعی در ocr_warnings نام برده می‌شود", async () => {
+  const U = "Urine Analysis";
+  const r = await analyzePhoto({ sex: "مرد", age: "42 سال" }, { sex: "مرد", age: "42 سال" }, [
+    { name: "Uric Acid", value: "8.9", unit: "mg/dL", reference: "3.5 - 7.2", section: "Biochemistry" },
+    { name: "Creatinine", value: "1.1", unit: "mg/dL", reference: "0.7 - 1.3", section: "Biochemistry" },
+    { name: "Blood", value: "Negative", section: U }, { name: "RBQ", value: "15-20", unit: "/HPF", section: U }, { name: "WBC", value: "2-4", unit: "/HPF", section: U },
+  ]);
+  assert.equal(r.status, 200);
+  const w = (r.body.ocr_warnings ?? []).join(" ");
+  assert.ok(w.includes("RBQ (15-20)"), w);
+  assert.doesNotMatch(w, /WBC/, w);
+});
+
 // بندِ ۵ (LIS ۲۰۲۶-۱۰-۰۶): کشتِ بی‌رشد و pHِ واژه‌ای «چیزی نشان می‌دهند» نامیده می‌شدند (۴ و ۱۲ بار)؛ نیتریتِ مثبت هنوز نام برده می‌شود.
 test("L18b: برگهٔ فقط-ادرار — «Urine Culture: No growth» و «pH: Acid» در ocr_warnings نیستند", async () => {
   const r = await analyze({
@@ -1529,7 +1544,13 @@ test("P105-M35: مدل «{}» / «[]» / summary و interpretationِ خالی �
     assert.equal(r.body.has_critical, true, `${rawContent}: has_critical گم شد`);
     assert.ok(r.body._engine, `${rawContent}: _engine گم شد`);
     assert.ok(typeof r.body.interpretation === "string" && r.body.interpretation.trim(), `${rawContent}: تفسیر خالی`);
+    // بازبینیِ ۲۰۲۶-۱۲-۰۳: سرهم‌کردنِ گروه‌ها (P123) interpretation را پر می‌کرد و «{}» از این تور رد می‌شد ⇒ بی‌جمع‌بندی.
+    assert.ok(typeof r.body.summary === "string" && r.body.summary.trim(), `${rawContent}: جمع‌بندی خالی`);
+    assert.equal(r.body.parseErrorRecovered, true, `${rawContent}: به fallbackِ موتور نرفت`);
   }
+  // مدل فقط sections نوشت ⇒ متنِ مدل می‌ماند ولی جمع‌بندی از موتور پر می‌شود.
+  const s = await analyze(PANEL_ABNORMAL_NONCRITICAL, null, { rawContent: JSON.stringify({ sections: [{ group: "haematology", text: "متنِ مدل." }] }) });
+  assert.ok(typeof s.body.summary === "string" && s.body.summary.trim(), "sections-only: جمع‌بندی خالی");
 });
 
 // ═══ P105 (M22): ردیفِ هم‌نامِ دو صفحه با مقدارِ متفاوت — اورژانس به ترتیبِ صفحه‌ها بسته نیست ═══

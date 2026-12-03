@@ -1298,7 +1298,9 @@ function smearKindOf(name) {
 }
 /** درصدِ بلاستِ ردیفِ نام‌دار: عددِ ۰ تا ۱۰۰ با واحدِ ٪ یا بی‌واحد. واحدِ شمارشی (10^3/µL) یا عددِ ناممکن ⇒ undefined (نامعلوم). */
 function blastPct(value, unit) {
-  const v = String(value ?? "").trim();
+  // بازبینیِ ۲۰۲۶-۱۲-۰۳: «۶» (رقمِ فارسی/عربی، ممیزِ «٫») بلاستِ ۶٪ است؛ بی‌این، ردیف «تفسیر نشد» می‌شد و فوریتِ soon گم.
+  const v = String(value ?? "").trim().replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g, ".");
   const m = v.match(/^(\d+(?:\.\d+)?)\s*%?$/);
   if (!m) return null;
   if (unit && String(unit).trim() && !/%/.test(String(unit))) return undefined;
@@ -1327,7 +1329,10 @@ function smearRow(name, value, unit) {
   const items = [];
   // دامنهٔ نفی یک «پاره» است، نه کلِ بند: «Toxic granulation without blasts» گرانول را نفی نمی‌کند. پاره‌ها با
   //   and/with/& و پیش از without (که خودش نفی است و با پارهٔ بعد می‌ماند) جدا می‌شوند؛ «No toxic granulation or blasts» یک پاره است.
-  const clauses = String(value ?? "").split(/[,;.،؛\n]|\bbut\b|\bhowever\b/i)
+  // رقمِ فارسی/عربی پیش از جداکردنِ بندها لاتین می‌شود: «Blasts ۲۵٪» بی‌این درصد نداشت و به اورژانسِ ≥۲۰٪ نمی‌رسید. «٫» ممیز است، نه مرزِ بند.
+  const clauses = String(value ?? "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/(\d)٫(\d)/g, "$1.$2").replace(/٪/g, "%")
+    .split(/[,;،؛\n]|\.(?!\d)|\bbut\b|\bhowever\b/i)
     .flatMap((c) => c.split(/\b(?:and|with)\b|&|\s(?=without\b)|\s(?=و\s*بدون)|\sو\s/i));
   for (const clause of clauses) {
     if (SMEAR_DEFER_RE.test(clause)) continue; // سنجیده نشده؛ نه حاضر نه غایب — بیرون از این تابع unmapped می‌ماند

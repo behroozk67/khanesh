@@ -187,7 +187,9 @@ const QUAL_WORDS = [
 // باگِ ۵ (LIS ۲۰۲۶-۱۰-۰۶، N18): روی برگهٔ ترکیبی (تستِ نمره‌دار هم دارد) نوارِ ادرار حالا به qual می‌رود؛ اگر هیچ قاعده‌ای
 //   نخواندش («Protein: Trace»، «Yeast: Few»، «Bacteria: Few») بی‌صدا گم می‌شد — پیش‌تر دستِ‌کم در «تفسیر نشدند» بود. فقط همین
 //   ردیف‌ها؛ CRP/تروپونین/hCG جفتِ QUAL_WORDS ندارند و «توضیح داده نشد» نامیده می‌شدند در حالی که یافتهٔ خودشان را دارند.
-const COMBINED_URINE_ROW = /^urine (blood|protein|glucose|bilirubin|ketone|yeast|mycel|pseudo|color|appearance)|leukocyte\s*esterase|^nitrit|^bacteri/i;
+// بازبینیِ ۲۰۲۶-۱۲-۰۳ (جاروبِ غلط‌خوانی): هر ردیفِ صفحهٔ ادرار («Urine …»)، نه فقط نوار. «RBC 15-20» که «RBQ» خوانده شود روی
+//   برگهٔ ترکیبی (S26، S33) نه در «تفسیر نشدند» بود نه در هشدار؛ روی برگهٔ فقط-ادرار نام برده می‌شد. CRP/تروپونین/hCG پیشوندِ Urine ندارند.
+const COMBINED_URINE_ROW = /^urine\s|leukocyte\s*esterase|^nitrit|^bacteri/i;
 // بند ۵ (LIS ۲۰۲۶-۱۰-۰۶، تصمیمِ «الف»): رنگ/ظاهرِ ادرار (adapter ⇒ qual «Urine Color/Appearance»). مقدارِ معمول بی‌صداست؛ بقیه
 //   (کدر، نیمه‌کدر، قرمز، قهوه‌ای…) با نامِ فارسی و معنای واژه نام برده می‌شود، بی‌تفسیر. «Dark-Yellow» و «Semi Clear» عمداً معمول‌اند
 //   (ادرارِ غلیظ/کمی کدر بی‌شاهدِ دیگر یافته نیست) — بازبین می‌تواند جابه‌جا کند.
@@ -1949,6 +1951,11 @@ const analyzeHandler = async (req, res) => {
     tr.stage("llm_raw", { raw });
 
     parsed = safeParseJson(raw);
+    // بازبینیِ ۲۰۲۶-۱۲-۰۳: «خالی بودنِ» پاسخِ مدل *پیش از* سرهم‌کردنِ گروه‌ها سنجیده می‌شود؛ سرهم‌کردن interpretation را از must_say پر
+    //   می‌کرد و «{}» از تورِ M35 رد می‌شد ⇒ صفحه بی‌جمع‌بندی (۲۲ برگه از ۳۳ در پاسخِ مرجع).
+    const modelWroteText = !!parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      && [parsed.summary, parsed.interpretation, ...(Array.isArray(parsed.sections) ? parsed.sections.map((s) => s?.text) : [])]
+        .some((s) => typeof s === "string" && s.trim());
     // گروه‌بندیِ بالینی (rules/groups.js): مدل برای هر گروه یک بخش می‌نویسد و *کد* بخش‌ها را به ترتیبِ ثابتِ گروه‌ها می‌چیند؛ بخشِ
     //   گم‌شده یا شکلِ قدیمیِ پاسخ (فقط interpretation) با متنِ قطعیِ موتور پر می‌شود. تورهای پایین به پاراگرافِ گروهِ خودِ یافته اضافه می‌کنند.
     let gt = null;
@@ -1962,8 +1969,7 @@ const analyzeHandler = async (req, res) => {
     // 🔴 بازبینیِ medium (M35، P105): JSONِ معتبر ولی بی‌شکل («{}» برای content خالی، آرایه، summary/interpretation خالی) از تورِ
     //    «!parsed» رد می‌شد ⇒ تفسیرِ خالی، و برای آرایه کلِ بدنه [] بود (has_critical/_engine گم، حتی با K 7.1). در مسیرِ موتور همان
     //    نتیجهٔ قطعیِ موتور جایش می‌نشیند (N18: شرطِ «فقط شکستِ کامل» تور نیست).
-    if (parsed && patternOut && engineOut && (typeof parsed !== "object" || Array.isArray(parsed)
-        || ![parsed.summary, parsed.interpretation].some((s) => typeof s === "string" && s.trim()))) {
+    if (parsed && patternOut && engineOut && !modelWroteText) {
       tr.stage("parse_shape", { ok: false, kind: Array.isArray(parsed) ? "array" : typeof parsed });
       parsed = null;
     }
@@ -2086,6 +2092,11 @@ const analyzeHandler = async (req, res) => {
       {
         const es = engineSummary(engineOut, patternOut);
         if (es) { tr.net("engineSummary", parsed.summary, es, {}); parsed.summary = es; }
+        // مدل فقط sections نوشت و summary نه ⇒ همان جمع‌بندیِ مسیرِ fallback (headlineهای موتور)، نه صفحهٔ بی‌جمع‌بندی.
+        else if (!(typeof parsed.summary === "string" && parsed.summary.trim())) {
+          const fs2 = buildEngineFallbackResult(engineOut, patternOut).summary;
+          tr.net("summary:missing", parsed.summary ?? null, fs2, {}); parsed.summary = fs2;
+        }
         // P216: جمع‌بندیِ مدل ردیفِ نشناخته را ندیده (S29: «فقط CA 19-9 بالاتر است» وقتی CA 125 «CA 12S» خوانده شد) ⇒ جایگزین؛
         //   جمع‌بندیِ اورژانس/فوری و جمع‌بندیِ خودِ یافته درست‌اند ⇒ جمله افزوده می‌شود.
         const keep = ["emergency", "soon"].includes(patternOut.overall_urgency) || (es != null && patternOut.overall_urgency !== "routine");

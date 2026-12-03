@@ -14018,3 +14018,17 @@ test("P175-e: زیرِ ۱۲ سال هیچ متنی از الکل، سیگار ی
     assert.match(p175Run("40 سال", tests).map(p175Text).join(" "), /الکل|سیگار|باردار/, tests[0].name);
   }
 });
+
+// ═══ بازبینیِ جامعِ ۲۰۲۶-۱۲-۰۳ (جاروبِ شکلِ عدد روی S12): «Blasts ۶» با رقمِ فارسی «تفسیر نشد» می‌شد و peripheral_smear_findings
+//   (soon) گم می‌شد. متنِ آزادِ لام هم «۲۵٪» را بی‌درصد می‌خواند و «22.5%» را سرِ نقطه دو تکه می‌کرد ⇒ بلاستِ ≥۲۰٪ اورژانس نمی‌شد. ═══
+test("R1203-blast-digits: بلاستِ با رقمِ فارسی/عربی و اعشار همان بلاستِ لاتین است", () => {
+  for (const v of ["۶", "٦", "۶٫۰", "6"]) {
+    const { e, p } = s9Run("M", 40, s9CBC(9, [s9T("Blasts", v, "%")]));
+    assert.equal(s9Smear(e)[0]?.pct, 6, v);
+    assert.equal(p.overall_urgency, "soon", v);
+  }
+  for (const v of ["Blasts ۲۵٪ seen", "Blasts 22.5% seen", "بلاست ۲۲٫۵٪"]) {
+    const { p } = s9Run("M", 40, s9CBC(9, [s9T("Peripheral blood smear", v)]));
+    assert.equal(p.overall_urgency, "emergency", v);
+  }
+});

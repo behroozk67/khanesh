@@ -410,3 +410,15 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N80 — A number parser assumed one thousands separator** (`7a1bdc9`, fixed in `0b87a28` before deploy).
 - **What it did:** `cfuOf("100.000 CFU/ml")` returned 100, so a significant culture would have been told «کمتر از ۱۰۰٬۰۰۰».
 - **Rule:** a sheet's number formats come from many labs. When parsing printed counts, test «100,000», «100.000», «100 000», «10^5», «10⁵» and Persian digits together.
+
+**N81 — A later net silently disabled an earlier one** (P123 group assembly vs. P105-M35; found 2026-12-03 in the full 33-sheet review).
+- **What it did:** M35 sends an empty model reply (`{}`) to the engine fallback. P123 then started filling `interpretation` from `must_say` *before* that check, so `{}` passed it and the page had no summary — 22 of 33 reference sheets showed `SUMMARY: undefined`, and nobody read that line. The fallback path also skipped `condenseRecommendations`, so a model error returned the uncondensed 20-line request list. M35's test only asserted `interpretation`, which the assembly always fills.
+- **Rule:** a net's check must read the model's raw output, not a field another net already rewrote. A net's test asserts every field it protects, and the 33-sheet output is read for `undefined`, not only diffed.
+
+**N82 — Two parsers that each normalised digits their own way** (found 2026-12-03, number-format sweep).
+- **What it did:** the adapter reads «۶» as 6, but the smear row has its own `blastPct`, which did not; «Blasts ۶ %» became «تفسیر نشد» and the `soon` blast finding vanished. The free-text smear parser also split «Blasts 22.5%» at the decimal point, so ≥20% blasts lost their percentage and their emergency.
+- **Rule:** every parser of a printed value gets the same format sweep (Persian/Arabic digits, «٫», decimals, thousands separators). Run it across all sheets (`mutate.mjs` approach); don't trust that "the adapter normalises digits" covers a side channel.
+
+**N83 — An unknown urine row on a mixed sheet vanished** (found 2026-12-03, misread sweep).
+- **What it did:** on the photo path an unrecognised urine-page row goes to `qual` as «Urine X», not to `unread`. On a sheet with blood tests too, the unexplained-row net only checked a closed list of dipstick names, so «RBC 15-20» misread as «RBQ» (S26, S33) appeared nowhere. The same misread on a urine-only sheet was named.
+- **Rule:** when a net narrows its scope to avoid false alarms (CRP, troponin), narrow by the property that defines the false alarm (not a urine row), not by a list of the rows you happened to know.

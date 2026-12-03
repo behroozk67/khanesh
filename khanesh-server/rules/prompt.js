@@ -719,7 +719,8 @@ function buildEngineFallbackResultAdult(engineOut, patterns) {
   const abnormalText = engineOut.abnormal
     .map((a) => `${faName(a.test)}: ${a.value} (${a.fa})`)
     .join("، ");
-  const recs = buildEngineRecommendations(patterns, engineOut);
+  // بازبینیِ ۲۰۲۶-۱۲-۰۳: همان فشرده‌سازیِ مسیرِ اصلی (server.js)؛ بی آن، خطای مدل فهرستِ ۲۰ سطریِ «درخواست آزمایش X از پزشک» را برمی‌گرداند.
+  const recs = condenseRecommendations(buildEngineRecommendations(patterns, engineOut));
   return {
     summary: engineSummary(engineOut, patterns) ?? (headlines.length
       ? headlines.join("؛ ")
