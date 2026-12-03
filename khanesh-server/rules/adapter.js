@@ -150,6 +150,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   lymph: "LYMPH_PCT", lym: "LYMPH_PCT", lymphocyte: "LYMPH_PCT", lymphocytes: "LYMPH_PCT",
   mono: "MONO_PCT", mon: "MONO_PCT", monocyte: "MONO_PCT", monocytes: "MONO_PCT",
   eos: "EOS_PCT", eosinophil: "EOS_PCT", eosinophils: "EOS_PCT",
+  eosi: "EOS_PCT",   // P218: «Eosi %»/«Eosi #» روی برگهٔ واقعی؛ «#» مثلِ «Eos #» به EOS_ABS می‌رود
   baso: "BASO_PCT", bas: "BASO_PCT", basophil: "BASO_PCT", basophils: "BASO_PCT",
 
   // ⚠️ NEU# و NEU% هر دو به "neu" نرمال می‌شوند.
@@ -603,6 +604,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   // ═══ P111 (بازبینیِ ۲۰۲۶-۱۰-۲۰، برگه‌های واقعی): هر نگاشت صریح است، نه حدسِ فازی (N2) ═══
   //  • «Platlet» — غلطِ املاییِ رایجِ LIS؛ بی‌آن پلاکتِ ۳۰۹ هرگز وارد CBC نمی‌شد (N28: ردیفِ شناخته‌شدهٔ بی‌خواننده = افتِ خاموش).
   platlet: "PLT", platlets: "PLT", plts: "PLT",
+  plateletes: "PLT",   // P218: «Plateletes» روی برگهٔ واقعی
   //  • «U.AC» = Uric Acid؛ بی‌آن اسید اوریکِ ۸٫۰ بالای برگه «تفسیر نشد».
   uac: "URIC", uacid: "URIC",
   //  • «Phosphorus.P» و «Mg +2»: نقطه و بارِ یونی بخشی از *نام* تست است، نه شناسه‌اش. norm() نقطه را برمی‌دارد
@@ -933,7 +935,10 @@ const DERIVED_ROW_BASES = {
 
 // متنِ چاپیِ غیرآزمایش روی برگه (سلبِ مسئولیت، پانویسِ آزمایشگاه) — ردیفِ آزمایش نیست و نباید در
 // «تفسیر نشدند» به بیمار نشان داده شود. فقط عبارت‌های صریح؛ هر جملهٔ دیگر همان مسیرِ unmapped را دارد.
-const BOILERPLATE_RE = /بر\s*عهده|تفسیر\s*نتایج|نتیجه\s*آزمایش\s*فقط|فقط\s*جهت\s*اطلاع|جهت\s*اطلاع\s*پزشک|نظر\s*پزشک\s*معالج|interpreted\s*by|for\s*physician\s*use|results?\s*should\s*be\s*(correlated|interpreted)|this\s*report\s*is\s*not\s*a\s*diagnosis/i;
+// P218: فقط کلِ نام (لنگرِ ^…$)؛ «CBC Comment» یا «Rh Antibody» دست نمی‌خورند.
+//   ⚠️ «Rh factor» عمداً نیست: NAME_MAP آن را RF (فاکتورِ روماتوئید) می‌خواند (گارد P218-3).
+const NON_INTERPRETED_ROW_RE = /^(?:c\.?\s*b\.?\s*c\.?|complete\s+blood\s+count|blood\s*group(?:\s*(?:&|and|\/|\+)?\s*rh)?(?:\s*\(?\s*abo\s*\/?\s*rh\s*\)?)?|abo(?:\s*(?:&|and|\/|\+)?\s*rh)?|rh|گروه\s*خونی?(?:\s*و\s*rh)?)$/i;
+const BOILERPLATE_RE =/بر\s*عهده|تفسیر\s*نتایج|نتیجه\s*آزمایش\s*فقط|فقط\s*جهت\s*اطلاع|جهت\s*اطلاع\s*پزشک|نظر\s*پزشک\s*معالج|interpreted\s*by|for\s*physician\s*use|results?\s*should\s*be\s*(correlated|interpreted)|this\s*report\s*is\s*not\s*a\s*diagnosis/i;
 
 // واژگانِ لامِ خون در متنِ آزاد — متنِ دارای این‌ها مالِ خوانندهٔ لام است (specs/009)، نه یادداشتِ عمومی.
 const SMEAR_VOCAB_RE = /\b(blasts?|myeloblasts?|lymphoblasts?|auer|toxic\s*gran|d[oö]hle|pelger|may[\s-]*hegglin|alder[\s-]*reilly|ch[eé]diak|immature\s+mononuclear)\b|بلاست|پلگر/i;
@@ -2060,6 +2065,9 @@ export function ocrToEngineInput(ocr) {
     //   «تفسیر نتایج آزمایشات بر عهده پزشک معالج می باشد» پیش‌تر unmapped می‌شد و در فهرستِ «تفسیر نشدند»
     //   به‌عنوان یک آزمایشِ ناخوانا به بیمار نشان داده می‌شد. نامِ جمله‌ای با این نشانه‌ها، ردیف نیست.
     if (BOILERPLATE_RE.test(String(t.name ?? ""))) continue;
+    // P218: سرتیترِ «C.B.C.» و گروهِ خونی ردیفِ قابلِ تفسیر نیستند؛ در «تفسیر نشدند» به بیمار نشان داده نمی‌شوند.
+    //   مقدارشان در فهرستِ «خوانده‌شده» (extracted_tests، مستقیم از OCR) می‌ماند.
+    if (NON_INTERPRETED_ROW_RE.test(String(t.name ?? "").trim())) continue;
     // ═══ P111: فیلدِ Comment/Note — متنِ آزمایشگاه، نه ردیفِ آزمایش ═══
     //   قاعدهٔ lab_comment_note عینِ آن را در گزارش نقل می‌کند (بی‌ترجمه، بی‌حکم).
     //   ⚠️ اگر متن واژگانِ لامِ خون دارد («Blasts»، «Toxic granulation»، «Pelger»…)، مالکش خوانندهٔ لام است

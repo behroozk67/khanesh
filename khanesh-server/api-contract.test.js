@@ -1277,7 +1277,8 @@ test("T59: ادرارِ کاملاً منفی و تروپونینِ منفیِ �
   assert.ok(trop.body.general_recommendations.includes(
     "یک تروپونینِ منفی به‌تنهایی کافی نیست؛ اگر دردِ قفسهٔ سینه دارید یا علامت تازه شروع شده، تکرار لازم است."), JSON.stringify(trop.body.general_recommendations));
   // ردیفی که موتور نمی‌شناسد ⇒ همان «تفسیر نشد» (سوگیری به سمتِ بی‌حکم).
-  const bg = await analyzePhoto({ sex: "زن", age: "30" }, { sex: "زن", age: "30 سال" }, [{ name: "Blood Group", value: "A", unit: "" }, { name: "Troponin", value: "Negative", unit: "" }]);
+  // P218: نمونه قبلاً «Blood Group» بود؛ گروهِ خونی حالا عمداً ردیفِ غیرقابلِ تفسیر است و از «تفسیر نشدند» بیرون می‌رود.
+  const bg = await analyzePhoto({ sex: "زن", age: "30" }, { sex: "زن", age: "30 سال" }, [{ name: "Zqx Marker", value: "A", unit: "" }, { name: "Troponin", value: "Negative", unit: "" }]);
   assert.match(bg.body.summary, /تفسیر نشد/);
 });
 
