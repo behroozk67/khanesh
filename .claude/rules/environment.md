@@ -9,7 +9,10 @@ VISION_MODEL=gpt-4o-mini     # default
 HORMOUZ_API_KEY=             # P174: optional backup gateway. Set ⇒ any AvalAI failure (or no answer within
                              #    AI_PRIMARY_TIMEOUT_MS=35000) goes to Hormouz; while AvalAI is marked down, calls go straight
                              #    to Hormouz and a tiny background probe brings AvalAI back. 400/413/415/422 never fail over.
-                             #    HORMOUZ_VISION_MODEL must stay the same model as VISION_MODEL. /health: aiBackup.
+                             #    P215: HORMOUZ_VISION_MODEL / HORMOUZ_TEXT_MODEL = comma list tried in order; default
+                             #    deepseek/deepseek-v4.1-flash-1017,qwen/qwen3.7-flash for both. Backup requests send
+                             #    reasoning:{effort:"none"} (without it both models spent max_tokens thinking ⇒ empty answer).
+                             #    A new backup model must pass the photo-like/rotated sheet test first (P215). /health: aiBackup.
 PORT=8787                    # default
 AI_TIMEOUT_MS=240000         # default 4 min
 MAX_IMAGES=5

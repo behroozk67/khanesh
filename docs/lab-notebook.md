@@ -394,3 +394,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N76 — A normal tumour-marker sheet read like a warning** (S28, fixed in P214).
 - **What it did:** six normal markers produced five per-marker caveat paragraphs (cirrhosis, Lewis-negative “a normal result is not reassuring”), «با پزشک مطرح کنید», and HE4 — unknown to the engine — got «حتماً با پزشک بررسی کنید».
 - **Rule:** a caveat belongs next to the result it qualifies. A conditional sentence (cirrhosis, Lewis, “no printed range”) needs its condition on the sheet; an unknown analyte’s fallback warning is a finding of its own, so a common printed name must be mapped before it reaches a patient.
+
+**N77 — The backup gateway was dead for days and nobody saw it** (fixed in P215).
+- **What it did:** Hormouz dropped `google/gemini-2.5-flash`; every failover returned 404. When AvalAI started failing on images (2026-12-03) each photo retried for ~2.5 minutes and ended «نهایتاً شکست»; the log showed `Hormouz error … 404` on every attempt.
+- **Rule:** a fallback that is only exercised during an outage must be probed on its own — list the gateway's models or send a tiny request — before you rely on it. A new backup model gets the photo-like/rotated sheet test, and reasoning models need `reasoning:{effort:"none"}` or they spend `max_tokens` thinking and answer nothing.

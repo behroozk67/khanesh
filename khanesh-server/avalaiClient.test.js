@@ -212,21 +212,21 @@ const fromPrimary = '{"from":"primary"}';
 const down522 = async () => fakeRes({ ok: false, status: 522 });
 const settle = () => new Promise((r) => setImmediate(r));
 
-function failoverRig({ primary, backup = async () => fakeRes({ body: okBody(fromBackup) }) }) {
+function failoverRig({ primary, backup = async () => fakeRes({ body: okBody(fromBackup) }), modelMap = { vm: "g/vm" } }) {
   const seen = { primary: [], backup: [], probe: [] };
   const clock = { t: 1_000_000 };
   const mk = (kind, key, impl) => createAvalAIClient({
     apiKey: key, baseUrl: `https://${kind}.invalid/v1`, timeoutMs: 1000,
     fetchImpl: async (url, opt) => {
       seen[kind].push({ url, auth: opt.headers.Authorization, model: JSON.parse(opt.body).model });
-      return impl();
+      return impl(JSON.parse(opt.body).model);
     },
   });
   const client = createFailoverClient({
     primary: mk("primary", "key-a", primary),
     probe: mk("probe", "key-a", primary),
     backup: mk("backup", "key-b", backup),
-    modelMap: { vm: "g/vm" }, cooldownMs: 100, now: () => clock.t,
+    modelMap, cooldownMs: 100, now: () => clock.t,
   });
   return { client, seen, clock, ask: (model = "vm") => client.call({ model, messages: [] }) };
 }
@@ -237,6 +237,18 @@ test("failover: ۵۲۲ ⇒ پشتیبان با مدلِ نگاشت‌شده و �
   assert.deepEqual(r.seen.backup, [{ url: "https://backup.invalid/v1/chat/completions", auth: "Bearer key-b", model: "g/vm" }]);
   assert.equal(r.seen.primary[0].auth, "Bearer key-a");
   assert.equal(r.client.status.using, "backup");
+});
+
+test("failover P215: مدلِ اولِ پشتیبان ۴۰۴ ⇒ مدلِ دوم؛ هر دو قطع ⇒ خطای آخر", async () => {
+  const r = failoverRig({
+    primary: down522, modelMap: { vm: ["ds/vm", "qw/vm"] },
+    backup: async (model) => (model === "ds/vm" ? fakeRes({ ok: false, status: 404 }) : fakeRes({ body: okBody(fromBackup) })),
+  });
+  assert.equal(await r.ask(), fromBackup);
+  assert.deepEqual(r.seen.backup.map((x) => x.model), ["ds/vm", "qw/vm"]);
+  const dead = failoverRig({ primary: down522, modelMap: { vm: ["ds/vm", "qw/vm"] }, backup: down522 });
+  await assert.rejects(dead.ask(), { status: 522 });
+  assert.equal(dead.seen.backup.length, 2);
 });
 
 test("failover: وقتی قطع علامت خورده، درخواستِ بعدی منتظرِ اصلی نمی‌ماند", async () => {

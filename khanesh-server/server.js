@@ -557,6 +557,8 @@ const MEDLINE_BASE = "https://wsearch.nlm.nih.gov/ws/query";
 const HORMOUZ_API_KEY = process.env.HORMOUZ_API_KEY;
 // مهلتِ AvalAI وقتی پشتیبان هست (هرمز مهلتِ کاملِ AI_TIMEOUT_MS را دارد).
 const AI_PRIMARY_TIMEOUT_MS = Number(process.env.AI_PRIMARY_TIMEOUT_MS || 35000);
+const HORMOUZ_DEFAULT_MODELS = ["deepseek/deepseek-v4.1-flash-1017", "qwen/qwen3.7-flash"];
+const hormouzModels = (v) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : HORMOUZ_DEFAULT_MODELS);
 const avalaiAt = (timeoutMs) => createAvalAIClient({ apiKey: AVALAI_API_KEY, baseUrl: AVALAI_BASE_URL, timeoutMs });
 const avalai = !HORMOUZ_API_KEY ? avalaiAt(AI_TIMEOUT_MS) : createFailoverClient({
   primary: avalaiAt(AI_PRIMARY_TIMEOUT_MS),
@@ -566,12 +568,15 @@ const avalai = !HORMOUZ_API_KEY ? avalaiAt(AI_TIMEOUT_MS) : createFailoverClient
     apiKey: HORMOUZ_API_KEY,
     baseUrl: process.env.HORMOUZ_BASE_URL || "https://api.hormouz.net/v1",
     timeoutMs: AI_TIMEOUT_MS,
+    // P215: deepseek و qwen بی این، توکن‌های max_tokens را صرفِ «فکر» می‌کردند ⇒ پاسخِ خالی (صاف‌کردن ۳۰۰، متن ۲۵۰۰).
+    extraBody: { reasoning: { effort: "none" } },
   }),
-  // ⚠️ مدلِ خواندنِ عکسِ پشتیبان باید همان مدلِ اصلی باشد: در آزمایشِ P174، flash-lite و gpt-4o-mini ردیف‌ها را جابه‌جا خواندند.
-  //    مدلِ عکس آخر می‌آید تا اگر دو نام یکی بود، نگاشتِ عکس بماند.
+  // P215 (جای P174): google/gemini-2.5-flash از هرمز برداشته شد (۴۰۴) و پشتیبان مرده بود. هر مدلِ تازهٔ پشتیبان پیش از گذاشتن
+  //   روی همان برگه‌های آزمایشی، تمیز و شبیهِ عکس و چرخیده، سنجیده می‌شود (flash-lite و gpt-4o-mini در P174 ردیف جابه‌جا خواندند).
+  //   فهرستِ با ویرگول = به ترتیب امتحان. مدلِ عکس آخر می‌آید تا اگر دو نام یکی بود، نگاشتِ عکس بماند.
   modelMap: {
-    [TEXT_MODEL]: process.env.HORMOUZ_TEXT_MODEL || "openai/gpt-4o-mini",
-    [VISION_MODEL]: process.env.HORMOUZ_VISION_MODEL || "google/gemini-2.5-flash",
+    [TEXT_MODEL]: hormouzModels(process.env.HORMOUZ_TEXT_MODEL),
+    [VISION_MODEL]: hormouzModels(process.env.HORMOUZ_VISION_MODEL),
   },
 });
 const callAvalAI = avalai.call;

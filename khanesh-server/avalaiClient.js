@@ -17,7 +17,7 @@
  * @param {number} cfg.timeoutMs
  * @param {Function} [cfg.fetchImpl]  برای تست تزریق می‌شود
  */
-export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl, name = "AvalAI" }) {
+export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl, name = "AvalAI", extraBody = {} }) {
   // شمارشِ قطع‌شدن پاسخ به‌خاطر سقف توکن. در /health دیده می‌شود —
   // قبل از بالا بردن maxTokens اول این را ببین. اگر صفر است، سقف مشکلی
   // ندارد و بالا بردنش فقط هزینه اضافه می‌کند.
@@ -41,6 +41,7 @@ export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl, name
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
+          ...extraBody,
           model,
           messages,
           temperature,
@@ -120,7 +121,7 @@ const PAYLOAD_STATUS = new Set([400, 413, 415, 422]);
  * @param {object} cfg.primary   کلاینتِ اصلی (createAvalAIClient)
  * @param {object} cfg.backup    کلاینتِ پشتیبان
  * @param {object} cfg.probe     کلاینتِ جدای اصلی برای سنجشِ سلامت (شمارنده‌ها را آلوده نکند)
- * @param {object} cfg.modelMap  نامِ مدلِ اصلی → نامِ همان مدل در پشتیبان. مدلِ بی‌نگاشت پشتیبان ندارد.
+ * @param {object} cfg.modelMap  نامِ مدلِ اصلی → نامِ مدل (یا فهرستِ مدل‌ها، به ترتیب) در پشتیبان. مدلِ بی‌نگاشت پشتیبان ندارد.
  */
 export function createFailoverClient({ primary, backup, probe, modelMap, cooldownMs = 30_000, now = Date.now }) {
   let down = false;
@@ -149,9 +150,16 @@ export function createFailoverClient({ primary, backup, probe, modelMap, cooldow
   }
 
   async function call(args) {
-    const alt = modelMap[args.model];
-    if (!alt) return run(primary, "avalai", args);
-    const viaBackup = () => run(backup, "backup", { ...args, model: alt });
+    // P215: نگاشت می‌تواند فهرست باشد؛ مدل‌های پشتیبان به ترتیب امتحان می‌شوند (مدلِ برداشته‌شده یا قطع ⇒ بعدی).
+    const alts = [].concat(modelMap[args.model] ?? []);
+    if (!alts.length) return run(primary, "avalai", args);
+    const viaBackup = async () => {
+      let last;
+      for (const model of alts) {
+        try { return await run(backup, "backup", { ...args, model }); } catch (e) { last = e; }
+      }
+      throw last;
+    };
 
     if (!down) {
       try {
