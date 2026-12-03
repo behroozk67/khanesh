@@ -266,7 +266,7 @@ npx expo start
 
 ## اپ موبایل (Expo / React Native)
 
-کلاینت رسمی اندروید/iOS آزمایار اپ در پوشهٔ [`mobile/`](mobile/) است: **Expo SDK 58، React Native 0.88، React 19، expo-router**، کاملاً فارسی و RTL، با شناسهٔ `ir.azmayarapp.app` و نسخهٔ `1.0.3`.
+کلاینت رسمی اندروید/iOS آزمایار اپ در پوشهٔ [`mobile/`](mobile/) است: **Expo SDK 58، React Native 0.88، React 19، expo-router**، کاملاً فارسی و RTL، با شناسهٔ `ir.azmayarapp.app`؛ آخرین APK ِ منتشرشده نسخهٔ `1.0.7` است.
 
 | | |
 |---|---|
@@ -275,7 +275,7 @@ npx expo start
 | **دادهٔ بیمار** | تاریخچه و چالش‌ها فقط روی دستگاه؛ توکن ورود در SecureStore؛ `android.allowBackup` خاموش |
 | **نصب و انتشار** | APK از پروفایل `preview` (فقط ARM، R8 و shrink روشن)، AAB برای Google Play از پروفایل `production` |
 
-**دانلود APK:** [آزمایار اپ ۱٫۰٫۳](https://github.com/behroozk67/khanesh/releases/latest) (اندروید، ۵۹ مگابایت) — یادداشت انتشار و SHA-256 در [Releases](https://github.com/behroozk67/khanesh/releases).
+**دانلود APK:** [آزمایار اپ ۱٫۰٫۷](https://github.com/behroozk67/khanesh/releases/latest) (اندروید، ۵۹ مگابایت، پرداخت زرین‌پال؛ همان فایلِ [azmayarapp.ir/downloads/azmayar.apk](https://azmayarapp.ir/downloads/azmayar.apk)) — یادداشت انتشار و SHA-256 در [Releases](https://github.com/behroozk67/khanesh/releases).
 
 راهنمای کامل اجرا، بیلد و قواعد توسعه: [`mobile/README.md`](mobile/README.md).
 
