@@ -59,7 +59,9 @@ export function withFarUnreadRec(recs, oor) {
   const far = (oor ?? []).filter((o) => o.far);
   if (!far.length) return recs;
   const line = `این هفته این برگه را به پزشک نشان دهید؛ ${far.length > 1 ? "ردیف‌های" : "ردیفِ"} ${far.map((o) => `«${o.name}»`).join(" و ")} خیلی بیرون از محدودهٔ چاپ‌شدهٔ خود${far.length > 1 ? "شان‌اند" : "ش است"} و موتور ${far.length > 1 ? "آن‌ها" : "آن"} را نشناخت.`;
-  return [line, ...(recs ?? []).filter((r) => r !== "این برگه را به پزشک نشان دهید تا مقادیرِ تفسیرنشده را بررسی کند.")];
+  // یک دستورِ نهایی: «در نوبتِ عادی» کنارِ «این هفته» زمانش را از دست می‌دهد و محتوایش می‌ماند.
+  return [line, ...(recs ?? []).filter((r) => r !== "این برگه را به پزشک نشان دهید تا مقادیرِ تفسیرنشده را بررسی کند.")
+    .map((r) => r.replace(/^در نوبتِ? عادی (?=با پزشک)/, ""))];
 }
 /** جملهٔ جمع‌بندی؛ null ⇒ چیزی برای گفتن نیست. */
 export function unreadOutOfRangeNote(oor) {

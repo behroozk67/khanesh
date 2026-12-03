@@ -3694,7 +3694,8 @@ export function runEngine(ocr, opts = {}) {
     //   بیرون از آن درجهٔ CTCAE و آستانه‌های رابدومیولیز با ULNِ موتور دست نمی‌خورند. بزرگسال فقط.
     const ckPr = key === "CK" && !(age != null && age < 18) && printedRefsAll.CK ? parseReference(printedRefsAll.CK, sex, age) : null;
     const ckBase = ckPr?.hi > 0 ? getRef("CK", sex, age) : null;
-    const ckOwn = ckBase && value > ckBase[1] && value <= ckPr.hi ? [ckBase[0], ckPr.hi] : null;
+    // سقف (تصمیمِ مالکِ پروژه، بی‌منبع؛ همان نقشِ NEONATE_K_PRINTED_MAX): بازهٔ چاپیِ بیش از ۲ برابرِ ULNِ موتور (غلط‌خوانیِ «308» به «3080») پذیرفته نمی‌شود.
+    const ckOwn = ckBase && ckPr.hi <= 2 * ckBase[1] && value > ckBase[1] && value <= ckPr.hi ? [ckBase[0], ckPr.hi] : null;
     const printedOwn = ckOwn ?? (kBase && kNeo[1] <= NEONATE_K_PRINTED_MAX && value > kBase[1] && value <= kNeo[1] ? [kBase[0], kNeo[1]]
       : key === "LDH" && !(age != null && age < 16) ? printedRangePair(printedRefs.LDH, age)
       // آنتی‌بادیِ پایین هرگز غیرطبیعی نیست: فقط سقفِ چاپی («RF 3، برگه 5–20» نباید «پایین» شود).

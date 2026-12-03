@@ -57,6 +57,9 @@ test("P223-5: ردیفِ نشناختهٔ خیلی بیرون از بازه ⇒ 
   const near = unreadOutOfRange(["X"], [{ name: "X", value: "5", reference: "1 - 4" }]);
   assert.equal(near[0].far, false);
   assert.deepEqual(withFarUnreadRec(["a"], near), ["a"]);
+  // یک دستورِ نهایی
+  const two = withFarUnreadRec(["در نوبتِ عادی با پزشک مطرح کنید تا سطح خطر قلبی شما تعیین شود."], far);
+  assert.equal(two[1], "با پزشک مطرح کنید تا سطح خطر قلبی شما تعیین شود.");
 });
 
 test("P223-7: hs-CRP در ردهٔ خطر در فهرستِ «طبیعی‌اند» نمی‌آید", () => {
@@ -71,6 +74,8 @@ test("P223-8: CK بزرگسال داخلِ سقفِ چاپی طبیعی است؛
   assert.equal(ck("1500", "39 - 308").abnormal, true);
   assert.equal(ck("290", "").abnormal, true);
   assert.equal(ck("250", "M: 39-308 F: 26-192", { age: 50, sex: "F" }).abnormal, true);
+  // سقف: بازهٔ چاپیِ غلط‌خواندهٔ «39 - 3080» CKِ ۲۵۰۰ را طبیعی نمی‌کند.
+  assert.equal(ck("2500", "39 - 3080", { age: 40, sex: "M" }).abnormal, true);
 });
 
 test("P223-9: هموگلوبینِ بارداری زیرِ بازهٔ چاپیِ غیرباردار توضیح می‌گیرد، نه «طبیعی»ِ بی‌توضیح", () => {
