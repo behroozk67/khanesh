@@ -42,3 +42,18 @@ test("P216-4: unreadOutOfRange فقط با عددِ ساده، بازهٔ پار
   assert.equal(withUnreadOutOfRange("الف.", [], false), "الف.");
   assert.match(withUnreadOutOfRange("الف.", unreadOutOfRange(["CA 12S"], rows), true), /^الف\. ردیفِ «CA 12S»/);
 });
+
+test("P216-5: AFPِ بالا در بارداری قالبِ «تومورمارکرِ بالا … تصویربرداری» نمی‌گیرد؛ CA 125ِ کنارش می‌گیرد", () => {
+  const PREG = { age: 30, sex: "F", pregnant: true };
+  const afp = r("AFP", "35", "ng/mL", "< 8.5");
+  const only = run([afp], PREG);
+  assert.equal(engineSummary(only.e, only.p), null);
+  assert.ok(!buildEngineRecommendations(only.p, only.e).includes(ACT));
+  const both = run([afp, r("CA 125", "52", "U/mL", "< 35")], PREG);
+  assert.match(engineSummary(both.e, both.p), /^CA 125 روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده است\./);
+});
+
+test("P216-6: سه نشانگرِ بالا با «،» و «و» پیش از آخری", () => {
+  const { e, p } = run([r("CA 125", "52", "U/mL", "< 35"), r("CA 19-9", "44", "U/mL", "< 37"), r("CEA", "7", "ng/mL", "< 5")], { age: 60, sex: "F" });
+  assert.match(engineSummary(e, p), /^CEA، CA 125 و CA 19-9 روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده هستند\./);
+});

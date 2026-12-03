@@ -57,11 +57,14 @@ export function unreadOutOfRangeNote(oor) {
     ? `ردیفِ ${oorItem(oor[0])} بیرون از محدودهٔ چاپ‌شدهٔ خودش است، ولی موتور آن را نشناخت و تفسیر نکرد؛ حتماً آن را به پزشک نشان دهید.`
     : `ردیف‌های ${oor.map(oorItem).join(" و ")} بیرون از محدودهٔ چاپ‌شدهٔ خودشان‌اند، ولی موتور آن‌ها را نشناخت و تفسیر نکرد؛ حتماً آن‌ها را به پزشک نشان دهید.`;
 }
-/** keep: جمع‌بندیِ فعلی درست است (اورژانس/فوری یا جمع‌بندیِ خودِ یافته) ⇒ جمله افزوده می‌شود؛ وگرنه جایگزین، چون ممکن است ادعای «فقط …» یا «همه طبیعی» کند. */
-export function withUnreadOutOfRange(summary, oor, keep) {
+/** keep: جمع‌بندیِ فعلی درست است (اورژانس/فوری یا جمع‌بندیِ خودِ یافته) ⇒ جمله افزوده می‌شود؛ وگرنه جایگزین، چون ممکن است ادعای «فقط …» یا «همه طبیعی» کند.
+ *  جایگزین سرتیترهای موتور را نگه می‌دارد (S20: یافتهٔ اصلیِ چربی از بالای صفحه نیفتد) — متنِ موتور، نه مدل. */
+export function withUnreadOutOfRange(summary, oor, keep, findings = []) {
   const note = unreadOutOfRangeNote(oor);
   if (!note) return summary;
-  return keep && summary ? `${summary} ${note}` : `${note} بقیهٔ جزئیات در ادامه آمده است.`;
+  if (keep && summary) return `${summary} ${note}`;
+  const heads = [...new Set((findings ?? []).filter((f) => !f.minor && !f.supplementary && f.headline && f.rule_id !== "unexplained_abnormal").map((f) => f.headline))];
+  return heads.length ? `${note} یافته‌های دیگرِ این برگه: ${heads.join("؛ ")}.` : `${note} بقیهٔ جزئیات در ادامه آمده است.`;
 }
 
 // ⚠️ سقفِ «حداکثر N جمله» در interpretation با قاعدهٔ ۱ («must_say را کامل

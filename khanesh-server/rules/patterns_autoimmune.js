@@ -550,7 +550,8 @@ function calcitoninHigh(a) {
 // P216 (S29): متن‌ها فقط از گزاره‌های منبع‌دارِ MEDICAL_RULES_TUMOR_MARKERS.md (V9، V12، جملهٔ پایانیِ «ماند»).
 const TM_ABOVE_REASSURE = "یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست و در بیماری‌های خوش‌خیم هم دیده می‌شود.";
 const TM_ABOVE_ACTION = "این هفته برگه را به پزشک نشان دهید. پزشک با علائم و معاینه تصمیم می‌گیرد که آزمایش تکرار شود یا تصویربرداری لازم است.";
-const CA125_MENSES = "اگر نمونه در روزهای قاعدگی گرفته شده، این را به پزشک بگویید؛ CA 125 در قاعدگی هم می‌تواند بالا برود.";
+const faList = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join("، ")} و ${xs.at(-1)}` : xs[0]);
+const CA125_MENSES ="اگر نمونه در روزهای قاعدگی گرفته شده، این را به پزشک بگویید؛ CA 125 در قاعدگی هم می‌تواند بالا برود.";
 
 // P214 (S28): همه داخلِ بازهٔ چاپی ⇒ متنِ کوتاه، بی توضیحِ تک‌تکِ نشانگرها (عددها در جدول هست).
 const tmAllNormalAction = (n) => `اقدامِ خاصی لازم نیست. اگر پزشک ${n > 1 ? "این آزمایش‌ها" : "این آزمایش"} را برای پیگیریِ بیماریِ شناخته‌شده خواسته، نتیجه را در نوبتِ بعدی به او نشان دهید.`;
@@ -599,11 +600,12 @@ function tmBuild(e) {
   const ex = explainsOf(e, st);
   // P216 (S29): نشانگرِ بالا ⇒ جمع‌بندیِ بالای صفحه از موتور (مدل جملهٔ خنثیِ نمونهٔ پرامپت را کپی می‌کرد و «تشخیصِ سرطان نیست» تهِ پاراگراف بود)،
   //   دستورِ مشخص، و هشدارِ قاعدگیِ CA 125 (شرطی ⇒ warnings، N20).
-  const hiNames = items.filter((id) => st[id].state === "above").map((id) => label(st[id], id));
+  // AFP در بارداری جملهٔ خودش را دارد (محدودهٔ بزرگسال صدق نمی‌کند ⇒ پزشکِ بارداری)؛ قالبِ «تومورمارکرِ بالا … تصویربرداری» به آن نمی‌خورد.
+  const hiNames = items.filter((id) => st[id].state === "above" && !(id === "AFP" && e.pregnant === true)).map((id) => label(st[id], id));
   const ca125Menses = st.CA125?.state === "above" && mayMenstruate(e) && e.pregnant !== true;
   return {
     pattern: "tumor_markers_result", urgency, action: hiNames.length ? TM_ABOVE_ACTION : ACTION[urgency],
-    ...(hiNames.length ? { summary: `${hiNames.join(" و ")} روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده ${hiNames.length > 1 ? "هستند" : "است"}. ${TM_ABOVE_REASSURE}` } : {}),
+    ...(hiNames.length ? { summary: `${faList(hiNames)} روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده ${hiNames.length > 1 ? "هستند" : "است"}. ${TM_ABOVE_REASSURE}` } : {}),
     // P105 (M19): «بالاتر از محدودهٔ چاپ‌شده» فقط وقتی محدوده‌ای چاپ شده و عدد از آن بالاتر است؛ کلسی‌تونینِ > ۱۰۰ بی‌محدودهٔ چاپی
     //   سرتیترِ خودش را می‌گیرد (بدنه همان‌جا می‌گفت «محدودهٔ مرجع … چاپ نشده»).
     headline: items.some((id) => st[id].state === "above") ? "تومورمارکر روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده است"

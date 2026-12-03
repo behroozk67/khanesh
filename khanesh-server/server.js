@@ -1959,7 +1959,8 @@ const analyzeHandler = async (req, res) => {
       if (patternOut && engineOut) {
         console.warn("⚠️ JSON مدل نامعتبر — نتیجه از خروجی قطعی موتور ساخته شد");
         const fb = buildEngineFallbackResult(engineOut, patternOut);
-        fb.summary = withUnreadOutOfRange(fb.summary, unreadOor, engineSummary(engineOut, patternOut) != null && patternOut.overall_urgency !== "routine");   // P216
+        // P216: خلاصهٔ این مسیر همیشه متنِ موتور است (ادعای «فقط …» ندارد)؛ فقط «هیچ موردی فوری نیست»ِ برگهٔ routine جایگزین می‌شود.
+        fb.summary = withUnreadOutOfRange(fb.summary, unreadOor, patternOut.overall_urgency !== "routine", patternOut.findings);
         if (extractedTests.length) fb.extracted_tests = extractedTests;
         if (ocrWarnings.length) fb.ocr_warnings = ocrWarnings;
         if (pageInfo) fb.pages = pageInfo;
@@ -2072,7 +2073,7 @@ const analyzeHandler = async (req, res) => {
         // P216: جمع‌بندیِ مدل ردیفِ نشناخته را ندیده (S29: «فقط CA 19-9 بالاتر است» وقتی CA 125 «CA 12S» خوانده شد) ⇒ جایگزین؛
         //   جمع‌بندیِ اورژانس/فوری و جمع‌بندیِ خودِ یافته درست‌اند ⇒ جمله افزوده می‌شود.
         const keep = ["emergency", "soon"].includes(patternOut.overall_urgency) || (es != null && patternOut.overall_urgency !== "routine");
-        const s2 = withUnreadOutOfRange(parsed.summary, unreadOor, keep);
+        const s2 = withUnreadOutOfRange(parsed.summary, unreadOor, keep, patternOut.findings);
         if (s2 !== parsed.summary) { tr.net("unreadOutOfRange", parsed.summary, s2, {}); parsed.summary = s2; }
       }
       // ── forbid روی متنِ مدل (N9، بازبینی ۱۰-۱۳ یافتهٔ ۲۲) ── پیش از تورهای افزودن، تا اگر جملهٔ آلوده بخشی از must_say بود،
