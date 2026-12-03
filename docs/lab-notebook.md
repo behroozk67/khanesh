@@ -398,3 +398,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N77 — The backup gateway was dead for days and nobody saw it** (fixed in P215).
 - **What it did:** Hormouz dropped `google/gemini-2.5-flash`; every failover returned 404. When AvalAI started failing on images (2026-12-03) each photo retried for ~2.5 minutes and ended «نهایتاً شکست»; the log showed `Hormouz error … 404` on every attempt.
 - **Rule:** a fallback that is only exercised during an outage must be probed on its own — list the gateway's models or send a tiny request — before you rely on it. A new backup model gets the photo-like/rotated sheet test, and reasoning models need `reasoning:{effort:"none"}` or they spend `max_tokens` thinking and answer nothing.
+
+**N78 — A one-character misread erased an abnormal result and the summary denied it** (fixed in P216).
+- **What it did:** with AvalAI returning 502, DeepSeek read «CA 125» on S29 as «CA 12S». The engine's name match is exact, so the row (52, printed range < 35) went to `unread`; the CA 125 paragraph and its benign-causes sentence vanished, and the model — which never saw the row — wrote «فقط CA 19-9 کمی بالاتر از محدودهٔ مرجع است». The only trace was «موتور تفسیرشان نمی‌کند: CA 12S».
+- **Rule:** text the model writes about "the sheet" only covers what the engine passed it. When a row goes unread, anything that summarises the sheet must say so. Fix it once for every misread (unread row outside its own printed range ⇒ the summary and warning say it), not with an alias for one typo (N2).

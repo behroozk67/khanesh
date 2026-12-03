@@ -1899,3 +1899,56 @@ test("T199: P199 — هفتهٔ تولد از پروفایل به موتور م�
   const noBili = (await analyze({ patient: { age: "4 روز", sex: "M", birthGA: "38plus" }, tests: [{ name: "Hemoglobin", value: "12", unit: "g/dL" }] })).body;
   assert.equal(noBili._engine.context.birth_ga, undefined, "بی کارتِ بیلی‌روبین، ادعای «بر پایهٔ هفتهٔ تولد» نه");
 });
+
+// P216 (S29، ۲۰۲۶-۱۲-۰۳): DeepSeek «CA 125» را «CA 12S» خواند ⇒ ردیف تفسیر نشد و جمع‌بندیِ مدل نوشت «فقط CA 19-9 … بالاتر است».
+async function analyzePhotoSays(summary, tests, patient = { sex: "زن", age: "39" }) {
+  llmPayload = { tests, patient, ...modelSays(), summary };
+  llmRawContent = null;
+  const res = await realFetch(`${baseUrl}/api/analyze`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ imageDataUrls: ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="], patient: { sex: "زن", age: "39 سال" } }),
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+const S29_ROWS = (ca125Name = "CA 12S") => [
+  { name: ca125Name, value: "52", unit: "U/mL", reference: "< 35" }, { name: "CA 19-9", value: "44", unit: "U/mL", reference: "< 37" },
+  { name: "CEA", value: "2.4", unit: "ng/mL", reference: "< 5" }, { name: "AFP", value: "2.1", unit: "ng/mL", reference: "< 8.5" },
+  { name: "Hemoglobin", value: "12.6", unit: "g/dL", reference: "12 - 16" }, { name: "Platelet", value: "260", unit: "10*3/µL", reference: "150 - 450" },
+];
+const FALSE_ONLY = "در میان نشانگرهای تومورال، فقط CA 19-9 کمی بالاتر از محدودهٔ مرجع است و پزشک باید آن را با توجه به علائم و معاینه بررسی یا تکرار کند.";
+
+test("T216: P216 — ردیفِ نشناختهٔ بیرون از بازهٔ چاپی ⇒ جمع‌بندیِ «فقط …»ِ مدل جایگزین و هشدار عدد و بازه را می‌گوید", async () => {
+  const { status, body } = await analyzePhotoSays(FALSE_ONLY, S29_ROWS());
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.deepEqual(body._engine.unread, ["CA 12S"]);
+  assert.doesNotMatch(body.summary, /فقط CA 19-9/);
+  // جمع‌بندیِ خودِ یافته (CA 19-9) درست است ⇒ جملهٔ ردیفِ نشناخته افزوده می‌شود، نه جایگزین.
+  assert.equal(body.summary, "CA 19-9 روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده است. یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست و در بیماری‌های خوش‌خیم هم دیده می‌شود. ردیفِ «CA 12S» (52 U/mL، محدودهٔ چاپ‌شده < 35) بیرون از محدودهٔ چاپ‌شدهٔ خودش است، ولی موتور آن را نشناخت و تفسیر نکرد؛ حتماً آن را به پزشک نشان دهید.");
+  assert.ok(body.ocr_warnings.some((w) => w.includes("عددِ «CA 12S» (52 U/mL) بیرون از محدودهٔ چاپ‌شدهٔ همان ردیف (< 35) است.")), body.ocr_warnings.join(" | "));
+});
+
+test("T216b: P216 — خواندنِ درست: جمع‌بندی از موتور (نام‌ها + «تشخیصِ سرطان نیست»)، دستورِ مشخص و هشدارِ قاعدگی", async () => {
+  const { body } = await analyzePhotoSays("برخی مقادیر خارج از محدودهٔ مرجع‌اند و پزشک باید آن‌ها را بررسی یا تکرار کند.", S29_ROWS("CA 125"));
+  assert.equal(body.summary, "CA 125 و CA 19-9 روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده هستند. یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست و در بیماری‌های خوش‌خیم هم دیده می‌شود.");
+  assert.equal(body.general_recommendations[0], "این هفته برگه را به پزشک نشان دهید. پزشک با علائم و معاینه تصمیم می‌گیرد که آزمایش تکرار شود یا تصویربرداری لازم است.");
+  assert.ok(body.general_recommendations.includes("اگر نمونه در روزهای قاعدگی گرفته شده، این را به پزشک بگویید؛ CA 125 در قاعدگی هم می‌تواند بالا برود."), body.general_recommendations.join(" | "));
+});
+
+test("T216c: P216 — تنها ردیفِ غیرطبیعی نشناخته است (پتاسیمِ ۶٫۸ با نامِ غلط) ⇒ جمع‌بندیِ «طبیعی» نمی‌ماند؛ ردیفِ داخلِ بازه یا بی‌بازه ادعایی نمی‌سازد", async () => {
+  const hb = { name: "Hemoglobin", value: "13.1", unit: "g/dL", reference: "12 - 16" };
+  const hi = (await analyzePhotoSays("x", [hb, { name: "Potasium S", value: "6.8", unit: "mmol/L", reference: "3.5 - 5.1" }])).body;
+  assert.match(hi.summary, /^ردیفِ «Potasium S» \(6\.8 mmol\/L، محدودهٔ چاپ‌شده 3\.5 - 5\.1\) بیرون از محدودهٔ چاپ‌شدهٔ خودش است/);
+  assert.doesNotMatch(hi.summary, /طبیعی/);
+  for (const row of [{ name: "Potasium S", value: "4.2", unit: "mmol/L", reference: "3.5 - 5.1" }, { name: "Potasium S", value: "6.8", unit: "mmol/L", reference: "" }, { name: "Potasium S", value: "6,8", unit: "mmol/L", reference: "3.5 - 5.1" }]) {
+    const b = (await analyzePhotoSays("x", [hb, row])).body;
+    assert.doesNotMatch(b.summary, /بیرون از محدودهٔ چاپ‌شده/, JSON.stringify(row));
+    assert.ok(!b.ocr_warnings.some((w) => /بیرون از محدودهٔ چاپ‌شده/.test(w)), JSON.stringify(row));
+  }
+});
+
+test("T216d: P216 — یافتهٔ دیگر بی‌جمع‌بندیِ موتور + ردیفِ نشناختهٔ بیرون از بازه ⇒ جمع‌بندیِ مدل جایگزین می‌شود", async () => {
+  const { body } = await analyzePhotoSays("فقط هموگلوبین پایین است.", [{ name: "Hemoglobin", value: "9.5", unit: "g/dL", reference: "12 - 16" }, S29_ROWS()[0]]);
+  assert.equal(body._engine.urgency, "this_week");
+  assert.equal(body.summary, "ردیفِ «CA 12S» (52 U/mL، محدودهٔ چاپ‌شده < 35) بیرون از محدودهٔ چاپ‌شدهٔ خودش است، ولی موتور آن را نشناخت و تفسیر نکرد؛ حتماً آن را به پزشک نشان دهید. بقیهٔ جزئیات در ادامه آمده است.");
+});

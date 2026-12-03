@@ -53,7 +53,7 @@ import { getRef, isNeonate } from "./rules/refs.js";
 const NEWBORN_MEDLINE_URL = "https://medlineplus.gov/infantandnewborncare.html";
 import { runPatterns } from "./rules/patterns.js";
 import { healthScore } from "./rules/score.js";
-import { ENGINE_SYSTEM_PROMPT, NEONATAL_PROMPT_ADDENDUM, INPATIENT_PROMPT_ADDENDUM, buildEnginePrompt, buildNormalResult, buildUninterpretedResult, buildEngineFallbackResult, closingSuffix, engineSummary, buildEngineRecommendations, condenseRecommendations, tidyRecommendations, missingSuggestions, unexplainedNoRef, specimenLine, mixedLine, buildAllNegativeResult, valueConflictLines, keyNumberAppears, droppedAbnormalSentences } from "./rules/prompt.js";
+import { ENGINE_SYSTEM_PROMPT, NEONATAL_PROMPT_ADDENDUM, INPATIENT_PROMPT_ADDENDUM, buildEnginePrompt, buildNormalResult, buildUninterpretedResult, buildEngineFallbackResult, closingSuffix, engineSummary, buildEngineRecommendations, unreadOutOfRange, withUnreadOutOfRange, condenseRecommendations, tidyRecommendations, missingSuggestions, unexplainedNoRef, specimenLine, mixedLine, buildAllNegativeResult, valueConflictLines, keyNumberAppears, droppedAbnormalSentences } from "./rules/prompt.js";
 import { glossQualText, CRP_RE } from "./rules/patterns_utils.js";
 import { isFecalBloodName } from "./rules/serology.js";
 
@@ -1485,6 +1485,7 @@ const analyzeHandler = async (req, res) => {
     let engineCandidate = null;
     let unmappedAtFallback = [];
     let readNegativeAtFallback = 0;     // بندِ ۴ ([57]): ردیف‌های خوانده‌شدهٔ بی‌یافته روی برگهٔ «تفسیر نشد»
+    let unreadOor = [];   // P216: ردیف‌های نشناخته با عددِ بیرون از بازهٔ چاپیِ خودشان — همان فهرستِ هشدارِ «تفسیرشان نمی‌کند»
     let recognizedAtFallback = null;   // specs/014: خطِ «شناخته شد»ِ برگهٔ فقط-ادرارِ ۲۴ساعته/مایع (پیش از null شدنِ engineCandidate)
     let routedByQual = false;   // specs/011: برگه فقط به‌خاطرِ ردیف‌های کیفیِ صاحب‌دار در مسیرِ موتور ماند
     if (lastMergedOcr) {
@@ -1625,6 +1626,7 @@ const analyzeHandler = async (req, res) => {
       if (engineOut.unmapped.length) console.warn(`موتور: نگاشت نشد → ${engineOut.unmapped.join(", ")}`);
       const { covered: urineAlb, rest: afterAlb } = splitUrineAlbumin(engineOut.unmapped, engineOut.graded);
       const notRead = splitNonHdl(afterAlb, engineOut, patternOut.findings);
+      unreadOor = unreadOutOfRange(notRead, lastMergedOcr?.tests, engineOut.sex, engineOut.age);
       if (urineAlb.length) ocrWarnings.push("غلظتِ آلبومینِ ادرار جداگانه تفسیر نمی‌شود؛ ملاک، نسبتِ آلبومین به کراتینین (ACR) همین برگه است.");
       if (notRead.length) {
         ocrWarnings.push(
@@ -1632,6 +1634,7 @@ const analyzeHandler = async (req, res) => {
             ? `این تست‌ها از برگه خوانده شدند ولی موتور تفسیرشان نمی‌کند: `
             : `این تست‌ها را وارد کردید ولی موتور تفسیرشان نمی‌کند: `) +
           `${notRead.join("، ")}. ` +
+          unreadOor.map((o) => `عددِ «${o.name}» (${o.value}) بیرون از محدودهٔ چاپ‌شدهٔ همان ردیف (${o.reference}) است. `).join("") +
           // ورود دستی فهرست «مقادیر خوانده‌شده» ندارد؛ فقط عکس آن فهرست را می‌سازد.
           (hasImage
             ? `مقادیرشان در فهرست بالا هست — حتماً با پزشک بررسی کنید.`
@@ -1694,6 +1697,7 @@ const analyzeHandler = async (req, res) => {
         const out = engineOut.graded.length === 0 && !(engineOut.noRef?.length) && qualAllReadNegative(engineOut, patternOut)
           ? buildAllNegativeResult(engineOut)
           : buildNormalResult(engineOut);
+        out.summary = withUnreadOutOfRange(out.summary, unreadOor, false);   // P216: «طبیعی» کنارِ ردیفِ بیرون از بازه نمی‌نشیند
         out.extracted_tests = extractedTests;
         if (ocrWarnings.length) out.ocr_warnings = ocrWarnings;
         if (pageInfo) out.pages = pageInfo;
@@ -1955,6 +1959,7 @@ const analyzeHandler = async (req, res) => {
       if (patternOut && engineOut) {
         console.warn("⚠️ JSON مدل نامعتبر — نتیجه از خروجی قطعی موتور ساخته شد");
         const fb = buildEngineFallbackResult(engineOut, patternOut);
+        fb.summary = withUnreadOutOfRange(fb.summary, unreadOor, engineSummary(engineOut, patternOut) != null && patternOut.overall_urgency !== "routine");   // P216
         if (extractedTests.length) fb.extracted_tests = extractedTests;
         if (ocrWarnings.length) fb.ocr_warnings = ocrWarnings;
         if (pageInfo) fb.pages = pageInfo;
@@ -2064,6 +2069,11 @@ const analyzeHandler = async (req, res) => {
       {
         const es = engineSummary(engineOut, patternOut);
         if (es) { tr.net("engineSummary", parsed.summary, es, {}); parsed.summary = es; }
+        // P216: جمع‌بندیِ مدل ردیفِ نشناخته را ندیده (S29: «فقط CA 19-9 بالاتر است» وقتی CA 125 «CA 12S» خوانده شد) ⇒ جایگزین؛
+        //   جمع‌بندیِ اورژانس/فوری و جمع‌بندیِ خودِ یافته درست‌اند ⇒ جمله افزوده می‌شود.
+        const keep = ["emergency", "soon"].includes(patternOut.overall_urgency) || (es != null && patternOut.overall_urgency !== "routine");
+        const s2 = withUnreadOutOfRange(parsed.summary, unreadOor, keep);
+        if (s2 !== parsed.summary) { tr.net("unreadOutOfRange", parsed.summary, s2, {}); parsed.summary = s2; }
       }
       // ── forbid روی متنِ مدل (N9، بازبینی ۱۰-۱۳ یافتهٔ ۲۲) ── پیش از تورهای افزودن، تا اگر جملهٔ آلوده بخشی از must_say بود،
       //    همان بخش با متنِ موتور برگردد. جزئیات: replaceForbiddenSentences در rules/coverage.js.

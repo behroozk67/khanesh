@@ -27,6 +27,42 @@ const usedConditionsFa = (engineOut, patterns, input) => {
   return activeConditionIds(input).filter((id) => used.has(id)).map(conditionFa);
 };
 import { isNeonate, neonatalVoice } from "./neonatal.js";
+import { parseReference } from "./units.js";
+
+// ═══ P216 (برگهٔ S29، ۲۰۲۶-۱۲-۰۳): ردیفِ نشناخته‌ای که عددش بیرون از بازهٔ چاپیِ همان ردیف است ═══
+// DeepSeek «CA 125» را «CA 12S» خواند ⇒ ردیف تفسیر نشد و مدل نوشت «فقط CA 19-9 بالاتر است». موتور نمی‌داند آن ردیف چیست، پس
+// فوریت دست نمی‌خورد؛ فقط «بیرون از بازهٔ چاپیِ خودش» گفته می‌شود، و فقط وقتی عدد ساده، بازه پارس‌شدنی و نام یکتا است (N4).
+// نام و عدد متنِ خامِ OCR‌اند و هرگز به مدل نمی‌روند (notes.md)؛ این‌ها پس از پاسخِ مدل در کد گذاشته می‌شوند.
+const plainNum = (v) => {
+  const s = String(v ?? "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace("٫", ".").trim();
+  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
+};
+export function unreadOutOfRange(names, rows, sex = null, age = null) {
+  const out = [];
+  for (const name of new Set(names ?? [])) {
+    const hits = (rows ?? []).filter((r) => r?.name === name);
+    if (hits.length !== 1) continue;
+    const r = hits[0], v = plainNum(r.value), ref = parseReference(r.reference, sex, age);
+    if (v == null || !ref || (ref.lo == null && ref.hi == null)) continue;
+    if ((ref.hi != null && v > ref.hi) || (ref.lo != null && v < ref.lo))
+      out.push({ name, value: `${String(r.value).trim()}${r.unit ? ` ${r.unit}` : ""}`, reference: String(r.reference).trim() });
+  }
+  return out;
+}
+const oorItem = (o) => `«${o.name}» (${o.value}، محدودهٔ چاپ‌شده ${o.reference})`;
+/** جملهٔ جمع‌بندی؛ null ⇒ چیزی برای گفتن نیست. */
+export function unreadOutOfRangeNote(oor) {
+  if (!oor?.length) return null;
+  return oor.length === 1
+    ? `ردیفِ ${oorItem(oor[0])} بیرون از محدودهٔ چاپ‌شدهٔ خودش است، ولی موتور آن را نشناخت و تفسیر نکرد؛ حتماً آن را به پزشک نشان دهید.`
+    : `ردیف‌های ${oor.map(oorItem).join(" و ")} بیرون از محدودهٔ چاپ‌شدهٔ خودشان‌اند، ولی موتور آن‌ها را نشناخت و تفسیر نکرد؛ حتماً آن‌ها را به پزشک نشان دهید.`;
+}
+/** keep: جمع‌بندیِ فعلی درست است (اورژانس/فوری یا جمع‌بندیِ خودِ یافته) ⇒ جمله افزوده می‌شود؛ وگرنه جایگزین، چون ممکن است ادعای «فقط …» یا «همه طبیعی» کند. */
+export function withUnreadOutOfRange(summary, oor, keep) {
+  const note = unreadOutOfRangeNote(oor);
+  if (!note) return summary;
+  return keep && summary ? `${summary} ${note}` : `${note} بقیهٔ جزئیات در ادامه آمده است.`;
+}
 
 // ⚠️ سقفِ «حداکثر N جمله» در interpretation با قاعدهٔ ۱ («must_say را کامل
 //    منتقل کن») در تضاد است و باید از بلندترین must_say بزرگ‌تر بماند.
@@ -648,6 +684,9 @@ export function engineSummary(engineOut, patterns) {
     const act = buildEngineRecommendations(patterns, engineOut)[0];
     if (heads.length && act) return heads.join("؛ ") + ". " + act;
   }
+  // P216 (S29): یافته‌ای که جمع‌بندیِ خودش را دارد (تومورمارکرِ بالا) و تنها یافتهٔ اصلیِ برگه است. با یافتهٔ دیگر مدل جمع می‌بندد.
+  const main = (patterns?.findings ?? []).filter((f) => !f.minor && !f.supplementary);
+  if (main.length === 1 && main[0].summary) return main[0].summary;
   if (patterns?.overall_urgency !== "routine") return null;
   const graded = engineOut?.graded ?? [];
   const normal = graded.filter((g) => !g.abnormal).length;
