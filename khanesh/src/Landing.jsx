@@ -631,6 +631,9 @@ function Hero() {
                className="lh-acc lh-acc-btn" style={{ textDecoration: "none" }}>
               <span>دانلود اپ آزمایار (اندروید)</span>
             </a>
+            <a href={IOS_WEB_URL} className="lh-acc lh-acc-btn" style={{ textDecoration: "none" }}>
+              <span>اپ آزمایار برای آیفون (نسخهٔ وب)</span>
+            </a>
           </div>
 
           <p className="lh-fine">
@@ -697,7 +700,8 @@ function HowItWorks() {
 
       <div className="hw-cta">
         <Link to="/app" className="btn btn--primary btn--pill btn--lg">تحلیل نتایج من</Link>
-        <a href={APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill btn--lg" style={{ marginInlineStart: "0.75rem" }}>دانلود اپ آزمایار (اندروید)</a>
+        <a href={APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill btn--lg">دانلود اپ آزمایار (اندروید)</a>
+        <a href={IOS_WEB_URL} className="btn btn--secondary btn--pill btn--lg">اپ آزمایار برای آیفون (نسخهٔ وب)</a>
       </div>
     </section>
   );
@@ -706,6 +710,8 @@ function HowItWorks() {
 // APK روی سرورِ خودمان است (/opt/khanesh/downloads/azmayar.apk، بیرون از web تا deploy پاکش نکند؛ بخشِ /downloads/ در deploy/nginx.conf).
 // انتشارِ جدید: فایل را با همین نام روی سرور جایگزین کن؛ کدِ سایت عوض نمی‌شود.
 const APP_DOWNLOAD_URL = "/downloads/azmayar.apk";
+// نسخهٔ وبِ اپ برای آیفون (/opt/khanesh/m، بیرون از web). با <a> نه <Link>: روترِ سایت مسیرِ /m ندارد.
+const IOS_WEB_URL = "/m/";
 
 function FeaturedGuides() {
   // ⚠️ این سه کارت عمداً لینکِ اختصاصی ندارند. «شمارش کامل خون» و «قند و
@@ -885,6 +891,7 @@ export function Footer() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: '1.25rem' }}>
           <Link to="/app" className="btn btn--primary btn--pill">تحلیل نتایج من</Link>{" "}
           <a href={APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill">دانلود اپ آزمایار</a>
+          <a href={IOS_WEB_URL} className="btn btn--secondary btn--pill">اپ آزمایار برای آیفون (نسخهٔ وب)</a>
           <a
             referrerPolicy="origin"
             target="_blank"

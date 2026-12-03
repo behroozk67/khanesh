@@ -265,6 +265,8 @@
   background: var(--on-ink); color: var(--ink); border-color: var(--on-ink);
 }
 .site-foot .btn--primary:hover:not(:disabled) { background: var(--on-ink-2); }
+.site-foot .btn--secondary { background: transparent; color: var(--on-ink); border-color: var(--on-ink); }
+.site-foot .btn--secondary:hover:not(:disabled) { background: var(--on-ink); color: var(--ink); }
 
 /* ---------- سربرگِ صفحه ---------- */
 
@@ -1292,7 +1294,7 @@ a.site-test:hover { border-color: var(--brand); box-shadow: var(--sh-xs); }
 .hw-card p { margin-top: var(--s4); font-size: var(--t-md); line-height: var(--lh-prose); color: var(--ink-2); }
 
 .hw-note { margin-top: var(--s13); text-align: center; font-size: var(--t-xs); color: var(--ink-3); }
-.hw-cta { margin-top: var(--s9); display: flex; justify-content: center; }
+.hw-cta { margin-top: var(--s9); display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s5); }
 
 /* نوارِ هیرو دو حالت دارد. بالای صفحه: کپسولِ روشن، لوگوی بزرگ‌تر، دکمهٔ مشکی.
    با اسکرول (>۲۴px): همان کپسولِ دودیِ کوچک‌تر که بالای صفحه ثابت می‌ماند.
