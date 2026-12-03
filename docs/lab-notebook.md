@@ -390,3 +390,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **Found in the pre-deploy review of the same fix:** with HbF raised the iron card dropped its cause although the anaemia card takes another branch; the new pregnancy sentence asked for a B12 that was on the sheet. A “this card owns it” test must follow that card’s branch order, and a sentence asking for a test must check the sheet first.
 
 - **Repeat of N75** (fixed in P213): P212’s own folate wording asked for a B12 already on the sheet, said “this week” while the action said “routine”, asked a 13-year-old about planning a pregnancy, and said nothing to a pregnant woman whose low folate was owned by the macrocytic card. A new sentence must be read for every state of the numbers it names, for every owner of the finding, and as a non-final action.
+
+**N76 — A normal tumour-marker sheet read like a warning** (S28, fixed in P214).
+- **What it did:** six normal markers produced five per-marker caveat paragraphs (cirrhosis, Lewis-negative “a normal result is not reassuring”), «با پزشک مطرح کنید», and HE4 — unknown to the engine — got «حتماً با پزشک بررسی کنید».
+- **Rule:** a caveat belongs next to the result it qualifies. A conditional sentence (cirrhosis, Lewis, “no printed range”) needs its condition on the sheet; an unknown analyte’s fallback warning is a finding of its own, so a common printed name must be mapped before it reaches a patient.

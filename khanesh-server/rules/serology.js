@@ -319,6 +319,8 @@ const AI_RE = {
   CA125: /^(ca125|cancerantigen125|ca125ii)$/,
   CA199: /^(ca199|cancerantigen199)$/,
   CA153: /^(ca153|cancerantigen153)$/,
+  // P214 (S28): فقط بازهٔ چاپ‌شده؛ مرزِ HE4 با سن و یائسگی عوض می‌شود، پس بازهٔ پیش‌فرض نداریم.
+  HE4: /^(he4|humanepididymisprotein4|humanepididymalprotein4|he4humanepididymisprotein4|humanepididymisprotein4he4|serumhe4)$/,
   B2M: /^(b2m|beta2microglobulin|β2microglobulin|beta2m|b2microglobulin|serumb2m|β2m|microglobulinbeta2)$/,
   CALCITONIN: /^(calcitonin|serumcalcitonin|thyrocalcitonin|basalcalcitonin)$/,
   CGA: /^(cga|chromogranina|chromogranin|serumchromogranina)$/,

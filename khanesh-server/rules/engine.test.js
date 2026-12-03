@@ -13145,7 +13145,7 @@ test("WBC(*1): PhenoAge دیگر به‌خاطرِ WBC مفقود نمی‌شو�
   test("TM8: فوریتِ CEA با بدتر شدنِ عدد پایین‌تر نمی‌آید (۳ ≤ ۷ ≤ ۱۲) و «بین» اورژانس/این‌هفته نیست", () => {
     const rank = { none: 0, routine: 1, this_week: 2, soon: 3, emergency: 4 };
     const urg = (v) => runPatterns(runEngine({ patient: { age: 45, sex: "F" }, tests: [TMT("CEA", v, "ng/mL", "Non smoker: < 5   Smokers: < 10")] })).overall_urgency;
-    assert.deepEqual([3, 7, 12].map(urg), ["routine", "routine", "this_week"]);
+    assert.deepEqual([3, 7, 12].map(urg), ["none", "routine", "this_week"]);   // P214: داخلِ بازه ⇒ none
     assert.ok(rank[urg(3)] <= rank[urg(7)] && rank[urg(7)] <= rank[urg(12)]);
   });
 }
@@ -13153,7 +13153,7 @@ test("WBC(*1): PhenoAge دیگر به‌خاطرِ WBC مفقود نمی‌شو�
 test("TM9: متنِ بیمارِ CEA/CA 125/CA 15-3 فقط از عبارت‌های منبع‌دار ساخته می‌شود؛ ادعاهای بی‌منبع برداشته شده‌اند (MEDICAL_RULES_TUMOR_MARKERS.md)", () => {
   const T = (name, value, unit, reference) => ({ name, value: String(value), unit, reference });
   const say = (tests) => { const e = runEngine({ patient: { age: 45, sex: "F" }, tests }); return String(runPatterns(e).findings.find((f) => (f.rule_id ?? f.pattern) === "tumor_markers_result").must_say); };
-  const t = say([T("CEA", 27.97, "ng/mL", "Non smoker: < 5   Smokers: < 10"), T("CA 125", 10.3, "U/mL", "0-35"), T("CA 15-3", 11.6, "U/mL", "At or below: 31.0")]);
+  const t = say([T("CEA", 27.97, "ng/mL", "Non smoker: < 5   Smokers: < 10"), T("CA 125", 50, "U/mL", "0-35"), T("CA 15-3", 40, "U/mL", "At or below: 31.0")]);   // P214: بالای بازه تا جملهٔ زمینه بیاید
   // برداشته‌شده: بی‌منبع در منابعِ بازشده (NACB 2008، EGTM 2014/2016)
   assert.equal(t.includes("آسیت"), false);
   assert.equal(t.includes("در سیگاری‌ها"), false);
@@ -13181,7 +13181,7 @@ test("TM10: CEA «بین دو حد» — جملهٔ دقیق (رسیده/بال�
   assert.equal(btw.includes("داخلِ محدوده یا بدونِ محدودهٔ چاپی"), false);
   const hi = say([T("CEA", 5.5, "ng/mL", "Non-smoker < 3.8 / Smoker < 5.5")]);       // برابرِ حدِ اکیدِ سیگاری ⇒ بالا
   assert.match(hi, /بالاتر از مرزِ چاپ‌شده/);
-  assert.match(say([T("CA 15-3", 11.6, "U/mL", "At or below: 31.0")]), /پس از شروعِ شیمی‌درمانی ممکن است چند هفته موقتاً بالا برود/);
+  assert.match(say([T("CA 15-3", 40, "U/mL", "At or below: 31.0")]), /پس از شروعِ شیمی‌درمانی ممکن است چند هفته موقتاً بالا برود/);
 });
 
 // ⚠️ باگِ واقعی (specs/020، P132، ۲۰۲۶-۱۱-۱۰، سنجیده روی کدِ پیش از اصلاح): «درصد Free PSA» با بازهٔ چاپیِ «> 25» از abVerdict

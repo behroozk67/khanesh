@@ -119,7 +119,8 @@ test("B08: آنتی‌فسفولیپید — مثبت ⇒ this_week، ۱۲ هف�
 
 // ═══════════ تومورمارکرها ═══════════
 test("B09: تومورمارکر — بالاتر از محدودهٔ چاپی ⇒ this_week بی‌تشخیص؛ داخل ⇒ routine؛ بی‌محدوده/سانسورشده ⇒ یافته (نه unmapped) با «بالا/پایین» نگفتن", () => {
-  const r = run([{ name: "CEA", value: "12", unit: "ng/mL", reference: "<5" }, { name: "CA 19-9", value: "20", unit: "U/mL", reference: "<37" }]);
+  // P214 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۳، S28): توضیحِ هر نشانگر فقط وقتی همان نشانگر داخلِ بازه نیست ⇒ نشانگرِ جمله‌دار این‌جا بالای بازه گذاشته شد.
+  const r = run([{ name: "CEA", value: "12", unit: "ng/mL", reference: "<5" }, { name: "CA 19-9", value: "20", unit: "U/mL" }]);   // بی‌بازه ⇒ جملهٔ Lewis
   const x = byId(r, "tumor_markers_result");
   assert.equal(x.length, 1);
   assert.equal(x[0].urgency, "this_week");
@@ -146,7 +147,7 @@ test("B10: کلسی‌تونین > ۱۰۰ فقط با واحدِ pg/mL ادعا 
 });
 
 test("B11: کروموگرانین A و β2M ⇒ فقط «پزشک تفسیر می‌کند» (بی‌ادعای بی‌منبع)؛ CA 15-3 ⇒ غربالگری نیست", () => {
-  const t = txt(byId(run([{ name: "Chromogranin A", value: "300", unit: "ng/mL", reference: "<100" }, { name: "Beta-2 Microglobulin", value: "2.0", unit: "mg/L", reference: "1.0-2.5" }, { name: "CA 15-3", value: "20", unit: "U/mL", reference: "<30" }]), "tumor_markers_result")[0]);
+  const t = txt(byId(run([{ name: "Chromogranin A", value: "300", unit: "ng/mL", reference: "<100" }, { name: "Beta-2 Microglobulin", value: "3.0", unit: "mg/L", reference: "1.0-2.5" }, { name: "CA 15-3", value: "40", unit: "U/mL", reference: "<30" }]), "tumor_markers_result")[0]);
   // تغییرِ عمدی (specs/019، ۲۰۲۶-۱۱-۰۸): جملاتِ «PPI/گاستریتِ آتروفیک» (CgA) و «کنارِ کراتینین» (β2M) در هیچ منبعِ بازشده‌ای نبود
   //   (MEDICAL_RULES_TUMOR_MARKERS.md، V26) ⇒ برداشته شد؛ به‌جایش «پزشک کنارِ سایر آزمایش‌ها تفسیر می‌کند».
   assert.match(t, /کروموگرانین A را پزشک کنارِ سایر آزمایش‌ها و وضعیتِ بالینی تفسیر می‌کند/);
@@ -162,8 +163,9 @@ test("B11: کروموگرانین A و β2M ⇒ فقط «پزشک تفسیر م�
 test("B11b: متنِ منبع‌دارِ CA 19-9 / AFP / کلسی‌تونین — بی‌«۵ تا ۱۰»، بی‌PPI، بی‌بارداریِ AFP (V25–V27)", () => {
   // تغییرِ عمدی (specs/019، ۲۰۲۶-۱۱-۰۸): ادعاهایی که منبعِ بازشده نداشتند برداشته شد؛ هر کدام با ردیفِ V در MEDICAL_RULES_TUMOR_MARKERS.md.
   const t = txt(byId(run([
-    { name: "CA 19-9", value: "20", unit: "U/mL", reference: "<37" },
-    { name: "AFP", value: "5", unit: "ng/mL", reference: "<10" },
+    // P214: داخلِ بازه دیگر جملهٔ زمینه نمی‌گیرد ⇒ بالای بازه.
+    { name: "CA 19-9", value: "20", unit: "U/mL" },
+    { name: "AFP", value: "15", unit: "ng/mL", reference: "<10" },
     { name: "Calcitonin", value: "150", unit: "pg/mL" },
   ]), "tumor_markers_result")[0]);
   assert.match(t, /حدود ۱۰ درصدِ افراد فنوتیپِ Lewis-منفی/);
@@ -271,7 +273,7 @@ test("B17: AFP با محدودهٔ چاپی (بی‌واحد) یافته می‌
   assert.match(txt(x[0]), /بالاتر از مرزِ چاپ‌شدهٔ همان ردیف/);
   assert.equal(hi.e.unmapped.length, 0);
   const ok = byId(run([{ name: "Alpha-Fetoprotein", value: "3.1", reference: "0-8.5" }], { age: 50, sex: "M" }), "tumor_markers_result")[0];
-  assert.equal(ok.urgency, "routine");
+  assert.equal(ok.urgency, "none");   // P214: همه داخلِ بازهٔ چاپی ⇒ none
   const mom = run([{ name: "AFP", value: "1.2", unit: "MoM", reference: "0.5-2.5" }], { age: 28, sex: "F", pregnant: true });
   assert.equal(byId(mom, "tumor_markers_result").length, 0);
   // ⚠️ re-baseline عمدی (specs/013): پیش‌تر `unmapped.includes("AFP")` — افتِ خاموشِ غربالگری (N28). حالا AFPِ MoM

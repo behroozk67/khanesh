@@ -14,7 +14,7 @@ import { thyroidAbState, autoAbState, AI_KEYS } from "./serology.js";
 
 // specs/020 (P132): هفت کلیدِ P77 که پیش‌تر از abVerdict می‌گذشتند — آن خواننده «> N» را مرزِ مثبت‌شدنِ آنتی‌بادی می‌خواند
 //   (نسبتِ Free PSA ۱۸٪ در برابرِ «> 25» ⇒ «داخل») و ردیفی در `_engine.tests` نمی‌ساخت. CALPROTECTIN عمداً نیست (تومورمارکر نیست).
-export const TM_KEYS = new Set(["CEA", "CA125", "CA153", "CA199", "AFP", "B2M", "CALCITONIN", "CGA", "PSA_TOTAL", "PSA_FREE", "PSA_RATIO"]);
+export const TM_KEYS = new Set(["CEA", "CA125", "CA153", "CA199", "HE4", "AFP", "B2M", "CALCITONIN", "CGA", "PSA_TOTAL", "PSA_FREE", "PSA_RATIO"]);
 
 const norm = (s) => String(s ?? "")
   .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
