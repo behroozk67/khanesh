@@ -36,6 +36,16 @@ test("P220-6: بازبینی — کشتِ آلوده (S32) ⇒ متنِ عفون
   assert.match(f(p, "uti_pattern").must_say, /نتیجهٔ کشتِ ادرارِ همین برگه در کنارش آمده است/);
 });
 
+test("P220-7: بازبینی (S32 روی سرور) — نیتریتِ منفی + کشت روی برگه ⇒ ردیفِ «Bacteria» در متنِ عفونت نام برده می‌شود", () => {
+  const sec = "Urine Analysis";
+  const { p } = run([row("Nitrite", "Negative", "", "Negative", sec), row("Leukocyte Esterase", "1+", "", "Negative", sec),
+    row("WBC", "8-10", "/HPF", "0 - 5", sec), row("Bacteria", "Moderate", "", "", sec), row("Epithelial Cells", "Many", "/HPF", "", sec),
+    row("Culture", "Mixed growth", "", "", "Urine Culture")], { age: 35, sex: "F" });
+  assert.match(f(p, "uti_pattern").must_say, /باکتریِ گزارش‌شده در میکروسکوپِ ادرار/);
+  const { p: p2 } = run([...UA(), ...CULT()]);   // نیتریتِ مثبت خودش «باکتریایی» را می‌گوید ⇒ جملهٔ دوم نه
+  assert.doesNotMatch(f(p2, "uti_pattern").must_say, /باکتریِ گزارش‌شده/);
+});
+
 test("P220-2: خون در ادرار کنارِ عفونت — متنِ «شایع در عفونت؛ پس از درمان»، بی تصویربرداری و کشت", () => {
   const { e, p } = run([...UA(), ...CULT()]);
   assert.equal(f(p, "hematuria_pattern").must_say, "در عفونتِ ادراری دیدنِ گلبولِ قرمز در ادرار شایع است. اگر پس از درمانِ عفونت هم در آزمایشِ ادرار ادامه داشت، پزشک علت‌های دیگر را بررسی می‌کند.");

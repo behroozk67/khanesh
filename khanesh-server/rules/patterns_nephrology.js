@@ -53,7 +53,9 @@ const RBC_RE = /rbc|گلبول\s*قرمز/i;
 // «آن قاعده فعال شد؟» به‌جای بازنویسیِ شرطش (الگوی anemiaCrisisOwns، درسِ M91e). رفتار بی‌تغییر است.
 // P220: کشتِ ادرار روی همین برگه خوانده شد (کلیدِ qual با «Urine Culture» شروع می‌شود؛ adapter.js).
 export const cultureOnSheet = (e) => Object.keys(e?.qual ?? {}).some((k) => /^urine\s*culture/i.test(k));
-const urineLooksCloudy = (e) => Object.entries(e?.qual ?? {}).some(([k, v]) => /urine appearance|ظاهر/i.test(k) && /cloud|turbid|hazy|کدر/i.test(String(v)));
+const urineBacteriaSeen = (e) => Object.entries(e?.qual ?? {}).some(([k, v]) => /bacteri|باکتری/i.test(k) &&
+  String(v ?? "").trim() !== "" && !/^\s*(neg|negative|nil|none|absent|not\s*seen|منفی|ندارد|دیده\s*نشد|-|0)\s*$/i.test(String(v)));
+const urineLooksCloudy =(e) => Object.entries(e?.qual ?? {}).some(([k, v]) => /urine appearance|ظاهر/i.test(k) && /cloud|turbid|hazy|کدر/i.test(String(v)));
 function utiFires(e) {
   const le = urinePositive(e, LE_RE);
   const nit = urinePositive(e, NIT_RE);
@@ -189,6 +191,9 @@ export const RULES_NEPHROLOGY = [
           (nit ? "مثبت بودن نیتریت اغلب به عفونت باکتریایی اشاره دارد. " : "") +
           // P220 (S31): کدر بودنِ ظاهر همین تصویر است، نه ردیفِ «توضیح‌داده‌نشده».
           (urineLooksCloudy(e) ? "کدر بودنِ ظاهرِ ادرار هم با همین تصویر جور است. " : "") +
+          // بازبینیِ P220 (S32 روی سرور): با کشتِ روی برگه و نیتریتِ منفی هیچ یافته‌ای «باکتری» را نمی‌گفت ⇒ «Bacteria (Moderate)» توضیح‌داده‌نشده.
+          (cultureOnSheet(e) && !nit && urineBacteriaSeen(e)
+            ? "باکتریِ گزارش‌شده در میکروسکوپِ ادرار هم با همین تصویر جور است؛ آلودگیِ نمونه هنگامِ جمع‌آوری هم می‌تواند آن را نشان دهد. " : "") +
           // P220: کشت روی همین برگه است ⇒ «گاهی کشت لازم است» نه؛ نتیجه‌اش یافتهٔ خودش را دارد.
           (cultureOnSheet(e)
             // بازبینی (S32): کشتِ «Mixed growth»/منفی نوعِ باکتری را مشخص نمی‌کند ⇒ جمله بی‌ادعا؛ نامِ میکروب در یافتهٔ کشت می‌آید.
