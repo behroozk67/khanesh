@@ -612,7 +612,8 @@ function tmBuild(e) {
   const ca125Menses = st.CA125?.state === "above" && mayMenstruate(e) && e.pregnant !== true;
   return {
     pattern: "tumor_markers_result", urgency, action: cancer && urgency === "this_week" ? TM_CANCER_ACTION : hiNames.length ? TM_ABOVE_ACTION : ACTION[urgency],
-    ...(hiNames.length ? { summary: `${faList(hiNames)} روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده ${hiNames.length > 1 ? "هستند" : "است"}. ${cancer ? TM_CANCER_SUMMARY_TAIL : TM_ABOVE_REASSURE}` } : {}),
+    // بازبینیِ ۲۰۲۶-۱۲-۰۳: کلسی‌تونینِ > ۱۰۰ را بدنه «نیازمندِ ارزیابیِ تخصصی» می‌خواند؛ جمع‌بندی دلگرمیِ عمومی می‌داد.
+    ...(hiNames.length ? { summary: `${faList(hiNames)} روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده ${hiNames.length > 1 ? "هستند" : "است"}. ${cancer ? TM_CANCER_SUMMARY_TAIL : calcHi ? "کلسی‌تونینِ بالای ۱۰۰ pg/mL نیازمندِ ارزیابیِ تخصصی (غدد یا جراحیِ سر و گردن) است؛ این حکمِ تشخیص نیست." : TM_ABOVE_REASSURE}` } : {}),
     ...(cancer ? { applied_conditions: ["cancer"] } : {}),
     // P105 (M19): «بالاتر از محدودهٔ چاپ‌شده» فقط وقتی محدوده‌ای چاپ شده و عدد از آن بالاتر است؛ کلسی‌تونینِ > ۱۰۰ بی‌محدودهٔ چاپی
     //   سرتیترِ خودش را می‌گیرد (بدنه همان‌جا می‌گفت «محدودهٔ مرجع … چاپ نشده»).

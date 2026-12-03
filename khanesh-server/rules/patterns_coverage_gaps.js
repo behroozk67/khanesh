@@ -6,7 +6,7 @@
 //    منتظرِ بازبینِ انسانی‌اند. هیچ‌کدام emergency نیست؛ سخت‌ترین سطح «soon» (همین امروز) برای کشتِ خونِ مثبت و BHB ≥ ۳ است.
 // ⚠️ متنِ همهٔ قاعده‌ها حکم نمی‌دهد؛ «مطرح می‌کند». و برای هر ردیف سه‌حالت: بالا / پایین-یا-منفی / نامفهوم.
 // ============================================================
-import { bandNeutDiscordance, serologyReactive, urinePositive, urineCellCount, urineCellState, castAxis, qualState, qualVerdict, ungradedFa, bhbLevel } from "./patterns_utils.js";
+import { bandNeutDiscordance, serologyReactive, urinePositive, urineCellCount, urineCellState, castAxis, qualState, qualVerdict, ungradedFa, bhbLevel, cultureSaysContaminated } from "./patterns_utils.js";
 import { utiFires, bacteriuriaFires, bacteriaSignificant } from "./patterns_nephrology.js";
 import { RULES_BIOCHEM } from "./patterns_biochem.js";
 import { netUrgency, ALBUMIN_LOW_WARNING } from "./patterns_p73_gaps.js";
@@ -362,7 +362,7 @@ function asoBuild(e) {
 // ── ۱۲) کشت ادرار / کشت خون ──
 function cultureState(raw, kind = "urine") {
   const s = String(raw);
-  if (/contaminat|mixed (flora|growth)|آلوده|فلور ?مخلوط/i.test(s)) return "contaminated";
+  if (cultureSaysContaminated(s)) return "contaminated";
   // نامِ ارگانیسم = رشد؛ «<10^3 other flora» یا «no significant growth» کنارِ آن منفی‌اش نمی‌کند، و آستانهٔ CFUِ معنادار فقط برای ادرار است
   //   (در کشتِ خون هر رشدی معنادار است).
   const ORG = /coli|klebsiella|proteus|pseudomonas|enterobacter|enterococc|staph|strep|candida|acinetobacter|citrobacter|morganella|serratia|salmonella|اشرشیا|کلبسیلا|پروتئوس|استافیلوکوک|استرپتوکوک|انتروکوک|کاندیدا|growth of|رشد (?:کرد|دارد)/i;
@@ -386,6 +386,12 @@ function cultureState(raw, kind = "urine") {
 const SUP = { "⁰": 0, "¹": 1, "²": 2, "³": 3, "⁴": 4, "⁵": 5, "⁶": 6, "⁷": 7, "⁸": 8, "⁹": 9 };
 /** تعدادِ کلنی از متنِ برگه: «> 100000»، «100,000»، «10^5»، «10⁵»، «1×10^5». null ⇒ عددی نیست. */
 export function cfuOf(raw) {
+  // بازبینیِ ۲۰۲۶-۱۲-۰۳ (N3): «10^7 CFU/L» یعنی ۱۰⁴ در میلی‌لیتر؛ پیش‌تر ۱۰⁷ و «قابلِ‌توجه» خوانده می‌شد.
+  const perL = /\/\s*l(?:it(?:er|re))?\b/i.test(String(raw ?? "")) && !/ml/i.test(String(raw ?? ""));
+  const r = cfuOfMl(raw);
+  return r && perL ? { ...r, n: r.n / 1000 } : r;
+}
+function cfuOfMl(raw) {
   const s = String(raw ?? "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٬]/g, ",");
   const cmp = /(>|≥|more than|بیش(?:تر)? از)/i.test(s) ? ">" : /(<|≤|less than|کمتر از)/i.test(s) ? "<" : null;
   const sup = (x) => Number(String(x).replace(/[⁰-⁹¹²³]/g, (c) => SUP[c]));
@@ -423,9 +429,13 @@ function urineCultureBuild(e) {
   const preg = e.pregnant === true;
   const countTxt = countRow ? ` با تعدادِ کلنیِ «${faCount(countRow.raw)}»` : "";
   const urgency = st === "pos" ? "this_week" : "routine";
+  // بازبینیِ ۲۰۲۶-۱۲-۰۳: قارچِ تنها (کاندیدا) «باکتریوری» و «آنتی‌بیوگرام» نیست؛ متنِ باکتری به آن نمی‌خورد.
+  const fungal = FUNGUS_RE.test(r.raw) && !BACTERIUM_RE.test(r.raw);
   const posBody =
     `کشتِ ادرار «${r.raw}»${countTxt} گزارش شده است؛ یعنی ${growthWord(r.raw)} در نمونه رشد کرده. ` +
-    (signif && uti
+    (fungal
+      ? "معنای قارچ در کشتِ ادرار به علائمِ شما و روشِ نمونه‌گیری بستگی دارد و تصمیم دربارهٔ درمان با پزشک است."
+      : (signif && uti
       ? "این تعداد (۱۰۰٬۰۰۰ کلنی در هر میلی‌لیتر یا بیشتر) کنارِ نشانه‌های عفونت در آزمایشِ ادرارِ همین برگه، با عفونتِ ادراری هم‌خوان است. "
       : signif
       ? "این تعداد (۱۰۰٬۰۰۰ کلنی در هر میلی‌لیتر یا بیشتر) حدِ «باکتریِ قابلِ‌توجه» در ادرار است. اگر علامتی مثلِ سوزش، تکررِ ادرار، تب یا دردِ پهلو ندارید، به آن «باکتریوریِ بی‌علامت» می‌گویند" +
@@ -434,8 +444,9 @@ function urineCultureBuild(e) {
       : lowCount
       ? "تعدادِ کلنی کمتر از ۱۰۰٬۰۰۰ در هر میلی‌لیتر است؛ این حدِ تعریفِ «باکتریِ قابلِ‌توجه» نیست و معنای آن به علائمِ شما و روشِ نمونه‌گیری بستگی دارد. "
       : "اینکه این عفونتِ واقعی است یا نه به تعدادِ کلنی، علائمِ شما (سوزش، تکررِ ادرار، تب، دردِ پهلو) و روشِ نمونه‌گیری بستگی دارد. ") +
-    (preg ? "در بارداری، باکتری در ادرار حتی بدونِ علامت درمان می‌شود. " : "") +
-    "آنتی‌بیوگرامِ همین کشت نشان می‌دهد کدام دارو اثر دارد؛ انتخابِ دارو با پزشک است.";
+    // بازبینیِ ۲۰۲۶-۱۲-۰۳: زیرِ ۱۰⁵ همین متن می‌گوید «قابلِ‌توجه نیست»؛ جملهٔ «درمان می‌شود» کنارش تناقض بود.
+    (preg && !lowCount ? "در بارداری، باکتری در ادرار حتی بدونِ علامت درمان می‌شود. " : "") +
+    "آنتی‌بیوگرامِ همین کشت نشان می‌دهد کدام دارو اثر دارد؛ انتخابِ دارو با پزشک است.");
   const body = {
     pos: posBody,
     neg: "در کشتِ ادرار رشدِ باکتری گزارش نشده است. (اگر علامت دارید و قبل از نمونه آنتی‌بیوتیک مصرف کرده بودید، منفی‌شدنِ کشت همیشه عفونت را رد نمی‌کند.)",
@@ -456,8 +467,10 @@ function urineCultureBuild(e) {
     suggest: st === "contaminated" ? ["تکرار آزمایش و کشت ادرار با نمونهٔ تازهٔ وسطِ ادرار"] : [],
     // الگوی عفونت همین هشدار و «تب/دردِ پهلو ⇒ زودتر» را از قبل دارد؛ دو بار نمی‌آید.
     warnings: st === "pos" ? [
-      ...(uti ? [] : ["خودسرانه آنتی‌بیوتیک شروع نکنید — انتخاب و دوزِ درست را پزشک بر پایهٔ آنتی‌بیوگرام تعیین می‌کند. اگر تب بالا یا دردِ پهلو دارید، زودتر مراجعه کنید."]),
-      ...(signif ? ["اگر قرار است عملی روی مجاری ادرار (مثلاً سیستوسکوپی یا جراحیِ ادراری) انجام دهید، این نتیجه را به پزشکِ جراح بگویید؛ پیش از چنین عملی درمان لازم است."] : []),
+      ...(uti ? [] : [fungal
+        ? "خودسرانه دارو شروع نکنید؛ آنتی‌بیوتیک روی قارچ اثر ندارد و تصمیمِ درمان با پزشک است. اگر تب بالا یا دردِ پهلو دارید، زودتر مراجعه کنید."
+        : "خودسرانه آنتی‌بیوتیک شروع نکنید — انتخاب و دوزِ درست را پزشک بر پایهٔ آنتی‌بیوگرام تعیین می‌کند. اگر تب بالا یا دردِ پهلو دارید، زودتر مراجعه کنید."]),
+      ...(signif && !fungal ? ["اگر قرار است عملی روی مجاری ادرار (مثلاً سیستوسکوپی یا جراحیِ ادراری) انجام دهید، این نتیجه را به پزشکِ جراح بگویید؛ پیش از چنین عملی درمان لازم است."] : []),
     ] : [],
   };
 }

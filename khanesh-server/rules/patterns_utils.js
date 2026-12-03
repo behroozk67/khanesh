@@ -156,8 +156,11 @@ export function absQuoteFa(e, key, name, x, withVerdict = true) {
   return `${name} شما ٪${pct} است${range}${mismatch}`;
 }
 // P221 (S32): کشتِ ادرارِ همین برگه «مخلوط/آلوده» است (همان عبارتِ cultureState در patterns_coverage_gaps.js).
+// بازبینیِ ۲۰۲۶-۱۲-۰۳: «No contamination, no growth» و «not contaminated» آلوده خوانده می‌شدند ⇒ عبارتِ نفی‌شده اول حذف می‌شود.
+const NEGATED_CONTAM = /\b(?:no|not|without|non)[\s-]+(?:\w+\s+){0,2}contaminat\w*|بدون\s*آلودگی|آلوده\s*(?:نیست|نبود|نشده)|آلودگی\s*(?:ندارد|نداشت|دیده\s*نشد)/gi;
+export const cultureSaysContaminated = (v) => /contaminat|mixed (flora|growth)|آلوده|فلور ?مخلوط/i.test(String(v ?? "").replace(NEGATED_CONTAM, " "));
 export const urineCultureContaminated = (e) => Object.entries(e?.qual ?? {}).some(([k, v]) =>
-  /^urine\s*culture/i.test(k) && /contaminat|mixed (flora|growth)|آلوده|فلور ?مخلوط/i.test(String(v)));
+  /^urine\s*culture/i.test(k) && cultureSaysContaminated(v));
 // عددی که باید در متن باشد (key_number): درصدِ چاپ‌شده اگر متن همان را می‌گوید، وگرنه مقدارِ گرادشده.
 export const keyNumFa = (e, key, x) => e?.derivedAbs?.[key] ?? x.value;
 
