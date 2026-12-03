@@ -103,6 +103,27 @@ export const GUIDELINES = {
     scope: 'نقاط برشِ هموگلوبین برای تعریف کم‌خونی و شدت آن',
   },
 
+  // P220 (S31): هر دو در نشستِ ۲۰۲۶-۱۲-۰۳ باز و خوانده شدند (تعریفِ ≥10⁵ CFU/mL، باکتریوریِ بی‌علامت، بارداری، پیش از عملِ ادراری).
+  IDSA_ASB_2019: {
+    org: 'IDSA',
+    fa: 'انجمنِ بیماری‌های عفونیِ آمریکا',
+    title: 'Clinical Practice Guideline for the Management of Asymptomatic Bacteriuria: 2019 Update',
+    year: 2019,
+    url: 'https://academic.oup.com/cid/article/68/10/e83/5407612',
+    access: 'open',
+    scope: 'تعریفِ باکتریوری (≥10⁵ CFU/mL) و اینکه کی باکتریوریِ بی‌علامت درمان می‌شود',
+  },
+
+  EAU_UTI: {
+    org: 'EAU',
+    fa: 'انجمنِ اورولوژیِ اروپا',
+    title: 'EAU Guidelines on Urological Infections',
+    year: 2026,
+    url: 'https://uroweb.org/guidelines/urological-infections/chapter/the-guideline',
+    access: 'open',
+    scope: 'باکتریوریِ بی‌علامت، کشتِ ادرار در سیستیت و بارداری',
+  },
+
   WHO_SEMEN_2021: {
     org: 'WHO',
     fa: 'سازمان جهانی بهداشت',

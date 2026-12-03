@@ -488,10 +488,15 @@ export function pickFinalAction(findings) {
 }
 
 const normalizeRec = (s) => String(s).replace(/[.؛،\s]+/g, " ").trim();
+// P220 (S31): کشتِ ادرارِ همین برگه (qual با «Urine Culture») ⇒ کلیدِ ساختگیِ URINE_CULTURE، تا «کشت ادرار» دوباره خواسته نشود.
+function measuredKeys(engineOut) {
+  return new Set([...(engineOut?.graded ?? []).map((g) => g.test), ...Object.keys(engineOut?.ungraded ?? {}),
+    ...(Object.keys(engineOut?.qual ?? {}).some((k) => /^urine\s*culture/i.test(k)) ? ["URINE_CULTURE"] : [])]);
+}
 export function buildEngineRecommendations(patterns, engineOut) {
   // لایهٔ دوم: runPatterns پیشنهادهای تکراری را از قبل حذف کرده،
   // ولی این مسیر ممکن است با findings دست‌ساز هم صدا زده شود.
-  const measured = new Set([...(engineOut?.graded ?? []).map((g) => g.test), ...Object.keys(engineOut?.ungraded ?? {})]);   // P88
+  const measured = measuredKeys(engineOut);   // P88
   // پیشنهادهای همهٔ یافته‌ها یک‌جا جمع می‌شوند تا «پنل کامل آهن» بتواند
   // «آهن سرم»ِ یافتهٔ دیگر را هم پوشش بدهد (زیرمجموعه‌ها بین یافته‌ها رخ می‌دهند).
   const allSuggest = dropSubsumedTests([
@@ -622,7 +627,7 @@ function nameTokens(name) {
  * یعنی هر دو)، نه یکی از آن‌ها را.
  */
 export function missingSuggestions(modelRecs, patterns, engineOut) {
-  const measured = new Set([...(engineOut?.graded ?? []).map((g) => g.test), ...Object.keys(engineOut?.ungraded ?? {})]);   // P88
+  const measured = measuredKeys(engineOut);   // P88
   const allSuggest = dropSubsumedTests([
     ...new Set((patterns?.findings ?? []).flatMap((f) => f.suggest ?? [])
       .filter((t) => !alreadyMeasured(t, measured))),
@@ -690,6 +695,9 @@ export function engineSummary(engineOut, patterns) {
   // P216 (S29): یافته‌ای که جمع‌بندیِ خودش را دارد (تومورمارکرِ بالا) و تنها یافتهٔ اصلیِ برگه است. با یافتهٔ دیگر مدل جمع می‌بندد.
   const main = (patterns?.findings ?? []).filter((f) => !f.minor && !f.supplementary);
   if (main.length === 1 && main[0].summary) return main[0].summary;
+  // P220 (S31): کشتِ ادرارِ قابلِ‌توجه با نشانه‌های عفونت جمع‌بندیِ برگه است، به شرطی که همهٔ یافته‌های اصلی ادراری باشند.
+  const lead = main.find((f) => f.summary && f.summary_lead);
+  if (lead && main.every((f) => groupOf(f) === "urine")) return lead.summary;
   if (patterns?.overall_urgency !== "routine") return null;
   const graded = engineOut?.graded ?? [];
   const normal = graded.filter((g) => !g.abnormal).length;

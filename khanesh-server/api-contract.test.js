@@ -1966,3 +1966,16 @@ test("T219: P219 — مدل متنِ تومورمارکرِ بالا را اند
   assert.match(body.interpretation, /CA 15-3 هم از این قاعده بیرون نیست/);
   assert.match(body.interpretation, /یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست/);
 });
+
+test("T220: P220 (S31) — کشتِ «Culture/Colony Count» خوانده می‌شود: جمع‌بندی از کشت، نه «تفسیرشان نمی‌کند»، نه «ظاهرِ کدرِ توضیح‌داده‌نشده»", async () => {
+  const U = "Urine Analysis", C = "Urine Culture";
+  const rows = [["Appearance", "Cloudy", "", "Clear", U], ["Nitrite", "Positive", "", "Negative", U], ["Leukocyte Esterase", "2+", "", "Negative", U],
+    ["WBC", "25-30", "/HPF", "0 - 5", U], ["RBC", "4-6", "/HPF", "0 - 2", U], ["Bacteria", "Many", "", "Not Seen", U], ["Epithelial Cells", "1-2", "/HPF", "", U],
+    ["Culture", "E. coli", "", "", C], ["Colony Count", "> 100000", "CFU/mL", "", C]].map(([name, value, unit, reference, section]) => ({ name, value, unit, reference, section }));
+  const { status, body } = await analyzePhotoSays("چند نشانه در آزمایش ادرار وجود دارد که باید بررسی شوند.", rows, { sex: "زن", age: "39" });
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.deepEqual(body._engine.unread, []);
+  assert.match(body.summary, /^کشتِ ادرار رشدِ «E\. coli»/);
+  assert.ok(!(body.ocr_warnings ?? []).some((w) => /Culture|کدر|Cloudy|Epithelial|Bacteria/.test(w)), (body.ocr_warnings ?? []).join(" | "));
+  assert.ok(!body.general_recommendations.some((s) => /کشت ادرار و آنتی‌بیوگرام/.test(s)), body.general_recommendations.join(" | "));
+});

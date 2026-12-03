@@ -2407,6 +2407,17 @@ export function ocrToEngineInput(ocr) {
         if (raw && (isUc || ucOnPage)) qual[`Urine Culture (${t.name})`] = raw; else unmapped.push(t.name);
         continue;
       }
+      // P220 (S31): «Culture: E. coli» و «Colony Count: > 100000 CFU/mL» زیرِ سرتیترِ «Urine Culture» نشناخته می‌ماندند و همان کشت دوباره
+      //   خواسته می‌شد. فقط در زمینهٔ ادرار: سرتیترِ ادراری، یا ردیفِ نیتریت/لکوسیت‌استراز/U/C روی همان صفحه. سرتیترِ خون ⇒ همان unmapped (N25).
+      const isBareCulture = /^(culture|cultureresult|culturereport|organism|organismisolated|isolatedorganism)$/.test(key);
+      const isColony = /^(colonycount|colonycounts|colonycountcfuml|cfucount|cfuml)$/.test(key);
+      if (isBareCulture || isColony) {
+        const raw = String(t.value ?? "").trim();
+        const sec = sectionKind(t.section);
+        const urineCtx = sec === "urine" || (sec == null && (ocr?.tests ?? []).some((x) => (x._page ?? 0) === (t._page ?? 0) &&
+          (/^(nitrite|leukocyteesterase|leucocyteesterase|uc|urineculture.*)$/.test(norm(x.name)) || sectionKind(x.section) === "urine")));
+        if (raw && urineCtx) { qual[`Urine Culture (${t.name})`] = isColony && t.unit ? `${raw} ${t.unit}` : raw; continue; }
+      }
     }
 
     // ═══ P91 ([38]): رنگِ مدفوع — شناخته، بی‌بازه (noReader ⇒ ungraded.STOOL_COLOR). خواننده: melena_microcytic_anemia، که

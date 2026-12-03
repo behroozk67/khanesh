@@ -162,6 +162,10 @@ export function engineContext(engineOut, patternOut) {
 const QUAL_NEGATIVE = /^\s*(neg|negative|nil|none|absent|not\s*(seen|detected)|normal|trace\s*neg|no\s*growth|بدون\s*رشد|رشد\s*نکرد|منفی|ندارد|دیده\s*نشد|طبیعی|-|0|0\s*-\s*[0-2])\s*$/i;
 // نامِ ردیف → واژهٔ فارسی‌ای که یافتهٔ مربوط به آن در متنش می‌آورد. ردیفی که در متنِ هیچ یافته‌ای نیامده «توضیح داده نشد» است.
 const QUAL_WORDS = [
+  // P220 (S31): «ظاهرِ ادرار کدر» وقتی یافتهٔ عفونت کدر بودن را گفته، «توضیح‌داده‌نشده» نیست.
+  [/appearance|turbid|clarity/i, /کدر/],
+  // P220: ردیفِ کشت (و تعدادِ کلنیِ آن) وقتی یافتهٔ کشت هست توضیح داده شده است.
+  [/culture|colony/i, /کشت/],
   // specs/012 (P68): ردیف‌های سرولوژی هم در qual‌اند؛ بی‌این جفت‌ها، برگهٔ فقط-VDRL «ردیفِ ادرارِ توضیح‌داده‌نشده» گزارش می‌شد (T45).
   [/vdrl|rpr/i, /سیفلیس/], [/rubella|سرخجه/i, /سرخجه/], [/coombs|antibody ?screen|کومبس/i, /کومبس/],
   // P76: خودایمنی — همین N28: بی‌این جفت‌ها ردیفِ ANA/ANCA «ردیفِ ادرارِ توضیح‌داده‌نشده» گزارش می‌شد.
@@ -198,6 +202,13 @@ function qualRowIsQuiet(name, v) {
   // بندِ ۵: pHِ ادرارِ واژه‌ای («Acid»، «Neutral»، «Alkaline») هم اندازه است، نه یافته — «Urine pH (Acid)» ۱۲ بار نام برده می‌شد.
   if (/\bph\b/i.test(name) && /^(acid(ic)?|neutral|alkaline|اسیدی|خنثی|قلیایی)$/i.test(v)) return true;
   if (URINE_LOOK_FA[name] && URINE_LOOK_NORMAL.test(v)) return true;
+  // P220 (S31/S32): شمارشِ ادرارِ داخلِ حدِ معمول (گلبولِ قرمز ≤ ۲، گلبولِ سفید و اپیتلیال ≤ ۵ در HPF) «چیزی نشان نمی‌دهد».
+  //   پیش‌تر «Urine RBC (1-2)» و «Epithelial Cells (1-2)» در «چیزی نشان می‌دهند ولی توضیح داده نشده‌اند» می‌آمدند (README S32).
+  const m = URINE_COUNT_VALUE.test(v) && v.match(/[\d.]+(?=\s*$)/);
+  if (m && URINE_COUNT_ROW.test(name)) {
+    const upper = /rbc/i.test(name) ? 2 : 5;
+    if (Number(m[0]) <= upper) return true;
+  }
   return false;
 }
 export function unreadQualRows(engineOut, patternOut, { onlyUrineDipstick = false } = {}) {
