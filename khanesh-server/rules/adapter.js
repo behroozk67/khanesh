@@ -54,7 +54,22 @@ export function stripFootnote(name) {
   const out = s.replace(FOOTNOTE_RE, "");
   return out === s || !out.trim() ? s : out.replace(/\s{2,}/g, " ").trim();
 }
+// P217: غلط‌های املاییِ *دیده‌شده روی برگهٔ واقعی* ⇒ شکلِ درست، فقط روی کلِ کلید (نه زیررشته)، تا همهٔ فهرست‌های
+//   پایین‌دست (NAME_MAP، ادرار، کیفی) همان شکلِ درست را ببینند. فازی نیست (N2): هر سطر از یک برگهٔ زنده آمده.
+//   ورودیِ تازه از `scripts/unread-report.mjs` پیشنهاد می‌شود و با تست وارد می‌شود.
+//   مقدار نامِ چاپیِ درست است: `fixObservedSpellings` خودِ نامِ ردیف را عوض می‌کند، چون برچسبِ کیفی («Urine Keton») از
+//   نامِ خام ساخته می‌شود و خواننده‌های پایین‌دست (ketonuria) آن را با regex می‌خوانند.
+export const OBSERVED_SPELLINGS = {
+  keton: "Ketone",                   // ۲۰۲۶-۱۲-۰۳، ادرار
+  appereance: "Appearance",          // ۲۰۲۶-۱۲-۰۳، ادرار
+  glucoseinurine: "Urine Glucose",   // ۲۰۲۶-۱۲-۰۳ «Glucose in Urine»
+  zin: "Zinc",                       // ۲۰۲۶-۱۲-۰۳ «zin 193 micg/dl» با بازهٔ چاپیِ روی
+};
 function norm(s) {
+  const k = normRaw(s);
+  return OBSERVED_SPELLINGS[k] ? normRaw(OBSERVED_SPELLINGS[k]) : k;
+}
+function normRaw(s) {
   let str = stripFootnote(s || "");
   for (let i = 0; i < 3 && METHOD_PAREN_RE.test(str); i++) str = str.replace(METHOD_PAREN_RE, "");
   return str
@@ -804,6 +819,8 @@ function resolveAlias(key) {
   if (bare !== key && (NAME_MAP[bare] === "LDL" || NAME_MAP[bare] === "HDL")) return NAME_MAP[bare];
   // «Vitamin» تنها ویتامینِ خاصی نیست؛ بدونِ این، قاعدهٔ «e پایانی» پایین آن را VIT_E می‌کرد (specs/004، M148).
   if (key === "vitamin" || key === "ویتامین") return undefined;
+  const q = stripNeutralQualifier(key);
+  if (q) return q;
   // P202: «2 Hours Post Prandial» — جمعِ «hour» وسطِ نام است و قاعدهٔ s پایانی آن را نمی‌دید.
   const oneHour = key.replace(/([123])(hour|hr)s/, "$1$2");
   if (oneHour !== key) return NAME_MAP[oneHour] ?? resolveAlias(oneHour);
@@ -843,6 +860,28 @@ function resolveAlias(key) {
   if (base !== key) return NAME_MAP[base] ?? resolveAlias(base);
   // «أ/إ/آ/ٱ» ⇒ «ا» و «ئ/ؤ» (P137): فقط پس از خطا، و فقط اگر شکلِ تاشده در NAME_MAP یک هدف دارد (ALEF_FOLDED).
   return ALEF_FOLDED.get(foldAlef(key)) ?? undefined;
+}
+
+// P217: قیدهایی که هویتِ تست را عوض نمی‌کنند و برگه پیش/پسِ نام چاپ می‌کند («M.C.V (Cell Indices)»،
+//   «Vitamin D3 (25-OH)»، «25-Hydroxy Vitamin D3»). هر قید فقط برای هدف‌های نام‌برده پذیرفته می‌شود، پس
+//   «25OH» هرگز نامِ دیگری را VIT_D نمی‌کند و حذفِ «indices» چیزی جز شاخصِ گلبولِ قرمز نمی‌سازد.
+//   ⚠️ «1,25-(OH)2 D» (کلسیتریول) ویتامینِ دیگری است: نامی که «125» یا «dihydroxy» دارد کنار می‌رود.
+const NEUTRAL_QUALIFIERS = [
+  { tokens: ["cellindices", "indices", "rbcindices", "redcellindices"], targets: ["MCV", "MCH", "MCHC", "RDW_CV"] },
+  { tokens: ["25hydroxy", "25oh", "25ohd", "total"], targets: ["VIT_D"] },
+];
+function stripNeutralQualifier(key) {
+  if (/125|dihydroxy|oh2/.test(key)) return undefined;
+  for (const { tokens, targets } of NEUTRAL_QUALIFIERS) {
+    for (const t of tokens) {
+      for (const rest of [key.startsWith(t) ? key.slice(t.length) : null, key.endsWith(t) ? key.slice(0, -t.length) : null]) {
+        if (!rest || rest.length < 2) continue;
+        const hit = NAME_MAP[rest];
+        if (targets.includes(hit)) return hit;
+      }
+    }
+  }
+  return undefined;
 }
 
 const foldAlef = (k) => k.replace(/[أإآٱ]/g, "ا").replace(/ئ/g, "ی").replace(/ؤ/g, "و");
@@ -1770,7 +1809,7 @@ function possibleValue(key, v) {
 // فوترِ چاپیِ دستگاه/امضا («Analysed by flowcytometric sysmex X series cell counter»، «Reported by …») آزمایش نیست؛ unmapped نمی‌شود.
 const DEVICE_FOOTER_RE = /^\s*(?:analy[sz]ed|reported|verified|validated|printed|checked|authori[sz]ed|approved)\s+by\b|\b(?:cell\s*counter|sysmex|flow\s*cytometr\w*)\b/i;
 export function ocrToEngineInput(ocr) {
-  ocr = splitHpfFromName(stripFootnotesFromNames(ocr));
+  ocr = fixObservedSpellings(splitHpfFromName(stripFootnotesFromNames(ocr)));
   if (Array.isArray(ocr?.tests)) ocr = { ...ocr, tests: ocr.tests.filter((t) => !(t?.name && DEVICE_FOOTER_RE.test(String(t.name)) && !/\d/.test(String(t.value ?? "")) || (/^[-–—]+$/.test(String(t.value ?? "").trim()) && /^(?:c\.?b\.?c\.?|urine\s*analysis|urine\s*\(?\s*culture.*)$/i.test(String(t?.name ?? "").trim())))) };
   // ═══ دو ردیف، دو عدد، یک آزمایش (۲۰۲۶-۱۰-۰۶، تصمیمِ کاربر) ═══
   // 🔴 اندازه‌گیری‌شده: «Potassium 7.0» + «K 4.2» ⇒ K=4.2؛ اورژانسِ هیپرکالمی بی‌صدا گم می‌شد. هر نقطهٔ نوشتن «آخری برنده» بود
@@ -4024,6 +4063,11 @@ function printedUnitText(u) {
 /** P110-ج (برگهٔ واقعی ۲۰۲۶-۱۰-۱۶): OCR گاهی واحدِ میکروسکوپیِ ادرار را به نام می‌چسباند («Bacteria /hpf»، «Mucus threads /hpf») و ستونِ
  *  واحد را خالی می‌گذارد ⇒ نام شناخته نمی‌شد و «Not seen» در «تفسیر نشدند» می‌آمد. فقط /hpf و /lpf، فقط وقتی واحدی چاپ نشده. */
 /** پانویسِ نام را پیش از هر خواننده برمی‌دارد تا هر مصرف‌کننده‌ای که t.name خام می‌خواند هم نامِ پاک ببیند. فقط name؛ مقدار/واحد/بازه دست نمی‌خورد. */
+function fixObservedSpellings(ocr) {
+  const fix = (t) => (t?.name && OBSERVED_SPELLINGS[normRaw(t.name)]) || null;
+  if (!Array.isArray(ocr?.tests) || !ocr.tests.some(fix)) return ocr;
+  return { ...ocr, tests: ocr.tests.map((t) => (fix(t) ? { ...t, name: fix(t) } : t)) };
+}
 function stripFootnotesFromNames(ocr) {
   if (!Array.isArray(ocr?.tests) || !ocr.tests.some((t) => t?.name && stripFootnote(t.name) !== t.name)) return ocr;
   return { ...ocr, tests: ocr.tests.map((t) => (t?.name && stripFootnote(t.name) !== t.name ? { ...t, name: stripFootnote(t.name) } : t)) };
