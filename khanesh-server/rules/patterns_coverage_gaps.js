@@ -398,6 +398,10 @@ export function cfuOf(raw) {
   return m ? { n: Number(m[0].replace(/[., ]/g, "")), cmp } : null;
 }
 const CFU_SIGNIFICANT = 1e5;
+// P221 (S31): «باکتری یا قارچی» برای E. coli دقیق نبود. قارچ ⇒ «قارچ»؛ باکتریِ نام‌برده ⇒ «باکتری»؛ نامعلوم ⇒ همان قبلی.
+const FUNGUS_RE = /candida|yeast|fung|کاندیدا|قارچ|مخمر/i;
+const BACTERIUM_RE = /coli|klebsiella|proteus|pseudomonas|enterobacter|enterococc|staph|strep|acinetobacter|citrobacter|morganella|serratia|salmonella|اشرشیا|کلبسیلا|پروتئوس|استافیلوکوک|استرپتوکوک|انتروکوک/i;
+const growthWord = (raw) => FUNGUS_RE.test(raw) ? (BACTERIUM_RE.test(raw) ? "باکتری و قارچ" : "قارچ") : BACTERIUM_RE.test(raw) ? "باکتری" : "باکتری یا قارچی";
 const faCount = (raw) => String(raw).trim();
 function urineCultureBuild(e) {
   // P109: برگه گاهی دو نوبت چاپ می‌کند («U/C First» و «Culture (after 48 hrs)»). نوبتِ بدتر ملاک است — مثبتِ ۴۸ ساعته زیرِ منفیِ
@@ -420,7 +424,7 @@ function urineCultureBuild(e) {
   const countTxt = countRow ? ` با تعدادِ کلنیِ «${faCount(countRow.raw)}»` : "";
   const urgency = st === "pos" ? "this_week" : "routine";
   const posBody =
-    `کشتِ ادرار «${r.raw}»${countTxt} گزارش شده است؛ یعنی باکتری یا قارچی در نمونه رشد کرده. ` +
+    `کشتِ ادرار «${r.raw}»${countTxt} گزارش شده است؛ یعنی ${growthWord(r.raw)} در نمونه رشد کرده. ` +
     (signif && uti
       ? "این تعداد (۱۰۰٬۰۰۰ کلنی در هر میلی‌لیتر یا بیشتر) کنارِ نشانه‌های عفونت در آزمایشِ ادرارِ همین برگه، با عفونتِ ادراری هم‌خوان است. "
       : signif
@@ -448,7 +452,8 @@ function urineCultureBuild(e) {
     headline: st === "pos" ? "در کشتِ ادرارِ شما رشدِ میکروب گزارش شده است" : "نتیجهٔ کشتِ ادرار",
     must_say: body,
     action: preg && st === "pos" ? "این هفته با پزشک یا مامای خود مطرح کنید." : ACTION[urgency],
-    suggest: st === "contaminated" ? ["تکرار کشت ادرار با نمونهٔ وسطِ ادرار"] : [],
+    // P221 (S32): آزمایشِ ادرارِ همین نمونه هم از همان نمونهٔ آلوده است ⇒ یک درخواست برای هر دو (کریستال تکرارِ جدا نمی‌خواهد).
+    suggest: st === "contaminated" ? ["تکرار آزمایش و کشت ادرار با نمونهٔ تازهٔ وسطِ ادرار"] : [],
     // الگوی عفونت همین هشدار و «تب/دردِ پهلو ⇒ زودتر» را از قبل دارد؛ دو بار نمی‌آید.
     warnings: st === "pos" ? [
       ...(uti ? [] : ["خودسرانه آنتی‌بیوتیک شروع نکنید — انتخاب و دوزِ درست را پزشک بر پایهٔ آنتی‌بیوگرام تعیین می‌کند. اگر تب بالا یا دردِ پهلو دارید، زودتر مراجعه کنید."]),

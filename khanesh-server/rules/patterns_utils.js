@@ -155,6 +155,9 @@ export function absQuoteFa(e, key, name, x, withVerdict = true) {
       (engineState === "normal" ? " (درصد فقط سهمِ این سلول از کلِ گلبول‌های سفید است و با کم یا زیاد شدنِ سلول‌های دیگر هم بالا یا پایین می‌رود؛ زیادی یا کمیِ هر سلول را شمارشِ مطلقِ آن تعیین می‌کند)" : "") : "";
   return `${name} شما ٪${pct} است${range}${mismatch}`;
 }
+// P221 (S32): کشتِ ادرارِ همین برگه «مخلوط/آلوده» است (همان عبارتِ cultureState در patterns_coverage_gaps.js).
+export const urineCultureContaminated = (e) => Object.entries(e?.qual ?? {}).some(([k, v]) =>
+  /^urine\s*culture/i.test(k) && /contaminat|mixed (flora|growth)|آلوده|فلور ?مخلوط/i.test(String(v)));
 // عددی که باید در متن باشد (key_number): درصدِ چاپ‌شده اگر متن همان را می‌گوید، وگرنه مقدارِ گرادشده.
 export const keyNumFa = (e, key, x) => e?.derivedAbs?.[key] ?? x.value;
 

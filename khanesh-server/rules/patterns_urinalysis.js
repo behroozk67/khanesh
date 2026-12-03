@@ -14,7 +14,7 @@
 // ⚠️ آستانه‌ها (وزنِ مخصوص ۱.۰۰۵/۱.۰۳۰، سلولِ کلیه > ۲، سنگفرشی ≥ ۱۵) و رده‌بندیِ کریستال‌ها در
 //    MEDICAL_RULES.md، P51، در انتظارِ بازبین‌اند.
 import { crystalAxis, CRYSTAL_FA, sgState, urineGrade, urineBiliState, urobilState, epithelialState,
-  castAxis, biliEmergencyOwns } from "./patterns_utils.js";
+  castAxis, biliEmergencyOwns, urineCultureContaminated } from "./patterns_utils.js";
 import { creatClause } from "./patterns_urine_casts.js";
 import { RULES_BIOCHEM } from "./patterns_biochem.js";
 import { RULES_HEMATOLOGY } from "./patterns_hematology.js";
@@ -127,11 +127,13 @@ export const RULES_URINALYSIS = [
             ax.types.map((t) => CRYSTAL_STONE_TEXT[t]).join(" ") +
             " این کریستال به‌تنهایی به معنای سنگِ کلیه نیست؛ ولی اگر سابقهٔ سنگ یا دردِ پهلو دارید، یا در آزمایش‌های تکراری هم دیده شود، ارزشِ بررسی دارد." +
             others,
+          // P221 (S32): کنارِ الگوی عفونت، دستورِ آن («اگر سوزش ادرار، تب یا درد پهلو دارید، زودتر مراجعه کنید») همین شرط را دارد ⇒
+          //   جملهٔ شرطیِ دوم نه. کشتِ آلودهٔ همین برگه «تکرار آزمایش و کشت ادرار با نمونهٔ تازه» را می‌خواهد ⇒ تکرارِ جدای آزمایشِ ادرار نه.
           action: actionFor(urgency, {
             week: "این هفته با پزشک مطرح کنید.",
-            routine: "در نوبتِ عادی با پزشک مطرح کنید؛ اگر دردِ پهلو یا خون در ادرار دارید، زودتر مراجعه کنید.",
+            routine: utiFires(e) ? "در نوبتِ عادی با پزشک مطرح کنید." : "در نوبتِ عادی با پزشک مطرح کنید؛ اگر دردِ پهلو یا خون در ادرار دارید، زودتر مراجعه کنید.",
           }),
-          suggest: [REPEAT_UA],
+          suggest: urineCultureContaminated(e) ? [] : [REPEAT_UA],
         };
       }
       const urgency = "routine";

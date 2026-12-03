@@ -1979,3 +1979,17 @@ test("T220: P220 (S31) — کشتِ «Culture/Colony Count» خوانده می�
   assert.ok(!(body.ocr_warnings ?? []).some((w) => /Culture|کدر|Cloudy|Epithelial|Bacteria/.test(w)), (body.ocr_warnings ?? []).join(" | "));
   assert.ok(!body.general_recommendations.some((s) => /کشت ادرار و آنتی‌بیوگرام/.test(s)), body.general_recommendations.join(" | "));
 });
+
+test("T221: P221 (S32) — «Mucus» و «Bacteria» توضیح‌داده‌نشده نیستند؛ آلودگی اولِ متنِ عفونت؛ یک درخواستِ تکرار", async () => {
+  const U = "Urine Analysis", C = "Urine Culture";
+  const rows = [["Appearance", "Semi Turbid", "", "Clear", U], ["Nitrite", "Negative", "", "Negative", U], ["Leukocyte Esterase", "1+", "", "Negative", U],
+    ["WBC", "8-10", "/HPF", "0 - 5", U], ["RBC", "1-2", "/HPF", "0 - 2", U], ["Bacteria", "Moderate", "", "", U], ["Epithelial Cells", "Many", "/HPF", "", U],
+    ["Mucus", "Moderate", "", "", U], ["Crystals", "Ca Oxalate (Few)", "", "", U], ["Culture", "Mixed growth", "", "", C]].map(([name, value, unit, reference, section]) => ({ name, value, unit, reference, section }));
+  const { status, body } = await analyzePhotoSays("چند نشانه در آزمایش ادرار وجود دارد که باید بررسی شوند.", rows, { sex: "زن", age: "35" });
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.ok(!(body.ocr_warnings ?? []).some((w) => /Mucus|Bacteria/.test(w)), (body.ocr_warnings ?? []).join(" | "));
+  assert.match(body.interpretation, /ولی نیتریت منفی است و کشتِ همین برگه «مخلوط\/آلوده» گزارش شده/);
+  const recs = body.general_recommendations.join(" | ");
+  assert.equal(body.general_recommendations.filter((s) => /نمونهٔ تازهٔ وسطِ ادرار/.test(s)).length, 1, recs);
+  assert.ok(!/اگر دردِ پهلو یا خون در ادرار دارید/.test(recs), recs);
+});

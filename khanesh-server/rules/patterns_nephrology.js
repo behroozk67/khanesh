@@ -1,7 +1,7 @@
 import { bloodGlucoseHigh250, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, levelGrade, castAxis, urineCellState, othersSentence , epithelialState , squamousSentence, ungradedFa } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { bunToUrea, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE } from "./refs.js";
-import { canBePregnant, mayMenstruate } from "./patterns_utils.js";
+import { canBePregnant, mayMenstruate, urineCultureContaminated } from "./patterns_utils.js";
 import { preanalyticalCaveats, attachPreanalytical } from "./preanalytical.js";
 import { repeatDeltaFa } from "./biovar.js";
 import { PE_WARNING } from "./patterns_pregnancy.js";
@@ -182,12 +182,19 @@ export const RULES_NEPHROLOGY = [
     match: utiFires,
     build: (e) => {
       const nit = urinePositive(e, /nitrite|نیتریت/i);
+      // P221 (S32): نیتریتِ منفی + کشتِ «مخلوط/آلودهٔ» همین برگه ⇒ آلودگیِ نمونه همان اول گفته می‌شود، نه ته‌ِ متن. عفونت رد نمی‌شود
+      //   (استراز و گلبولِ سفید هنوز التهاب‌اند)؛ فوریت همان this_week. متن از مجری است (MEDICAL_RULES P221).
+      const contam = !nit && urineCultureContaminated(e);
+      const sq = squamousSentence(e);
       return {
         pattern: "uti_likely",
         urgency: "this_week",
-        headline: "الگوی آزمایش ادرار به یک عفونت ادراری اشاره دارد",
+        headline: contam ? "آزمایش ادرار نشانه‌هایی از عفونت دارد، ولی ممکن است نمونه آلوده بوده باشد"
+          : "الگوی آزمایش ادرار به یک عفونت ادراری اشاره دارد",
         must_say:
           "چند نشانه در آزمایش ادرار با هم دیده می‌شوند که معمولاً با عفونت ادراری همراه‌اند. " +
+          (contam ? "ولی نیتریت منفی است و کشتِ همین برگه «مخلوط/آلوده» گزارش شده؛ پس ممکن است دست‌کم بخشی از این نشانه‌ها از آلودگیِ نمونه هنگامِ جمع‌آوری باشد. " +
+            (sq ? `${sq.trim()} ` : "") : "") +
           (nit ? "مثبت بودن نیتریت اغلب به عفونت باکتریایی اشاره دارد. " : "") +
           // P220 (S31): کدر بودنِ ظاهر همین تصویر است، نه ردیفِ «توضیح‌داده‌نشده».
           (urineLooksCloudy(e) ? "کدر بودنِ ظاهرِ ادرار هم با همین تصویر جور است. " : "") +
@@ -200,7 +207,7 @@ export const RULES_NEPHROLOGY = [
             ? "این نتیجه باید توسط پزشک تأیید شود؛ نتیجهٔ کشتِ ادرارِ همین برگه در کنارش آمده است."
             : "این نتیجه باید توسط پزشک تأیید شود و گاهی کشت ادرار برای مشخص شدن نوع باکتری لازم است.") +
           // specs/006 (بازبینی #۵): سنگفرشیِ زیاد یافتهٔ دوم نمی‌سازد؛ همین‌جا گفته می‌شود و زمان‌بندی مالِ همین یافته است.
-          squamousSentence(e),
+          (contam ? "" : sq),
         action: "این هفته با پزشک مطرح کنید. اگر سوزش ادرار، تب یا درد پهلو دارید، زودتر مراجعه کنید.",
         suggest: cultureOnSheet(e) ? [] : ["کشت ادرار و آنتی‌بیوگرام — برای شناسایی باکتری و انتخاب داروی درست"],
         warnings: [

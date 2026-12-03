@@ -202,6 +202,9 @@ function qualRowIsQuiet(name, v) {
   // بندِ ۵: pHِ ادرارِ واژه‌ای («Acid»، «Neutral»، «Alkaline») هم اندازه است، نه یافته — «Urine pH (Acid)» ۱۲ بار نام برده می‌شد.
   if (/\bph\b/i.test(name) && /^(acid(ic)?|neutral|alkaline|اسیدی|خنثی|قلیایی)$/i.test(v)) return true;
   if (URINE_LOOK_FA[name] && URINE_LOOK_NORMAL.test(v)) return true;
+  // P221 (S32): رشته‌های مخاط در ادرار یافتهٔ بالینی نیستند (هیچ قاعده‌ای آن را نمی‌خواند)؛ «Urine Mucus (Moderate)» «چیزی نشان می‌دهد» نامیده می‌شد.
+  //   متن/تصمیم از مجری است، منبعِ بازشده ندارد (MEDICAL_RULES P221).
+  if (/mucus|mucous|مخاط/i.test(name)) return true;
   // P220 (S31/S32): شمارشِ ادرارِ داخلِ حدِ معمول (گلبولِ قرمز ≤ ۲، گلبولِ سفید و اپیتلیال ≤ ۵ در HPF) «چیزی نشان نمی‌دهد».
   //   پیش‌تر «Urine RBC (1-2)» و «Epithelial Cells (1-2)» در «چیزی نشان می‌دهند ولی توضیح داده نشده‌اند» می‌آمدند (README S32).
   const m = URINE_COUNT_VALUE.test(v) && v.match(/[\d.]+(?=\s*$)/);

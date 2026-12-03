@@ -402,3 +402,11 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N78 — A one-character misread erased an abnormal result and the summary denied it** (fixed in P216).
 - **What it did:** with AvalAI returning 502, DeepSeek read «CA 125» on S29 as «CA 12S». The engine's name match is exact, so the row (52, printed range < 35) went to `unread`; the CA 125 paragraph and its benign-causes sentence vanished, and the model — which never saw the row — wrote «فقط CA 19-9 کمی بالاتر از محدودهٔ مرجع است». The only trace was «موتور تفسیرشان نمی‌کند: CA 12S».
 - **Rule:** text the model writes about "the sheet" only covers what the engine passed it. When a row goes unread, anything that summarises the sheet must say so. Fix it once for every misread (unread row outside its own printed range ⇒ the summary and warning say it), not with an alias for one typo (N2).
+
+**N79 — A review fix removed the only word that explained a row** (`5126d3f`, fixed in `69651b0`).
+- **What it did:** P220's infection text said the culture «نوعِ باکتری را مشخص می‌کند». On S32 (culture «Mixed growth») that was false, so I removed the clause and deployed. That clause was the only «باکتری» in S32's findings (nitrite negative), and the unexplained-row net matches row names to words. «Bacteria (Moderate)» went back to «چیزی نشان می‌دهند ولی توضیح داده نشده‌اند» in production.
+- **Rule:** before deleting a word from `must_say`, grep `QUAL_WORDS` for it: the unexplained-row net depends on it. Run the 33-sheet diff on *every* text change, including review fixes made after deploy.
+
+**N80 — A number parser assumed one thousands separator** (`7a1bdc9`, fixed in `0b87a28` before deploy).
+- **What it did:** `cfuOf("100.000 CFU/ml")` returned 100, so a significant culture would have been told «کمتر از ۱۰۰٬۰۰۰».
+- **Rule:** a sheet's number formats come from many labs. When parsing printed counts, test «100,000», «100.000», «100 000», «10^5», «10⁵» and Persian digits together.

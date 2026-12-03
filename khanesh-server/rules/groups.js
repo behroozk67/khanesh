@@ -15,7 +15,7 @@
 // ⚠️ این فایل هیچ حکمِ بالینی نمی‌سازد و متنِ must_say را عوض نمی‌کند؛ فقط می‌چیند. فوریت و has_critical دست‌نخورده‌اند.
 // ============================================================
 
-import { normalizeFa, splitSentences } from "./coverage.js";
+import { normalizeFa, splitSentences, distinctiveTokens } from "./coverage.js";
 import { faName } from "./names.js";
 
 /**
@@ -179,6 +179,11 @@ const markerRes = [...markerGroup].map(([k, g]) => {
 const groupsMentioned = (sentence) => new Set(markerRes.filter(({ re }) => re.test(sentence)).map((m) => m.g));
 
 const flat = (s) => String(s ?? "").replace(/\s*\n+\s*/g, " ").trim();
+// جملهٔ پاراگراف (نرمال‌شده) همان جملهٔ must_say است؟ همان معیارِ ۶۰٪ِ توکن‌های متمایز که missingSentences به کار می‌برد.
+const sameSentence = (own, normPara) => {
+  const t = distinctiveTokens(own);
+  return t.length > 0 && t.filter((w) => normPara.includes(w)).length / t.length >= 0.6;
+};
 
 /**
  * متنِ تفسیر به‌صورتِ «گروه ← متن». هر گروهِ دارای یافته یک پاراگراف می‌شود، همیشه به ترتیبِ INTERP_GROUPS.
@@ -249,7 +254,28 @@ export class GroupedText {
 
   /** افزودن به پاراگرافِ گروهِ خودِ یافته (تورهای ایمنی)؛ یافتهٔ گروهِ بی‌پاراگراف پاراگراف تازه می‌سازد. */
   add(finding, text) {
-    this.#append(groupOf(finding), text);
+    const g = groupOf(finding);
+    // P221 (S32): جملهٔ افتاده کنارِ بقیهٔ جمله‌های همان یافته می‌نشیند، نه ته‌ِ پاراگراف («کریستالِ اگزالات … شایع است» پس از متنِ کشت
+    //   آمده بود). جای جمله در must_say ملاک است؛ اگر هیچ جملهٔ دیگرِ یافته در پاراگراف پیدا نشد، مثلِ قبل ته‌ِ پاراگراف.
+    const own = splitSentences(finding?.must_say);
+    const first = splitSentences(text)[0];
+    const k = first == null ? -1 : own.findIndex((x) => normalizeFa(x) === normalizeFa(first));
+    if (k >= 0 && this.texts[g]) {
+      const para = splitSentences(this.texts[g]);
+      const idx = para.map((ps) => {
+        const n = normalizeFa(ps);
+        return own.findIndex((o, j) => j !== k && sameSentence(o, n));
+      });
+      const later = idx.findIndex((j) => j > k);
+      const last = idx.reduce((m, j, i) => (j >= 0 ? i : m), -1);
+      const at = later >= 0 ? later : last >= 0 ? last + 1 : -1;
+      if (at >= 0) {
+        para.splice(at, 0, flat(text));
+        this.texts[g] = para.join(" ");
+        return this;
+      }
+    }
+    this.#append(g, text);
     return this;
   }
 
