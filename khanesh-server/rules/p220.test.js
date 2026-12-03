@@ -29,6 +29,13 @@ test("P220-1: S31 — کشت خوانده می‌شود؛ جمع‌بندی از
   assert.match(f(p, "uti_pattern").must_say, /کدر بودنِ ظاهرِ ادرار/);
 });
 
+test("P220-6: بازبینی — کشتِ آلوده (S32) ⇒ متنِ عفونت نمی‌گوید کشت نوعِ باکتری را مشخص کرده", () => {
+  const { p } = run([...UA(), row("Culture", "Mixed growth", "", "", "Urine Culture")]);
+  assert.equal(p.findings.find((x) => x.rule_id === "urine_culture_result").must_say.startsWith("کشتِ ادرار «مخلوط/آلوده»"), true);
+  assert.doesNotMatch(f(p, "uti_pattern").must_say, /نوعِ باکتری را مشخص/);
+  assert.match(f(p, "uti_pattern").must_say, /نتیجهٔ کشتِ ادرارِ همین برگه در کنارش آمده است/);
+});
+
 test("P220-2: خون در ادرار کنارِ عفونت — متنِ «شایع در عفونت؛ پس از درمان»، بی تصویربرداری و کشت", () => {
   const { e, p } = run([...UA(), ...CULT()]);
   assert.equal(f(p, "hematuria_pattern").must_say, "در عفونتِ ادراری دیدنِ گلبولِ قرمز در ادرار شایع است. اگر پس از درمانِ عفونت هم در آزمایشِ ادرار ادامه داشت، پزشک علت‌های دیگر را بررسی می‌کند.");
