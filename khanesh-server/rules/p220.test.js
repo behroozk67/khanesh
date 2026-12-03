@@ -62,6 +62,6 @@ test("P220-4: تعدادِ کلنیِ زیرِ ۱۰⁵ «قابلِ‌توجه»
 
 test("P220-5: cfuOf", () => {
   for (const [s, n, cmp] of [["> 100000", 1e5, ">"], ["100,000 CFU/mL", 1e5, null], ["10^5", 1e5, null], ["10⁵", 1e5, null], ["1×10^5", 1e5, null],
-    ["2 x 10^4", 2e4, null], ["< 1000", 1000, "<"], ["بیش از ۱۰۰۰۰۰", 1e5, ">"]]) assert.deepEqual(cfuOf(s), { n, cmp }, s);
+    ["2 x 10^4", 2e4, null], ["< 1000", 1000, "<"], ["بیش از ۱۰۰۰۰۰", 1e5, ">"], ["100.000 CFU/ml", 1e5, null], ["> 100 000", 1e5, ">"]]) assert.deepEqual(cfuOf(s), { n, cmp }, s);
   assert.equal(cfuOf("E. coli"), null);
 });

@@ -393,8 +393,9 @@ export function cfuOf(raw) {
   if (m) return { n: Number(m[1]) * 10 ** sup(m[2]), cmp };
   m = s.match(/10\s*(?:\^|\*\*)\s*(\d+)|10([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/);
   if (m) return { n: 10 ** sup(m[1] ?? m[2]), cmp };
-  m = s.match(/\d{1,3}(?:,\d{3})+|\d{3,}/);
-  return m ? { n: Number(m[0].replace(/,/g, "")), cmp } : null;
+  // بازبینیِ P220: «100.000» (جداکنندهٔ نقطه) ۱۰۰ خوانده می‌شد ⇒ متنِ «کمتر از ۱۰۰٬۰۰۰» برای کشتِ قابلِ‌توجه.
+  m = s.match(/\d{1,3}(?:[., ]\d{3})+(?!\d)|\d{3,}/);
+  return m ? { n: Number(m[0].replace(/[., ]/g, "")), cmp } : null;
 }
 const CFU_SIGNIFICANT = 1e5;
 const faCount = (raw) => String(raw).trim();
