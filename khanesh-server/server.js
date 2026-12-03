@@ -1852,6 +1852,8 @@ const analyzeHandler = async (req, res) => {
       //    دیگر فعال نمی‌شود — پس یک جمله دو بار اضافه نمی‌شود.
       const numbered = patternOut.findings.filter(
         (f) => f.urgency === "emergency" || f.urgency === "soon" || f.key_number != null || f.supplementary || f.minor || isUrineFinding(f)
+          // P219 (S30): مدل توضیحِ CA 15-3 و «تشخیصِ سرطان نیست» را انداخت و هیچ توری نسنجید.
+          || (f.rule_id === "tumor_markers_result" && f.urgency !== "none")
       );
       if (numbered.length) {
         const text = `${parsed.summary || ""} ${parsed.interpretation || ""}`;
@@ -2103,6 +2105,8 @@ const analyzeHandler = async (req, res) => {
       
 const numbered = patternOut.findings.filter(
         (f) => f.urgency === "emergency" || f.urgency === "soon" || f.key_number != null || f.supplementary || f.minor || isUrineFinding(f)
+          // P219 (S30): مدل توضیحِ CA 15-3 و «تشخیصِ سرطان نیست» را انداخت و هیچ توری نسنجید.
+          || (f.rule_id === "tumor_markers_result" && f.urgency !== "none")
       );
       if (numbered.length) {
         const text = `${parsed.summary || ""} ${parsed.interpretation || ""}`;

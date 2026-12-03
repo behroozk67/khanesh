@@ -1954,3 +1954,15 @@ test("T216d: P216 — یافتهٔ دیگر بی‌جمع‌بندیِ موتو�
   assert.equal(body.summary, "ردیفِ «CA 12S» (52 U/mL، محدودهٔ چاپ‌شده < 35) بیرون از محدودهٔ چاپ‌شدهٔ خودش است، ولی موتور آن را نشناخت و تفسیر نکرد؛ حتماً آن را به پزشک نشان دهید. یافته‌های دیگرِ این برگه: هموگلوبینِ شما پایین‌تر از حد طبیعی است (کم‌خونی).");
   assert.doesNotMatch(body.summary, /فقط هموگلوبین/);
 });
+
+test("T219: P219 — مدل متنِ تومورمارکرِ بالا را انداخت ⇒ تور جملهٔ CA 15-3 و «تشخیصِ سرطان نیست» را به پاراگرافِ خودش برمی‌گرداند", async () => {
+  // مدل پاراگرافِ تومورمارکر را می‌نویسد ولی توضیحِ CA 15-3 و جملهٔ پایانی را می‌اندازد (همان جابِ S30، ۲۰۲۶-۱۲-۰۳).
+  llmPayload = { tests: [{ name: "CA 15-3", value: "48", unit: "U/mL", reference: "< 31" }, { name: "Hemoglobin", value: "13", unit: "g/dL", reference: "12 - 16" }], patient: { sex: "زن", age: "55" }, ...modelSays(),
+    sections: [{ group: "tumor", text: "نشانگرهای تومورال: CA 15-3 روی برگهٔ شما 48 U/mL است و بالاتر از مرزِ چاپ‌شدهٔ همان ردیف است." }] };
+  const res = await realFetch(`${baseUrl}/api/analyze`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ imageDataUrls: ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="], patient: { sex: "زن", age: "55 سال" } }) });
+  const status = res.status, body = await res.json();
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.match(body.interpretation, /CA 15-3 هم از این قاعده بیرون نیست/);
+  assert.match(body.interpretation, /یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست/);
+});

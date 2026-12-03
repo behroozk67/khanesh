@@ -11,6 +11,7 @@
 // ⚠️ هر جمله‌ای که از آزمایشِ دیگر حرف می‌زند سه‌حالته است (بالا/پایین/طبیعی/غایب) — `comp()` (N4، M156).
 // ============================================================
 import { isPedAge, CHILD_RBC_CAUSES_FA, mayMenstruate, ckPrintedNote } from "./patterns_utils.js";
+import { onCancer, CHEMO_COUNTS_FA, ONCO_ACTION_WEEK } from "./oncology.js";
 import { isYoungChild } from "./neonatal.js";
 import { acidBaseDoubt, acidBaseNeutralFa, levelGrade, anemiaInflammationFa, anemiaInflammationSuggest, anemiaSeverityFa, infantAnemiaNoGrade, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ungradedFa, ketoneReading, bicarbKetoneClauseFa } from "./patterns_utils.js";
 import { isNeonate } from "./neonatal.js";
@@ -587,12 +588,15 @@ const anemiaHbAlone = {
         `هموگلوبین شما ${hb.value} است (حد طبیعی ${hb.range})؛ یعنی کم‌خونی. ` +
         (sev ? `بر پایهٔ طبقه‌بندیِ سازمان جهانی بهداشت برای سن${e.pregnant ? " و بارداریِ" : "ِ"} شما، این کم‌خونیِ ${sev} است. ` : "") +
         hctLine +
+        (onCancer(e) ? `${CHEMO_COUNTS_FA} ` : "") +   // P219
         "هموگلوبین به‌تنهایی علت را نمی‌گوید. برای پیدا کردنِ علت معمولاً حجمِ گلبول قرمز (MCV) و بقیهٔ شاخص‌های CBC، فریتین (ذخیرهٔ آهن)، رتیکولوسیت، و در صورتِ لزوم B12 و فولات خواسته می‌شود؛ چون درمانِ هر نوع فرق دارد و بدونِ دانستنِ علت نباید خودسرانه قرصِ آهن شروع کرد. " +
         comp(e, K.MCV, "حجم گلبول قرمز (MCV)") + " " + comp(e, K.FERRITIN, "فریتین") +
         (anemiaInflammationFa(e) ? ` ${anemiaInflammationFa(e).trim()}` : ""),
       action: pregLow && urgency === "this_week"
         ? "این هفته با پزشکِ زنان یا مامای خود مطرح کنید؛ کم‌خونی در این حد در بارداری نیاز به بررسی و درمانِ زودتر دارد."
+        : onCancer(e) && urgency === "this_week" ? ONCO_ACTION_WEEK
         : ACT[urgency],
+      ...(onCancer(e) ? { applied_conditions: ["cancer"] } : {}),
       suggest: ["شاخص‌های گلبول قرمز (MCV، MCH)", "فریتین", "رتیکولوسیت", ...anemiaInflammationSuggest(e)],
       warnings: [`اگر ضعفِ شدید، تپشِ قلبِ تند، تنگیِ نفس، سرگیجه یا دردِ قفسهٔ سینه دارید، یا خونریزی (مدفوعِ سیاه${mayMenstruate(e) || isNeonate(e.age) ? "، قاعدگیِ بسیار زیاد" : ""}) دارید، زودتر مراجعه کنید.`],
     };

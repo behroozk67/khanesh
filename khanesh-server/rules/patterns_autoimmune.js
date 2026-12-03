@@ -25,6 +25,7 @@ import { ageBandSegment, isAgeBandedRange } from "./tumor_markers.js";
 import { faName } from "./names.js";
 import { parseReference } from "./units.js";
 import { canBePregnant, isGlomerulonephritis, microMcvCut, ferritinBelowIdCut, mayMenstruate } from "./patterns_utils.js";
+import { onCancer, TM_CANCER_FA, TM_CANCER_SUMMARY_TAIL, TM_CANCER_ACTION } from "./oncology.js";
 
 const ACTION = {
   routine: "در نوبتِ عادی با پزشک مطرح کنید.",
@@ -570,9 +571,12 @@ function tmBuild(e) {
       headline: n > 1 ? "تومورمارکرهای شما داخلِ محدودهٔ چاپ‌شدهٔ برگه‌اند" : "تومورمارکرِ شما داخلِ محدودهٔ چاپ‌شدهٔ برگه است",
       must_say: (n > 1 ? `هر ${toFaNum(n)} نشانگرِ تومورالِ این برگه داخلِ محدودهٔ چاپ‌شدهٔ برگه‌اند. `
         : `${label(st[items[0]], items[0])} داخلِ محدودهٔ چاپ‌شدهٔ برگه است. `) +
-        (n > 1 ? "این آزمایش‌ها برای غربالگریِ سرطان در افرادِ بی‌علامت توصیه نمی‌شوند؛" : "این آزمایش برای غربالگریِ سرطان در افرادِ بی‌علامت توصیه نمی‌شود؛") +
-        " نتیجهٔ طبیعی وجود یا نبودِ سرطان را ثابت نمی‌کند.",
+        // P219: بیمارِ شناخته‌شدهٔ سرطان آزمایش را برای پایش داده، نه غربالگری.
+        (onCancer(e) ? "در بیمارِ شناخته‌شدهٔ سرطان، معنای این نتیجه به روندِ نتایجِ قبلی بستگی دارد و تفسیرش با پزشکِ معالج است."
+          : (n > 1 ? "این آزمایش‌ها برای غربالگریِ سرطان در افرادِ بی‌علامت توصیه نمی‌شوند؛" : "این آزمایش برای غربالگریِ سرطان در افرادِ بی‌علامت توصیه نمی‌شود؛") +
+            " نتیجهٔ طبیعی وجود یا نبودِ سرطان را ثابت نمی‌کند."),
       suggest: [], warnings: [],
+      ...(onCancer(e) ? { applied_conditions: ["cancer"] } : {}),
       ...(ex.length ? { explains: ex } : {}),
     };
   }
@@ -582,8 +586,11 @@ function tmBuild(e) {
   const parts = items.map((id) => lineOf(st[id], id));
   // P132-ب: AFP روی پروفایلِ باردار ⇒ جملهٔ بارداری به‌جای «سیروز» (Tietz فصلِ ۲۰: بارداری از علل غیربدخیمِ بالا رفتنِ AFP). فوریت دست نمی‌خورد.
   // P214: توضیحِ هر نشانگر فقط وقتی همان نشانگر داخلِ بازه نیست (یا AFP در بارداری).
+  // P219: با تیکِ سرطان جمله‌های «غربالگری نیست»ِ هر نشانگر و جملهٔ پایانیِ «تشخیصِ سرطان نیست» جایشان را به یک جملهٔ پایش می‌دهند.
+  const cancer = onCancer(e);
   for (const id of items) {
     if (id === "AFP" && e.pregnant === true) parts.push(AFP_PREGNANT);
+    else if (cancer && id !== "CALCITONIN") continue;
     else if (st[id].state !== "within" || (id === "CALCITONIN" && calcHi)) parts.push(id === "CA199" && st[id].state !== "above" ? `${TM_CONTEXT[id]} ${CA199_LEWIS}` : TM_CONTEXT[id]);
   }
   if (calcHi) parts.push("کلسی‌تونینِ پایه بالای ۱۰۰ pg/mL در یک مطالعه روی بیمارانِ دارای ندولِ تیروئید با سرطانِ مدولاریِ تیروئید همراه بوده است و نیازمندِ ارزیابیِ تخصصی (غدد یا جراحیِ سر و گردن) است؛ این حکمِ تشخیص نیست.");
@@ -591,7 +598,7 @@ function tmBuild(e) {
   if (present(st.CA125) && e.sex === "M") parts.push(CA125_MALE);
   if (st.CA199?.state === "above") parts.push(...ca199CholestasisSentence(e));
   const between = items.some((id) => st[id].state === "between");
-  parts.push(!above && between
+  parts.push(cancer ? TM_CANCER_FA : !above && between
     // specs/019 (بازبینیِ بالینی): برای «بین دو حد» جملهٔ «داخلِ محدوده یا بدونِ محدوده» توصیفِ این حالت نیست.
     ? "این عدد نه تشخیصِ سرطان است و نه آن را رد می‌کند؛ پزشک آن را با وضعیتِ سیگار، علائم و معاینه تفسیر می‌کند."
     : above
@@ -604,8 +611,9 @@ function tmBuild(e) {
   const hiNames = items.filter((id) => st[id].state === "above" && !(id === "AFP" && e.pregnant === true)).map((id) => label(st[id], id));
   const ca125Menses = st.CA125?.state === "above" && mayMenstruate(e) && e.pregnant !== true;
   return {
-    pattern: "tumor_markers_result", urgency, action: hiNames.length ? TM_ABOVE_ACTION : ACTION[urgency],
-    ...(hiNames.length ? { summary: `${faList(hiNames)} روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده ${hiNames.length > 1 ? "هستند" : "است"}. ${TM_ABOVE_REASSURE}` } : {}),
+    pattern: "tumor_markers_result", urgency, action: cancer && urgency === "this_week" ? TM_CANCER_ACTION : hiNames.length ? TM_ABOVE_ACTION : ACTION[urgency],
+    ...(hiNames.length ? { summary: `${faList(hiNames)} روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده ${hiNames.length > 1 ? "هستند" : "است"}. ${cancer ? TM_CANCER_SUMMARY_TAIL : TM_ABOVE_REASSURE}` } : {}),
+    ...(cancer ? { applied_conditions: ["cancer"] } : {}),
     // P105 (M19): «بالاتر از محدودهٔ چاپ‌شده» فقط وقتی محدوده‌ای چاپ شده و عدد از آن بالاتر است؛ کلسی‌تونینِ > ۱۰۰ بی‌محدودهٔ چاپی
     //   سرتیترِ خودش را می‌گیرد (بدنه همان‌جا می‌گفت «محدودهٔ مرجع … چاپ نشده»).
     headline: items.some((id) => st[id].state === "above") ? "تومورمارکر روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده است"
