@@ -31,7 +31,8 @@ test("P220-1: S31 — کشت خوانده می‌شود؛ جمع‌بندی از
 
 test("P220-6: بازبینی — کشتِ آلوده (S32) ⇒ متنِ عفونت نمی‌گوید کشت نوعِ باکتری را مشخص کرده", () => {
   const { p } = run([...UA(), row("Culture", "Mixed growth", "", "", "Urine Culture")]);
-  assert.equal(p.findings.find((x) => x.rule_id === "urine_culture_result").must_say.startsWith("کشتِ ادرار «مخلوط/آلوده»"), true);
+  // P223 (مورد ۲): متنِ چاپ‌شدهٔ کشت نقل می‌شود؛ قابِ «آلوده» می‌ماند.
+  assert.match(p.findings.find((x) => x.rule_id === "urine_culture_result").must_say, /^کشتِ ادرار «Mixed growth» گزارش شده؛ .*آلوده شده/);
   assert.doesNotMatch(f(p, "uti_pattern").must_say, /نوعِ باکتری را مشخص/);
   assert.match(f(p, "uti_pattern").must_say, /نتیجهٔ کشتِ ادرارِ همین برگه در کنارش آمده است/);
 });

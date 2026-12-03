@@ -124,6 +124,18 @@ function statusOf(e, key) {
   return x.dir === "high" ? "high" : "low";
 }
 
+// P223: مقدار و واحدِ چاپیِ Lp(a) (graded با بازهٔ چاپی یا ungraded بی‌بازه). null ⇒ حکمی نیست.
+function lpaFacts(e) {
+  if (e?.age != null && e.age < 18) return null;
+  const gr = (e?.graded ?? []).find((x) => x.test === "LPA");
+  const value = gr?.value ?? e?.ungraded?.LPA?.value;
+  const unit = String(gr?.printedUnit ?? e?.ungraded?.LPA?.unit ?? "").replace(/\s/g, "");
+  if (typeof value !== "number") return null;
+  const cut = /^mg\/dl$/i.test(unit) ? 50 : /^nmol\/l$/i.test(unit) ? 125 : null;
+  if (cut == null || value < cut) return null;
+  return { value, unit: cut === 50 ? "mg/dL" : "nmol/L", cut };
+}
+
 export const RULES_CARDIAC = [
 
   // ═══════════════════════════════════════════════════
@@ -225,6 +237,28 @@ export const RULES_CARDIAC = [
   //    توجیه ندارد». پس گزارشِ عددی که *اندازه‌گیری شده* درست است، و
   //    درخواستِ اندازه‌گیریِ آن نیست. متن هم همین را می‌گوید:
   //    «ممکن است بر تصمیمِ درمانی اثر بگذارد وقتی که اندازه‌گیری شده باشد».
+  // ═══ P223 (مورد ۱۱، S20): Lp(a) — AHA/ACC 2018: ≥ ۵۰ mg/dL یا ≥ ۱۲۵ nmol/L «عاملِ تقویت‌کنندهٔ خطر». ═══
+  //   فقط با واحدِ چاپ‌شده (N3): دو واحد با ضریبِ ثابت به هم تبدیل نمی‌شوند. بی‌واحد ⇒ حکمی نیست. بزرگسال فقط.
+  {
+    id: "lpa_elevated",
+    match: (e) => !!lpaFacts(e),
+    build: (e) => {
+      const { value, unit, cut } = lpaFacts(e);
+      return {
+        pattern: "lpa_elevated",
+        urgency: "routine",
+        headline: "لیپوپروتئین (a) شما در حدی است که خطرِ قلبی‌عروقی را بالا می‌برد",
+        must_say: `لیپوپروتئین (a) [Lp(a)] شما ${value} ${unit} است. در راهنمای کلسترولِ انجمن و کالجِ قلبِ آمریکا (۲۰۱۸)، Lp(a) از ${cut} ${unit} به بالا یکی از «عواملِ تقویت‌کنندهٔ خطر» برای بیماریِ رگ‌های قلب است، به‌ویژه در مقادیرِ بالاتر. ` +
+          "این تشخیص نیست و به‌تنهایی درمانی را ایجاب نمی‌کند؛ پزشک آن را کنارِ بقیهٔ عواملِ خطر (چربی، فشارِ خون، قند، سیگار و سابقهٔ خانوادگی) می‌سنجد.",
+        action: "در نوبت عادی با پزشک مطرح کنید تا در کنار بقیهٔ عوامل خطر سنجیده شود.",
+        suggest: [],
+        warnings: [],
+        explains: ["LPA"],
+        not_normal: ["LPA"],
+        key_number: value,
+      };
+    },
+  },
   {
     id: "hscrp_ascvd_risk",
     match: (e) => {
@@ -245,6 +279,8 @@ export const RULES_CARDIAC = [
       return {
         pattern: "hscrp_ascvd_risk",
         urgency: "routine",
+        // P223 (مورد ۷، S21): همین یافته «خطرِ بالا/متوسط» می‌گوید؛ همان عدد در فهرستِ «طبیعی‌اند» نمی‌نشیند (مکانیسمِ not_normal).
+        not_normal: ["CRP_Q"],
         // P110: CRPِ داخلِ محدوده فقط یک «تقویت‌کنندهٔ خطر» است و به‌تنهایی اقدامی نمی‌خواهد (همان جملهٔ خودِ یافته) ⇒ یک خط.
         //   خط همان سه قیدِ یافتهٔ کامل را نگه می‌دارد (تشخیص نیست؛ یک نمونه کافی نیست؛ برای همه توصیه نمی‌شود — M85، M85d).
         ...(over ? {} : { info: true, minor_line: `CRP ${v} mg/L: داخلِ محدودهٔ مرجعِ التهاب است؛ بر مقیاسِ خطرِ قلبی (hs-CRP) ${v > HSCRP_HIGH_RISK_MGL ? "در ردهٔ «خطرِ بالا» (بالای ۳)" : "بالای ۲، یعنی «تقویت‌کنندهٔ خطر»"} است. این تشخیص نیست و به‌تنهایی اقدامی نمی‌خواهد؛ یک نمونهٔ تنها برای این کاربرد کافی نیست و این سنجش برای همه توصیه نمی‌شود` }),

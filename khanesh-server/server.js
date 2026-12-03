@@ -53,7 +53,7 @@ import { getRef, isNeonate } from "./rules/refs.js";
 const NEWBORN_MEDLINE_URL = "https://medlineplus.gov/infantandnewborncare.html";
 import { runPatterns } from "./rules/patterns.js";
 import { healthScore } from "./rules/score.js";
-import { ENGINE_SYSTEM_PROMPT, NEONATAL_PROMPT_ADDENDUM, INPATIENT_PROMPT_ADDENDUM, buildEnginePrompt, buildNormalResult, buildUninterpretedResult, buildEngineFallbackResult, closingSuffix, engineSummary, buildEngineRecommendations, unreadOutOfRange, withUnreadOutOfRange, condenseRecommendations, tidyRecommendations, missingSuggestions, unexplainedNoRef, specimenLine, mixedLine, buildAllNegativeResult, valueConflictLines, keyNumberAppears, droppedAbnormalSentences } from "./rules/prompt.js";
+import { ENGINE_SYSTEM_PROMPT, NEONATAL_PROMPT_ADDENDUM, INPATIENT_PROMPT_ADDENDUM, buildEnginePrompt, buildNormalResult, buildUninterpretedResult, buildEngineFallbackResult, closingSuffix, engineSummary, buildEngineRecommendations, unreadOutOfRange, withUnreadOutOfRange, withFarUnreadRec, condenseRecommendations, tidyRecommendations, missingSuggestions, unexplainedNoRef, specimenLine, mixedLine, buildAllNegativeResult, valueConflictLines, keyNumberAppears, droppedAbnormalSentences } from "./rules/prompt.js";
 import { glossQualText, CRP_RE } from "./rules/patterns_utils.js";
 import { isFecalBloodName } from "./rules/serology.js";
 
@@ -1714,6 +1714,7 @@ const analyzeHandler = async (req, res) => {
           ? buildAllNegativeResult(engineOut)
           : buildNormalResult(engineOut);
         out.summary = withUnreadOutOfRange(out.summary, unreadOor, false);   // P216: «طبیعی» کنارِ ردیفِ بیرون از بازه نمی‌نشیند
+        out.general_recommendations = withFarUnreadRec(out.general_recommendations, unreadOor);   // P223 (مورد ۵)
         out.extracted_tests = extractedTests;
         if (ocrWarnings.length) out.ocr_warnings = ocrWarnings;
         if (pageInfo) out.pages = pageInfo;
@@ -1983,6 +1984,8 @@ const analyzeHandler = async (req, res) => {
         const fb = buildEngineFallbackResult(engineOut, patternOut);
         // P216: خلاصهٔ این مسیر همیشه متنِ موتور است (ادعای «فقط …» ندارد)؛ فقط «هیچ موردی فوری نیست»ِ برگهٔ routine جایگزین می‌شود.
         fb.summary = withUnreadOutOfRange(fb.summary, unreadOor, patternOut.overall_urgency !== "routine", patternOut.findings);
+        // P223 (مورد ۵): فقط وقتی دستورِ موتور خودش زمانِ تندتری ندارد (یک دستورِ نهایی).
+        if (["none", "routine"].includes(patternOut.overall_urgency)) fb.general_recommendations = withFarUnreadRec(fb.general_recommendations, unreadOor);
         if (extractedTests.length) fb.extracted_tests = extractedTests;
         if (ocrWarnings.length) fb.ocr_warnings = ocrWarnings;
         if (pageInfo) fb.pages = pageInfo;
@@ -2102,6 +2105,7 @@ const analyzeHandler = async (req, res) => {
         const keep = ["emergency", "soon"].includes(patternOut.overall_urgency) || (es != null && patternOut.overall_urgency !== "routine");
         const s2 = withUnreadOutOfRange(parsed.summary, unreadOor, keep, patternOut.findings);
         if (s2 !== parsed.summary) { tr.net("unreadOutOfRange", parsed.summary, s2, {}); parsed.summary = s2; }
+        if (["none", "routine"].includes(patternOut.overall_urgency)) parsed.general_recommendations = withFarUnreadRec(parsed.general_recommendations, unreadOor);   // P223 (مورد ۵)
       }
       // ── forbid روی متنِ مدل (N9، بازبینی ۱۰-۱۳ یافتهٔ ۲۲) ── پیش از تورهای افزودن، تا اگر جملهٔ آلوده بخشی از must_say بود،
       //    همان بخش با متنِ موتور برگردد. جزئیات: replaceForbiddenSentences در rules/coverage.js.

@@ -96,7 +96,8 @@ test("P147-4: اتصالِ لوپوس — ANA + dsDNA/کمپلمان + کلیه 
   const f = byId(p, "lupus_activity_link");
   assert.ok(f, ids(p).join());
   assert.match(f.must_say, /این تشخیص نیست/);
-  assert.equal(f.urgency, "this_week");
+  // P223 (مورد ۱۰): SLE این تست کلیه را درگیر دارد ⇒ soon.
+  assert.equal(f.urgency, "soon");
   for (const s of ["تست کومبس", "نسبت پروتئین به کراتینین ادرار", "بررسی توسط متخصص روماتولوژی"]) assert.ok(f.suggest.includes(s), s);
   assert.ok(recs.some((r) => /کومبس/.test(r)), recs.join("\n"));
   const anaOnly = run([T("ANA", "1:640"), T("Hb", "13", "g/dL")]).p;

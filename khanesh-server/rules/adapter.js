@@ -368,6 +368,8 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   ldl: "LDL", ldlc: "LDL", ldlcholesterol: "LDL", "ldl-c": "LDL", ldlcholestrol: "LDL", ldlchol: "LDL", ldlcholest: "LDL",
   // ⚠️ norm() خط تیره و فاصله را می‌اندازد، پس «Apo-B» و «Apo B» هر دو «apob»
   //    می‌شوند و کلیدِ جدایی لازم ندارند. فارسی هم ي→ی و نیم‌فاصله نرمال می‌شود.
+  // P223 (مورد ۱۱، S20): Lp(a). norm() پرانتز و فاصله را می‌اندازد ⇒ «Lipoprotein (a)» = lipoproteina.
+  lpa: "LPA", lipoproteina: "LPA", lipoproteinlittlea: "LPA", لیپوپروتئینa: "LPA",
   apob: "APOB", apob100: "APOB", apolipoproteinb: "APOB", apolipoproteinb100: "APOB",
   آپولیپوپروتئینb: "APOB", آپوب: "APOB", آپوبی: "APOB",
   // P77-۱۲: زنجیرهٔ سبکِ آزاد. «Kappa» و «Lambda» تنها هم همین‌اند (در برگهٔ ایرانی دیگر معنایی ندارند).
@@ -1044,7 +1046,7 @@ function hemostasisItem(key, t, sex) {
 // P57 پرسش ۶ — شاخص‌های پلاکتیِ وابسته به دستگاه.
 const ADULT_ONLY_REF_KEYS = new Set(["MYOGLOBIN", "TRANSFERRIN", "ATIII", "TT"]);
 const PLATELET_INDEX_KEYS = new Set(["PDW", "P_LCR", "PLT_CRIT"]);
-const UNIT_KEPT = new Set(["PDW", "PLT_CRIT", "P_LCR", "CERULOPLASMIN", "U_COPPER_24H", "BILE_ACID",
+const UNIT_KEPT = new Set(["LPA", "PDW", "PLT_CRIT", "P_LCR", "CERULOPLASMIN", "U_COPPER_24H", "BILE_ACID",
   // P165: نسبتِ آلدوسترون/رنین فقط از واحدِ چاپ‌شده ساخته می‌شود (aldoReninFacts)؛ IGF-1 با واحدِ چاپی نقل می‌شود.
   "ALDO", "RENIN_PRA", "RENIN_DRC", "ARR_PRINTED", "IGF1", "GH",
   // P165 (US4): بازه ندارند (به دریافتِ آب/نمک وابسته‌اند)؛ خواننده: waterAxis.
@@ -1087,7 +1089,8 @@ const NO_RANGE_KEYS = new Set(["RETIC_ABS", "HBA", "HBS", "HBC", "HBE", "SICKLE"
 
 // ═══ P116 (بازبینی ۲۰۲۶-۱۰-۲۷) ═══
 // ۱) دو شاخصِ تیروئیدی که موتور برایشان مرجعِ داخلی ندارد ولی برگه بازه چاپ می‌کند: بازهٔ خودِ برگه سنجه است.
-const PRINTED_REF_ONLY_KEYS = new Set(["T3UP", "FTI", "BILE_ACID"]);
+// P223: LPA بازهٔ موتور ندارد (حدِ خطر به واحد وابسته است و تبدیلِ ثابتِ mg/dL↔nmol/L ندارد) ⇒ فقط بازهٔ چاپی.
+const PRINTED_REF_ONLY_KEYS = new Set(["T3UP", "FTI", "BILE_ACID", "LPA"]);
 // specs/023 (P136، G1): مرزِ آنتی‌بادیِ TPO و RF کیت‌به‌کیت فرق می‌کند. «Anti-TPO 20، برگه <30» با بازهٔ داخلیِ ۰–۹ «بالاست»
 //   گفته می‌شد و «RF 18، برگه <15» با ۰–۲۰ «طبیعی» و بی‌یافته. بازهٔ چاپ‌شدهٔ همان ردیف مقدم است؛ بی‌بازهٔ چاپی، refs.js مثلِ قبل.
 //   (هم‌شکلِ P114 برای LDH، ولی کودک هم: این دو کلید بازهٔ کودکانهٔ جدا ندارند.)
@@ -1095,7 +1098,7 @@ const NEONATE_K_PRINTED_MAX = 6.0;   // mmol/L — P184 پیشنهادِ ۵
 const PRINTED_FIRST_KEYS = new Set(["ANTI_TPO", "RF"]);
 // P143 (specs/025، D3): انسولین و سی‌پپتید کیت‌به‌کیت فرق می‌کنند و *پایین* هم معنا دارد ⇒ بازهٔ چاپ‌شده با هر دو لبه.
 //   ردیفِ تبدیل‌شده (pmol/L ⇒ µIU/mL) بازهٔ چاپ‌شده‌اش با همان ضریب مقیاس می‌شود (عدد و بازه از یک ستون‌اند، N12).
-const P165_UNIT_ON_GRADED = new Set(["ALDO", "RENIN_PRA", "IGF1"]);
+const P165_UNIT_ON_GRADED = new Set(["ALDO", "RENIN_PRA", "IGF1", "LPA"]);
 // P165 (G8): الکترولیت‌های خون که ردیفِ برهنه‌شان («Sodium»، «Potassium»، «Chloride») روی برگهٔ ادرارِ ۲۴ساعته هم چاپ می‌شود.
 //   U_NA/U_OSM نقطه‌ای‌اند؛ ردیفِ ۲۴ساعته‌شان هم سنجهٔ دیگری است.
 //   بازبینیِ کد: «Creatinine 1200 mg/24h» کراتینینِ خونِ ۱۳٫۶ و اورژانسِ کلیه می‌شد (پیش‌موجود) ⇒ همین قاعده برای همهٔ سنجه‌های خونی
@@ -1995,6 +1998,8 @@ export function ocrToEngineInput(ocr) {
       const sm = k0 && String(t.value ?? "").match(/^\s*([<>≤≥]?\s*[\d۰-۹٠-٩][\d۰-۹٠-٩.,٫]*)\s*([^\d\s۰-۹٠-٩].*?)\s*$/);
       if (sm && (recognizedUnit(k0, sm[2]) || (getUnit(k0) && normUnit(sm[2]) === normUnit(getUnit(k0))) ||
                  (trop && /^(ng|µg|ug|μg|pg)\/(l|ml)$/i.test(sm[2].replace(/\s+/g, ""))) ||
+                 // P223: Lp(a) بازهٔ موتور ندارد؛ «78 mg/dL» در ستونِ نتیجه واحدش را گم می‌کرد و حدِ خطر سنجیده نمی‌شد.
+                 (k0 === "LPA" && /^(mg\/dl|nmol\/l)$/i.test(sm[2].replace(/\s+/g, ""))) ||
                  (k0.endsWith("_ABS") && /(10\^?3|10\*3|10³)\/(µl|ul|μl)|\/(µl|ul|μl)|cells/i.test(sm[2])))) {
         t = { ...t, value: sm[1], unit: sm[2] };
       }
@@ -3685,7 +3690,12 @@ export function runEngine(ocr, opts = {}) {
     const kNeo = key === "K" && isNeonate(age) ? printedRangePair(printedRefsAll.K) : null;
     //   🔴 بازبینیِ P184: فقط *سقفِ* برگه؛ کفِ برگه (یا غلط‌خوانیِ «3.5» به «2.5») هیپوکالمیِ نوزاد را «طبیعی» می‌کرد.
     const kBase = kNeo ? getRef("K", sex, age) : null;
-    const printedOwn = kBase && kNeo[1] <= NEONATE_K_PRINTED_MAX && value > kBase[1] && value <= kNeo[1] ? [kBase[0], kNeo[1]]
+    // P223 (مورد ۸، S19): CK به کیت و جنس وابسته است. مثلِ پتاسیمِ نوزاد فقط *سقفِ* برگه، فقط برای عددِ داخلِ بازهٔ چاپی که موتور «بالا» می‌خواند؛
+    //   بیرون از آن درجهٔ CTCAE و آستانه‌های رابدومیولیز با ULNِ موتور دست نمی‌خورند. بزرگسال فقط.
+    const ckPr = key === "CK" && !(age != null && age < 18) && printedRefsAll.CK ? parseReference(printedRefsAll.CK, sex, age) : null;
+    const ckBase = ckPr?.hi > 0 ? getRef("CK", sex, age) : null;
+    const ckOwn = ckBase && value > ckBase[1] && value <= ckPr.hi ? [ckBase[0], ckPr.hi] : null;
+    const printedOwn = ckOwn ?? (kBase && kNeo[1] <= NEONATE_K_PRINTED_MAX && value > kBase[1] && value <= kNeo[1] ? [kBase[0], kNeo[1]]
       : key === "LDH" && !(age != null && age < 16) ? printedRangePair(printedRefs.LDH, age)
       // آنتی‌بادیِ پایین هرگز غیرطبیعی نیست: فقط سقفِ چاپی («RF 3، برگه 5–20» نباید «پایین» شود).
       : PRINTED_FIRST_KEYS.has(key) ? (printedRangePair(printedRefsAll[key]) ? [0, printedRangePair(printedRefsAll[key])[1]] : null)
@@ -3696,7 +3706,7 @@ export function runEngine(ocr, opts = {}) {
       : key === "ALP" && !(age != null && age < 18) && printedRefsAll.ALP ? alpPrintedPair(printedRefsAll.ALP, sex, age, unitConversions.find((c) => c.test === key))
       // P208: FT4ِ بزرگسال. زیرِ ۱۸ ردیفِ سنیِ موتور؛ در بارداری برگه معمولاً بازهٔ غیربارداری چاپ می‌کند ⇒ دست‌نخورده.
       : key === "FT4" && !(age != null && age < 18) && !pregnantF && printedRefsAll.FT4 ? ft4PrintedPair(printedRefsAll.FT4, sex, age, unitConversions.find((c) => c.test === key))
-      : null;
+      : null);
     const ref = absRef ?? printedOwn ?? ((NO_RANGE_KEYS.has(key) || ungradedByAge) ? null : getRef(key, sex, age, { pregnant: pregnantF, gestWeeks: gestWeeksF }));
     if (!ref) {
       // P116 (بازبینی ۲۰۲۶-۱۰-۲۷): T3 Uptake و FTI موتور برایشان مرجعِ داخلی ندارد، ولی خودِ آزمایشگاه بازه
@@ -3706,7 +3716,8 @@ export function runEngine(ocr, opts = {}) {
       const ownPrinted = ownRef && ownRef.hi > 0 ? [ownRef.lo ?? 0, ownRef.hi] : null;
       if (ownPrinted) {
         graded.push({ test: key, value, range: `${ownPrinted[0]}–${ownPrinted[1]}`,
-          refSource: "بازهٔ چاپ‌شدهٔ همین برگه", ...evaluate(key, value, ownPrinted[0], ownPrinted[1], isCancerPatient) });
+          refSource: "بازهٔ چاپ‌شدهٔ همین برگه", ...evaluate(key, value, ownPrinted[0], ownPrinted[1], isCancerPatient),
+          ...(P165_UNIT_ON_GRADED.has(key) ? { printedUnit: printedUnits[key] ?? null } : {}) });   // P223: واحدِ Lp(a) برای حدِ خطر
         continue;
       }
       noRef.push(key);

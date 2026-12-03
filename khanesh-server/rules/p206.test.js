@@ -28,16 +28,13 @@ test('P206-2: جایی که ادامهٔ دارو امن نیست گفته نم�
 });
 
 test('P206-3: CKِ بالا استاتین را هم علتِ ممکن می‌داند', () => {
-  assert.match(run().say, /از جمله استاتین‌ها/);
+  // P223: CKِ ۲۹۰ با بازهٔ چاپیِ 39–308 دیگر «بالا» نیست؛ CKِ بالای سقفِ چاپی همان متن را می‌گیرد.
+  assert.match(run({ ck: '400' }).say, /از جمله استاتین‌ها/);
 });
 
-test('P206-4: CKِ طبیعی در بازهٔ چاپیِ برگه اعلام می‌شود؛ بیرون از آن نه', () => {
-  assert.match(run().say, PRINTED);
-  assert.match(run({ alt: '20', ast: '20' }).say, PRINTED);
-  assert.doesNotMatch(run({ ckRef: '55 - 170' }).say, /را چاپ کرده/);
-  assert.doesNotMatch(run({ ckRef: '' }).say, /را چاپ کرده/);
-  // کارت‌هایی که نتیجه‌شان از «CK بالاست» می‌آید («منشأ عضلانی») جملهٔ خلافِ آن را کنارش ندارند.
-  assert.doesNotMatch(run({ alt: '20', ast: '60' }).say, PRINTED);
-  assert.equal(run({ alt: '100', ast: '60' }).say.split('را چاپ کرده').length - 1, 1);
-  assert.match(run({ ckRef: '< 308' }).say, /برگهٔ شما حدِ بالای 308 را چاپ کرده/);
+// P223 (مورد ۸): جملهٔ «برگه بازهٔ … را چاپ کرده» دیگر لازم نیست؛ CKِ بزرگسال داخلِ سقفِ چاپی خودش طبیعی است (rules/p223.test.js).
+test('P206-4 (P223): CKِ داخلِ سقفِ چاپی طبیعی است و «CK بالاست» گفته نمی‌شود؛ بی‌بازهٔ چاپی همان بازهٔ موتور', () => {
+  for (const ckRef of ['39 - 308', '< 308']) assert.doesNotMatch(run({ ckRef, alt: '20', ast: '20' }).say, /CK|کراتین کیناز/, ckRef);
+  assert.match(run({ ckRef: '', alt: '20', ast: '20' }).say, /CK|کراتین کیناز/);
+  assert.doesNotMatch(run().say, PRINTED);
 });

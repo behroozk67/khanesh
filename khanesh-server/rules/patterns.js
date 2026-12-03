@@ -309,6 +309,7 @@ export const RULE_SOURCES = {
   severe_hypercholesterolemia:        ["HENRY_LIPID"],
   familial_hypercholesterolemia_youth:["HENRY_LIPID"],
   apob_elevated:                      ["HENRY_LIPID"],
+  lpa_elevated:                       ["AHA_ACC_CHOL_2018"],
   // کبد — نسبت R و آستانه‌های آنزیمی از گایدلاینِ آنزیم‌های کبدیِ ACG.
   liver_pattern:        ["ACG_LIVER"],
   bilirubin_pattern:    ["ACG_LIVER"],

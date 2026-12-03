@@ -352,6 +352,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 - **What was tried:** source edits as JS template literals inside a shell heredoc, `\\s` expected to land as `\s`.
 - **What it did:** `homa[s_.-]*ir` and `estimateds+gfr` shipped: «HOMA IR» and «Estimated GFR» stayed «تفسیرنشده», a censored value with a leading space was quoted. Every test used the one spelling with no space.
 - **Rule:** write regex-bearing patches from a file (Write tool, `String.raw`), then grep the added lines for the pattern as it landed. A name pattern is tested with every separator it claims to accept.
+- **Repeat (P223, 2026-12-03):** `khanesh/src/onboarding/Intake.jsx` had `/^پلنs+/` (from `d2d5074`), so the active plan showed «پلن فعال: پلن طلایی». Found by the TS-parser regex scan over `khanesh/src` and `mobile/src`; the backend acorn scan never covered JSX. The same session's scanner and test lost a backslash through a heredoc twice — write regex-bearing scripts with the Write tool, not shell heredocs.
 
 **N69 — A printed LDL 156 was called «not on this sheet».** (P205; sheet S18.)
 - **What it did:** «LDL Cholesterol (Direct)» had no mapping (the method-suffix strip lists assay names only), so the rule saw no LDL and asserted its absence.

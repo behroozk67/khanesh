@@ -87,6 +87,7 @@ export const FA_NAMES = {
   CHOL: "کلسترول", HDL: "HDL", LDL: "LDL", TG: "تری‌گلیسیرید",
   // پرانتزِ لاتین می‌ماند چون برگه «Apo B» چاپ می‌کند — همان استدلالِ PTH/HDL.
   APOB: "آپولیپوپروتئین B (Apo B)",
+  LPA: "لیپوپروتئین (a) [Lp(a)]",
   KAPPA_FLC: "زنجیرهٔ سبکِ آزادِ کاپا (κ)", LAMBDA_FLC: "زنجیرهٔ سبکِ آزادِ لامبدا (λ)",
   HAPTO: "هاپتوگلوبین", PT: "PT (زمان پروترومبین)", APTT: "aPTT", FIB: "فیبرینوژن",
   DDIMER: "D-dimer", INR: "INR", LACTATE: "لاکتات", PCT_SEPSIS: "پروکلسی‌تونین",

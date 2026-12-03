@@ -248,7 +248,7 @@ function IntakeCard({ profile, editing, isNew, upgrade, initialPlan, onSave, onB
         )}
         {planInfo && !planInfo.needsPlan && (
           <p className="pk-active">
-            <span aria-hidden="true">✓</span> پلن فعال: <b>{planInfo.plans.find((p) => p.id === planInfo.planId)?.name.replace(/^پلنs+/, "") || "—"}</b>
+            <span aria-hidden="true">✓</span> پلن فعال: <b>{planInfo.plans.find((p) => p.id === planInfo.planId)?.name.replace(/^پلن\s+/, "") || "—"}</b>
             {planInfo.credits > 0 && <> · {toFaDigits(planInfo.credits)} تفسیر باقی‌مانده</>}
           </p>
         )}

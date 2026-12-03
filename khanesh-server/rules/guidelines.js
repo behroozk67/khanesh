@@ -784,6 +784,17 @@ export const GUIDELINES = {
       'طبقه‌بندی تری‌گلیسرید (طبیعی/مرزی/بالا/خیلی‌بالا ≥۵۰۰)، آستانه‌های شکِ هایپرکلسترولمی فامیلی در بزرگسال و زیر ۲۰ سال، جدول ۱۸.۱۰ (کلسترول و LDL کودکان)، و آستانهٔ apoB',
   },
 
+  // P223: Lp(a) ≥ ۵۰ mg/dL یا ≥ ۱۲۵ nmol/L «عاملِ تقویت‌کنندهٔ خطر» (جدولِ عواملِ تقویت‌کننده).
+  AHA_ACC_CHOL_2018: {
+    org: 'AHA/ACC',
+    fa: 'راهنمای مدیریتِ کلسترولِ خون انجمنِ قلبِ آمریکا و کالجِ قلبِ آمریکا',
+    title: '2018 AHA/ACC/Multisociety Guideline on the Management of Blood Cholesterol (Grundy et al., Circulation 2019;139:e1082)',
+    year: 2018,
+    url: 'https://www.ahajournals.org/doi/10.1161/CIR.0000000000000625',
+    access: 'open',
+    scope: 'عواملِ تقویت‌کنندهٔ خطر: Lp(a) ≥ ۵۰ mg/dL یا ≥ ۱۲۵ nmol/L، به‌ویژه در مقادیرِ بالاتر',
+  },
+
   HENRY_CARDIAC: {
     org: "Henry's Clinical Diagnosis",
     fa: 'هنری — تشخیص بالینی و مدیریت با روش‌های آزمایشگاهی',

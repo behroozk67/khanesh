@@ -548,6 +548,15 @@ function calcitoninHigh(a) {
   return a.assay && !a.cmp && typeof a.value === "number" && /^(pg\/ml|ng\/l)$/i.test(String(a.unit ?? "").replace(/\s/g, "")) && a.value > 100;
 }
 
+// P223 (مورد ۳): AFP بالای ۴۰۰ ng/mL — مرورِ نظام‌مندِ Zhang و همکاران ۲۰۲۰ (PLoS One 15:e0228857، PMC7018038): ویژگیِ ~۰٫۹۹
+//   برای HCC. فقط با واحدِ چاپیِ ng/mL یا µg/L (N3)، غیرباردار، بی‌تیکِ سرطان (آنجا پایش است). فوریت soon، بی دلگرمیِ «خوش‌خیم».
+const AFP_VERY_HIGH = 400;
+function afpVeryHigh(a, e) {
+  return !!a && a.assay && !a.cmp && typeof a.value === "number" && /^(ng\/ml|[uµμ]g\/l)$/i.test(String(a.unit ?? "").replace(/\s/g, ""))
+    && a.value > AFP_VERY_HIGH && e.pregnant !== true && !onCancer(e);
+}
+const AFP_VERY_HIGH_FA = "AFP بالای ۴۰۰ ng/mL در یک مرورِ نظام‌مندِ مطالعات برای سرطانِ کبد بسیار اختصاصی بوده است؛ یعنی چنین عددی در بیماری‌های خوش‌خیم کمتر دیده می‌شود. این تشخیص نیست، ولی باید زود بررسی شود و پزشک دربارهٔ تصویربرداریِ کبد تصمیم می‌گیرد.";
+const AFP_VERY_HIGH_ACTION = "در اسرع وقت، حداکثر ظرفِ ۲۴ تا ۴۸ ساعتِ آینده، این برگه را به پزشک (ترجیحاً متخصصِ گوارش و کبد) نشان دهید.";
 // P216 (S29): متن‌ها فقط از گزاره‌های منبع‌دارِ MEDICAL_RULES_TUMOR_MARKERS.md (V9، V12، جملهٔ پایانیِ «ماند»).
 const TM_ABOVE_REASSURE = "یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست و در بیماری‌های خوش‌خیم هم دیده می‌شود.";
 const TM_ABOVE_ACTION = "این هفته برگه را به پزشک نشان دهید. پزشک با علائم و معاینه تصمیم می‌گیرد که آزمایش تکرار شود یا تصویربرداری لازم است.";
@@ -582,7 +591,8 @@ function tmBuild(e) {
   }
   const calcHi = calcitoninHigh(st.CALCITONIN);
   const above = items.some((id) => st[id].state === "above") || calcHi;
-  const urgency = urgencyOf(above);
+  const afpHi = afpVeryHigh(st.AFP, e);
+  const urgency = afpHi ? "soon" : urgencyOf(above);
   const parts = items.map((id) => lineOf(st[id], id));
   // P132-ب: AFP روی پروفایلِ باردار ⇒ جملهٔ بارداری به‌جای «سیروز» (Tietz فصلِ ۲۰: بارداری از علل غیربدخیمِ بالا رفتنِ AFP). فوریت دست نمی‌خورد.
   // P214: توضیحِ هر نشانگر فقط وقتی همان نشانگر داخلِ بازه نیست (یا AFP در بارداری).
@@ -593,6 +603,7 @@ function tmBuild(e) {
     else if (cancer && id !== "CALCITONIN") continue;
     else if (st[id].state !== "within" || (id === "CALCITONIN" && calcHi)) parts.push(id === "CA199" && st[id].state !== "above" ? `${TM_CONTEXT[id]} ${CA199_LEWIS}` : TM_CONTEXT[id]);
   }
+  if (afpHi) parts.push(AFP_VERY_HIGH_FA);
   if (calcHi) parts.push("کلسی‌تونینِ پایه بالای ۱۰۰ pg/mL در یک مطالعه روی بیمارانِ دارای ندولِ تیروئید با سرطانِ مدولاریِ تیروئید همراه بوده است و نیازمندِ ارزیابیِ تخصصی (غدد یا جراحیِ سر و گردن) است؛ این حکمِ تشخیص نیست.");
   // P140 (تأییدِ کاربر ۲۰۲۶-۱۱-۱۲، استخراجِ ثانویهٔ Tietz فصلِ ۲۰ — بازبینیِ پزشک نیست): هر دو جمله *افزون بر* حکم‌اند؛ فوریت و سرتیتر دست نمی‌خورند.
   if (present(st.CA125) && e.sex === "M") parts.push(CA125_MALE);
@@ -601,6 +612,8 @@ function tmBuild(e) {
   parts.push(cancer ? TM_CANCER_FA : !above && between
     // specs/019 (بازبینیِ بالینی): برای «بین دو حد» جملهٔ «داخلِ محدوده یا بدونِ محدوده» توصیفِ این حالت نیست.
     ? "این عدد نه تشخیصِ سرطان است و نه آن را رد می‌کند؛ پزشک آن را با وضعیتِ سیگار، علائم و معاینه تفسیر می‌کند."
+    : above && afpHi
+    ? "پزشک این عدد را با علائم، معاینه و تصویربرداری تفسیر می‌کند و ممکن است آزمایش را تکرار کند."
     : above
     ? "یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست و در بیماری‌های خوش‌خیم هم دیده می‌شود؛ پزشک آن را با علائم، معاینه و تصویربرداری تفسیر می‌کند و ممکن است آزمایش را تکرار کند."
     : `این آزمایش‌ها برای غربالگریِ سرطان در افرادِ بی‌علامت توصیه نمی‌شوند؛ نتیجهٔ ${items.some((id) => st[id].state === "noref") ? "داخلِ محدوده یا بدونِ محدودهٔ چاپی" : "داخلِ محدوده"}، وجود یا نبودِ سرطان را ثابت نمی‌کند.`);
@@ -611,9 +624,9 @@ function tmBuild(e) {
   const hiNames = items.filter((id) => st[id].state === "above" && !(id === "AFP" && e.pregnant === true)).map((id) => label(st[id], id));
   const ca125Menses = st.CA125?.state === "above" && mayMenstruate(e) && e.pregnant !== true;
   return {
-    pattern: "tumor_markers_result", urgency, action: cancer && urgency === "this_week" ? TM_CANCER_ACTION : hiNames.length ? TM_ABOVE_ACTION : ACTION[urgency],
+    pattern: "tumor_markers_result", urgency, action: afpHi ? AFP_VERY_HIGH_ACTION : cancer && urgency === "this_week" ? TM_CANCER_ACTION : hiNames.length ? TM_ABOVE_ACTION : ACTION[urgency],
     // بازبینیِ ۲۰۲۶-۱۲-۰۳: کلسی‌تونینِ > ۱۰۰ را بدنه «نیازمندِ ارزیابیِ تخصصی» می‌خواند؛ جمع‌بندی دلگرمیِ عمومی می‌داد.
-    ...(hiNames.length ? { summary: `${faList(hiNames)} روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده ${hiNames.length > 1 ? "هستند" : "است"}. ${cancer ? TM_CANCER_SUMMARY_TAIL : calcHi ? "کلسی‌تونینِ بالای ۱۰۰ pg/mL نیازمندِ ارزیابیِ تخصصی (غدد یا جراحیِ سر و گردن) است؛ این حکمِ تشخیص نیست." : TM_ABOVE_REASSURE}` } : {}),
+    ...(hiNames.length ? { summary: `${faList(hiNames)} روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده ${hiNames.length > 1 ? "هستند" : "است"}. ${cancer ? TM_CANCER_SUMMARY_TAIL : calcHi ? "کلسی‌تونینِ بالای ۱۰۰ pg/mL نیازمندِ ارزیابیِ تخصصی (غدد یا جراحیِ سر و گردن) است؛ این حکمِ تشخیص نیست." : afpHi ? "AFPِ بالای ۴۰۰ ng/mL تشخیص نیست، ولی باید زود بررسی شود." : TM_ABOVE_REASSURE}` } : {}),
     ...(cancer ? { applied_conditions: ["cancer"] } : {}),
     // P105 (M19): «بالاتر از محدودهٔ چاپ‌شده» فقط وقتی محدوده‌ای چاپ شده و عدد از آن بالاتر است؛ کلسی‌تونینِ > ۱۰۰ بی‌محدودهٔ چاپی
     //   سرتیترِ خودش را می‌گیرد (بدنه همان‌جا می‌گفت «محدودهٔ مرجع … چاپ نشده»).
@@ -1145,7 +1158,8 @@ const joinFa = (l) => (l.length > 1 ? `${l.slice(0, -1).join("، ")} و ${l[l.le
 export function lupusAction(e) {
   const s = lupusLinkState(e);
   if (!s) return null;
-  return s.kidney ? "این هفته با متخصص روماتولوژی و کلیه (نفرولوژی) مطرح کنید و این برگه را همراه ببرید. اگر ورم، کاهش ادرار، فشار خون بالا یا تب دارید، زودتر مراجعه کنید."
+  // P223 (مورد ۱۰): درگیریِ احتمالیِ کلیه ⇒ ۲۴ تا ۴۸ ساعت.
+  return s.kidney ? "در اسرع وقت، حداکثر ظرفِ ۲۴ تا ۴۸ ساعتِ آینده، با متخصص روماتولوژی و کلیه (نفرولوژی) مطرح کنید و این برگه را همراه ببرید. اگر ورم، کاهش ادرار، فشار خون بالا یا تب دارید، زودتر مراجعه کنید."
     : "این هفته با متخصص روماتولوژی مطرح کنید و این برگه را همراه ببرید.";
 }
 function lupusLinkBuild(e) {
@@ -1154,12 +1168,13 @@ function lupusLinkBuild(e) {
   const organ = [s.kidney ? "خون و پروتئین در ادرار" : null, low.length ? `کم‌بودنِ ${joinFa(low)}` : null].filter(Boolean);
   return {
     pattern: "lupus_activity_link",
-    urgency: "this_week",
+    urgency: s.kidney ? "soon" : "this_week",
     action: lupusAction(e),
     keep_under_blocker: true,
     headline: "چند یافتهٔ این برگه با هم به یک بیماریِ خودایمنی اشاره دارند",
     must_say:
-      `این‌ها کنارِ ${organ.join(" و ")}، الگویی است که در لوپوسِ فعال${s.kidney ? "، به‌ویژه با درگیریِ کلیه،" : ""} دیده می‌شود. ` +
+      // P223: با فوریتِ soon این یافته پیش از ANA/کمپلمان می‌نشیند؛ «این‌ها» به چیزی اشاره نمی‌کرد.
+      `یافته‌های ایمنیِ این برگه کنارِ ${organ.join(" و ")}، الگویی است که در لوپوسِ فعال${s.kidney ? "، به‌ویژه با درگیریِ کلیه،" : ""} دیده می‌شود. ` +
       "این تشخیص نیست؛ پزشک آن را با معاینه و علائمِ شما می‌سنجد. " +
       (s.kidney ? "زود دیده‌شدن مهم است، چون درمانِ به‌موقع از کلیه محافظت می‌کند." : "زود دیده‌شدن مهم است."),
     suggest: [

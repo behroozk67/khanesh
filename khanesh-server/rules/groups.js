@@ -79,7 +79,7 @@ const RULE_GROUP_LISTS = {
   inflam: T(`crp_pos_esr_normal crp_elevated esr_elevated sepsis_markers hscrp_ascvd_risk pct_intermediate`),
   glucose: T(`dka_pattern hhs_pattern gestational_diabetes_range random_glucose_above_range glycemia homa_ir_flagged hypoglycemia
     severe_hyperglycemia_uncertain_ketosis eag_result bhb_result hba1c_low hypoglycemia_insulin_not_suppressed`),
-  lipid: T(`lipid_profile severe_hypercholesterolemia familial_hypercholesterolemia_youth apob_elevated atherogenic_index`),
+  lipid: T(`lipid_profile severe_hypercholesterolemia familial_hypercholesterolemia_youth apob_elevated atherogenic_index lpa_elevated`),
   kidney: T(`kidney egfr_printed_low albuminuria_pattern upcr_proteinuria nephrotic_pattern glomerulonephritis_pattern ckd_pattern_diagnostic creatinine_emergency
     pregnancy_preeclampsia_labs urea_bun_emergency isolated_urea_elevation creatinine_low urea_low hyperuricemia uric_acid_low urine_calcium_abnormal`),
   liver: T(`hyperammonemia liver_pattern bilirubin_pattern alp_isolated ggt_isolated pancreas_pattern cirrhosis_pattern liver_synthetic_dysfunction
@@ -163,7 +163,7 @@ const MARKER_GROUPS = {
   marrow: [], anemia: T(`HGB HCT RBC MCV MCH MCHC RDW_CV RDW_SD RETIC FERRITIN IRON TIBC TSAT TRANSFERRIN B12 FOLATE HAPTO`),
   wbc: T(`WBC NEUT_ABS LYMPH_ABS MONO_ABS EOS_ABS BASO_ABS BAND_ABS`), plt: T(`PLT MPV`),
   coag: T(`PT APTT INR FIB DDIMER`), inflam: T(`CRP CRP_Q ESR`),
-  glucose: T(`GLU_F GLU_2H GLU_RANDOM HBA1C`), lipid: T(`CHOL HDL LDL TG APOB`), kidney: T(`CREAT UREA UREA_N URIC`),
+  glucose: T(`GLU_F GLU_2H GLU_RANDOM HBA1C`), lipid: T(`CHOL HDL LDL TG APOB LPA`), kidney: T(`CREAT UREA UREA_N URIC`),
   liver: T(`AST ALT ALP GGT BILI_T BILI_D BILI_I ALB`), electrolyte: T(`NA K CL HCO3`), mineral: T(`CA MG PHOS PTH VIT_D`),
   cardiac: T(`TROPONIN_I CK CK_MB BNP NTPROBNP LDH`), thyroid: T(`TSH FT4 FT3 T3 T4`),
 };

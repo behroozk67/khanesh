@@ -120,6 +120,13 @@ export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [], 
         : `${joinFaNumber(`${name}ِ چاپ‌شده`, String(pv))} پایین است، ولی آلبومینِ همین برگه هم پایین است؛ کلسیمِ اصلاح‌شده برای آلبومین (محاسبه، نه عددِ برگه) حدودِ ${g.value} است.`);
       continue;
     }
+    // P223 (مورد ۹، S03/S04): برگه بازهٔ زنِ غیرباردار را چاپ می‌کند و هموگلوبینِ بارداری را «L» می‌زند؛ «طبیعی» بی‌توضیح کنارِ آن تناقض است.
+    const prLo = parseFloat(String(engineOut.printedRanges?.HGB ?? "").split(/[–-]/)[0]);
+    if (g.test === "HGB" && engineOut.pregnant === true && Number(pv) < prLo) {
+      seen.add(name);
+      corrected.push(`${joinFaNumber(name, String(pv))} زیرِ بازهٔ چاپ‌شدهٔ برگه (${engineOut.printedRanges.HGB}) است، ولی آن بازه برای زنِ غیرباردار است؛ در بارداری حدِ کم‌خونی پایین‌تر است و این عدد با بازهٔ بارداری (${g.range}) طبیعی است.`);
+      continue;
+    }
     const shown = corr === "glu" ? `${base} (عددِ اصلاح‌شده برای قندِ خون: ${g.value})`
       : corr === "alb" ? `${base} (عددِ اصلاح‌شده برای آلبومین: ${g.value})` : base;
     seen.add(name);

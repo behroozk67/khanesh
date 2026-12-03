@@ -5224,6 +5224,7 @@ test("M90: هر قاعدهٔ patterns_cardiac با دستِ‌کم یک پنل �
     [{ age: 50, sex: "M" }, [{ name: "hs-CRP", value: "3", unit: "mg/L" }]],   // ← hs لازم است (گیتِ سنجه، ACC/AHA 2019)
     [{ age: 70, sex: "M" }, [{ name: "BNP", value: "450", unit: "pg/mL" }]],
     [{ age: 45, sex: "M" }, [{ name: "Homocysteine", value: "22", unit: "umol/L" }]],
+    [{ age: 45, sex: "M" }, [{ name: "Lp(a)", value: "78", unit: "mg/dL" }]],   // P223
   ];
   const seen = new Set();
   for (const [patient, tests] of panels) {
@@ -5239,7 +5240,7 @@ test("M90b: مجموعهٔ شناسه‌های ماژولِ قلبی همانی 
   const { RULES_CARDIAC } = await import("./patterns_cardiac.js");
   assert.deepEqual(
     RULES_CARDIAC.map((r) => r.id).sort(),
-    ["homocysteine_elevated", "hscrp_ascvd_risk", "natriuretic_peptide_elevated", "troponin_hs_above_99th"],
+    ["homocysteine_elevated", "hscrp_ascvd_risk", "lpa_elevated", "natriuretic_peptide_elevated", "troponin_hs_above_99th"],   // P223: lpa_elevated
     "مجموعهٔ قاعده‌ها عوض شده — اگر عمدی است، این فهرست و MEDICAL_RULES.md را با هم به‌روز کن"
   );
 });

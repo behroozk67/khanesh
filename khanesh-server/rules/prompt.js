@@ -47,11 +47,20 @@ export function unreadOutOfRange(names, rows, sex = null, age = null) {
     // بازبینیِ ۲۰۲۶-۱۲-۰۳: «150.000-450.000» (نقطهٔ هزارگان) ۱۵۰–۴۵۰ خوانده می‌شد ⇒ پلاکتِ ۲۵۰۰۰۰ «بیرون از محدوده». مبهم ⇒ ادعا نه (N4).
     if (v >= 1000 && /\d\.\d{3}(?!\d)/.test(String(r.reference))) continue;
     if ((ref.hi != null && v > ref.hi) || (ref.lo != null && v < ref.lo))
-      out.push({ name, value: `${String(r.value).trim()}${r.unit ? ` ${r.unit}` : ""}`, reference: String(r.reference).trim() });
+      out.push({ name, value: `${String(r.value).trim()}${r.unit ? ` ${r.unit}` : ""}`, reference: String(r.reference).trim(),
+        // P223 (مورد ۵، تصمیمِ مالکِ پروژه بی‌منبع): بیش از ۳ برابرِ سقف یا کمتر از یک‌سومِ کفِ چاپی ⇒ «خیلی بیرون».
+        far: (ref.hi > 0 && v > 3 * ref.hi) || (ref.lo > 0 && v < ref.lo / 3) });
   }
   return out;
 }
 const oorItem = (o) => `«${o.name}» (${o.value}، محدودهٔ چاپ‌شده ${o.reference})`;
+/** P223 (مورد ۵): ردیفِ نشناختهٔ «خیلی بیرون» فوریت نمی‌سازد (موتور نمی‌داند چیست) ولی دستورِ بی‌زمان هم نمی‌گیرد. */
+export function withFarUnreadRec(recs, oor) {
+  const far = (oor ?? []).filter((o) => o.far);
+  if (!far.length) return recs;
+  const line = `این هفته این برگه را به پزشک نشان دهید؛ ${far.length > 1 ? "ردیف‌های" : "ردیفِ"} ${far.map((o) => `«${o.name}»`).join(" و ")} خیلی بیرون از محدودهٔ چاپ‌شدهٔ خود${far.length > 1 ? "شان‌اند" : "ش است"} و موتور ${far.length > 1 ? "آن‌ها" : "آن"} را نشناخت.`;
+  return [line, ...(recs ?? []).filter((r) => r !== "این برگه را به پزشک نشان دهید تا مقادیرِ تفسیرنشده را بررسی کند.")];
+}
 /** جملهٔ جمع‌بندی؛ null ⇒ چیزی برای گفتن نیست. */
 export function unreadOutOfRangeNote(oor) {
   if (!oor?.length) return null;
