@@ -67,8 +67,11 @@ def barresi(_args: str = ""):
         return None
     # بی‌فایلِ وضعیت، اسکریپتِ پیش‌اجرا ۲۴ ساعتِ اخیر را می‌گیرد (khanesh-fetch.sh).
     (PROFILE_HOME / "review_since").unlink(missing_ok=True)
-    r = subprocess.run([HERMES_BIN, "-p", PROFILE, "cron", "run", JOB_ID], capture_output=True, text=True, timeout=25)
-    if r.returncode != 0:
+    # «cron run» کار را در همان پروسه اجرا می‌کند (~۱–۳ دقیقه) و گیت‌وی پس از ۳۰ ثانیه دستور را رها می‌کند ⇒ جدا و بی‌انتظار.
+    try:
+        subprocess.Popen([HERMES_BIN, "-p", PROFILE, "cron", "run", JOB_ID], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
         return "⚠️ بررسی شروع نشد. دوباره امتحان کن."
     return "🔎 بررسی ۲۴ ساعت اخیر شروع شد. گزارش تا چند دقیقه دیگر همین جا می آید."
 
