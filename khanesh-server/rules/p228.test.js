@@ -46,5 +46,6 @@ test("P228-۴ — توکسوپلاسما: IgG+ IgM− در بارداری this_w
   assert.equal(f(run(rows, { sex: "F", age: 30, pregnant: true }).p, "toxo_antibody_result").urgency, "this_week");
   assert.match(f(run(rows, { sex: "M", age: 0.5 }).p, "toxo_antibody_result").must_say, /حکم نمی‌دهیم/);
   // آویدیتی خواننده ندارد
+  assert.ok(run([{ name: "Herpes Zoster IgG", value: "Positive" }]).e.unmapped.includes("Herpes Zoster IgG"));   // زونا HSV نیست
   assert.ok(run([{ name: "Toxoplasma IgG Avidity", value: "45 %" }]).e.unmapped.includes("Toxoplasma IgG Avidity"));
 });

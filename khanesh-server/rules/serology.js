@@ -464,7 +464,7 @@ export function autoAbState(e, id) {
 // فقط با واژهٔ آزمایشگاه یا مرزِ برچسب‌دارِ چاپ‌شدهٔ همان ردیف («Negative: Less than 0.8 / Borderline 0.8-1.2 / Positive: More than 1.2»).
 // هیچ مرزِ عددیِ موتوری نیست (C1). آویدیتی، PCR و کمپلمان خواننده ندارند ⇒ همان مسیرِ قبلی.
 const TORCH_ORG = [
-  ["HSV", /^(hsv|herpes|herpessimplex|herpessimplexvirus|هرپس|تبخال)/],
+  ["HSV", /^(hsv|herpes(?!zoster|varicella)|هرپس(?!زوستر)|تبخال)/],
   ["CMV", /^(cmv|cytomegalo|cytomegalovirus|سیتومگال)/],
   ["TOXO", /^(toxo|toxoplasm|toxoplasma|toxoplasmagondii|توکسوپلاسم|توکسو)/],
 ];
