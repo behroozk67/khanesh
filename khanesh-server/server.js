@@ -1355,6 +1355,7 @@ const analyzeHandler = async (req, res) => {
         patient: mergePatient(merged.patient, patient),
         unreadable_notes: merged.unreadableNotes,
         ...(merged.sampleDate ? { sampleDate: merged.sampleDate } : {}),
+        ...(merged.patient?.sex ? { sheetSex: merged.patient.sex } : {}),   // P227: جنسِ چاپ‌شده، تا بازهٔ چاپیِ جنسِ دیگر کنار برود
       };
       lastMergedOcr = mergedOcr;
 

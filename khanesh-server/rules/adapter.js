@@ -3326,6 +3326,16 @@ export function runEngine(ocr, opts = {}) {
   const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
+  // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
+  //   ولی P116 «Hb 12.6» و «Hct 38»ِ مرد را با آن «طبیعی» می‌کرد و P187 همان را در جدول نشان می‌داد. پس برای آزمایشی که بازه‌اش به جنس
+  //   بستگی دارد، بازهٔ چاپیِ بی‌برچسب کنار می‌رود (انگار چاپ نشده). بازهٔ برچسب‌دار («M: 13–17 F: 12–15») می‌ماند؛ parseReference جنسِ درست را برمی‌دارد.
+  const sheetSex = ocr?.sheetSex ? inferSex({ patient: { sex: ocr.sheetSex } }) : null;
+  if (sheetSex && sex && sheetSex !== sex) {
+    const a = age ?? 40, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    for (const refs of [printedRefs, printedRefsAll]) for (const [k, raw] of Object.entries(refs)) {
+      if (!same(getRef(k, "M", a), getRef(k, "F", a)) && same(parseReference(raw, "M", age), parseReference(raw, "F", age))) delete refs[k];
+    }
+  }
   // P199: فقط نوزاد (< ۲۸ روز)؛ بیرون از آن اثری ندارد و در خروجی هم نمی‌آید (فریزها).
   const birthGAF = birthGA && isNeonate(age) ? birthGA : null;
 
