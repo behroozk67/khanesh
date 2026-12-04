@@ -146,6 +146,24 @@ export const GUIDELINES = {
     scope: 'VDRL/RPR غربالگری است و با آزمایشِ ترپونمایی تأیید می‌شود؛ علت‌های مثبتِ کاذب (بارداری، خودایمنی، عفونت‌ها، سن)',
   },
 
+  CDC_CMV_LAB: {
+    org: 'CDC',
+    fa: 'مرکز کنترل و پیشگیری بیماری‌های آمریکا',
+    title: 'Laboratory Testing for CMV and Congenital CMV; Clinical Overview of Cytomegalovirus (CMV)',
+    year: 2024,
+    url: 'https://www.cdc.gov/cytomegalovirus/php/laboratories/index.html',
+    access: 'open',
+    scope: 'P228: معنای IgG و IgMِ CMV، آویدیتی، نمونهٔ جفتِ ۱–۳ ماه، نرخِ انتقال در بارداری، تشخیصِ نوزاد با PCR نه آنتی‌بادی.',
+  },
+  CDC_TOXO_DPDX: {
+    org: 'CDC',
+    fa: 'مرکز کنترل و پیشگیری بیماری‌های آمریکا',
+    title: 'DPDx — Toxoplasmosis (Laboratory Diagnosis: Antibody Detection); Clinical Overview of Toxoplasmosis',
+    year: 2025,
+    url: 'https://www.cdc.gov/dpdx/toxoplasmosis/index.html',
+    access: 'open',
+    scope: 'P228: معنای IgG و IgMِ توکسوپلاسما، ماندنِ IgM تا ۱۸ ماه، آزمایشِ تأییدیِ مرجع، تفسیر در بارداری و نوزاد.',
+  },
   CDC_PINKBOOK_RUBELLA: {
     org: 'CDC',
     fa: 'مرکز کنترل و پیشگیری بیماری‌های آمریکا',

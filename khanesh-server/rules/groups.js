@@ -107,7 +107,7 @@ const RULE_GROUP_LISTS = {
     insulin_result islet_autoantibody_result`),
   infect: T(`hcv_screen_reactive hbv_screen_reactive hiv_screen_reactive brucella_active brucella_2me_only brucella_wright_only
     anti_hbs_result anti_hbc_result aso_result blood_culture_result hpylori_igm_result syphilis_screen_result rubella_igg_status
-    h_pylori_result`),
+    h_pylori_result hsv_antibody_result cmv_antibody_result toxo_antibody_result`),
   tumor: T(`tumor_markers_result psa_result monoclonal_gammopathy_lambda monoclonal_gammopathy_kappa`),
   urine: T(`uti_pattern bacteriuria_no_inflammation urine_esterase_without_cells proteinuria_pattern hematuria_pattern
     glycosuria_pattern ketonuria_pattern persistent_microhematuria urine_culture_result urine_nitrite_alone urine_pyuria_alone

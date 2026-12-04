@@ -104,7 +104,9 @@ const opOf = (s) => (s === ">" ? ">" : s === "<" ? "<" : s === "≤" || s === "<
  * posWords مثلاً immune|positive، negWords مثلاً non-immune|negative. عملگر نگه داشته می‌شود (B3: «> 10» یعنی ۱۰ ایمن نیست).
  */
 function labelledCuts(reference, posWords, negWords) {
-  const s = faDigits(reference).replace(/‌/g, "").replace(/\s+/g, " ");
+  const s = faDigits(reference).replace(/‌/g, "").replace(/\s+/g, " ")
+    // P228: «Positive: More than 1.2» / «Negative: Less than 0.8» (شکلِ رایجِ برگه‌های ELISA)
+    .replace(/\b(more|greater|higher)\s+than\b|بیشتر\s+از/gi, ">").replace(/\b(less|lower)\s+than\b|کمتر\s+از/gi, "<");
   const pick = (words, ops) => {
     const a = s.match(new RegExp(`(?<![a-z\\u0600-\\u06ff])(?<!non[\\s-])(?<!غیر ?)(${words})\\s*[:=]?\\s*(${ops})\\s*${NUM}`, "i"));
     if (a) return { op: opOf(a[2]), cut: Number(a[3]) };
@@ -458,9 +460,48 @@ export function autoAbState(e, id) {
  * @returns null (سرولوژیِ specs/012 یا P76 نیست) | {to:"qual"} | {to:"unmapped"} |
  *          {to:"assay", key, value, cmp, unit, state:"above"|"within", raw, reference}
  */
+// ═══ P228: آنتی‌بادیِ HSV، CMV و توکسوپلاسما (IgG/IgM) ═══
+// فقط با واژهٔ آزمایشگاه یا مرزِ برچسب‌دارِ چاپ‌شدهٔ همان ردیف («Negative: Less than 0.8 / Borderline 0.8-1.2 / Positive: More than 1.2»).
+// هیچ مرزِ عددیِ موتوری نیست (C1). آویدیتی، PCR و کمپلمان خواننده ندارند ⇒ همان مسیرِ قبلی.
+const TORCH_ORG = [
+  ["HSV", /^(hsv|herpes|herpessimplex|herpessimplexvirus|هرپس|تبخال)/],
+  ["CMV", /^(cmv|cytomegalo|cytomegalovirus|سیتومگال)/],
+  ["TOXO", /^(toxo|toxoplasm|toxoplasma|toxoplasmagondii|توکسوپلاسم|توکسو)/],
+];
+/** نامِ ردیف ⇒ { org, ig: "IGG"|"IGM", hsvType: "1"|"2"|"common"|null } یا null. */
+export function torchKindOf(name) {
+  const k = k0(name).replace(/^(anti|آنتی)/, "");
+  const org = TORCH_ORG.find(([, re]) => re.test(k))?.[0];
+  if (!org || /avid|pcr|dna|ag$|antigen|iga|ige/.test(k)) return null;
+  const igs = [...new Set(k.match(/ig[gm]/g) ?? [])];
+  if (igs.length !== 1) return null;   // «IgG/IgM» در یک ردیف یا بی‌نوع ⇒ خوانده نمی‌شود
+  let hsvType = null;
+  if (org === "HSV") {
+    const rest = k.replace(/^(hsv|herpessimplexvirus|herpessimplex|herpes)/, "").replace(/ig[gm].*$/, "");
+    hsvType = /^(type)?(i\+ii|1\+2|12|1&2|iandii|1and2)/.test(rest) ? "common"
+      : /^(type)?(ii|2)(?![\d+])/.test(rest) ? "2" : /^(type)?(i|1)(?![\d+i])/.test(rest) ? "1" : "common";
+  }
+  return { org, ig: igs[0].toUpperCase(), hsvType };
+}
+/** حکمِ یک ردیف: pos | neg | equiv | unknown — واژه، یا عدد در برابرِ مرزِ برچسب‌دارِ چاپ‌شده. */
+export function torchRead(raw, reference) {
+  const s = faDigits(raw).trim();
+  if (GREY_RE.test(s)) return "equiv";
+  const q = qualState(s);
+  if (q.state === "pos" || q.state === "neg") return q.state;
+  if (q.state !== "num" || !reference) return "unknown";
+  const c = labelledCuts(reference, "positive|reactive|مثبت", "negative|non[- ]?reactive|منفی");
+  if (!c.pos || !c.neg) return "unknown";   // فقط مرزِ دوسویهٔ برچسب‌دار؛ حدس نمی‌زنیم
+  if (q.cmp === "<" || q.cmp === "≤") return q.n <= c.neg.cut ? "neg" : "unknown";
+  if (q.cmp === ">" || q.cmp === "≥") return q.n >= c.pos.cut ? "pos" : "unknown";
+  return passes(q.n, c.pos) ? "pos" : passes(q.n, c.neg) ? "neg" : c.grey ? "equiv" : "unknown";
+}
+
 export function routeSerology(key, t, sexHint = null, ageHint = null) {
   const k = k0(key);
   if (UNREAD_RE.some((re) => re.test(k))) return { to: "unmapped" };
+  const torch = torchKindOf(t?.name ?? key);
+  if (torch) return torchRead(t.value, t.reference) === "unknown" ? { to: "unmapped" } : { to: "qual" };
   if (HP_IGM_RE.test(k)) return String(t.value ?? "").trim() ? { to: "qual" } : { to: "unmapped" };
 
   const aiKey = autoKeyOf(k);

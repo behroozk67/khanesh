@@ -16,7 +16,7 @@
 //    CDC_STI_2021 (سیفلیس؛ «Syphilis During Pregnancy» و «Congenital Syphilis» همان راهنما)، CDC_PINKBOOK_RUBELLA،
 //    ACOG_RH_PB181 (← Baylor)، ACG_HPYLORI_2024 (← خلاصهٔ رسمیِ ACG).
 // ============================================================
-import { readSerologyValue, rubellaRead, isSyphilisKey, isRubellaIggKey, isIctKey, isHpyloriKey, hpyloriKind, k0 } from "./serology.js";
+import { readSerologyValue, rubellaRead, isSyphilisKey, isRubellaIggKey, isIctKey, isHpyloriKey, hpyloriKind, k0, torchKindOf, torchRead } from "./serology.js";
 import { canBePregnant } from "./patterns_utils.js";
 
 // N20: جملهٔ زمان‌بندی از خودِ urgency می‌آید — همان متنِ patterns_coverage_gaps.js.
@@ -248,7 +248,108 @@ function hpBuild(e) {
   };
 }
 
+// ═══════════ P228: آنتی‌بادیِ HSV، CMV، توکسوپلاسما ═══════════
+// هر جمله از سه صفحهٔ CDC (خوانده‌شده ۲۰۲۶-۱۲-۰۴؛ نقل در MEDICAL_RULES P228). حکم فقط با واژه یا مرزِ برچسب‌دارِ چاپیِ همان ردیف (serology.torchRead).
+// هیچ‌کدام از یک آزمایش حکمِ بیماریِ فعال نمی‌دهد؛ فقط بارداری فوریت را this_week می‌کند.
+const ST_FA = { pos: "مثبت", neg: "منفی", equiv: "مرزی" };
+function torchRows(e, org) {
+  return rowsBy(e, (n) => torchKindOf(n)?.org === org).map((r) => ({ ...r, ...torchKindOf(r.name), st: torchRead(r.raw, e.serologyRef?.[r.name] ?? null) }));
+}
+const pick = (rows, ig) => rows.find((r) => r.ig === ig);
+const rowFa = (r) => `${r.name} روی برگه «${r.raw}» است (${ST_FA[r.st]})`;
+const EQUIV_FA = "این عدد در محدودهٔ مرزیِ چاپ‌شده روی برگه است؛ نه مثبت حساب می‌شود نه منفی، و پزشک ممکن است تکرارِ آزمایش را بخواهد.";
+const INFANT_FA = (who) => `در شیرخوارِ زیرِ یک سال، آنتی‌بادیِ IgG ممکن است از مادر رسیده باشد؛ برای همین از روی این نتیجه دربارهٔ خودِ کودک حکم نمی‌دهیم. ${who}`;
+
+function hsvBuild(e) {
+  const rows = torchRows(e, "HSV"), g = pick(rows, "IGG"), m = pick(rows, "IGM");
+  const base = { pattern: "hsv_antibody_result", sources: ["CDC_STI_2021"], suggest: [], warnings: [] };
+  const parts = rows.map(rowFa).join("؛ ") + ".";
+  if (infant(e)) return { ...base, urgency: "routine", action: ACTION.routine, headline: "نتیجهٔ آنتی‌بادی تبخال (هرپس) در شیرخوار",
+    must_say: `${parts} ${INFANT_FA("این نتیجه را به پزشکِ کودک نشان دهید.")}` };
+  const say = [parts];
+  let headline = "نتیجهٔ آنتی‌بادی تبخال (هرپس سیمپلکس)", suggest = [];
+  if (g?.st === "pos") {
+    headline = "آنتی‌بادی تبخال (هرپس) در خون شما مثبت است — نشانهٔ برخوردِ قبلی با ویروس";
+    say.push("آنتی‌بادیِ IgG یعنی بدنِ شما در گذشته با ویروسِ تبخال (هرپس سیمپلکس) روبه‌رو شده است. این آنتی‌بادی پس از عفونت برای همیشه می‌ماند، پس زمانِ ابتلا را نشان نمی‌دهد.");
+    if (g.hsvType === "2") {
+      say.push("نوعِ ۲ تقریباً همیشه از راهِ تماسِ جنسی منتقل می‌شود و آنتی‌بادی‌اش یعنی عفونتِ ناحیهٔ تناسلی، حتی اگر هیچ‌وقت علامتی نداشته‌اید.",
+        "طبقِ راهنمای CDC، رایج‌ترین آزمایشِ نوعِ ۲ در شاخصِ پایین (زیرِ ۳) زیاد مثبتِ کاذب می‌دهد و پیش از تفسیر باید با روشِ دیگری تأیید شود.",
+        "اگر علامتی ندارید، طبقِ CDC درمانِ دارویی برای پیشگیری از عود لازم نیست؛ دربارهٔ علائم و پیشگیری از انتقال به شریکِ جنسی با پزشک صحبت کنید.");
+      suggest = ["آزمایش تأییدی HSV-2 با روش دوم"];
+    } else if (g.hsvType === "1") {
+      say.push("نوعِ ۱ اغلب همان تبخالِ دهانی است که در کودکی گرفته می‌شود و ممکن است هیچ‌وقت علامت نداده باشد؛ این آزمایش جای عفونت (دهان یا ناحیهٔ تناسلی) را نشان نمی‌دهد.");
+    } else {
+      say.push("این آزمایش نوعِ ۱ و ۲ را از هم جدا نمی‌کند. نوعِ ۱ اغلب همان تبخالِ دهانی است که در کودکی گرفته می‌شود و ممکن است هیچ‌وقت علامت نداده باشد. اگر تعیینِ نوع لازم باشد، پزشک آزمایشِ اختصاصیِ نوعِ ۱ و نوعِ ۲ را درخواست می‌کند.");
+    }
+    if (pregnant(e)) say.push("چون باردار هستید، این نتیجه را به پزشکِ زنانِ خود هم بگویید.");
+  } else if (g?.st === "neg") {
+    headline = "آنتی‌بادی تبخال (هرپس) در خون شما منفی است";
+    say.push("آنتی‌بادیِ IgGِ تبخال دیده نشد. در عفونتِ خیلی تازه آنتی‌بادی ممکن است هنوز ساخته نشده باشد؛ اگر تماسِ مشکوکِ اخیر داشته‌اید، CDC تکرارِ آزمایش را ۱۲ هفته پس از آن تماس توصیه می‌کند.");
+  } else if (g?.st === "equiv") say.push(EQUIV_FA);
+  if (m) say.push("دربارهٔ IgM: طبقِ راهنمای CDC، آزمایشِ IgMِ تبخال مفید نیست و توصیه نمی‌شود، چون نوعِ ۱ و ۲ را از هم جدا نمی‌کند؛ پس نه مثبت بودنش عفونتِ تازه را ثابت می‌کند و نه منفی بودنش آن را رد می‌کند.");
+  return { ...base, urgency: "routine", action: ACTION.routine, headline, must_say: say.join(" "), suggest };
+}
+
+function cmvBuild(e) {
+  const rows = torchRows(e, "CMV"), g = pick(rows, "IGG"), m = pick(rows, "IGM");
+  const base = { pattern: "cmv_antibody_result", sources: ["CDC_CMV_LAB"], suggest: [], warnings: [] };
+  const parts = rows.map(rowFa).join("؛ ") + ".";
+  if (infant(e)) return { ...base, urgency: "routine", action: ACTION.routine, headline: "نتیجهٔ آنتی‌بادی سیتومگالوویروس (CMV) در شیرخوار",
+    must_say: `${parts} ${INFANT_FA("طبقِ CDC، عفونتِ مادرزادیِ CMV با آزمایشِ آنتی‌بادی تشخیص داده نمی‌شود (با آزمایشِ PCR روی بزاق یا ادرار تشخیص داده می‌شود). این نتیجه را به پزشکِ کودک نشان دهید.")}` };
+  const say = [parts];
+  let headline = "نتیجهٔ آنتی‌بادی سیتومگالوویروس (CMV)", urgency = "routine", suggest = [];
+  if (g?.st === "pos") say.push("IgGِ مثبت یعنی در زمانی در گذشته به CMV مبتلا شده‌اید، ولی زمانِ ابتلا را نشان نمی‌دهد. طبقِ CDC بیش از نیمی از بزرگسالان تا ۴۰ سالگی به این ویروس مبتلا شده‌اند، بیشترشان بی‌هیچ علامتی.");
+  else if (g?.st === "neg") say.push("IgGِ منفی یعنی شاهدی از ابتلای قبلی به CMV دیده نمی‌شود.");
+  else if (g?.st === "equiv") say.push(EQUIV_FA);
+  if (m?.st === "pos") {
+    headline = "آنتی‌بادی IgMِ سیتومگالوویروس (CMV) شما مثبت است";
+    say.push("طبقِ CDC، IgMِ مثبت به‌تنهایی عفونتِ تازه را ثابت نمی‌کند، چون در عفونتِ دوباره یا فعال‌شدنِ عفونتِ قدیمی هم دیده می‌شود. IgMِ مثبت همراه با «آویدیتیِ پایینِ IgG» شاهدِ قابلِ اعتمادِ عفونتِ تازه است؛ تکرارِ IgG با فاصلهٔ یک تا سه ماه هم به همین کار می‌آید.");
+    suggest = ["آزمایش آویدیتی IgG سیتومگالوویروس (CMV)"];
+    if (pregnant(e)) {
+      urgency = "this_week";
+      headline = "آنتی‌بادی IgMِ سیتومگالوویروس (CMV) شما مثبت است — در بارداری مهم است";
+      say.push("در بارداری این نتیجه مهم است: طبقِ CDC، عفونتِ تازهٔ مادر در ۳۰ تا ۴۰ درصد (سه‌ماههٔ اول و دوم) و ۴۰ تا ۷۰ درصد (سه‌ماههٔ سوم) به جنین می‌رسد، و در عفونتِ قدیمی این خطر حدودِ ۳ درصد است. این نتیجه را به پزشکِ زنانِ خود نشان دهید.");
+    }
+  } else if (m?.st === "neg") say.push("IgMِ منفی است.");
+  else if (m?.st === "equiv") say.push(`دربارهٔ IgM: ${EQUIV_FA}`);
+  if (g?.st === "pos" && m?.st !== "pos") headline = "آنتی‌بادی IgGِ سیتومگالوویروس (CMV) مثبت است — نشانهٔ ابتلای قبلی";
+  return { ...base, urgency, action: ACTION[urgency], headline, must_say: say.join(" "), suggest };
+}
+
+function toxoBuild(e) {
+  const rows = torchRows(e, "TOXO"), g = pick(rows, "IGG"), m = pick(rows, "IGM");
+  const base = { pattern: "toxo_antibody_result", sources: ["CDC_TOXO_DPDX"], suggest: [], warnings: [] };
+  const parts = rows.map(rowFa).join("؛ ") + ".";
+  if (infant(e)) return { ...base, urgency: "routine", action: ACTION.routine, headline: "نتیجهٔ آنتی‌بادی توکسوپلاسما در شیرخوار",
+    must_say: `${parts} ${INFANT_FA("طبقِ CDC، نمونهٔ نوزادی که به توکسوپلاسموزِ مادرزادی مشکوک است باید در آزمایشگاهِ مرجع بررسی شود. این نتیجه را به پزشکِ کودک نشان دهید.")}` };
+  const say = [parts];
+  let headline = "نتیجهٔ آنتی‌بادی توکسوپلاسما", urgency = "routine", suggest = [];
+  if (g?.st === "pos") say.push("IgGِ مثبت یعنی در زمانی در گذشته به توکسوپلاسما مبتلا شده‌اید.");
+  else if (g?.st === "neg") say.push("IgGِ منفی یعنی شاهدی از ابتلای قبلی به توکسوپلاسما دیده نمی‌شود.");
+  else if (g?.st === "equiv") say.push(EQUIV_FA);
+  if (m?.st === "pos") {
+    headline = "آنتی‌بادی IgMِ توکسوپلاسما شما مثبت است";
+    say.push("طبقِ CDC، تفسیرِ IgMِ مثبت دشوار است: ممکن است تا ۱۸ ماه پس از عفونت باقی بماند، و دقتش بین روش‌ها و آزمایشگاه‌ها فرق می‌کند. برای تعیینِ زمانِ عفونت، آزمایش‌های تأییدی در یک آزمایشگاهِ مرجع توصیه می‌شود.");
+    suggest = ["آزمایش تأییدی توکسوپلاسما در آزمایشگاه مرجع (از جمله آویدیتی IgG)"];
+    if (pregnant(e)) {
+      urgency = "this_week";
+      headline = "آنتی‌بادی IgMِ توکسوپلاسما شما مثبت است — در بارداری مهم است";
+      say.push("در بارداری زمانِ عفونت مهم است، چون عفونتِ تازهٔ مادر در دورانِ بارداری می‌تواند به جنین برسد و درمانِ مادر ممکن است این احتمال را کم کند. این نتیجه را به پزشکِ زنانِ خود نشان دهید.");
+    }
+  } else if (m?.st === "neg") {
+    say.push("IgMِ منفی تقریباً عفونتِ تازه را رد می‌کند.");
+    if (g?.st === "pos" && pregnant(e)) {
+      urgency = "this_week";
+      say.push("در بارداری، اگر این آزمایش اواخرِ بارداری انجام شده باشد، این الگو ممکن است عفونتی قدیمی باشد؛ ولی ممکن است عفونتِ اوایلِ همین بارداری هم باشد که IgMِ آن دیگر پایین آمده است. این نتیجه را به پزشکِ زنانِ خود نشان دهید.");
+    }
+  } else if (m?.st === "equiv") say.push(`دربارهٔ IgM: ${EQUIV_FA}`);
+  if (g?.st === "pos" && m?.st !== "pos") headline = "آنتی‌بادی IgGِ توکسوپلاسما مثبت است — نشانهٔ ابتلای قبلی";
+  if (g?.st === "neg" && m?.st === "neg") headline = "آنتی‌بادی توکسوپلاسما در خون شما منفی است";
+  return { ...base, urgency, action: ACTION[urgency], headline, must_say: say.join(" "), suggest };
+}
+
 const hasRows = (e, pred) => Object.keys(e.qual ?? {}).some(pred);
+const hasTorch = (org) => (e) => hasRows(e, (n) => torchKindOf(n)?.org === org);
 
 export const RULES_SEROLOGY = [
   { id: "syphilis_screen_result", match: (e) => hasRows(e, isSyphilisKey), build: syphilisBuild },
@@ -256,4 +357,7 @@ export const RULES_SEROLOGY = [
   { id: "rubella_igg_status", match: (e) => { const x = rubellaState(e); return !!x && (infant(e) || x.st.state !== "unknown"); }, build: rubellaBuild },
   { id: "indirect_coombs_result", match: (e) => hasRows(e, isIctKey), build: ictBuild },
   { id: "h_pylori_result", match: (e) => hasRows(e, (n) => isHpyloriKey(n) && hpyloriKind(n)), build: hpBuild },
+  { id: "hsv_antibody_result", match: hasTorch("HSV"), build: hsvBuild },
+  { id: "cmv_antibody_result", match: hasTorch("CMV"), build: cmvBuild },
+  { id: "toxo_antibody_result", match: hasTorch("TOXO"), build: toxoBuild },
 ];
