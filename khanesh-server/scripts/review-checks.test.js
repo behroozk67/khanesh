@@ -1,0 +1,52 @@
+// گزارشِ بات بازبینی: هیچ شناسه‌ای بیرون نرود و پرچم‌های قطعی درست بنشینند.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { reviewJob, buildReport } from "./review-checks.mjs";
+
+const row = (result, extra = {}) => ({ id: "job-123", status: "completed", updated_at: "2026-12-04 08:00:00", result_json: JSON.stringify(result), ...extra });
+
+test("RV1 — نام، شماره، کد ملی، شناسهٔ کاربر و unread هرگز در خروجی نیستند", () => {
+  const out = JSON.stringify(reviewJob(row({
+    user_id: 77, member_id: 5, phone: "09121234567", patient: { name: "علی رضایی" },
+    summary: "شماره ۰۹۱۲۱۲۳۴۵۶۷ و ali@x.com", interpretation: "کد ۰۰۱۲۳۴۵۶۷۸",
+    extracted_tests: [
+      { test: "نام بیمار", value: "علی رضایی", reference: "—" },
+      { test: "Patient ID", value: "AB-99", reference: "—" },
+      { test: "Hemoglobin", value: "11.2 g/dL", reference: "13-17" },
+      { test: "Sex Hormone Binding Globulin", value: "40", reference: "18-54" },
+    ],
+    _engine: { urgency: "routine", tests: [{ name: "هموگلوبین", value: 11.2, range: "13-17", fa: "پایین" }],
+      unread: ["علی رضایی", "کد ملی 0012345678"], context: { sex: "male", age_text: "45 سال", conditions_applied: [{ id: "dm2", fa: "دیابت" }] } },
+  })));
+  for (const bad of ["علی", "رضایی", "09121234567", "0012345678", "ali@x.com", "AB-99", "user_id", "member_id", "job-123", "دیابت", "77"])
+    assert.ok(!out.includes(bad), `leaked: ${bad}`);
+  assert.ok(out.includes("Hemoglobin") && out.includes("Sex Hormone Binding Globulin"));
+  assert.ok(out.includes("male") && out.includes("45 سال"));
+});
+
+test("RV2 — پرچم‌های قطعی", () => {
+  const j = reviewJob(row({
+    summary: "", interpretation: "HGB شما پایین است؛ TSH طبیعی است.",
+    ocr_warnings: ["صفحه تار بود"], extracted_tests: [{ test: "Hb", value: "11 ⚠️" }],
+    _engine: { urgency: "emergency", tests: [{}], uncovered: ["LDH"], unread: ["x", "y"],
+      unitConversions: [{ name: "کراتینین", raw: 80, value: 0.9, to: "mg/dL", basis: "magnitude" }, { basis: "printed" }] },
+  }));
+  const codes = Object.fromEntries(j.flags.map((f) => [f.code, f.detail]));
+  assert.deepEqual(codes.raw_key_in_text, ["HGB"]);   // TSH در نامِ فارسی‌اش هست ⇒ خطا نیست
+  assert.equal(codes.unread_rows, 2);
+  assert.equal(codes.low_confidence_values, 1);
+  assert.equal(codes.unit_not_printed.length, 1);
+  for (const c of ["empty_summary", "uncovered_abnormal", "ocr_warnings", "urgency_emergency"]) assert.ok(c in codes, c);
+  assert.ok(!("empty_interpretation" in codes));
+});
+
+test("RV3 — کارِ ناموفق و بستهٔ گزارش: پرچم‌دارها جلو، متنِ بیش از سقف حذف", () => {
+  const rows = [row({ summary: "a", interpretation: "b", _engine: { tests: [{}] } }, { id: "ok" }),
+    { id: "f", status: "failed", updated_at: "x", result_json: JSON.stringify({ error: "خطا 09121234567" }) }];
+  const rep = buildReport(rows, { since: 1, until: 2, maxFull: 1 });
+  assert.equal(rep.total, 2);
+  assert.equal(rep.jobs[0].status, "failed");
+  assert.ok(!JSON.stringify(rep).includes("09121234567"));
+  assert.equal(rep.jobs[1].truncated, true);
+  assert.equal(rep.flag_counts.failed, 1);
+});
