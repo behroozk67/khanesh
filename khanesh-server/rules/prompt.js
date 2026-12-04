@@ -416,6 +416,7 @@ const GENERIC_DIRECTIVE = new RegExp(
 // زمان‌بندی‌ای که با خودش محتوا می‌آورد و نباید با آن برود:
 const REQUEST = /بخواهید|تکرار شود/;                                       // «…بخواهید CBC روی نمونهٔ تازه تکرار شود»
 const SPECIALIST = /متخصص|هماتولوژیست|نفرولوژیست|اورولوژ|ناباروری|ماما|انکولوژ/;  // مقصدِ ارجاع
+const SPEC_DEST = new RegExp(`متخصصِ?\\s+[^\\s،.]+|${SPECIALIST.source}`);
 // 🔴 بازبینیِ دور ۲ (کد #2): «هفته» در «چند هفته بعد تکرار می‌شود» فاصلهٔ تکرارِ آزمایش است، نه زمانِ مراجعه.
 const INTERVAL = /(پس از|بعد از)\s+(یک|دو|سه|چند|\d+)\s+هفته|(یک|دو|سه|چند|\d+)\s+هفته\s+(بعد|دیگر)/g;
 const maskInterval = (s) => s.replace(INTERVAL, " ");
@@ -457,7 +458,8 @@ const WAIT_SUFFICES = /(پس از|بعد از)\s+(یک|دو|سه|چند|\d+)\s+(
 function nonFinalRemainder(action, finalStrength, finalUrgent = false, finalText = "") {
   const finalIsEr = finalStrength >= 4;
   // P225 (S04): «در نوبتِ عادی با پزشک یا ماما پیگیری کنید.» کنارِ دستورِ نهاییِ «… به ماما یا پزشکِ زنان نشان دهید» فقط تکرارِ همان مقصد است.
-  const sameDest = (s) => { const sp = s.match(SPECIALIST)?.[0]; return !!sp && finalText.includes(sp) && !CONTENT.test(s) && !REQUEST.test(s); };
+  //   مقصد = «متخصص» با واژهٔ بعدش؛ «متخصص غدد» کنارِ «متخصص گوارش» مقصدِ دیگری است و می‌ماند.
+  const sameDest = (s) => { const sp = s.match(SPEC_DEST)?.[0]; return !!sp && finalText.includes(sp) && !CONTENT.test(s) && !REQUEST.test(s); };
   return actionSentences(action)
     .map((s) => {
       if (REASSURE.test(s)) return null;
@@ -609,16 +611,23 @@ export function condenseRecommendations(list) {
   items.forEach((r, i) => {
     const m = String(r).trim().match(TEST_REQUEST);
     if (!m || m[3].includes("—")) return;
-    const others = items.filter((x, j) => j !== i && !TEST_REQUEST.test(String(x).trim())).map(String);
+    // شرطی («اگر باردار هستید، X را مطرح کنید») درخواستِ بی‌شرط را نمی‌پوشاند.
+    const others = items.filter((x, j) => j !== i && !TEST_REQUEST.test(String(x).trim()) && !CONDITIONAL.test(String(x).trim())).map(String);
     if (requestCovered(m[3].trim(), !!m[1], others)) { drop.add(i); return; }
     // P195 (S09): «فشارخون» و «معاینهٔ ته‌چشم» زیرِ «این آزمایش‌ها» می‌آمدند (N8)؛ جملهٔ جدا می‌گیرند.
     if (m[1]) repeat.push(`${m[2] && /^(ادرار|مدفوع|خون)(?=\s|\(|$)/.test(m[3].trim()) ? m[2] : ""}${m[3]}`.trim());
     else (NON_LAB.test(m[3].trim()) ? exams : fresh).push(m[3].trim());
     reqIdx.push(i);
   });
-  // P225 (S06): «… مکملِ گیاهی یا دوزِ بالای استامینوفن» از دو یافتهٔ کبد، دو بار با دو جمله‌بندی ⇒ اولی.
+  // P225 (S06): «… مکملِ گیاهی یا دوزِ بالای استامینوفن» از دو یافتهٔ کبد، دو بار با دو جمله‌بندی ⇒ یک جمله. دو جمله‌بندیِ کبد
+  //   هر کدام چیزی دارد که دیگری ندارد (الکل / داروهای بدون نسخه) ⇒ اجتماعِ همان دو، بی ادعای تازه. بقیهٔ حالت‌ها: اولی.
   const hepatotox = items.map((r, i) => (/استامینوفن/.test(r) && /گیاهی/.test(r) && !drop.has(i) ? i : -1)).filter((i) => i >= 0);
-  hepatotox.slice(1).forEach((i) => drop.add(i));
+  if (hepatotox.length >= 2) {
+    if (hepatotox.some((i) => /الکل ننوشید/.test(items[i])) && hepatotox.some((i) => /داروهای بدون نسخه/.test(items[i]))) {
+      items[hepatotox[0]] = "تا تکرارِ آزمایش الکل ننوشید، و تا وقتی پزشک بررسی نکرده از داروهای بدون نسخه (به‌خصوص استامینوفن) و مکملِ گیاهی پرهیز کنید.";
+    }
+    hepatotox.slice(1).forEach((i) => drop.add(i));
+  }
   // P225 (S20): «مشاوره با پزشک دربارهٔ خطر قلبی‌عروقی» کنارِ دستوری که خودش «خطر قلبی» را با پزشک می‌سنجد.
   items.forEach((r, i) => {
     if (String(r).trim() === "مشاوره با پزشک دربارهٔ خطر قلبی‌عروقی" && items.some((x, j) => j !== i && /خطر قلبی/.test(x))) drop.add(i);
