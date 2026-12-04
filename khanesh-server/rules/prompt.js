@@ -588,7 +588,7 @@ export function condenseRecommendations(list) {
     const m = String(r).trim().match(TEST_REQUEST);
     if (!m || m[3].includes("—")) return;
     // P195 (S09): «فشارخون» و «معاینهٔ ته‌چشم» زیرِ «این آزمایش‌ها» می‌آمدند (N8)؛ جملهٔ جدا می‌گیرند.
-    if (m[1]) repeat.push(`${m[2] && /^(ادرار|مدفوع|خون)$/.test(m[3].trim()) ? m[2] : ""}${m[3]}`.trim());
+    if (m[1]) repeat.push(`${m[2] && /^(ادرار|مدفوع|خون)(?=\s|\(|$)/.test(m[3].trim()) ? m[2] : ""}${m[3]}`.trim());
     else (NON_LAB.test(m[3].trim()) ? exams : fresh).push(m[3].trim());
     reqIdx.push(i);
   });
