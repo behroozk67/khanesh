@@ -37,6 +37,13 @@ test("P224-2: خون روی برگه ولی یافتهٔ خون به سیلند�
   assert.ok(!/یا خون در ادرار دارید/.test(all), all);
 });
 
+test("P224-5: نوارِ مثبت، میکروسکوپ بی‌گلبول ⇒ کریستال «خونی که دیده شده» نمی‌گوید؛ شرطِ «خون در ادرار» هم نه", () => {
+  const { e, p } = run([row("Blood", "2+", "", "Negative", U), row("RBC", "0-1", "/HPF", "0 - 2", U), row("Crystals", "Uric Acid (Many)", "", "", U)]);
+  assert.ok(f(p, "hematuria_pattern"));
+  assert.ok(!/خونی که در همین ادرار دیده شده/.test(f(p, "urine_crystals").must_say));
+  assert.ok(!/یا خون در ادرار دارید/.test(buildEngineRecommendations(p, e).join(" | ")));
+});
+
 test("P224-3: بی‌خون ⇒ همان شرط و همان تکرار؛ مایعات فقط برای اسید اوریک/اگزالات، نه تریپل‌فسفات", () => {
   const { e, p } = run([row("Crystals", "Ca Oxalate (Few)", "", "", U)]);
   const all = buildEngineRecommendations(p, e).join(" | ");

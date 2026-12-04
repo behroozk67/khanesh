@@ -417,6 +417,8 @@ export function urineBloodOnSheet(e) {
   const rbcHigh = urineCellState(e, /rbc|گلبول\s*قرمز/i, 3) === "high";
   return blood || rbcHigh;
 }
+// گلبولِ قرمز در *میکروسکوپ* بالا (همان شاخهٔ hematuriaBase). نوارِ مثبت با میکروسکوپِ منفی «گلبول دیده نشده» می‌گوید (N21).
+export const urineRbcSeen = (e) => urineCellState(e, RBC_RE, URINE_RBC_UPPER_HPF) === "high";
 export function hematuriaFires(e) {
   if (!urineBloodOnSheet(e)) return false;
   const blood = urinePositive(e, /urine\s*blood|ur\s*blood|خون\s*ادرار|hematuria/i);

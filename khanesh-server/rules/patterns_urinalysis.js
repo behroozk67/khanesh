@@ -18,7 +18,7 @@ import { crystalAxis, CRYSTAL_FA, sgState, urineGrade, urineBiliState, urobilSta
 import { creatClause } from "./patterns_urine_casts.js";
 import { RULES_BIOCHEM } from "./patterns_biochem.js";
 import { RULES_HEMATOLOGY } from "./patterns_hematology.js";
-import { bacteriuriaFires, utiFires, esteraseWithoutCellsFires, hematuriaFires, urineBloodOnSheet } from "./patterns_nephrology.js";
+import { bacteriuriaFires, utiFires, esteraseWithoutCellsFires, hematuriaFires, urineBloodOnSheet, urineRbcSeen } from "./patterns_nephrology.js";
 
 /** فوریت و جملهٔ اقدام از یک تصمیم (N20)؛ کپیِ محلی، مثلِ patterns_urine_casts. */
 function actionFor(urgency, { week, routine }) {
@@ -129,8 +129,8 @@ export const RULES_URINALYSIS = [
           headline: `در ادرارِ شما کریستالِ ${faList(ax.types)} دیده شده است`,
           must_say:
             ax.types.map((t) => CRYSTAL_STONE_TEXT[t]).join(" ") +
-            (hematuria
-              ? " این کریستال به‌تنهایی به معنای سنگِ کلیه نیست؛ ولی کنارِ خونی که در همین ادرار دیده شده، پزشک احتمالِ سنگ را هم در نظر می‌گیرد."
+            (hematuria && urineRbcSeen(e)
+              ?" این کریستال به‌تنهایی به معنای سنگِ کلیه نیست؛ ولی کنارِ خونی که در همین ادرار دیده شده، پزشک احتمالِ سنگ را هم در نظر می‌گیرد."
               : " این کریستال به‌تنهایی به معنای سنگِ کلیه نیست؛ ولی اگر سابقهٔ سنگ یا دردِ پهلو دارید، یا در آزمایش‌های تکراری هم دیده شود، ارزشِ بررسی دارد.") +
             (ax.types.some((t) => t === "uric_acid" || t === "calcium_oxalate") ? STONE_FLUIDS : "") +
             others,
