@@ -4,7 +4,9 @@
 /barresi   اجرای همین حالای کرانِ بازبینی روی ۲۴ ساعتِ اخیر؛ گزارش مثلِ گزارشِ روزانه همین‌جا می‌آید
 /menu      فهرستِ دستورها
 
-پلاگین‌ها در گیت‌وی مالتی‌پلکس سراسری‌اند؛ هر دستور فقط وقتی جواب می‌دهد که پیام به باتِ همین پروفایل رسیده باشد.
+نصب: ~/.hermes/profiles/khanesh-review/plugins/ و `hermes -p khanesh-review plugins enable khanesh-review-cmds`.
+در پروفایلِ default نصب نشود: گیت‌وی دستورِ پلاگین را از پروفایلِ همان بات می‌خواند («Unrecognized slash command»).
+نگهبانِ _mine فقط احتیاط است.
 """
 from __future__ import annotations
 
