@@ -26,7 +26,7 @@ test("RV1 — نام، شماره، کد ملی، شناسهٔ کاربر و unr
 
 test("RV2 — پرچم‌های قطعی", () => {
   const j = reviewJob(row({
-    summary: "", interpretation: "HGB شما پایین است؛ TSH طبیعی است.",
+    summary: "", interpretation: "HGB شما پایین است؛ TSH طبیعی است؛ CA 125 و CA 19-9 طبیعی‌اند.",
     ocr_warnings: ["صفحه تار بود"], extracted_tests: [{ test: "Hb", value: "11 ⚠️" }],
     _engine: { urgency: "emergency", tests: [{}], uncovered: ["LDH"], unread: ["x", "y"],
       unitConversions: [{ name: "کراتینین", raw: 80, value: 0.9, to: "mg/dL", basis: "magnitude" }, { basis: "printed" }] },

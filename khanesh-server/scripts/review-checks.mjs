@@ -24,7 +24,8 @@ const IDENTITY_LABEL = /نام|ملی|پزشک|بیمار|شماره|موبای�
 // کلیدِ خام فقط وقتی خطاست که نامِ فارسی‌اش خودِ کلید را در بر نگیرد (TSH در «… (TSH)» مجاز است).
 const RAW_KEYS = Object.keys(FA_NAMES).filter((k) =>
   /^[A-Z][A-Z0-9_]{1,}$/.test(k) && !new RegExp(`\\b${k}\\b`, "i").test(FA_NAMES[k]));
-const RAW_KEY_RE = new RegExp(`(?<![A-Za-z0-9_-])(${RAW_KEYS.join("|")})(?![A-Za-z0-9_-])`, "g");
+// «CA 125» / «CA 19-9» نامِ تومورمارکر است، نه کلیدِ CA (کلسیم): کلیدی که پشتش عدد بیاید شمرده نمی‌شود.
+const RAW_KEY_RE = new RegExp(`(?<![A-Za-z0-9_-])(${RAW_KEYS.join("|")})(?![A-Za-z0-9_-]|\\s*\\d)`, "g");
 
 const texts = (r) => [r?.summary, r?.interpretation, ...(Array.isArray(r?.general_recommendations) ? r.general_recommendations : [])]
   .filter((x) => typeof x === "string");
