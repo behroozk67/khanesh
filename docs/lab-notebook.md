@@ -426,3 +426,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N83 — An unknown urine row on a mixed sheet vanished** (found 2026-12-03, misread sweep).
 - **What it did:** on the photo path an unrecognised urine-page row goes to `qual` as «Urine X», not to `unread`. On a sheet with blood tests too, the unexplained-row net only checked a closed list of dipstick names, so «RBC 15-20» misread as «RBQ» (S26, S33) appeared nowhere. The same misread on a urine-only sheet was named.
 - **Rule:** when a net narrows its scope to avoid false alarms (CRP, troponin), narrow by the property that defines the false alarm (not a urine row), not by a list of the rows you happened to know.
+
+**N84 — A conditional red flag asked about something the sheet already showed** (P221 → P224, S33).
+- **What it did:** the stone-crystal action said «اگر دردِ پهلو یا خون در ادرار دارید، زودتر مراجعه کنید» to a patient whose same sheet had Blood 2+ and RBC 15–20. P221 gated that clause only on the UTI finding, so the hematuria case stayed broken.
+- **Rule:** an «اگر … دارید» clause is checked against the sheet's own rows, not against one other finding. When gating it, grep every row the condition names (here: urine blood and RBC), and gate on the row, because the finding that owns the row can hand off to another rule.

@@ -18,7 +18,7 @@ import { crystalAxis, CRYSTAL_FA, sgState, urineGrade, urineBiliState, urobilSta
 import { creatClause } from "./patterns_urine_casts.js";
 import { RULES_BIOCHEM } from "./patterns_biochem.js";
 import { RULES_HEMATOLOGY } from "./patterns_hematology.js";
-import { bacteriuriaFires, utiFires, esteraseWithoutCellsFires } from "./patterns_nephrology.js";
+import { bacteriuriaFires, utiFires, esteraseWithoutCellsFires, hematuriaFires, urineBloodOnSheet } from "./patterns_nephrology.js";
 
 /** فوریت و جملهٔ اقدام از یک تصمیم (N20)؛ کپیِ محلی، مثلِ patterns_urine_casts. */
 function actionFor(urgency, { week, routine }) {
@@ -28,6 +28,9 @@ function actionFor(urgency, { week, routine }) {
 const REPEAT_UA_MORNING = "کامل ادرار — تکرار با نمونهٔ اولِ صبح";
 const REPEAT_UA_MIDSTREAM = "کامل ادرار — تکرار با نمونهٔ وسطِ ادرار، پس از شستنِ ناحیهٔ تناسلی";
 const REPEAT_UA = "کامل ادرار — تکرار پس از چند روز، برای دیدنِ پایداریِ یافته";
+// P224 (S33): NIDDK «Kidney Stones — Eating, Diet & Nutrition» و «Treatment» (بازبینی‌شده ۲۰۱۷، باز شد): مایعات، بیشتر آب،
+//   مهم‌ترین پیشگیری از بیشترِ انواعِ سنگ، «مگر نارسایی کلیه». فقط اسید اوریک و اگزالاتِ کلسیم؛ تریپل‌فسفات سنگِ عفونی است.
+const STONE_FLUIDS = " نوشیدنِ مایعاتِ کافی، بیشتر آب، مهم‌ترین کار برای پیشگیری از سنگِ کلیه است، مگر اینکه پزشک گفته باشد مایعات را محدود کنید.";
 
 const faList = (types) => {
   const o = types.map((t) => CRYSTAL_FA[t]);
@@ -119,21 +122,29 @@ export const RULES_URINALYSIS = [
       }
       if (ax.label === "stone") {
         const urgency = "routine";
+        const hematuria = hematuriaFires(e);
         return {
           pattern: "urine_crystals_stone",
           urgency,
           headline: `در ادرارِ شما کریستالِ ${faList(ax.types)} دیده شده است`,
           must_say:
             ax.types.map((t) => CRYSTAL_STONE_TEXT[t]).join(" ") +
-            " این کریستال به‌تنهایی به معنای سنگِ کلیه نیست؛ ولی اگر سابقهٔ سنگ یا دردِ پهلو دارید، یا در آزمایش‌های تکراری هم دیده شود، ارزشِ بررسی دارد." +
+            (hematuria
+              ? " این کریستال به‌تنهایی به معنای سنگِ کلیه نیست؛ ولی کنارِ خونی که در همین ادرار دیده شده، پزشک احتمالِ سنگ را هم در نظر می‌گیرد."
+              : " این کریستال به‌تنهایی به معنای سنگِ کلیه نیست؛ ولی اگر سابقهٔ سنگ یا دردِ پهلو دارید، یا در آزمایش‌های تکراری هم دیده شود، ارزشِ بررسی دارد.") +
+            (ax.types.some((t) => t === "uric_acid" || t === "calcium_oxalate") ? STONE_FLUIDS : "") +
             others,
           // P221 (S32): کنارِ الگوی عفونت، دستورِ آن («اگر سوزش ادرار، تب یا درد پهلو دارید، زودتر مراجعه کنید») همین شرط را دارد ⇒
           //   جملهٔ شرطیِ دوم نه. کشتِ آلودهٔ همین برگه «تکرار آزمایش و کشت ادرار با نمونهٔ تازه» را می‌خواهد ⇒ تکرارِ جدای آزمایشِ ادرار نه.
+          // P224 (S33): خونِ ادرار روی همین برگه ⇒ «اگر … خون در ادرار دارید» با برگه تناقض دارد؛ یافتهٔ خونِ ادرار خودش
+          //   «تکرار آزمایش ادرار» را می‌خواهد ⇒ تکرارِ دوم نه.
           action: actionFor(urgency, {
             week: "این هفته با پزشک مطرح کنید.",
-            routine: utiFires(e) ? "در نوبتِ عادی با پزشک مطرح کنید." : "در نوبتِ عادی با پزشک مطرح کنید؛ اگر دردِ پهلو یا خون در ادرار دارید، زودتر مراجعه کنید.",
+            routine: utiFires(e) ? "در نوبتِ عادی با پزشک مطرح کنید."
+              : urineBloodOnSheet(e) ? "در نوبتِ عادی با پزشک مطرح کنید؛ اگر دردِ پهلو دارید، زودتر مراجعه کنید."
+              : "در نوبتِ عادی با پزشک مطرح کنید؛ اگر دردِ پهلو یا خون در ادرار دارید، زودتر مراجعه کنید.",
           }),
-          suggest: urineCultureContaminated(e) ? [] : [REPEAT_UA],
+          suggest: urineCultureContaminated(e) || hematuria ? [] : [REPEAT_UA],
         };
       }
       const urgency = "routine";

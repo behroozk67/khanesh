@@ -401,29 +401,37 @@ export const RULES_NEPHROLOGY = [
   // ── هماچوری (خون در ادرار) ──
   {
     id: "hematuria_pattern",
-    match: (e) => {
-      const blood = urinePositive(e, /urine\s*blood|ur\s*blood|خون\s*ادرار|hematuria/i);
-      // P84 (N19): «RBC: Many» ⇒ همان «بالا»؛ پیش‌تر null و هیچ یافته‌ای (۳۰–۴۰ this_week بود، «Many» هیچ).
-      const rbcHigh = urineCellState(e, /rbc|گلبول\s*قرمز/i, 3) === "high";
-      if (!(blood || rbcHigh)) return false;
-      // اگر تصویر خاص‌تر (گلومرولونفریت) هست، واگذار کن
-      if (isGlomerulonephritis(e)) return false;
-      // سیلندرِ گلبولِ قرمز منشأ را تعیین کرده (درونِ کلیه) — به urine_cast_rbc واگذار کن، همان‌طور که به GN.
-      // 🔴 بازبینیِ پزشکی B2: کنارِ آن، این یافته یا «عفونت و سنگ … قاعدگی» می‌گفت (کنارِ «نه از مثانه»، N21)
-      //    یا «شاید هموگلوبینِ آزاد/میوگلوبین» (کنارِ «گلبول داخلِ سیلندر گیر افتاده»). M169e، M169i، M167d.
-      if (castAxis(e).label === "rbc_cast") return false;
-      // رابدومیولیز: CK خیلی بالا + خون ادرار → آن الگو پوشش می‌دهد
-      const ck = e.graded.find((g) => g.test === "CK");
-      const ckVeryHigh = ck?.abnormal && ck.dir === "high" && ck.value > 1000;
-      if (ckVeryHigh && blood) return false;
-      return true;
-    },
+    match: (e) => hematuriaFires(e),
     // 🔴 تا 395a5d7 این یافته بی‌توجه به میکروسکوپ همیشه «خون (گلبول قرمز) دیده شده» می‌گفت — حتی وقتی
     //    فقط نوار مثبت بود و میکروسکوپ گلبولی ندیده بود. نوار به *رنگدانه* واکنش می‌دهد، نه به سلول.
     //    سه حالت (FR-011، اصلِ دوم)؛ فوریت در هر سه this_week می‌ماند (V12).
     build: (e) => hematuriaUtiGate(e, hematuriaMensesGate(e, hematuriaBuild(e))),
   },
 ];
+
+// P224 (S33): خونِ ادرار روی برگه (نوارِ مثبت یا گلبولِ قرمزِ بالا). کریستال با آن شرطِ «اگر … خون در ادرار دارید» را نمی‌گوید،
+//   حتی وقتی یافتهٔ خون به GN/سیلندر/رابدو واگذار شده.
+export function urineBloodOnSheet(e) {
+  const blood = urinePositive(e, /urine\s*blood|ur\s*blood|خون\s*ادرار|hematuria/i);
+  // P84 (N19): «RBC: Many» ⇒ همان «بالا»؛ پیش‌تر null و هیچ یافته‌ای (۳۰–۴۰ this_week بود، «Many» هیچ).
+  const rbcHigh = urineCellState(e, /rbc|گلبول\s*قرمز/i, 3) === "high";
+  return blood || rbcHigh;
+}
+export function hematuriaFires(e) {
+  if (!urineBloodOnSheet(e)) return false;
+  const blood = urinePositive(e, /urine\s*blood|ur\s*blood|خون\s*ادرار|hematuria/i);
+  // اگر تصویر خاص‌تر (گلومرولونفریت) هست، واگذار کن
+  if (isGlomerulonephritis(e)) return false;
+  // سیلندرِ گلبولِ قرمز منشأ را تعیین کرده (درونِ کلیه) — به urine_cast_rbc واگذار کن، همان‌طور که به GN.
+  // 🔴 بازبینیِ پزشکی B2: کنارِ آن، این یافته یا «عفونت و سنگ … قاعدگی» می‌گفت (کنارِ «نه از مثانه»، N21)
+  //    یا «شاید هموگلوبینِ آزاد/میوگلوبین» (کنارِ «گلبول داخلِ سیلندر گیر افتاده»). M169e، M169i، M167d.
+  if (castAxis(e).label === "rbc_cast") return false;
+  // رابدومیولیز: CK خیلی بالا + خون ادرار → آن الگو پوشش می‌دهد
+  const ck = e.graded.find((g) => g.test === "CK");
+  const ckVeryHigh = ck?.abnormal && ck.dir === "high" && ck.value > 1000;
+  if (ckVeryHigh && blood) return false;
+  return true;
+}
 
 // P146 (برگهٔ بستریِ کودکِ ۷ ساله): «در دوره‌ی قاعدگی نمونه آلوده می‌شود» و «در خانم‌ها … خارج از دوره قاعدگی» به کودک و مرد
 //   گفته می‌شد. همان دروازهٔ P107 (mayMenstruate)؛ جنس/سنِ نامعلومِ بزرگسال ⇒ بایت‌به‌بایت همان متنِ قبلی (M167c).

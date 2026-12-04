@@ -576,7 +576,8 @@ export function buildEngineRecommendations(patterns, engineOut) {
 // حذف یا ساخته نمی‌شود، جز ادغامِ درخواست‌های آزمایش در یک جمله و حذفِ جملهٔ «فهرستِ داروها»ی کوتاه‌تر وقتی بلندترش هست.
 // هشدارها («اگر …»)، دستورِ نهایی و هر موردی که با الگو نمی‌خواند بایت‌به‌بایت می‌مانند.
 // ⚠️ buildEngineRecommendations عمداً دست‌نخورده است: expert.js، missingSuggestions و ~۴۰ تست فهرستِ تکی را می‌خوانند.
-const TEST_REQUEST = /^درخواست\s+(تکرارِ?\s+)?(?:آزمایش\s+)?(.+?)\s+از پزشک$/;
+// P224 (S33): «تکرار آزمایش ادرار» زیرِ «تکرار این موارد» فقط «ادرار» می‌شد؛ وقتی نام فقط نمونه است (ادرار/مدفوع/خون)، «آزمایش» می‌ماند.
+const TEST_REQUEST = /^درخواست\s+(تکرارِ?\s+)?(آزمایش\s+)?(.+?)\s+از پزشک$/;
 // P188-باز: «لیست کامل داروها…» (کبد، سیروز) همان جمله است و سه بار در یک برگه می‌آمد.
 const MED_LIST = /^(?:فهرستِ?\s+داروهایتان|لیست کامل داروها).*همراه ببرید\.?$/;
 export function condenseRecommendations(list) {
@@ -585,9 +586,10 @@ export function condenseRecommendations(list) {
   const reqIdx = [];
   items.forEach((r, i) => {
     const m = String(r).trim().match(TEST_REQUEST);
-    if (!m || m[2].includes("—")) return;
+    if (!m || m[3].includes("—")) return;
     // P195 (S09): «فشارخون» و «معاینهٔ ته‌چشم» زیرِ «این آزمایش‌ها» می‌آمدند (N8)؛ جملهٔ جدا می‌گیرند.
-    (m[1] ? repeat : NON_LAB.test(m[2].trim()) ? exams : fresh).push(m[2].trim());
+    if (m[1]) repeat.push(`${m[2] && /^(ادرار|مدفوع|خون)$/.test(m[3].trim()) ? m[2] : ""}${m[3]}`.trim());
+    else (NON_LAB.test(m[3].trim()) ? exams : fresh).push(m[3].trim());
     reqIdx.push(i);
   });
   const drop = new Set();
