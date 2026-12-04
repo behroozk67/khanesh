@@ -2298,7 +2298,9 @@ export function ocrToEngineInput(ocr) {
     // اوروبیلینوژن: واحدش کنارِ مقدار می‌ماند، چون ۳.۲ µmol/L طبیعی و ۴ mg/dL بالاست (بازبینیِ پزشکی B2، N3)؛
     // مقدارِ ناخوانا یا مبهم به «تفسیر نشدند» می‌رود، نه بی‌صدا در qual (بازبینی #۴، N18).
     if (/^(urine\s*)?urobil|اوروبیل/i.test(String(t.name).trim())) {
-      const uv = t.unit ? `${t.value} ${t.unit}` : String(t.value);
+      const withUnit = t.unit ? `${t.value} ${t.unit}` : String(t.value);
+      // P226: «Normal» با ستونِ «Qual» به «Normal Qual» می‌چسبید و «تفسیر نشدند» می‌شد. واژهٔ بی‌رقم واحد ندارد؛ عدد واحدش را نگه می‌دارد.
+      const uv = urobilValueState(withUnit) === "unknown" && !/\d/.test(String(t.value)) ? String(t.value) : withUnit;
       if (urobilValueState(uv) !== "unknown") qual[t.name] = uv;
       else unmapped.push(t.name);
       continue;
@@ -2510,6 +2512,9 @@ export function ocrToEngineInput(ocr) {
         qual[/colou?r|رنگ/.test(key) ? "Urine Color" : "Urine Appearance"] = raw;
         continue;
       }
+      // P226: «Leukocyte: Neg» روی نوارِ ادرار همان استراز است (برگهٔ واقعی؛ پیش‌تر «تفسیر نشدند»). فقط مقدارِ نواری؛
+      //   «Leukocyte 5-6 /hpf» شمارشِ میکروسکوپی است و همان مسیرِ قبلی را می‌رود (N25).
+      if (/^leu[ck]ocytes?$/.test(key) && DIPSTICK_VALUE_RE.test(raw)) { qual["Leukocyte Esterase"] = raw; continue; }
       const dn = onUrinePage ? null : DIPSTICK_AMBIG_NAME[key];   // صفحهٔ ادرارِ خالص: لایهٔ ۳ (پایین) همین را می‌کند
       if (dn && (key === "bilirubin" ? urineBiliValueState(raw) !== "unknown" : DIPSTICK_VALUE_RE.test(raw))) {
         qual[dn] = raw;

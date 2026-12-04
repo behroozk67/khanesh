@@ -15,7 +15,7 @@ description: بازبینی روزانه و فقط گزارشی تفسیرهای
 
 ## چه چیزی را بسنج
 1. پرچم‌ها (flags). معنی هر کد:
-   failed = تفسیر انجام نشد · empty_summary یا empty_interpretation = متن خالی ماند · raw_key_in_text = نام انگلیسی خام موتور در متن بیمار آمد ·
+   failed = تفسیر انجام نشد · patient_mismatch_asked = سن یا جنسیت برگه با پروفایل فرق داشت و از کاربر پرسیده شد (طراحی عمدی است، خطا نیست؛ فقط تعدادش را در آمار بیاور) · empty_summary یا empty_interpretation = متن خالی ماند · raw_key_in_text = نام انگلیسی خام موتور در متن بیمار آمد ·
    uncovered_abnormal = عدد غیرطبیعی بدون توضیح ماند · unread_rows = ردیف‌هایی از برگه شناخته نشد · ocr_warnings = هشدار خواندن برگه ·
    low_confidence_values = عددی با اطمینان کم خوانده شد · unit_not_printed = واحد روی برگه نبود و حدس زده شد · no_engine یا no_graded_tests = موتور هیچ آزمایشی را درجه‌بندی نکرد ·
    urgency_emergency یا urgency_soon = فوریت بالا (خودش خطا نیست، فقط دقت کن).

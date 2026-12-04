@@ -3,6 +3,7 @@
 // شناسهٔ کاربر/عضو، شماره، نام، شرایطِ زمینه‌ای و ردیف‌های ناشناخته (`unread`، متنِ چاپیِ آزاد) هرگز بیرون نمی‌روند.
 import { createHash } from "node:crypto";
 import { FA_NAMES, faName } from "../rules/names.js";
+import { NAME_MAP } from "../rules/adapter.js";
 
 const toLatinDigits = (s) => String(s ?? "")
   .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
@@ -21,9 +22,11 @@ export function scrub(s) {
 // سن و جنس مجازند و عمداً اینجا نیستند (Sex Hormone Binding Globulin هم نباید بیفتد).
 const IDENTITY_LABEL = /نام|ملی|پزشک|بیمار|شماره|موبایل|تلفن|آدرس|پذیرش|بیمه|رهگیری|تولد|\b(name|national|doctor|dr|patient|tel|phone|mobile|address|insurance|birth|dob|id)\b/i;
 
-// کلیدِ خام فقط وقتی خطاست که نامِ فارسی‌اش خودِ کلید را در بر نگیرد (TSH در «… (TSH)» مجاز است).
+// فقط کلیدِ داخلیِ موتور (با «_»، مثل NEUT_ABS و GLU_F) که روی هیچ برگه‌ای چاپ نمی‌شود خطاست (N8).
+// اختصارِ استانداردی که برگه هم چاپ می‌کند (ALP، FT4، HGB) را خودِ موتور عمداً می‌نویسد («آنزیم ALP»، «هورمون تیروئید (FT4)»).
+const normName = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const RAW_KEYS = Object.keys(FA_NAMES).filter((k) =>
-  /^[A-Z][A-Z0-9_]{1,}$/.test(k) && !new RegExp(`\\b${k}\\b`, "i").test(FA_NAMES[k]));
+  /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/.test(k) && !(normName(k) in NAME_MAP) && !new RegExp(`\\b${k}\\b`, "i").test(FA_NAMES[k]));
 // «CA 125» / «CA 19-9» نامِ تومورمارکر است، نه کلیدِ CA (کلسیم): کلیدی که پشتش عدد بیاید شمرده نمی‌شود.
 const RAW_KEY_RE = new RegExp(`(?<![A-Za-z0-9_-])(${RAW_KEYS.join("|")})(?![A-Za-z0-9_-]|\\s*\\d)`, "g");
 
@@ -36,7 +39,9 @@ export function reviewJob({ id, status, updated_at, result_json }) {
   let r = null;
   try { r = JSON.parse(result_json ?? "null"); } catch { /* خراب */ }
   if (status !== "completed") {
-    return { ref, at: updated_at, status, flags: [{ code: "failed", detail: scrub(r?.error ?? "بدون پیام").slice(0, 200) }] };
+    // پرسشِ «سن/جنسیتِ برگه با پروفایل فرق دارد؛ ادامه؟» (server.js، 422) خطا نیست؛ کاربر انتخاب می‌کند.
+    const code = r?.code === "PATIENT_MISMATCH" ? "patient_mismatch_asked" : "failed";
+    return { ref, at: updated_at, status, flags: [{ code, detail: scrub(r?.error ?? "بدون پیام").slice(0, 200) }] };
   }
   const e = r?._engine;
   const flags = [];

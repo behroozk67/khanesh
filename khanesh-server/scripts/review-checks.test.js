@@ -26,13 +26,13 @@ test("RV1 — نام، شماره، کد ملی، شناسهٔ کاربر و unr
 
 test("RV2 — پرچم‌های قطعی", () => {
   const j = reviewJob(row({
-    summary: "", interpretation: "HGB شما پایین است؛ TSH طبیعی است؛ CA 125 و CA 19-9 طبیعی‌اند.",
+    summary: "", interpretation: "NEUT_ABS شما پایین است؛ HGB و TSH و آنزیم ALP و FT4 طبیعی است؛ CA 125 و CA 19-9 طبیعی‌اند.",
     ocr_warnings: ["صفحه تار بود"], extracted_tests: [{ test: "Hb", value: "11 ⚠️" }],
     _engine: { urgency: "emergency", tests: [{}], uncovered: ["LDH"], unread: ["x", "y"],
       unitConversions: [{ name: "کراتینین", raw: 80, value: 0.9, to: "mg/dL", basis: "magnitude" }, { basis: "printed" }] },
   }));
   const codes = Object.fromEntries(j.flags.map((f) => [f.code, f.detail]));
-  assert.deepEqual(codes.raw_key_in_text, ["HGB"]);   // TSH در نامِ فارسی‌اش هست ⇒ خطا نیست
+  assert.deepEqual(codes.raw_key_in_text, ["NEUT_ABS"]);   // اختصارهای چاپی (HGB، ALP، FT4، TSH) خطا نیستند
   assert.equal(codes.unread_rows, 2);
   assert.equal(codes.low_confidence_values, 1);
   assert.equal(codes.unit_not_printed.length, 1);
@@ -49,4 +49,6 @@ test("RV3 — کارِ ناموفق و بستهٔ گزارش: پرچم‌دار�
   assert.ok(!JSON.stringify(rep).includes("09121234567"));
   assert.equal(rep.jobs[1].truncated, true);
   assert.equal(rep.flag_counts.failed, 1);
+  const asked = reviewJob({ id: "m", status: "failed", updated_at: "x", result_json: JSON.stringify({ code: "PATIENT_MISMATCH", error: "جنسیت فرق دارد" }) });
+  assert.equal(asked.flags[0].code, "patient_mismatch_asked");
 });
