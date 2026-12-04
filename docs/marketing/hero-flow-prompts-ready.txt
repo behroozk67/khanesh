@@ -103,4 +103,4 @@ Add the Persian copy as a DOM/CSS layer over the video, with the project font
 file would be a second source of truth, and this product ships no health score,
 no percentage, no "biological age" and no 0-100 gauge.
 
-FULL REASONING + the other two ideas: docs/hero-motion-flow-prompts.md
+FULL REASONING + the other two ideas: docs/marketing/hero-motion-flow-prompts.md

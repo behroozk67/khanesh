@@ -486,7 +486,7 @@ Vite است (‏۵۰۳۱ بایت؛ نمادهای `bluesky`، `discord`، `docu
 - `.specs/reports/design-reference.md` — بندِ ۱۰ («کپی نکن») و بندِ ۱۱ (توکن‌های پیشنهادی)
 - `khanesh/public/lab/CREDITS.md` — وضعیتِ پروانه‌ایِ تصاویر (بندِ ۲ تصمیمِ باز)
 - `khanesh/src/RangeBand.jsx` + `khanesh/src/rangeMath.js` — گرامرِ گرافیکیِ موجود
-- `docs/hero-motion-flow-prompts.md` — سندِ پرامپت‌ها (مکملِ بخشِ تصاویرِ همین سند)
+- `docs/marketing/hero-motion-flow-prompts.md` — سندِ پرامپت‌ها (مکملِ بخشِ تصاویرِ همین سند)
 
 > ⚠️ آنچه در این سند **اندازه‌گیری نشده** و پیش از اجرا باید سنجیده شود:
 > درصدِ کاهشِ حجمِ AVIF روی خودِ فایل‌ها · پشتیبانیِ `@property` ·
