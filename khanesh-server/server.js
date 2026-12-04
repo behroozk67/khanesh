@@ -721,9 +721,11 @@ const OCR_PROMPT = `تو یک استخراج‌کنندهٔ دقیق داده ا
     { "name": "Glucose", "value": "106", "unit": "mg/dl", "reference": "70 - 100", "flag": "H", "confidence": "high", "section": "Biochemistry" },
     { "name": "Glucose", "value": "Negative", "unit": null, "reference": null, "flag": null, "confidence": "high", "section": "Urine Analysis" }
   ],
-  "unreadable_notes": []
+  "unreadable_notes": [],
+  "not_lab_sheet": false
 }
 
+not_lab_sheet فقط وقتی true است که در کلِ سند هیچ ردیفِ آزمایشی نیست و سند چیزِ دیگری است (مثلاً گزارشِ پاتولوژی، کولونوسکوپی، آندوسکوپی، سونوگرافی، رادیولوژی یا نسخه). اگر سند هم ردیفِ آزمایش دارد و هم گزارشِ دیگری، ردیف‌ها را مثلِ همیشه بخوان و false بگذار.
 flag یکی از "H" | "L" | null است.
 confidence یکی از "high" | "low" است.`;
 
@@ -932,7 +934,7 @@ async function readImages(imageDataUrls, onPage) {
       const i = cursor++;
       const label = `صفحه ${i + 1}`;
       try {
-        const ocr = await readImage(await uprightImage(imageDataUrls[i], label), label);
+        const ocr = await readPage(imageDataUrls[i], label);
         results[i] = { page: i + 1, ok: true, ocr };
         onPage?.(i + 1, Array.isArray(ocr?.tests) ? ocr.tests.length : null);
       } catch (e) {
@@ -1056,7 +1058,33 @@ export function mergePages(pageResults) {
     unreadableNotes: notes,
     mismatch,
     okCount: ok.length,
+    notLabSheet: ok.some((p) => p.ocr?.not_lab_sheet === true) || notes.some((n) => NOT_LAB_NOTE_RE.test(String(n))),
   };
+}
+
+// بات بازبینی ۲۰۲۶-۱۲-۰۴: گزارشِ پاتولوژی/کولونوسکوپی «۰ تست» می‌داد و کاربر پیامِ «عکس واضح‌تری بگیرید» می‌گرفت. خواننده
+//   خودش در یادداشت گفته بود سند برگهٔ آزمایش نیست. فقط وقتی هیچ مقداری خوانده نشده به کار می‌رود (مسیرِ تفسیر دست نمی‌خورد).
+export const NOT_LAB_NOTE_RE = /(not|نیست)[^.]{0,40}(lab|آزمایش)|(برگه|سند)[^.]{0,40}آزمایش[^.]{0,30}نیست|patholog|colonoscop|endoscop|radiolog|sonograph|ultrasound|biopsy|پاتولوژی|کولونوسکوپی|آندوسکوپی|سونوگرافی|رادیولوژی|بیوپسی/i;
+
+/**
+ * یک صفحه: صاف‌کردن (P191) و خواندن. اگر صفحهٔ چرخانده‌شده ۰ تست داد، عکسِ اصلی یک بار دیگر خوانده می‌شود —
+ * P191 قول داده بود «هرگز بدتر از قبل نمی‌شود»، ولی چرخشِ غلط همین را نقض می‌کند (بات بازبینی: ۷ از ۱۳ صفحهٔ «۰ تست» چرخیده بودند).
+ */
+export async function readPage(src, label, upright = uprightImage, read = readImage) {
+  const up = await upright(src, label);
+  let ocr = await read(up, label);
+  const count = (o) => (Array.isArray(o?.tests) ? o.tests.length : 0);
+  if (up !== src && count(ocr) === 0) {
+    console.log(`OCR ${label}: پس از چرخش ۰ تست — عکسِ اصلی دوباره خوانده می‌شود`);
+    try { const o2 = await read(src, label); if (count(o2) > 0) ocr = o2; }
+    catch (e) { console.warn(`OCR ${label}: خواندنِ دوبارهٔ عکسِ اصلی شکست (${e.message})`); }
+  }
+  // لاگِ تشخیصی بی‌متنِ برگه: فقط شمارش‌ها.
+  if (count(ocr) === 0) {
+    const notes = Array.isArray(ocr?.unreadable_notes) ? ocr.unreadable_notes.filter(Boolean).length : 0;
+    console.log(`OCR ${label}: ۰ تست — چرخیده=${up !== src ? "بله" : "نه"}، یادداشت=${notes}، not_lab_sheet=${ocr?.not_lab_sheet === true}`);
+  }
+  return ocr;
 }
 
 // ============================================================
@@ -1360,6 +1388,13 @@ const analyzeHandler = async (req, res) => {
       lastMergedOcr = mergedOcr;
 
       const { text, warnings } = ocrToText(mergedOcr);
+      if (!text && merged.notLabSheet) {
+        return res.status(422).json({
+          error: "این سند برگهٔ آزمایش نیست (مثلاً گزارشِ پاتولوژی، کولونوسکوپی یا سونوگرافی). آزمایار فقط برگهٔ آزمایش (مثلِ خون و ادرار) را تفسیر می‌کند؛ این گزارش را به پزشکِ خود نشان دهید.",
+          code: "NOT_LAB_SHEET",
+          failed_pages: merged.failedPages,
+        });
+      }
       if (!text) {
         return res.status(422).json({
           error: "هیچ مقدار خوانایی در عکس‌ها پیدا نشد. لطفاً عکس واضح‌تری بگیرید یا مقادیر را دستی وارد کنید.",

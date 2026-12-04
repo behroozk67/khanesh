@@ -2014,3 +2014,47 @@ test("T221: P221 (S32) — «Mucus» و «Bacteria» توضیح‌داده‌ن�
   assert.equal(body.general_recommendations.filter((s) => /نمونهٔ تازهٔ وسطِ ادرار/.test(s)).length, 1, recs);
   assert.ok(!/اگر دردِ پهلو یا خون در ادرار دارید/.test(recs), recs);
 });
+
+// ── بات بازبینی ۲۰۲۶-۱۲-۰۴: «هیچ مقدار خوانایی پیدا نشد» در ۱۰ تفسیر ─────────────
+// ۴ تا گزارشِ پاتولوژی/کولونوسکوپی بودند (پیامِ غلطِ «عکس واضح‌تر»)؛ در ۷ از ۱۳ صفحهٔ دیگر P191 عکس را چرخانده بود و بعد ۰ تست.
+test("OCR1: صفحهٔ چرخیده با ۰ تست ⇒ عکسِ اصلی دوباره خوانده می‌شود؛ چرخیده‌ی موفق یا نچرخیده ⇒ یک خواندن", async () => {
+  const { readPage } = await import("./server.js");
+  const seen = [];
+  const read = async (img) => { seen.push(img); return img === "orig" ? { tests: [{ name: "Hb", value: "13" }] } : { tests: [] }; };
+  const ocr = await readPage("orig", "p", async () => "rotated", read);
+  assert.deepEqual(seen, ["rotated", "orig"]);
+  assert.equal(ocr.tests.length, 1);
+  let n = 0;
+  await readPage("orig", "p", async () => "rotated", async () => { n++; return { tests: [{ name: "Hb", value: "13" }] }; });
+  await readPage("orig", "p", async (s) => s, async () => { n++; return { tests: [] }; });
+  assert.equal(n, 2);
+});
+
+test("OCR2: سندِ غیرِآزمایشی از روی فیلدِ not_lab_sheet یا یادداشتِ خواننده", async () => {
+  const { mergePages, NOT_LAB_NOTE_RE } = await import("./server.js");
+  const page = (ocr) => ({ page: 1, ok: true, ocr: { tests: [], unreadable_notes: [], ...ocr } });
+  assert.equal(mergePages([page({ not_lab_sheet: true })]).notLabSheet, true);
+  assert.equal(mergePages([page({ unreadable_notes: ["این سند یک برگهٔ آزمایشگاهی (CBC یا بیوشیمی) نیست، بلکه گزارش کلونوسکوپی است."] })]).notLabSheet, true);
+  assert.equal(mergePages([page({ unreadable_notes: ["SURGICAL PATHOLOGY REPORT - Stomach, mucosa, polyp, biopsy"] })]).notLabSheet, true);
+  assert.equal(mergePages([page({ unreadable_notes: ["ستون نتیجه تار بود"] })]).notLabSheet, false);
+  assert.ok(!NOT_LAB_NOTE_RE.test("Hemoglobin: مقدار خوانا نبود"));
+});
+
+test("OCR3: عکسِ گزارشِ کولونوسکوپی ⇒ ۴۲۲ با NOT_LAB_SHEET، نه «عکس واضح‌تری بگیرید»؛ عکسِ ناخوانا ⇒ همان پیامِ قبلی", async () => {
+  const send = async (ocr) => {
+    llmPayload = { patient: {}, ...ocr };
+    const res = await realFetch(`${baseUrl}/api/analyze`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ imageDataUrls: ["data:image/png;base64,iVBORw0KGgo="], patient: { sex: "زن", age: "40 سال" } }),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  const a = await send({ tests: [], unreadable_notes: ["این سند برگهٔ آزمایشگاهی نیست، بلکه گزارش کلونوسکوپی است."] });
+  assert.equal(a.status, 422, JSON.stringify(a.body));
+  assert.equal(a.body.code, "NOT_LAB_SHEET");
+  assert.doesNotMatch(a.body.error, /واضح‌تری/);
+  const b = await send({ tests: [], unreadable_notes: [] });
+  assert.equal(b.status, 422);
+  assert.equal(b.body.code, undefined);
+  assert.match(b.body.error, /واضح‌تری/);
+});
