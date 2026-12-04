@@ -420,7 +420,8 @@ const SPECIALIST = /متخصص|هماتولوژیست|نفرولوژیست|او�
 const INTERVAL = /(پس از|بعد از)\s+(یک|دو|سه|چند|\d+)\s+هفته|(یک|دو|سه|چند|\d+)\s+هفته\s+(بعد|دیگر)/g;
 const maskInterval = (s) => s.replace(INTERVAL, " ");
 // محتوایی که با زمان‌بندیِ جمله نمی‌رود: تکرارِ آزمایش، درمان، دارو، لام. «ارجاع» عمداً نیست (SPECIALIST، زیرِ اورژانس نه).
-const CONTENT = /تکرار|بخواهید|دارو|درمان|استاتین|رژیم|سرم وریدی|لام خون|آزمایش‌های بالا/;
+// P225 (S08): «در اورژانس بگویید پتاسیمتان 5.9 بوده تا آن را پایش کنند.» محتواست (عدد را به اورژانس برسان)، نه زمان‌بندی.
+const CONTENT = /تکرار|بخواهید|دارو|درمان|استاتین|رژیم|سرم وریدی|لام خون|آزمایش‌های بالا|پایش کنند/;
 // سرِ زمان‌بندیِ جمله‌ای که محتوایش می‌ماند: «این هفته با پزشک … تا X» ⇒ «با پزشک … تا X».
 const TIMELINE_HEAD = /^(این هفته|همین امروز|همین چند روز|در همین هفته‌های پیشِ رو|در هفته جاری|(در\s+)?نوبتِ?\s*عادیِ?(\s+بعدی)?|در ویزیتِ? بعدی|در فرصت مناسب و در ویزیت بعدی|هرچه زودتر(\s*\([^)]*\))?)\s+(حتماً\s+)?/;
 // 🔴 کد #3: دلگرمیِ بی‌مرجع — «نگرانیِ فوری ندارد» جدا از یافته‌اش دربارهٔ کلِ برگه خوانده می‌شود.
@@ -453,8 +454,10 @@ function redundantConditional(s, finalStrength) {
 // P149 (برگهٔ لوپوس): «اگر علامتی ندارید، معمولاً تکرارِ آزمایش پس از چند هفته کافی است.» کنارِ دستورِ «۲۴–۴۸ ساعت»/اورژانس
 //   انتظاری را تأیید می‌کند که دستورِ نهایی رد کرده. شرطی است، پس CONDITIONAL نگهش می‌داشت.
 const WAIT_SUFFICES = /(پس از|بعد از)\s+(یک|دو|سه|چند|\d+)\s+(هفته|ماه)[^.]*کافی/;
-function nonFinalRemainder(action, finalStrength, finalUrgent = false) {
+function nonFinalRemainder(action, finalStrength, finalUrgent = false, finalText = "") {
   const finalIsEr = finalStrength >= 4;
+  // P225 (S04): «در نوبتِ عادی با پزشک یا ماما پیگیری کنید.» کنارِ دستورِ نهاییِ «… به ماما یا پزشکِ زنان نشان دهید» فقط تکرارِ همان مقصد است.
+  const sameDest = (s) => { const sp = s.match(SPECIALIST)?.[0]; return !!sp && finalText.includes(sp) && !CONTENT.test(s) && !REQUEST.test(s); };
   return actionSentences(action)
     .map((s) => {
       if (REASSURE.test(s)) return null;
@@ -466,7 +469,7 @@ function nonFinalRemainder(action, finalStrength, finalUrgent = false) {
       const tail = contentTail(s);
       if (tail) return tail;
       if (DANGLING_REQUEST.test((s.match(DIRECTIVE_TAIL) ?? s.match(VISIT_AND_TAIL))?.[1]?.trim() ?? "")) return null;   // P147
-      if (CONTENT.test(s) || REQUEST.test(s) || (!finalIsEr && SPECIALIST.test(s))) return s.replace(TIMELINE_HEAD, "");
+      if (CONTENT.test(s) || REQUEST.test(s) || (!finalIsEr && SPECIALIST.test(s) && !sameDest(s))) return s.replace(TIMELINE_HEAD, "");
       return null;
     })
     .filter(Boolean);
@@ -537,7 +540,7 @@ export function buildEngineRecommendations(patterns, engineOut) {
     if (f.action && f !== final && f.action !== final?.action && f.urgency !== "none") {
       // 🔴 کد #4: جمله‌ای که در فهرست هست («این برگه را همراه ببرید» در دستورِ نهایی) دوباره نمی‌آید.
       const soFar = normalizeRec(texts().join(" "));
-      const rest = nonFinalRemainder(f.action, finalStrength, (URGENCY_RANK[final?.urgency] ?? 0) >= URGENCY_RANK.soon)
+      const rest = nonFinalRemainder(f.action, finalStrength, (URGENCY_RANK[final?.urgency] ?? 0) >= URGENCY_RANK.soon, final?.action ?? "")
         .filter((s) => !(erNow && CONDITIONAL.test(s) && /اورژانس/.test(s)))
         // P183: «حداکثر ظرفِ ۲۴ تا ۴۸ ساعت» زیرِ «همین حالا اورژانس» نمی‌آید (N20)؛ بقیهٔ جمله می‌ماند.
         .map((s) => (erNow ? s.replace(/^(?:در اسرع وقت،\s*)?(?:حداکثر\s+)?ظرفِ ۲۴ تا ۴۸ ساعتِ آینده،?\s*/, "") : s))
@@ -580,21 +583,51 @@ export function buildEngineRecommendations(patterns, engineOut) {
 const TEST_REQUEST = /^درخواست\s+(تکرارِ?\s+)?(آزمایش\s+)?(.+?)\s+از پزشک$/;
 // P188-باز: «لیست کامل داروها…» (کبد، سیروز) همان جمله است و سه بار در یک برگه می‌آمد.
 const MED_LIST = /^(?:فهرستِ?\s+داروهایتان|لیست کامل داروها).*همراه ببرید\.?$/;
+// P225 (بررسیِ ۳۳ برگه): درخواستی که موردِ دیگرِ همین فهرست همان را خواسته، دوباره نمی‌آید.
+//   S02: «آزمایش الکتروفورز هموگلوبین را مطرح کنید» + «درخواست آزمایش الکتروفورز هموگلوبین از پزشک».
+//   S19: «آزمایشِ کبد را ۴ تا ۱۲ هفته بعد تکرار کنید» + «تکرار ALT و AST». S09: «تکرار آزمایش کلیه پس از چند هفته» + «تکرار کراتینین».
+const ASKS = /مطرح کنید|بخواهید|تکرار کنید/;
+function requestCovered(name, isRepeat, others) {
+  // «X را … مطرح کنید» یا «تکرارِ X»؛ نامی که فقط در گذر آمده («کنترل قند و فشارخون بررسی شود») نه.
+  if (name.length >= 4 && others.some((r) => (r.includes(`${name} را`) && ASKS.test(r))
+    || (isRepeat && (r.includes(`تکرار ${name}`) || r.includes(`تکرارِ ${name}`))))) return true;
+  if (isRepeat && /^(ALT|AST)(\s|،|$)/.test(name) && others.some((r) => /آزمایشِ?\s*کبد[^.]*تکرار/.test(r))) return true;
+  return isRepeat && name === "کراتینین" && others.some((r) => /تکرار\s+آزمایشِ?\s*کلیه/.test(r));
+}
+// P225: نامی که سرِ نامِ دیگرِ همان فهرست است («لام خون محیطی» کنارِ «لام خون محیطی (شیستوسیت)»؛ S12، S20) یک بار، بلندترش.
+const uniqNames = (a) => {
+  const u = [...new Set(a)];
+  return u.filter((x) => !u.some((y) => y !== x && (y.startsWith(`${x} `) || y.startsWith(`${x}(`))));
+};
+// P225 (S27): دستورِ فولات «اگر باردار هستید…، کمبودِ فولات را همین هفته مطرح کنید» را گفته ⇒ نیمهٔ بارداریِ هشدارِ P212 تکرار است.
+const FOLIC_MAY_TAIL = /^(تا بررسیِ B12، خودسرانه دوزِ بالای اسید فولیک شروع نکنید)؛ اگر (قصدِ بارداری دارید|احتمالِ بارداری هست)، منتظر نمانید و همین هفته بپرسید\.$/;
 export function condenseRecommendations(list) {
   const items = [...(list ?? [])];
   const fresh = [], repeat = [], exams = [];
   const reqIdx = [];
+  const drop = new Set();
   items.forEach((r, i) => {
     const m = String(r).trim().match(TEST_REQUEST);
     if (!m || m[3].includes("—")) return;
+    const others = items.filter((x, j) => j !== i && !TEST_REQUEST.test(String(x).trim())).map(String);
+    if (requestCovered(m[3].trim(), !!m[1], others)) { drop.add(i); return; }
     // P195 (S09): «فشارخون» و «معاینهٔ ته‌چشم» زیرِ «این آزمایش‌ها» می‌آمدند (N8)؛ جملهٔ جدا می‌گیرند.
     if (m[1]) repeat.push(`${m[2] && /^(ادرار|مدفوع|خون)(?=\s|\(|$)/.test(m[3].trim()) ? m[2] : ""}${m[3]}`.trim());
     else (NON_LAB.test(m[3].trim()) ? exams : fresh).push(m[3].trim());
     reqIdx.push(i);
   });
-  const drop = new Set();
+  // P225 (S06): «… مکملِ گیاهی یا دوزِ بالای استامینوفن» از دو یافتهٔ کبد، دو بار با دو جمله‌بندی ⇒ اولی.
+  const hepatotox = items.map((r, i) => (/استامینوفن/.test(r) && /گیاهی/.test(r) && !drop.has(i) ? i : -1)).filter((i) => i >= 0);
+  hepatotox.slice(1).forEach((i) => drop.add(i));
+  // P225 (S20): «مشاوره با پزشک دربارهٔ خطر قلبی‌عروقی» کنارِ دستوری که خودش «خطر قلبی» را با پزشک می‌سنجد.
+  items.forEach((r, i) => {
+    if (String(r).trim() === "مشاوره با پزشک دربارهٔ خطر قلبی‌عروقی" && items.some((x, j) => j !== i && /خطر قلبی/.test(x))) drop.add(i);
+  });
+  if (items.some((r) => /کمبودِ فولات را همین هفته/.test(r))) {
+    items.forEach((r, i) => { const m = String(r).trim().match(FOLIC_MAY_TAIL); if (m) items[i] = `${m[1]}.`; });
+  }
   if (reqIdx.length >= 2) {
-    const uniq = (a) => [...new Set(a)];
+    const uniq = uniqNames;
     const parts = [];
     if (fresh.length) parts.push(`برای روشن شدن علت، پزشک ممکن است این آزمایش‌ها را لازم بداند: ${uniq(fresh).join("، ")}.`);
     if (exams.length) parts.push(`پزشک ممکن است این بررسی‌ها را ${fresh.length ? "هم " : ""}لازم بداند: ${uniq(exams).join("، ")}.`);
@@ -721,7 +754,8 @@ export function engineSummary(engineOut, patterns) {
   const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
   const action = (patterns.findings ?? []).filter((f) => !f.minor && !f.supplementary).length;
   return `بیشترِ نتایج (${fa(normal)} از ${fa(graded.length)}) در محدودهٔ طبیعی است و هیچ موردی فوری نیست` +
-    (action ? `؛ ${fa(action)} موردِ جزئی در ادامه آمده که در نوبتِ عادی با پزشک مرور می‌شوند.` : ".");
+    // P225 (S02، S19): «۱ موردِ … مرور می‌شوند» — فعل با شمار.
+    (action ? `؛ ${fa(action)} موردِ جزئی در ادامه آمده که در نوبتِ عادی با پزشک مرور ${action === 1 ? "می‌شود" : "می‌شوند"}.` : ".");
 }
 
 function buildEngineFallbackResultAdult(engineOut, patterns) {

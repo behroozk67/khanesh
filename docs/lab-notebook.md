@@ -430,3 +430,7 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N84 — A conditional red flag asked about something the sheet already showed** (P221 → P224, S33).
 - **What it did:** the stone-crystal action said «اگر دردِ پهلو یا خون در ادرار دارید، زودتر مراجعه کنید» to a patient whose same sheet had Blood 2+ and RBC 15–20. P221 gated that clause only on the UTI finding, so the hematuria case stayed broken.
 - **Rule:** an «اگر … دارید» clause is checked against the sheet's own rows, not against one other finding. When gating it, grep every row the condition names (here: urine blood and RBC), and gate on the row, because the finding that owns the row can hand off to another rule.
+
+**N85 — Dropping a timeline sentence orphaned the sentence after it** (found 2026-12-04, 33-sheet offline review; fixed in P225).
+- **What it did:** under another finding's final instruction, a non-final action loses its unconditional timeline sentence. «نوبت عادی. معمولاً این آزمایش چند هفته بعد تکرار می‌شود.» left «این آزمایش» with no referent on an 8-finding sheet (S13). «در اورژانس بگویید پتاسیمتان 5.9 بوده…» was itself classed as timeline (it says «اورژانس») and dropped, so the ER never heard the potassium value (S08).
+- **Rule:** an action sentence after a timeline sentence must name its subject («آزمایشِ TSH», not «این آزمایش»). A sentence that carries information for the clinician is content even if it names a place. Check every multi-finding sheet's recs for pronoun-led items.

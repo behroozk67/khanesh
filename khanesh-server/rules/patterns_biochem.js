@@ -3795,7 +3795,9 @@ function neonateAcidosisUrgent(e) {
   return phLow || (ph?.value != null && ph.value < NEONATE_ACIDOSIS_PH) || (h?.value != null && h.value < NEONATE_ACIDOSIS_HCO3);
 }
 // بستری: زمان را صدای بخش تعیین می‌کند («همین حالا … پرستار»)؛ متن زمانِ دیگری نمی‌گوید.
-const neonateAcidosisSeenFa = (e) => (onInpatient(e) ? "" : neonateAcidosisUrgent(e) ? "همین حالا " : "همین امروز ");
+// P225 (S10): کنارِ قندِ زیرِ ۴۰ (neonatal_hypoglycemia_acidosis، اورژانس «همین حالا») «همین امروز» زمانِ دومِ رقیب بود (N20).
+const neonateGluEmergency = (e) => isNeonate(e.age) && (e.graded ?? []).some((g) => ["GLU_F", "GLU_2H", "GLU_RANDOM"].includes(g.test) && g.value != null && g.value < 40);
+const neonateAcidosisSeenFa = (e) => (onInpatient(e) ? "" : neonateAcidosisUrgent(e) || neonateGluEmergency(e) ? "همین حالا " : "همین امروز ");
 // نوزاد با pHِ نه‌پایین (یا بی pH): یک متن برای هر بی‌کربنات — بی «اسیدوز… دیابت… رسیدگیِ فوری» (بازبینیِ P184، N20).
 function neonateNotAcidSay(e) {
   const ph = e.graded.find((g) => g.test === "PH"), h = e.graded.find((g) => g.test === "HCO3");
