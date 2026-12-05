@@ -2293,12 +2293,7 @@ export const RULES_BIOCHEM = [
   //   ۵۵ فقط شرطی (پروفایل «بسیار پرخطر» را نمی‌پرسد). فقط متن؛ فوریت routine/none. LDLِ نامعتبر (TG > ۴۰۰ و غیرمستقیم) حکم نمی‌گیرد.
   {
     id: "chd_ldl_target",
-    match: (e) => {
-      if (!e.conditions?.includes("chd") || e.pregnant || (e.age != null && e.age < 18)) return false;
-      const ldl = e.graded.find((g) => g.test === "LDL");
-      const tg = val(e).TG;
-      return ldl?.value != null && !(tg != null && tg > 400 && !e.ldlDirect);
-    },
+    match: (e) => chdOwnsLdl(e),
     build: (e) => {
       const ldl = e.graded.find((g) => g.test === "LDL").value;
       const above = ldl >= CHD_LDL_TARGET;
@@ -2311,7 +2306,8 @@ export const RULES_BIOCHEM = [
         must_say: above
           ? `چون بیماری عروق قلب دارید، هدفِ LDL برای شما زیرِ ${CHD_LDL_TARGET} است و عددِ شما ${ldl} بالاتر از آن است. دارو را خودسرانه کم یا زیاد نکنید و با پزشک مطرح کنید.`
           : `LDL شما ${ldl} است و زیرِ هدفِ ${CHD_LDL_TARGET} برای بیمارِ قلبی. اگر پزشک شما را بسیار پرخطر می‌داند، هدف پایین‌تر (زیرِ ۵۵) است.`,
-        action: above ? "در نوبتِ عادی با پزشکِ قلب یا پزشکِ خود مطرح کنید." : "اقدامِ خاصی لازم نیست؛ داروهایتان را طبقِ دستورِ پزشک ادامه دهید.",
+        // P229-R: بی‌زمان‌بندی — کنارِ کارتِ چربیِ «این هفته» «نوبتِ عادی» رقیب نمی‌سازد (N20).
+        action: above ? "هدفِ LDL را با پزشکِ قلب یا پزشکِ خود مطرح کنید." : "اقدامِ خاصی لازم نیست؛ داروهایتان را طبقِ دستورِ پزشک ادامه دهید.",
         suggest: [],
         warnings: [],
       };
@@ -3094,7 +3090,17 @@ function thyroidFirst(e, cholHigh, ldlHigh, ldlVeryHigh) {
 
 const CHD_LDL_TARGET = 70;
 
+// P229-R (N20، یک برچسب برای یک عدد): وقتی هدفِ بیمارِ قلبی (۷۰) برقرار است، صاحبِ هدفِ LDL همان است و بازوی هدفِ دیابت (۱۰۰)
+//   کنار می‌رود — هدفِ سخت‌گیرانه‌تر برنده است (فرضِ این تغییر؛ بازبین تأیید کند). LDLِ محاسبه‌ایِ نامعتبر (TG > ۴۰۰) هدف نمی‌گیرد.
+function chdOwnsLdl(e) {
+  if (!e.conditions?.includes("chd") || e.pregnant || (e.age != null && e.age < 18)) return false;
+  const ldl = e.graded.find((g) => g.test === "LDL");
+  const tg = val(e).TG;
+  return ldl?.value != null && !(tg != null && tg > 400 && !e.ldlDirect);
+}
+
 function ldlAboveDmTarget(e) {
+  if (chdOwnsLdl(e)) return false;
   const t = val(e);
   const ldl = e.graded.find((g) => g.test === "LDL");
   if (!ldl || ldl.value == null || ldl.value < 100) return false;

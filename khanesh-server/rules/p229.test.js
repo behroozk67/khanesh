@@ -91,3 +91,13 @@ test("P229-54 جملهٔ «شاخصِ زیرِ ۳» فقط با نامِ HerpeSe
   const tx = find(run({ sex: "زن", age: "30" }, [{ name: "Toxoplasma IgG", value: "Positive" }]).r, "toxo_antibody_result");
   assert.match(tx.must_say, /ایمنیِ بدنتان ضعیف/);
 });
+
+test("P229-R یک هدفِ LDL: بیمارِ قلبیِ دیابتی فقط «زیرِ ۷۰» می‌شنود؛ کارتِ قلبی زمان‌بندیِ رقیب ندارد (N20)", () => {
+  const all = (c, l) => run({ sex: "مرد", age: "60", conditions: c }, [{ name: "LDL", value: l, unit: "mg/dL" }, { name: "Cholesterol", value: "220", unit: "mg/dL" }]).r;
+  const both = all(["dm2", "chd"], "110");
+  const text = both.findings.map((f) => f.must_say).join(" ");
+  assert.doesNotMatch(text, /هدف در دیابت|زیر ۱۰۰ در نظر گرفته/);
+  assert.match(text, /زیرِ 70/);
+  assert.doesNotMatch(find(all(["chd"], "150"), "chd_ldl_target").action, /نوبت/);
+  assert.match(all(["dm2"], "110").findings.map((f) => f.must_say).join(" "), /هدف در دیابت/);   // بی تیکِ قلبی همان هدفِ ۱۰۰
+});
