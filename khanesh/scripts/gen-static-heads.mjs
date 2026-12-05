@@ -5,12 +5,15 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-import { GUIDES, testPath, catPath, extraBySlug, catOfTest } from "../src/testCatalog.js";
+import { GUIDES, testPath, catPath, extraBySlug, catOfTest, relatedBlock } from "../src/testCatalog.js";
 import { REF } from "../src/labRefs.js";
 import { CATEGORY_PAGES } from "../src/guideContent.js";
 import { EXTRA_TESTS } from "../src/content/extraTests.js";
 import { TEST_PAGES } from "../src/testContent.js";
 import { SRC } from "../src/sources.js";
+import { jalaliToIso } from "../src/jalali.js";
+import { REVIEWER, REVIEW_SCOPE_FA, REVIEWER_JSONLD } from "../src/reviewer.js";
+import { OI, OI_PATH } from "../src/onlineInterpretationContent.js";
 
 const BRAND_FA = "آزمایار اپ";
 const ORIGIN = process.env.SITE_ORIGIN || "https://azmayarapp.ir";
@@ -79,6 +82,8 @@ const footerHtml = `
       <a href="/units-guide" style="color:#64748b;text-decoration:none">واحدهای آزمایشگاهی</a>
       <a href="/how-to-capture" style="color:#64748b;text-decoration:none">کیفیت عکس برگه</a>
       <a href="/methodology" style="color:#64748b;text-decoration:none">روش‌شناسی</a>
+      <a href="/online-lab-interpretation" style="color:#64748b;text-decoration:none">تفسیر آنلاین جواب آزمایش</a>
+      <a href="/about" style="color:#64748b;text-decoration:none">درباره ما</a>
       <a href="/terms" style="color:#64748b;text-decoration:none">شرایط استفاده</a>
       <a href="/privacy" style="color:#64748b;text-decoration:none">حریم خصوصی</a>
       <a href="/contact" style="color:#64748b;text-decoration:none">تماس با آزمایار اپ</a>
@@ -367,7 +372,11 @@ function renderTestPage(key) {
         ${x.guideline.p.map((t) => `<p style="color:#475569;margin-bottom:0.75rem">${md(t)}</p>`).join("")}
       </section>` : ""}
 
+      ${x.followup ? `<section style="margin-bottom:2.5rem">${h2("آیا آزمایشِ تکمیلی لازم است؟")}<p style="color:#475569">${md(x.followup)}</p></section>` : ""}
+
       ${x.questions?.length ? `<section style="margin-bottom:2.5rem">${h2("پرسش‌هایی برای پزشک")}${list(x.questions)}</section>` : ""}
+
+      ${(() => { const r = relatedBlock(x.related, testName); return r ? `<section style="margin-bottom:2.5rem">${h2(escapeHtml(r.h))}<div style="display:flex;gap:0.5rem;flex-wrap:wrap">${r.items.map((it) => `<a href="${it.to}" style="padding:0.4rem 0.8rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:0.375rem;font-size:0.875rem;color:#334155;text-decoration:none">${escapeHtml(it.n)}</a>`).join("")}</div></section>` : ""; })()}
 
       ${srcIds.length ? `<section style="margin-bottom:2.5rem">${h2("منابع")}
         <ul style="color:#64748b;font-size:0.875rem;padding-inline-start:1.25rem">${srcIds.map((id) => { const s = SRC[id]; return `<li style="margin-bottom:0.4rem">${s.url ? `<a href="${escapeHtml(s.url)}" rel="noopener" style="color:#0284c7">${escapeHtml(s.fa || s.en || s.org)}</a>` : escapeHtml(s.fa || s.en || s.org)}${s.org ? ` — ${escapeHtml(s.org)}` : ""}${s.year ? ` (${escapeHtml(s.year)})` : ""}</li>`; }).join("")}</ul>
@@ -434,7 +443,7 @@ function renderStaticArticle(title, description, points = []) {
 }
 
 // استخراجِ تمام آدرس‌ها دقیقاً منطبق با sitemap.xml
-const paths = ["/", "/tests", "/reference-ranges", "/units-guide", "/how-to-capture", "/methodology", "/contact", "/terms", "/privacy", "/pricing"];
+const paths = ["/", "/tests", "/reference-ranges", "/units-guide", "/how-to-capture", "/methodology", "/about", OI_PATH, "/contact", "/terms", "/privacy", "/pricing"];
 for (const g of GUIDES) paths.push(catPath(g.id));
 const keys = new Set();
 for (const g of GUIDES) for (const i of g.items) keys.add(i.k || i.slug);
@@ -449,6 +458,7 @@ for (const p of uniquePaths) {
   let ogType = "website";
   let jsonLd = null;
   let bodyHtml = "";
+  let canonicalOverride = null;
 
   if (p === "/") {
     title = `تفسیر آزمایش خون آنلاین | هوشمند و بر پایه منابع بالینی — ${BRAND_FA}`;
@@ -537,8 +547,8 @@ for (const p of uniquePaths) {
       { t: "آستانهٔ تصمیم‌گیری بالینی (Decision Limits)", d: "در آزمایش‌هایی مانند قند خون یا کلسترول، به جای میانگین جامعه سالم، راهنماهای بالینی جهانی آستانه تعیین می‌کنند." },
     ]);
   } else if (p === "/units-guide") {
-    title = `واحدهای آزمایشگاهی: SI در برابر واحدهای متعارف — ${BRAND_FA}`;
-    description = "جدول و راهنمای علمی تبدیل واحدهای اندازه‌گیری آزمایشگاهی (SI و متعارف مانند HbA1c و الکترولیت‌ها) بر پایه استانداردهای IFCC و Henry's Clinical Diagnosis.";
+    title = `تبدیل واحدهای آزمایش: mg/dL، mmol/L و واحد SI — ${BRAND_FA}`;
+    description = "چرا یک آزمایش در برگه‌های مختلف با mg/dL یا mmol/L گزارش می‌شود؟ راهنمای تفاوتِ واحدهای SI و متعارف و شیوهٔ تبدیلِ آن‌ها، از جمله HbA1c و الکترولیت‌ها.";
     ogType = "article";
     bodyHtml = renderStaticArticle(title, description, [
       { t: "تفاوت واحدهای SI و واحدهای متعارف (Conventional)", d: "برخی آزمایشگاه‌ها نتایج را بر حسب mg/dL گزارش می‌کنند و برخی بر حسب mmol/L یا µmol/L." },
@@ -583,6 +593,7 @@ for (const p of uniquePaths) {
       { t: "خروجی: یافته + سطح فوریت، نه تشخیص", d: "هر یافتهٔ خارج از محدوده یکی از چهار سطح «فوری — همین امروز»، «ظرفِ ۲۴ تا ۴۸ ساعت»، «این هفته» یا «نوبت عادی» را می‌گیرد. جملهٔ خروجی هرگز تشخیص قطعی نمی‌دهد." },
       { t: "هر تغییر در موتور از دروازهٔ تست رد می‌شود", d: "بیش از هزار تست خودکار روی موتور اجرا می‌شود تا اصلاح یک قاعده، خروجی موردهای دیگر را بی‌صدا خراب نکند. اگر قاعده‌ای وجود نداشته باشد، آن ردیف تفسیرنشده می‌ماند." },
       { t: "این سامانه چه کاری نمی‌کند", d: "معاینه و شرح‌حال نمی‌گیرد، تشخیص نمی‌دهد، توصیهٔ دارویی نمی‌دهد و جای پزشک معالج را نمی‌گیرد." },
+      { t: "بازبینی پزشکی", d: `قواعدِ تفسیرِ موتور را ${REVIEWER.name}، دارای شمارهٔ نظام پزشکی ${REVIEWER.councilNo}، بازبینی کرده است (آخرین بازبینی: ${REVIEWER.reviewedFa}). ${REVIEW_SCOPE_FA}` },
     ]);
     jsonLd = {
       "@context": "https://schema.org",
@@ -591,6 +602,38 @@ for (const p of uniquePaths) {
       url: `${ORIGIN}/methodology`,
       description,
       inLanguage: "fa-IR",
+      reviewedBy: REVIEWER_JSONLD,
+      lastReviewed: REVIEWER.reviewedIso,
+    };
+  } else if (p === "/about") {
+    title = `درباره آزمایار اپ: تیم، بازبینی پزشکی و روش کار — ${BRAND_FA}`;
+    description = "آزمایار اپ برگهٔ آزمایش را با قواعدِ بالینیِ ثبت‌شده و منبع‌دار به زبانِ ساده توضیح می‌دهد. قواعدِ تفسیرِ آن را پزشکِ دارای پروانهٔ نظام پزشکی بازبینی کرده است.";
+    bodyHtml = renderStaticArticle("درباره آزمایار اپ", "آزمایار اپ برای کسی ساخته شده است که برگهٔ آزمایش در دست دارد و می‌خواهد پیش از دیدنِ پزشک بداند عددهای آن چه می‌گویند.", [
+      { t: "بازبینی پزشکی", d: `${REVIEWER.name} — شمارهٔ نظام پزشکی ${REVIEWER.councilNo} — آخرین بازبینی: ${REVIEWER.reviewedFa}. ${REVIEW_SCOPE_FA}` },
+      { t: "تفسیر چگونه ساخته می‌شود", d: "تصمیمِ بالینی، یعنی اینکه کدام عدد غیرطبیعی است و چه اندازه فوریت دارد، با قواعدِ ثابت و ثبت‌شده گرفته می‌شود، نه با مدلِ زبانی. مدلِ زبانی تنها همان یافته‌ها را به فارسیِ روان بازنویسی می‌کند." },
+      { t: "منابع", d: "محدوده‌های مرجع و آستانه‌ها از مراجعِ آزمایشگاهیِ شناخته‌شده و راهنماهای بالینیِ منتشرشده گرفته می‌شوند. متن‌های آموزشیِ راهنمای آزمایش‌ها بیشتر بر پایهٔ MedlinePlus نوشته شده‌اند." },
+      { t: "آنچه آزمایار اپ نیست", d: "جایگزینِ معاینه و نظرِ پزشکِ معالج نیست، تشخیصِ قطعی نمی‌دهد و دارو تجویز نمی‌کند. در وضعیتِ اورژانسی با ۱۱۵ تماس بگیرید." },
+    ]);
+    jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "AboutPage",
+      name: `درباره ${BRAND_FA}`,
+      url: `${ORIGIN}/about`,
+      description,
+      inLanguage: "fa-IR",
+      mainEntity: { "@type": "Organization", name: BRAND_FA, alternateName: "AzmayarApp", url: `${ORIGIN}/`, email: "azmayarapp@gmail.com", sameAs: ["https://instagram.com/azmayarapp", "https://x.com/Azmayarapp"] },
+    };
+  } else if (p === OI_PATH) {
+    title = `${OI.seoTitle} — ${BRAND_FA}`;
+    description = OI.seoDesc;
+    bodyHtml = renderStaticArticle(OI.title, OI.lede[0], [
+      ...OI.sections.map((s) => ({ t: s.h, d: [...(s.p || []), ...(s.ol || []), ...(s.ul || [])].join(" ") })),
+      ...OI.faq.map((f) => ({ t: f.q, d: f.a })),
+    ]);
+    jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: OI.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
     };
   } else if (p === "/terms") {
     title = `شرایط و قوانین استفاده و سلب مسئولیت پزشکی — ${BRAND_FA}`;
@@ -669,19 +712,24 @@ for (const p of uniquePaths) {
 
     if (m) {
       // «X چیست؟» = عبارتی که کاربر واقعاً جست‌وجو می‌کند (Search Console)؛ همهٔ صفحه‌ها قبلاً یک قالب «تفسیر آزمایش X» بودند.
-      title = testTitle(m.label);
-      description = cleanDesc(`${m.about || ""} راهنمای کامل خواندن جواب آزمایش ${m.label}، شرایط ناشتایی و تداخلات دارویی در آزمایار اپ.`);
+      const tp = TEST_PAGES[key] || {};
+      title = tp.seoTitle ? `${tp.seoTitle} — ${BRAND_FA}` : testTitle(m.label);
+      description = cleanDesc(tp.seoDesc || `${m.about || ""} راهنمای کامل خواندن جواب آزمایش ${m.label}، شرایط ناشتایی و تداخلات دارویی در آزمایار اپ.`);
     } else {
       const found = extraBySlug(key);
       const item = found?.item;
       const x = EXTRA_TESTS[key] || {};
       const testName = item?.n || key;
-      title = testTitle(testName);
+      title = x.seoTitle ? `${x.seoTitle} — ${BRAND_FA}` : testTitle(testName);
       const firstDesc = item?.d || x.quick?.[0] || x.measures?.[0] || "";
-      description = cleanDesc(`${firstDesc} راهنما و کاربرد بالینی آزمایش ${testName} در آزمایار اپ.`);
+      description = cleanDesc(x.seoDesc || `${firstDesc} راهنما و کاربرد بالینی آزمایش ${testName} در آزمایار اپ.`);
     }
 
     bodyHtml = renderTestPage(key);
+    const xx = TEST_PAGES[key] || EXTRA_TESTS[key] || {};
+    const catId = (extraBySlug(key)?.cat || (m ? catOfTest(key) : null))?.id;
+    const reviewed = jalaliToIso(xx.updated || CATEGORY_PAGES[catId]?.updated || "۷ مرداد ۱۴۰۵");
+    if (xx.canonical) canonicalOverride = `${ORIGIN}${xx.canonical}`;
     jsonLd = {
       "@context": "https://schema.org",
       "@type": "MedicalWebPage",
@@ -689,10 +737,11 @@ for (const p of uniquePaths) {
       url: `${ORIGIN}${p}`,
       description,
       inLanguage: "fa-IR",
+      ...(reviewed ? { lastReviewed: reviewed, dateModified: reviewed } : {}),
     };
   }
 
-  const canonical = `${ORIGIN}${p}`;
+  const canonical = canonicalOverride || `${ORIGIN}${p}`;
 
   // ۱. جایگزینی در سربرگ‌های HTML الگو
   let html = template;

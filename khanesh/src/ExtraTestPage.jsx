@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
 import Guide from "./Guide.jsx";
-import { extraBySlug, tierLabel } from "./testCatalog.js";
+import { extraBySlug, tierLabel, relatedBlock } from "./testCatalog.js";
 import { CATEGORY_PAGES } from "./guideContent.js";
 import { EXTRA_TESTS } from "./content/extraTests.js";
 import { SRC } from "./sources.js";
@@ -168,7 +168,9 @@ export default function ExtraTestPage({ slug }) {
 
   const content = {
     title: item.n,
-    updated: cp?.updated || "۷ مرداد ۱۴۰۵",
+    updated: x.updated || cp?.updated || "۷ مرداد ۱۴۰۵",
+    ...(x.seoTitle ? { seo: { title: x.seoTitle, description: x.seoDesc } } : {}),
+    related: relatedBlock(x.related, item.n),
     aka: x.aka,
     card: {
       h: "راهنمای سریع آزمایش",

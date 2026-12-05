@@ -44,6 +44,8 @@ const ReferenceRanges = lazy(() => import("./ReferenceRanges"));
 const UnitsGuide = lazy(() => import("./UnitsGuide"));
 const HowToCapture = lazy(() => import("./HowToCapture"));
 const Methodology = lazy(() => import("./Methodology"));
+const AboutPage = lazy(() => import("./AboutPage"));   // P230
+const OnlineInterpretationPage = lazy(() => import("./OnlineInterpretationPage"));   // P230
 const ContactPage = lazy(() => import("./ContactPage.jsx"));
 const TermsPage = lazy(() => import("./TermsPage"));
 const PrivacyPage = lazy(() => import("./PrivacyPage"));
@@ -112,6 +114,8 @@ export default function App() {
           <Route path="/units-guide" element={<UnitsGuide />} />
           <Route path="/how-to-capture" element={<HowToCapture />} />
           <Route path="/methodology" element={<Methodology />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/online-lab-interpretation" element={<OnlineInterpretationPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/pricing" element={<Navigate to="/app" replace />} /> {/* صفحهٔ قیمت غیرفعال؛ انتخابِ پلن پایینِ فرمِ اطلاعات است */}
           <Route path="/payment/verify" element={<PaymentVerifyPage />} />

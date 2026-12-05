@@ -171,7 +171,7 @@ const GUIDES_RAW = [
       c("پنل پایهٔ متابولیک (BMP)", "نسخهٔ کوتاه‌ترِ CMP، بدونِ آنزیم‌های کبدی.", "disease", "bmp"),
       c("پنل کبد (Liver Panel)", "AST، ALT، ALP، بیلی‌روبین و آلبومین.", "disease", "liver-panel"),
       c("پنل کلیه (Renal Panel)", "اوره، کراتینین، الکترولیت‌ها و اسید اوریک.", "disease", "renal-panel"),
-      c("پنل چربی خون (Lipid Panel)", "کلسترول تام، تری‌گلیسیرید، HDL و LDL.", "cardiac", "lipid-panel"),
+      c("پنل چربی خون (Lipid Panel)", "کلسترول تام، تری‌گلیسرید، HDL و LDL.", "cardiac", "lipid-panel"),
       c("پنل تیروئید (Thyroid Panel)", "TSH، T4 و T3 برای ارزیابی عملکردِ تیروئید.", "thyroid", "thyroid-panel"),
       c("پنل آهن (Iron Panel)", "فریتین، آهنِ سرم و TIBC؛ این سه با هم خوانده می‌شوند.", "vitamins", "iron-panel"),
       s("Blood Group & Rh (گروه خونی و Rh)", "گروه خونی و عاملِ Rh؛ نتیجه‌اش حرف و علامت است، نه عدد."),
@@ -289,7 +289,7 @@ const GUIDES_RAW = [
       p("D-dimer", "در ردِ لختهٔ ریوی و وریدی؛ منفی بودنش بیش از مثبت بودنش ارزش دارد."),
       p("Myoglobin (میوگلوبین)", "زودتر از تروپونین بالا می‌رود ولی اختصاصیِ قلب نیست."),
       s("Non-HDL Cholesterol (کلسترول غیر-HDL)", "کلسترولِ تام منهای HDL؛ در ESC/EAS هدفِ ثانویهٔ درمان است."),
-      s("LDL Direct (LDL مستقیم)", "وقتی تری‌گلیسیرید بالا باشد و محاسبهٔ LDL دقتش را از دست بدهد."),
+      s("LDL Direct (LDL مستقیم)", "وقتی تری‌گلیسرید بالا باشد و محاسبهٔ LDL دقتش را از دست بدهد."),
       s("VLDL", "معمولاً محاسبه می‌شود، نه اندازه‌گیری."),
       p("ApoB (آپولیپوپروتئین B)", "شمارِ ذراتِ چربیِ آترواسکلروزا؛ مکملِ LDL است."),
       s("ApoA1 (آپولیپوپروتئین A1)", "پروتئینِ اصلیِ ذرات HDL؛ گاهی کنارِ پروفایلِ چربی برای ارزیابیِ خطرِ قلبی درخواست می‌شود."),
@@ -648,4 +648,12 @@ if (false) {
       seen.set(i.slug, i.n);
     })
   );
+}
+
+// P230: پیوندهای «آزمایش‌های مرتبط» از فیلدِ `related` (content/enrich.js). کلیدِ ناشناخته کنار می‌رود، نه لینکِ شکسته.
+export function relatedBlock(keys, name) {
+  const items = (keys || [])
+    .map((k) => ({ n: REF[k]?.label || extraBySlug(k)?.item?.n, to: testPath(k) }))
+    .filter((it) => it.n);
+  return items.length ? { h: `آزمایش‌هایی که معمولاً کنارِ ${name} بررسی می‌شوند`, items } : undefined;
 }

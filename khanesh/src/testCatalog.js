@@ -648,3 +648,11 @@ if (import.meta.env?.DEV) {
     })
   );
 }
+
+// P230: پیوندهای «آزمایش‌های مرتبط» از فیلدِ `related` (content/enrich.js). کلیدِ ناشناخته کنار می‌رود، نه لینکِ شکسته.
+export function relatedBlock(keys, name) {
+  const items = (keys || [])
+    .map((k) => ({ n: REF[k]?.label || extraBySlug(k)?.item?.n, to: testPath(k) }))
+    .filter((it) => it.n);
+  return items.length ? { h: `آزمایش‌هایی که معمولاً کنارِ ${name} بررسی می‌شوند`, items } : undefined;
+}

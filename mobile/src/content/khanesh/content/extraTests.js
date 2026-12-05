@@ -41,10 +41,11 @@ import { INFECTIOUS } from "./extra.infectious.js";
 import { VITAMINS } from "./extra.vitamins.js";
 import { GENETIC } from "./extra.genetic.js";
 import { PANELS } from "./extra.panels.js";
+import { applyEnrich } from "./enrich.js";   // P230: تکمیلِ صفحه‌های نمایه‌نشده
 
-export const EXTRA_TESTS = {
+export const EXTRA_TESTS = applyEnrich({
   ...ALLERGY, ...WELLNESS, ...INFLAMMATION, ...CANCER, ...HEAVYMETAL,
   ...PREGNANCY, ...CARDIAC, ...HORMONE, ...STD, ...DISEASE, ...IMMUNITY,
   ...THYROID, ...DRUG, ...INFECTIOUS, ...VITAMINS, ...GENETIC,
   ...PANELS,
-};
+});

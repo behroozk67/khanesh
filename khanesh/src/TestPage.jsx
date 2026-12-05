@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { useParams } from "react-router-dom";
 import Guide from "./Guide.jsx";
 import { REF } from "./labRefs.js";
-import { catOfTest, tierLabel } from "./testCatalog.js";
+import { catOfTest, tierLabel, relatedBlock } from "./testCatalog.js";
 import { CATEGORY_PAGES } from "./guideContent.js";
 import { TEST_PAGES } from "./testContent.js";
 import { SRC } from "./sources.js";
@@ -168,7 +168,10 @@ export default function TestPage() {
 
   const content = {
     title: m.label,
-    updated: cp?.updated || "۷ مرداد ۱۴۰۵",
+    updated: x.updated || cp?.updated || "۷ مرداد ۱۴۰۵",
+    ...(x.seoTitle ? { seo: { title: x.seoTitle, description: x.seoDesc } } : {}),
+    related: relatedBlock(x.related, m.label),
+    canonical: x.canonical,
     aka: x.aka,
     card: {
       h: "راهنمای سریع آزمایش",

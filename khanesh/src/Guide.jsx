@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Nav, Footer } from "./Landing.jsx";
 import { SRC } from "./sources.js";
 import { useSeoHead } from "./useSeoHead.js";
+import { jalaliToIso } from "./jalali.js";
 import "./site.css";
 
 // ============================================================
@@ -208,6 +209,8 @@ export default function Guide({ c }) {
         "url": `https://azmayarapp.ir${pathname}`,
         "description": seoDesc,
         "inLanguage": "fa-IR",
+        // P230: تاریخِ آخرین بازبینیِ محتوای همین صفحه (نه بازبینیِ پزشک؛ آن فقط در «درباره ما» است).
+        ...(jalaliToIso(c.updated) ? { "lastReviewed": jalaliToIso(c.updated), "dateModified": jalaliToIso(c.updated) } : {}),
       };
     }
     if (isCat) {
@@ -221,12 +224,12 @@ export default function Guide({ c }) {
       };
     }
     return null;
-  }, [isTest, isCat, c.title, pathname, seoDesc]);
+  }, [isTest, isCat, c.title, c.updated, pathname, seoDesc]);
 
   useSeoHead({
     title: seoTitle,
     description: seoDesc,
-    canonical: pathname,
+    canonical: c.canonical || pathname,
     ogType: isTest || isCat ? "article" : "website",
     jsonLd,
   });
@@ -242,6 +245,7 @@ export default function Guide({ c }) {
     });
     if (c.types) out.push({ id: "types", t: c.types.h, lvl: 2 });
     if (c.more) out.push({ id: "more", t: c.more.h, lvl: 2 });
+    if (c.related) out.push({ id: "related", t: c.related.h, lvl: 2 });
     (c.blocks2 || []).forEach((b, i) => {
       if (b.h2) out.push({ id: slug("t", i), t: b.h2, lvl: 2 });
       else if (b.h3) out.push({ id: slug("t", i), t: b.h3, lvl: 3 });
@@ -268,7 +272,7 @@ export default function Guide({ c }) {
 
       {/* ---------- سربرگ ---------- */}
       <header className="site-wrap site-wrap--read site-art-hero">
-        <span className="site-art-updated">آخرین به‌روزرسانی: {c.updated}</span>
+        <span className="site-art-updated">آخرین بازبینی: {c.updated}</span>
         <h1>{c.title}</h1>
         {c.aka?.length > 0 && (
           <p className="site-art-aka">
@@ -338,6 +342,18 @@ export default function Guide({ c }) {
                       ? <Link to={it.to}>{it.n}</Link>
                       : <span title={it.hint}>{it.n}</span>}
                   </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* P230: پیوندِ داخلی به آزمایش‌هایی که معمولاً کنارِ همین آزمایش خوانده می‌شوند (content/enrich.js). */}
+          {c.related && (
+            <section className="site-art-more" id="related">
+              <h2 className="site-h2">{c.related.h}</h2>
+              <ul className="site-art-more-list">
+                {c.related.items.map((it) => (
+                  <li key={it.to}><Link to={it.to}>{it.n}</Link></li>
                 ))}
               </ul>
             </section>

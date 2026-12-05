@@ -877,6 +877,10 @@ export function Footer() {
           <span style={{ opacity: 0.5 }}>•</span>
           <Link to="/methodology" style={{ color: 'inherit' }}>روش‌شناسی</Link>
           <span style={{ opacity: 0.5 }}>•</span>
+          <Link to="/online-lab-interpretation" style={{ color: 'inherit' }}>تفسیر آنلاین جواب آزمایش</Link>
+          <span style={{ opacity: 0.5 }}>•</span>
+          <Link to="/about" style={{ color: 'inherit' }}>درباره ما</Link>
+          <span style={{ opacity: 0.5 }}>•</span>
           <Link to="/terms" style={{ color: 'inherit' }}>شرایط استفاده</Link>
           <span style={{ opacity: 0.5 }}>•</span>
           <Link to="/privacy" style={{ color: 'inherit' }}>حریم خصوصی</Link>

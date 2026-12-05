@@ -1,6 +1,8 @@
 import { Nav, Footer } from "./Landing";
 import { useSeoHead } from "./useSeoHead.js";
 import { Link } from "react-router-dom";
+// متنِ بازبینی عمداً لفظی است: mobile/scripts/sync-content.mjs عبارتِ JSX را در متن نمی‌پذیرد. منبع: reviewer.js.
+import { REVIEWER, REVIEWER_JSONLD } from "./reviewer.js";
 import "./site.css";
 
 /**
@@ -15,6 +17,15 @@ export default function Methodology() {
       "آزمایار اپ چطور تفسیر می‌کند: هر قاعده پیش از کد در سند قواعد بالینی ثبت می‌شود، منبعش کنار هر یافته می‌آید، واحد ناشناخته تفسیر نمی‌شود و هیچ تشخیصی داده نمی‌شود.",
     canonical: "/methodology",
     ogType: "article",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "MedicalWebPage",
+      name: "روش‌شناسی تفسیر آزمایش — آزمایار اپ",
+      url: "https://azmayarapp.ir/methodology",
+      inLanguage: "fa-IR",
+      reviewedBy: REVIEWER_JSONLD,
+      lastReviewed: REVIEWER.reviewedIso,
+    },
   });
 
   return (
@@ -41,9 +52,11 @@ export default function Methodology() {
           <li style={{ marginBottom: "0.5rem" }}>واحدهای SI و «کمترین تغییر معنادار» نتیجه.</li>
         </ul>
         <p style={{ marginBottom: "1rem" }}>
-          آزمایار اپ هیئت بازبینی پزشکی ندارد و چنین ادعایی هم نمی‌کند؛ متن‌های آموزشی نیز بخشی از
-          MedlinePlus (کتابخانهٔ ملی پزشکی آمریکا) گرفته شده است. <b>منبع هر یافته کنار همان یافته</b> در
-          خروجی نمایش داده می‌شود تا خودتان ببینید جمله از کجا آمده است.
+          قواعدِ تفسیرِ موتور را دکتر نرمین کریمیان، دارای شمارهٔ نظام پزشکی ۱۹۱۹۲۶، بازبینی کرده است
+          (آخرین بازبینی: ۱۴ آذر ۱۴۰۵). این بازبینی محدوده‌های مرجع، آستانه‌ها، الگوهای چندآزمایشی و سطحِ
+          فوریتِ هر یافته را در بر می‌گیرد؛ متن‌های آموزشیِ راهنمای آزمایش‌ها جزوِ آن نیستند و هر کدام منبعِ
+          خود را دارند. <b>منبع هر یافته کنار همان یافته</b> در خروجی نمایش داده می‌شود تا خودتان ببینید جمله
+          از کجا آمده است. معرفیِ بیشتر در صفحهٔ <Link to="/about">درباره ما</Link> آمده است.
         </p>
 
         <h2 className="site-h3" style={{ marginTop: "2rem", marginBottom: "1rem" }}>۲. عدد تا وقتی واحدش معلوم نباشد تفسیر نمی‌شود</h2>

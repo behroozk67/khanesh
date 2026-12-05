@@ -3,15 +3,17 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { GUIDES, testPath, catPath } from "../src/testCatalog.js";
+import { ENRICH } from "../src/content/enrich.js";
 
 const ORIGIN = process.env.SITE_ORIGIN || "https://azmayarapp.ir";
 const today = new Date().toISOString().slice(0, 10);
 
-const paths = ["/", "/tests", "/reference-ranges", "/units-guide", "/how-to-capture", "/methodology", "/contact", "/terms", "/privacy"];
+const paths = ["/", "/tests", "/reference-ranges", "/units-guide", "/how-to-capture", "/methodology", "/about", "/online-lab-interpretation", "/contact", "/terms", "/privacy"];
 for (const g of GUIDES) paths.push(catPath(g.id));
 const keys = new Set();
 for (const g of GUIDES) for (const i of g.items) keys.add(i.k || i.slug);
-for (const k of [...keys].sort()) paths.push(testPath(k));
+// P230: صفحه‌ای که canonicalِ آن به صفحهٔ دیگری اشاره می‌کند (t3_nmol ⇒ t3_ngdl) در نقشهٔ سایت نمی‌آید.
+for (const k of [...keys].sort()) if (!ENRICH[k]?.canonical) paths.push(testPath(k));
 
 const xml =
   `<?xml version="1.0" encoding="UTF-8"?>\n` +

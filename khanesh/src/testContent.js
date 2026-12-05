@@ -33,6 +33,8 @@ const Q_CHRONIC = [
   "آزمایشِ بعدی را با چه فاصله‌ای انجام دهم؟",
 ];
 
+import { applyEnrich } from "./content/enrich.js";   // P230: تکمیلِ صفحه‌های نمایه‌نشده
+
 export const TEST_PAGES = {
   /* ========================= قند و دیابت ========================= */
   fbs: {
@@ -1602,3 +1604,5 @@ export const TEST_PAGES = {
   },
 
   };
+
+applyEnrich(TEST_PAGES);

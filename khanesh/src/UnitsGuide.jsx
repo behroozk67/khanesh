@@ -4,8 +4,8 @@ import "./site.css";
 
 export default function UnitsGuide() {
   useSeoHead({
-    title: "واحدهای آزمایشگاهی: SI در برابر واحدهای متعارف",
-    description: "جدول و راهنمای علمی تبدیل واحدهای اندازه‌گیری آزمایشگاهی (SI و متعارف مانند HbA1c و الکترولیت‌ها) بر پایه استانداردهای IFCC و Henry's Clinical Diagnosis.",
+    title: "تبدیل واحدهای آزمایش: mg/dL، mmol/L و واحد SI",
+    description: "چرا یک آزمایش در برگه‌های مختلف با mg/dL یا mmol/L گزارش می‌شود؟ راهنمای تفاوتِ واحدهای SI و متعارف و شیوهٔ تبدیلِ آن‌ها، از جمله HbA1c و الکترولیت‌ها.",
     canonical: "/units-guide",
     ogType: "article",
   });
