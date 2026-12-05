@@ -70,10 +70,11 @@ test('P210-4: توصیهٔ نهایی روماتولوژی است، «کافی �
   assert.equal(times(all, JOINT), 1, all);
 });
 
-test('P210-5: فقط RF و Anti-CCP — «این هفته» ساخته نمی‌شود و جملهٔ مفصل می‌ماند', () => {
-  const { all, patternOut } = run([RF, CCP]);
-  assert.equal(patternOut.overall_urgency, 'routine');
-  assert.ok(!all.includes('این هفته'), all);
+// P229 ردیفِ ۳۶ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): Anti-CCPِ قوی + RFِ بالا بی CRP هم «این هفته» و روماتولوژی است (پیش‌تر routine).
+test('P210-5/P229: فقط RF و Anti-CCPِ قوی — «این هفته» با روماتولوژی و جملهٔ مفصل یک بار', () => {
+  const { all, recs, patternOut } = run([RF, CCP]);
+  assert.equal(patternOut.overall_urgency, 'this_week');
+  assert.ok(recs[0].startsWith('این هفته با پزشک، ترجیحاً متخصص روماتولوژی'), recs[0]);
   assert.equal(times(all, JOINT), 1, all);
 });
 

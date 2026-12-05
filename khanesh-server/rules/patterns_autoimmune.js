@@ -294,6 +294,19 @@ function rfLine(e) {
   return q ? `RF روی همین برگه «${String(q[1]).trim()}» گزارش شده است.` : "RF روی این برگه نیست.";
 }
 
+// P229 ردیفِ ۳۶ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): Anti-CCPِ مثبتِ قوی (> ۳×ULN) کنارِ RFِ بالا/مثبت، حتی بی CRPِ بالا ⇒ this_week و ارجاعِ روماتولوژی
+//   (EULAR: ارجاعِ زودهنگام در آرتریتِ زودرس؛ از حافظه). همان متنِ دستورِ P210.
+const rfHigh = (e) => {
+  const g = e.graded?.find((x) => x.test === "RF" && x.value != null);
+  if (g) return g.abnormal && g.dir === "high";
+  const q = Object.entries(e.qual ?? {}).find(([n]) => /^(rf|rheumatoidfactor|rafactor)$/i.test(String(n).toLowerCase().replace(/[\s.\-_()/]/g, "")));
+  return !!q && /^(pos|positive|مثبت|reactive|\+)/i.test(String(q[1]).trim());
+};
+// جملهٔ «ورم یا خشکیِ صبحگاهی» را کارتِ RF/CRP می‌گوید؛ اینجا تکرار نمی‌شود (P210-6).
+/** P229 ردیفِ ۳۶: یک خواننده برای کارت‌های Anti-CCP و RF (N20 — یک زمان‌بندی). */
+export const raStrongSerology = (e) => { const a = autoAbState(e, "ANTI_CCP"); return isPos(a) && ccpStrength(a) === "strong" && rfHigh(e); };
+export const RA_STRONG_ACTION = "این هفته با پزشک، ترجیحاً متخصص روماتولوژی، مطرح کنید.";
+
 /** ACR/EULAR 2010: مثبتِ ضعیف = بالاتر از ULN تا ۳×ULN، قوی = بیش از ۳×ULN — ULN از محدودهٔ چاپ‌شدهٔ همان ردیف. */
 function ccpStrength(a) {
   if (!a.assay || a.state !== "above") return a.assay ? null : "word";
@@ -317,8 +330,9 @@ function ccpBuild(e) {
       s === "strong" ? "این عدد بیش از ۳ برابرِ حدِ بالای چاپ‌شدهٔ برگه است (مثبتِ قوی؛ در معیار ۲۰۱۰ ACR/EULAR ۳ امتیاز). "
         : s === "weak" ? "این عدد بالاتر از حدِ بالا ولی تا ۳ برابرِ آن است (مثبتِ ضعیف؛ در معیار ۲۰۱۰ ۲ امتیاز). "
           : s === "word" ? "وقتی آزمایشگاه فقط «مثبت» می‌نویسد، در معیار ۲۰۱۰ مثبتِ ضعیف (۲ امتیاز) شمرده می‌شود. " : "";
+    const raStrong = raStrongSerology(e);
     return {
-      pattern: "anti_ccp_result", urgency: "routine", action: ACTION.routine,
+      pattern: "anti_ccp_result", urgency: raStrong ? "this_week" : "routine", action: raStrong ? RA_STRONG_ACTION : ACTION.routine,
       headline: "آزمایش Anti-CCP شما مثبت یا بالاتر از مرز است",
       must_say:
         `${line} ${strength}Anti-CCP برای روماتیسم مفصلی اختصاصی‌تر از RF است و می‌تواند سال‌ها پیش از علائمِ مفصلی مثبت شود، ولی مثبت‌بودنش به‌تنهایی تشخیص نیست: ` +
@@ -556,6 +570,7 @@ function afpVeryHigh(a, e) {
     && a.value > AFP_VERY_HIGH && e.pregnant !== true && !onCancer(e);
 }
 const AFP_VERY_HIGH_FA = "AFP بالای ۴۰۰ ng/mL در یک مرورِ نظام‌مندِ مطالعات برای سرطانِ کبد بسیار اختصاصی بوده است؛ یعنی چنین عددی در بیماری‌های خوش‌خیم کمتر دیده می‌شود. این تشخیص نیست، ولی باید زود بررسی شود و پزشک دربارهٔ تصویربرداریِ کبد تصمیم می‌گیرد.";
+const AFP_GERM_CELL_FA = "در مردِ جوان، AFPِ بالا در بعضی تومورهای بیضه (ژرم‌سل) هم دیده می‌شود؛ اگر تورم، سفتی یا دردِ بیضه دارید، حتماً به پزشک بگویید.";
 const AFP_VERY_HIGH_ACTION = "در اسرع وقت، حداکثر ظرفِ ۲۴ تا ۴۸ ساعتِ آینده، این برگه را به پزشک (ترجیحاً متخصصِ گوارش و کبد) نشان دهید.";
 // P216 (S29): متن‌ها فقط از گزاره‌های منبع‌دارِ MEDICAL_RULES_TUMOR_MARKERS.md (V9، V12، جملهٔ پایانیِ «ماند»).
 const TM_ABOVE_REASSURE = "یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست و در بیماری‌های خوش‌خیم هم دیده می‌شود.";
@@ -604,6 +619,8 @@ function tmBuild(e) {
     else if (st[id].state !== "within" || (id === "CALCITONIN" && calcHi)) parts.push(id === "CA199" && st[id].state !== "above" ? `${TM_CONTEXT[id]} ${CA199_LEWIS}` : TM_CONTEXT[id]);
   }
   if (afpHi) parts.push(AFP_VERY_HIGH_FA);
+  // P229 ردیفِ ۴۸ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): مردِ ۱۵ تا ۴۰ ساله — AFP در تومورهای ژرم‌سلِ بیضه هم بالا می‌رود (دانشِ درسنامه‌ای؛ منبعی باز نشد).
+  if (afpHi && e.sex === "M" && e.age != null && e.age >= 15 && e.age <= 40) parts.push(AFP_GERM_CELL_FA);
   if (calcHi) parts.push("کلسی‌تونینِ پایه بالای ۱۰۰ pg/mL در یک مطالعه روی بیمارانِ دارای ندولِ تیروئید با سرطانِ مدولاریِ تیروئید همراه بوده است و نیازمندِ ارزیابیِ تخصصی (غدد یا جراحیِ سر و گردن) است؛ این حکمِ تشخیص نیست.");
   // P140 (تأییدِ کاربر ۲۰۲۶-۱۱-۱۲، استخراجِ ثانویهٔ Tietz فصلِ ۲۰ — بازبینیِ پزشک نیست): هر دو جمله *افزون بر* حکم‌اند؛ فوریت و سرتیتر دست نمی‌خورند.
   if (present(st.CA125) && e.sex === "M") parts.push(CA125_MALE);

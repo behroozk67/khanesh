@@ -385,6 +385,9 @@ export function ckdEpiEgfr(scr, age, sex) {
 //   فقط کفِ Hb عوض می‌شود؛ سقف همان ردیفِ زن. در هر سنی، چون خودِ کاربر «باردار» را زده است.
 // P53 پرسش ۱۱ بندِ ۳: جنسِ نامعلوم دیگر ردیفِ زن را نمی‌گیرد — adapter.js (hgbSexUnknown) دو ردیف را کنارِ هم می‌سنجد.
 export const HGB_PREGNANCY_LOW = 11.0;
+// P229 ردیفِ ۷ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): سه‌ماههٔ دوم (هفتهٔ ۱۴ تا ۲۷) کفِ ۱۰٫۵ — WHO 2024 Haemoglobin cutoffs (از حافظه؛ متن باز نشد).
+//   هفتهٔ نامعلوم ⇒ همان ۱۱٫۰ (محتاطانه‌تر).
+export const HGB_PREGNANCY_T2_LOW = 10.5;
 const HGB_HIGH = { M: 17.5, F: 16 };
 // P87 تصمیمِ ۸ (۲۰۲۶-۱۰-۰۶، تصمیمِ کاربر): حدِ بالای کلسیمِ ادرارِ ۲۴ساعتهٔ بزرگسال از Mayo — مرد < ۲۵۰، زن < ۲۰۰ mg/24h؛
 //   همان عدد آستانهٔ خطرِ سنگ است. کف ۱۰۰ (بازهٔ کیت/هنری) می‌ماند چون FHH از همان جهت ساخته می‌شود.
@@ -397,8 +400,8 @@ export function uCaRef(sex, age) {
   return ADULT_REFS.U_CA.both;
 }
 
-export function hgbRef(sex, age, { pregnant = false } = {}) {
-  if (pregnant && sex === 'F') return [HGB_PREGNANCY_LOW, HGB_HIGH.F];
+export function hgbRef(sex, age, { pregnant = false, gestWeeks = null } = {}) {
+  if (pregnant && sex === 'F') return [gestWeeks != null && gestWeeks >= 14 && gestWeeks < 28 ? HGB_PREGNANCY_T2_LOW : HGB_PREGNANCY_LOW, HGB_HIGH.F];
   const m = sex === 'M';
   const hi = m ? HGB_HIGH.M : HGB_HIGH.F;
   // P104 (تصمیمِ کاربر ۲۰۲۶-۱۰-۱۳، بازبینیِ چندعاملی یافتهٔ ۵؛ بستنِ پرسشِ باز P53/FR-004): ۱۲ تا زیرِ ۱۶ — جایی که PED_REFS ردیف
@@ -492,7 +495,7 @@ export function getRef(testKey, sex, age, { pregnant = false, gestWeeks = null }
   if ((testKey === 'CORTISOL_AM' || testKey === 'CORTISOL_DST') && age != null && age < 16) return null;
   // بیلی‌روبینِ غیرمستقیمِ نوزادِ < ۱۴ روز: بازهٔ منبع‌دار نداریم و بازهٔ بزرگسال (۰٫۱–۱) غلط است ⇒ سنجیده نمی‌شود (P63).
   if (testKey === 'BILI_I' && age != null && age * 365 < 14 && !getPedRef(testKey, age)) return null;
-  if (testKey === 'HGB' && pregnant && sex === 'F') return hgbRef(sex, age, { pregnant });
+  if (testKey === 'HGB' && pregnant && sex === 'F') return hgbRef(sex, age, { pregnant, gestWeeks });
   if (isPediatricRCPCH(age)) {
     const ped = getPedRef(testKey, age, sex);
     if (ped) return ped;

@@ -34,6 +34,8 @@ const urineProteinSeen = (e) =>
 
 // P72: بیمارِ دیالیزیِ اعلام‌شده (specs/011 — شناسهٔ `dialysis`؛ فقط وقتی بیمار خودش گفته).
 // export برای کفِ فوریتِ patterns.js (P84): همان پیش‌شرط، یک تعریف.
+// P229 ردیفِ ۱۹ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): eGFRِ زیرِ ۳۰ (G4–G5) ⇒ ارجاع به متخصصِ کلیه (KDIGO 2012، 5.1.1؛ از حافظه، متن در این نشست باز نشد).
+export const EGFR_LT30_REFER_FA = "eGFRِ زیرِ ۳۰ معمولاً ارجاع به متخصصِ کلیه (نفرولوژی) را لازم دارد؛ این را از پزشک بخواهید.";
 export const onDialysis = (e) => Array.isArray(e.conditions) && e.conditions.includes("dialysis");
 // کلیدهایی که P72 برای بیمارِ دیالیزی اورژانسشان را عمداً خاموش کرده (creatinine_emergency، urea_bun_emergency، kidney).
 export const DIALYSIS_SILENCED_KEYS = new Set(["CREAT", "UREA", "UREA_N"]);
@@ -751,7 +753,7 @@ const RULES_NEPHROLOGY_B = [
           ? "زمان‌بندیِ پیگیری را یافتهٔ «التهابِ کلیه (گلومرولونفریت)» می‌گوید."   // دومین زمان‌بندی نمی‌آید (N20)
           : urgency === "routine"
             ? "نوبت عادی با پزشک و تکرار آزمایش کلیه پس از چند هفته."
-            : "این هفته با پزشک وقت بگیرید و بخواهید آزمایشِ کلیه تکرار شود.",
+            : "این هفته با پزشک وقت بگیرید و بخواهید آزمایشِ کلیه تکرار شود." + (egfrOk && egfr < 30 ? ` ${EGFR_LT30_REFER_FA}` : ""),
         // P145-۳: در اورژانس پیشنهادهای سرپایی (ACR، سونوگرافی، تکرارِ کراتینین، BUN) سیگنالِ متناقض می‌دادند؛ فقط الکترولیت‌ها (پتاسیم).
         suggest: severe ? ["الکترولیت‌ها"] : gnOwns ? ["الکترولیت‌ها"] : ["تکرار کراتینین", "ACR ادرار", "الکترولیت‌ها", ...(crEmergencyOwns(e) ? ["BUN", "سونوگرافی کلیه"] : [])],
         warnings: [
@@ -796,15 +798,16 @@ const RULES_NEPHROLOGY_B = [
     },
   },
   {
-    // P204: عددِ خودِ آزمایشگاه (adapter ⇒ egfrPrinted)؛ فوریت نمی‌سازد.
+    // P204: عددِ خودِ آزمایشگاه (adapter ⇒ egfrPrinted). P229 ردیفِ ۳۰ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): زیرِ ۴۵ ⇒ this_week، هم‌خوان با P197؛ زیرِ ۳۰ ⇒ ارجاعِ کلیه.
     id: "egfr_printed_low",
     match: (e) => !!e.egfrPrinted,
     build: (e) => {
       const { value, below } = e.egfrPrinted;
       const alb = e.graded.some((g) => g.test === "ACR" && g.abnormal && g.dir === "high");
+      const lt45 = value <= 45 && (below || value < 45);
       return {
         pattern: "egfr_printed_low",
-        urgency: "routine",
+        urgency: lt45 ? "this_week" : "routine",
         key_number: value,
         headline: "eGFR روی برگه کمتر از ۶۰ است",
         must_say:
@@ -812,7 +815,9 @@ const RULES_NEPHROLOGY_B = [
           "eGFR تخمینِ توانِ تصفیهٔ کلیه است. " +
           `اگر این کاهش${alb ? " یا دفعِ آلبومین" : ""} بیش از سه ماه ادامه داشته باشد، بیماریِ مزمنِ کلیه به حساب می‌آید و پزشک مرحلهٔ آن را تعیین می‌کند.`,
         sources: ["KDIGO_CKD"],
-        action: "با پزشک مطرح کنید.",
+        action: lt45
+          ? "این هفته با پزشک وقت بگیرید و بخواهید آزمایشِ کلیه تکرار شود." + (value <= 30 && (below || value < 30) ? ` ${EGFR_LT30_REFER_FA}` : "")
+          : "با پزشک مطرح کنید.",
         suggest: [],
         warnings: [],
       };

@@ -3,7 +3,7 @@ import { faName } from "./names.js";
 import { canBePregnant, qualVerdict } from "./patterns_utils.js";
 import { pregnancyHint, hcgNegative } from "./patterns_reproductive.js";
 import { thyroidAbState, isThyroglobulinKey, autoAbState } from "./serology.js";
-import { ccpPositive, celiacHit } from "./patterns_autoimmune.js";   // P210، P212
+import { ccpPositive, celiacHit, raStrongSerology, RA_STRONG_ACTION } from "./patterns_autoimmune.js";   // P210، P212
 import { getPedRef, PED_REFS } from "./refs_ped.js";
 import { TSH_PREGNANCY_SOURCE, ADULT_REFS } from "./refs.js";
 // P179: بازهٔ بارداری روی برگه چاپ نشده؛ هر جمله‌ای که آن را نقل می‌کند «در بارداری» می‌گوید (N5).
@@ -137,9 +137,10 @@ export const RULES_ENDOCRINE_RHEUM = [
       // CRPِ کیفیِ مثبت کنارِ ESRِ طبیعی مالِ acute_inflammation_recent است نه crp_elevated؛ آن دستور جملهٔ مفصل ندارد.
       const esr = e.graded.find((g) => g.test === "ESR");
       const crpSaysJoints = ccp && crpPos && (e.graded.some((g) => g.test === "CRP_Q" && g.abnormal) || !(esr && !esr.abnormal));
+      const ra = raStrongSerology(e);   // P229 ردیفِ ۳۶: هم‌زمان با کارتِ Anti-CCP
       return {
         pattern: "rf_positive",
-        urgency: "routine",
+        urgency: ra ? "this_week" : "routine",
         headline: "فاکتور روماتوئید (RF) شما مثبت است",
         must_say:
           (rf ? `فاکتور روماتوئید شما ${rf.value} است (حد طبیعی ${rf.range})` : "فاکتور روماتوئید شما مثبت گزارش شده") +
@@ -151,7 +152,9 @@ export const RULES_ENDOCRINE_RHEUM = [
             ? "Anti-CCP هم روی همین برگه سنجیده شده است."
             : "تشخیصِ روماتیسم مفصلی بر پایهٔ علائم (تورم و خشکیِ صبحگاهیِ مفاصل)، معاینه و آزمایشِ اختصاصی‌ترِ Anti-CCP گذاشته می‌شود، نه RF تنها."),
         // P210: با Anti-CCPِ مثبت و CRPِ بالا دستورِ نهایی همین جملهٔ مفصل را می‌گوید؛ دو بار نه.
-        action: crpSaysJoints ? "نوبت عادی با پزشک."
+        action: ra && crpSaysJoints ? RA_STRONG_ACTION
+          : ra ? RA_STRONG_ACTION + " اگر تورم، خشکی صبحگاهی بیش از نیم‌ساعت، یا درد قرینه در مفاصل کوچک دست دارید، حتماً مطرح کنید."
+          : crpSaysJoints ? "نوبت عادی با پزشک."
           : "نوبت عادی با پزشک. اگر تورم، خشکی صبحگاهی بیش از نیم‌ساعت، یا درد قرینه در مفاصل کوچک دست دارید، حتماً مطرح کنید — این علائم تعیین‌کننده‌ترند تا خودِ عدد.",
         suggest: ["Anti-CCP", "CRP کمی (mg/L)", "ESR"],
         warnings: [],
@@ -466,7 +469,9 @@ export const RULES_ENDOCRINE_RHEUM = [
             (gestationalThyroidFa(e, tpoHigh, overt || referEndo) ?? GRAVES_COMMON_FA) +
             // P148: TPOِ ۴۲۰ در شاخهٔ پرکاری هیچ‌جا گفته نمی‌شد (فقط شاخه‌های کم‌کاری)؛ و چون قاعده کلید را می‌خواند تور هم نجاتش نمی‌داد (N18).
             (tpoHigh ? `آنتی‌بادی TPO هم بالاست (${tpo.value}؛ حد طبیعی ${tpo.range})؛ این آنتی‌بادی در بیماری گریوز هم شایع است و نشان می‌دهد علت خودایمنی است. ` : "") +
-            (overt ? "چون هورمون تیروئید (FT4) هم بالاست، این یک پرکاری واضح است." + atdBaselineSentence(e)
+            // P229 ردیفِ ۵۱ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): در شاخهٔ بارداری «پرکاریِ واضح» علت را پیش‌داوری می‌کرد؛ اثرِ hCG هم نام برده می‌شود.
+            (overt && gestationalThyroidFa(e, tpoHigh, true) ? "چون هورمون تیروئید (FT4) هم بالاست، هورمونِ تیروئید واقعاً بالاست؛ این‌که علتش هورمونِ بارداری است یا گریوز را پزشک تعیین می‌کند." + atdBaselineSentence(e)
+              : overt ? "چون هورمون تیروئید (FT4) هم بالاست، این یک پرکاری واضح است." + atdBaselineSentence(e)
               : ft4Missing ? `${missingFa("FT4")}؛ بدونِ این هورمونِ تیروئید نمی‌توان گفت این پرکاری خفیف است یا واضح، پس قدمِ بعد اندازه‌گیریِ FT4 است.`
               // P144 (US2، C4): TSH < TSH_SUPPRESSED با FT4ِ طبیعی «خفیف» نیست؛ فوریت همان routine.
               : Number(tsh.value) < TSH_SUPPRESSED
@@ -666,6 +671,13 @@ export const RULES_ENDOCRINE_RHEUM = [
 // ═══ merged from patterns_endocrine_new.js (2026-09-29): appended verbatim, nothing edited or deduplicated. ═══
 // No rule id existed in both files. Array order in patterns.js is unchanged: RULES_ENDOCRINE_RHEUM then its _NEW array.
 
+// P229 ردیفِ ۲۸ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): با دیابتِ ثبت‌شده، جملهٔ شرطیِ متفورمین کنارِ B12ِ پایین/مرزی (ADA Standards of Care:
+//   سنجشِ دوره‌ایِ B12 در مصرفِ طولانیِ متفورمین؛ از حافظه، متن در این نشست باز نشد). فقط متن؛ فوریت دست‌نخورده.
+const METFORMIN_B12_FA = "اگر متفورمین (داروی دیابت) مصرف می‌کنید، این دارو در مصرفِ طولانی می‌تواند B12 را پایین بیاورد؛ این را به پزشک بگویید و دارو را خودسرانه قطع نکنید.";
+const metforminB12 = (e) => e.conditions?.includes("dm2")
+  ? { warnings: [METFORMIN_B12_FA], applied: { applied_conditions: ["dm2"] } }
+  : { warnings: [], applied: {} };
+
 export const RULES_ENDOCRINE_NEW = [
   // ── تیروئید ──
   // 🔴 حذف‌شده (۲۰۲۶-۰۹-۱۷): `overt_hypothyroidism` و `overt_thyrotoxicosis`.
@@ -773,7 +785,9 @@ export const RULES_ENDOCRINE_NEW = [
         warnings: [
           "خودسرانه فولات یا اسید فولیک مصرف نکنید. فولات می‌تواند کم‌خونیِ ناشی از کمبود B12 را بهتر کند در حالی که آسیب عصبی ادامه پیدا می‌کند و دیرتر دیده شود.",
           "اگر گزگز یا بی‌حسیِ دست و پا، تعادلِ نامطمئن، یا فراموشیِ تازه دارید، همین را به پزشک بگویید — این‌ها می‌توانند به همین کمبود مربوط باشند.",
+          ...metforminB12(e).warnings,
         ],
+        ...metforminB12(e).applied,
         suggest: [...mm.suggest, "فولات", "شمارش خون (CBC)"],
         key_number: b12,
       };
@@ -792,7 +806,8 @@ export const RULES_ENDOCRINE_NEW = [
       // P110 (گزارشِ کاربر ۲۰۲۶-۱۰-۱۶): B12ِ ۲۵۱ در بازهٔ برگه (۲۰۰–۸۳۵)، بی‌کم‌خونی و بی‌گلبولِ درشت، MMA را سه بار می‌آورد (متن، دستور،
       //   فهرست) و فولات را هم. BSH 2014 آزمونِ دوم (MMA) را برای B12ِ نامعین فقط با شکِ بالینی می‌خواهد ⇒ مشروط به علامت، بی‌پیشنهاد.
       const hgbLow = e.graded.some((g) => g.test === "HGB" && g.abnormal && g.dir === "low");
-      if (!(mcv != null && mcv > 95) && !hgbLow && !mm.text) {
+      // P229 ردیفِ ۲۸: دیابتیِ ثبت‌شده کارتِ کامل می‌گیرد (خطِ کوتاهِ minor هشدارِ متفورمین را می‌انداخت).
+      if (!(mcv != null && mcv > 95) && !hgbLow && !mm.text && !e.conditions?.includes("dm2")) {
         return {
           pattern: "borderline_b12_deficiency",
           urgency: "routine",
@@ -802,7 +817,8 @@ export const RULES_ENDOCRINE_NEW = [
           minor_line: `ویتامین B12 ${b12}: مرزی؛ فقط اگر گزگز یا بی‌حسیِ دست و پا یا خستگیِ بی‌دلیل دارید پیگیری شود`,
           action: "در نوبتِ عادی با پزشک مطرح کنید.",
           suggest: [],
-          warnings: [],
+          warnings: [...metforminB12(e).warnings],
+          ...metforminB12(e).applied,
         };
       }
       return {
@@ -815,6 +831,8 @@ export const RULES_ENDOCRINE_NEW = [
           ? "با پزشک مشورت کنید. برای تشخیص دقیق‌تر کمبود بافتی ممکن است آزمایش MMA توصیه شود."
           : "با پزشک مشورت کنید.",
         suggest: [...mm.suggest, "فولات"],
+        warnings: [...metforminB12(e).warnings],
+        ...metforminB12(e).applied,
         key_number: b12
       };
     }

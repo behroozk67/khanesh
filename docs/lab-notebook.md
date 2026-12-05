@@ -434,3 +434,8 @@ owner for every state, not just the abnormal one. A row and the sentence about i
 **N85 — Dropping a timeline sentence orphaned the sentence after it** (found 2026-12-04, 33-sheet offline review; fixed in P225).
 - **What it did:** under another finding's final instruction, a non-final action loses its unconditional timeline sentence. «نوبت عادی. معمولاً این آزمایش چند هفته بعد تکرار می‌شود.» left «این آزمایش» with no referent on an 8-finding sheet (S13). «در اورژانس بگویید پتاسیمتان 5.9 بوده…» was itself classed as timeline (it says «اورژانس») and dropped, so the ER never heard the potassium value (S08).
 - **Rule:** an action sentence after a timeline sentence must name its subject («آزمایشِ TSH», not «این آزمایش»). A sentence that carries information for the clinician is content even if it names a place. Check every multi-finding sheet's recs for pronoun-led items.
+
+**N86 — A guard against an OCR misread hid real high iron** (P189 → reverted in P229, 2026-12-05).
+- **What it did:** after one photo put the TIBC value (323) on the iron row, P189 withheld any iron of 200–349 µg/dL that was over 2× its printed limit whenever a TIBC/UIBC row was blank. A real iron of 240–349 next to an unfilled TIBC row became «تفسیر نشد»; on a sheet with nothing else abnormal the urgency fell from routine to none. The owner rejected it: «آهنِ بالا باید تفسیر شود».
+- **Rule:** fix an OCR misread at the reading step (prompt, upright image, re-read), not by withholding a plausible value in the engine. A guard that hides a number has to be justified by that number being impossible, not just unlikely.
+

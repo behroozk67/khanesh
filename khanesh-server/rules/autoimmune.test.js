@@ -223,11 +223,12 @@ test("A17: هم‌نامی‌ها — «RO» و «ANA» در نام‌های د�
 // ═══════════ مرحلهٔ ۲: Anti-CCP و کمپلمان C3/C4 ═══════════
 const IDS2 = ["anti_ccp_result", "complement_result"];
 
-test("A18: Anti-CCP ۲۵۰ (مرزِ چاپیِ <17) ⇒ routine هم‌سطحِ rf_positive، RF سه‌حالته، بی‌نامِ بیماری", () => {
+// P229 ردیفِ ۳۶: Anti-CCPِ قوی (۲۵۰ > ۳×۱۷) + RFِ بالا ⇒ this_week (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۵).
+test("A18: Anti-CCP ۲۵۰ (مرزِ چاپیِ <17) + RFِ بالا ⇒ this_week، RF سه‌حالته، بی‌نامِ بیماری", () => {
   const r = run([{ name: "Anti-CCP", value: "250", unit: "U/mL", reference: "<17" }, { name: "RF", value: "80", unit: "IU/mL", reference: "<14" }], { age: 50, sex: "F" });
   const x = byId(r, "anti_ccp_result");
   assert.equal(x.length, 1);
-  assert.equal(x[0].urgency, "routine");
+  assert.equal(x[0].urgency, "this_week");
   assert.match(txt(x[0]), /250/);
   assert.match(txt(x[0]), /RF روی همین برگه هم بالاتر/);
   assert.doesNotMatch(txt(x[0]), /روماتیسم مفصلی دارید|ابتلا به/);

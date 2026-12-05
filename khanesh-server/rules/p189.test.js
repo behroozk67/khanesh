@@ -6,10 +6,11 @@ import { runEngine } from "./adapter.js";
 const eng = (rows) => runEngine({ patient: { sex: "مرد", age: "26" }, tests: [{ name: "Ferritin", value: "190.8 ng/ml", reference: "20 - 300" }, ...rows] });
 const iron = (e) => e.graded.find((g) => g.test === "IRON");
 
-test("P189-1 آهنِ جابه‌جاشده از ردیفِ TIBCِ ناخوانا تفسیر نمی‌شود و در «تفسیر نشدند» می‌آید", () => {
+// P229 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۵): نگهبانِ P189 برداشته شد — آهنِ بالا کنارِ TIBCِ خالی هم تفسیر می‌شود.
+test("P189-1/P229 آهنِ ۳۲۳ کنارِ ردیفِ TIBCِ خالی «بالا» تفسیر می‌شود و در «تفسیر نشدند» نیست", () => {
   const e = eng([{ name: "Fe (Iron)", value: "323 mcg/dl", reference: "40 - 120" }, { name: "T.I.B.C.", value: null }]);
-  assert.equal(iron(e), undefined);
-  assert.deepEqual(e.unmapped, ["Fe (Iron)"]);
+  assert.equal(iron(e)?.dir, "high");
+  assert.ok(!e.unmapped.includes("Fe (Iron)"));
 });
 
 test("P189-2 بی‌ردیفِ ناخوانای TIBC، یا با TIBCِ خوانده‌شده، آهن مثلِ قبل سنجیده می‌شود", () => {
@@ -26,7 +27,7 @@ test("P189-3 آهنِ محدودهٔ مسمومیت (≥ ۳۵۰، کودک)، آ
   assert.equal(iron(eng([{ name: "Iron", value: "300", unit: "µg/dL", reference: "60 - 120" }, { name: "UIBC", value: "---.-" }]))?.value, 300);
 });
 
-test("P189-4 آهنِ کنارگذاشته (ردیفش روی برگه هست) دوباره «آهن سرم» پیشنهاد نمی‌شود؛ بی‌ردیفِ آهن هنوز پیشنهاد می‌شود (N8)", async () => {
+test("P189-4 آهنِ خوانده‌شده کنارِ TIBCِ خالی دوباره «آهن سرم» پیشنهاد نمی‌شود؛ بی‌ردیفِ آهن هنوز پیشنهاد می‌شود (N8)", async () => {
   const { runPatterns } = await import("./patterns.js");
   const base = [{ name: "Hb", value: "10.1", unit: "g/dL", reference: "13.5-17.5" }, { name: "MCV", value: "72", reference: "80-100" },
     { name: "MCH", value: "23", reference: "27-33" }, { name: "T.I.B.C.", value: null }];

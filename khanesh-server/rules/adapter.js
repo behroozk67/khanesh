@@ -1527,23 +1527,8 @@ const SEX_UNKNOWN_OWN_POLICY = new Set(["CREAT", "PRL", "U_CA"]);   // M11 (P106
 // M24 (P106): صدکِ ۹۹ِ hs-cTnT = ۱۴ ng/L = ۰٫۰۱۴ µg/L (Roche Elecsys hs-TnT؛ Fourth Universal Definition of MI، ۲۰۱۸).
 export const TNT_HS_99TH_UGL = 0.014;
 
-// P189 (job 2bbaed80، ۲۰۲۶-۱۲-۰۱): مدلِ خواندنِ عکس عددِ ردیفِ TIBC (۳۲۳) را جلوی «Fe (Iron)» با بازهٔ چاپیِ ۴۰–۱۲۰ گذاشت و TIBC را
-//   «ناخوانا» برگرداند؛ موتور «آهن ۳۲۳، بالا» گفت. وقتی ردیفِ TIBC/UIBC روی برگه هست ولی عددش خوانده نشده، و عددِ آهن بیش از دو برابرِ
-//   سقفِ چاپ‌شدهٔ خودش است و در بازهٔ معمولِ TIBC می‌نشیند، آهن تفسیر نمی‌شود («تفسیر نشدند»).
-//   بازبینیِ بالینی: سقفِ پنجره ۳۵۰ µg/dL (۶۳ µmol/L) است، چون مسمومیتِ آهن (به‌ویژه کودک) از حدودِ ۳۵۰ شروع می‌شود و نباید پنهان شود؛
-//   و فقط ردیفِ TIBC/UIBCِ *خالی* حساب است، نه جای‌نگهدارِ دستگاه («---»)، که وقتی ترانسفرین اشباع است (اضافه‌بارِ واقعیِ آهن) چاپ می‌شود.
-function ironLooksShiftedFromTibc(ocr, t) {
-  const tibcUnread = (ocr?.tests ?? []).some((x) => {
-    const k = norm(x?.name ?? "");
-    return (mapKey(k) === "TIBC" || /uibc|ironbinding/.test(k)) && (x.value == null || String(x.value).trim() === "");
-  });
-  if (!tibcUnread) return false;
-  const v = toNum(t.value);
-  const hi = t.reference ? parseReference(t.reference, null)?.hi : null;
-  if (!(v > 0) || !(hi > 0) || v <= 2 * hi) return false;
-  const molar = /mol/i.test(`${t.unit ?? ""} ${t.value ?? ""}`);
-  return molar ? v >= 36 && v < 63 : v >= 200 && v < 350;   // پایینِ بازهٔ TIBC (~۲۵۰–۴۵۰ µg/dL) تا پیش از آستانهٔ مسمومیت
-}
+// P189: نگهبانِ «آهنِ جابه‌جاشده از ردیفِ TIBCِ خالی» در P229 برداشته شد (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۵: «آهنِ بالا باید تفسیر شود»).
+//   ریشهٔ آن خطا جابه‌جاخوانیِ عکس بود؛ بندِ OCR_PROMPT و صاف‌کردنِ عکس (P191) آن را می‌پوشانند، نه پنهان‌کردنِ عدد.
 const HOMA_IR_NAME = /homa[\s_.-]*ir(?![a-z])/i;
 function homaAbovePrinted(tests) {
   for (const t of tests ?? []) {
@@ -2065,7 +2050,6 @@ export function ocrToEngineInput(ocr) {
       continue;
     }
     if (key === "total" && diffPctOnSheet && Math.abs(toNum(t.value) - 100) <= 2) continue;
-    if (mapKey(key) === "IRON" && ironLooksShiftedFromTibc(ocr, t)) { unmapped.push(t.name); unreadableKeys.add("IRON"); continue; }
     // ═══ P111: متنِ چاپیِ غیرآزمایش (سلبِ مسئولیتِ آزمایشگاه) ردیفِ آزمایش نیست ═══
     //   «تفسیر نتایج آزمایشات بر عهده پزشک معالج می باشد» پیش‌تر unmapped می‌شد و در فهرستِ «تفسیر نشدند»
     //   به‌عنوان یک آزمایشِ ناخوانا به بیمار نشان داده می‌شد. نامِ جمله‌ای با این نشانه‌ها، ردیف نیست.
@@ -2998,6 +2982,8 @@ export function ocrToEngineInput(ocr) {
   for (const k of ["GLU_F", "GLU_2H", "GLU_1H"]) {
     if (typeof testsObj[k] === "number") glucoseNames[k] = valueConflicts.find((c) => c.key === k)?.kept.name ?? writer[k]?.name ?? null;
   }
+  // P229 ردیفِ ۲۷ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): قندِ دو ساعتهٔ «بعد از غذا» (نه OGTT) معیارِ تشخیصِ ADA نیست ⇒ در «تأییدِ» دیابت شمرده نمی‌شود.
+  const glu2hPostprandial = (() => { const n = norm(glucoseNames.GLU_2H ?? ""); return !!n && /pp|postprandial|بعدازغذا/.test(n) && !/gtt|tolerance|تحمل/.test(n); })();
   const ogtt100g = (ocr?.tests || []).some((t) => t?.name && /(gtt|ogtt|glucose|قند)/.test(norm(t.name)) && /(3h|3hr|3hour|۳ساعت|3ساعت|سهساعت)/.test(norm(t.name)));
 
   // ═══ عددِ ناممکن سنجیده نمی‌شود (بازبینیِ متامورفیک ۲۰۲۶-۱۰-۰۵، N3) ═══
@@ -3110,6 +3096,7 @@ export function ocrToEngineInput(ocr) {
     valueConflicts,
     ambiguousPh,
     glucoseNames,
+    glu2hPostprandial,
     ogtt100g,
     qual,
     semenQual,
@@ -3323,7 +3310,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -4014,7 +4001,8 @@ export function runEngine(ocr, opts = {}) {
   const sampleDate = sampleDateOf(ocr);
 
   // P203: HOMA-IR کلید ندارد (حدِ جهانی ندارد، P69)؛ فقط وقتی از حدِ بالای چاپ‌شدهٔ خودِ آزمایشگاه بیشتر است نقل می‌شود و از «تفسیرنشده» بیرون می‌رود.
-  const homaIr = graded.some((g) => g.test === "INSULIN" || g.test === "GLU_F") ? homaAbovePrinted(ocr?.tests) : null;
+  // P229 ردیفِ ۲۹ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): با دیابتِ ثبت‌شده HOMA-IR معنای مقاومت به انسولین ندارد (درمان و انسولینِ تزریقی) ⇒ حکم نمی‌گیرد.
+  const homaIr = !conditions.includes("dm2") && graded.some((g) => g.test === "INSULIN" || g.test === "GLU_F") ? homaAbovePrinted(ocr?.tests) : null;
   if (homaIr && unmapped.includes(homaIr.name)) unmapped.splice(unmapped.indexOf(homaIr.name), 1);
   // P204: eGFRِ چاپ‌شده کلید ندارد. وجودش روی برگه جلوی نقلِ eGFRِ حساب‌شده را می‌گیرد؛ زیرِ ۶۰ (بزرگسالِ غیرباردار و غیردیالیزی) یافته می‌سازد.
   const egfrRows = (ocr?.tests ?? []).filter((t) => EGFR_NAME.test(t?.name ?? "") && unmapped.includes(t.name));
@@ -4077,6 +4065,7 @@ export function runEngine(ocr, opts = {}) {
     ...(aldoRenin ? { aldoRenin } : {}),
     // P93: فقط در بارداریِ اعلام‌شده (تا فریزهای غیرباردار دست نخورند).
     ...(pregnantF ? { glucoseNames, ogtt100g } : {}),
+    ...(glu2hPostprandial ? { glu2hPostprandial } : {}),
     // سنِ بارداری (هفته) — فقط بارداریِ اعلام‌شده با هفتهٔ واردشده؛ نبودنش یعنی «نامعلوم» (تا فریزها دست نخورند).
     ...(gestWeeksF != null ? { gestWeeks: gestWeeksF } : {}),
     // P199: هفتهٔ تولدِ نوزاد — نبودنش یعنی «نامعلوم» (فریزها دست نمی‌خورند).
