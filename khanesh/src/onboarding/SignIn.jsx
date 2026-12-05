@@ -98,8 +98,8 @@ const Trust = () => (
 export default function SignIn({ onSignedIn, channels }) {
   const navigate = useNavigate();
   // کانالی که فرستنده‌اش mock است نباید دکمه داشته باشد: کاربر کد را هرگز نمی‌گیرد.
-  // channels = null ⇒ هر دو (پاسخِ /health نیامده یا محیطِ توسعهٔ لوکال).
-  const can = channels || { phone: true, email: true };
+  // channels = null ⇒ فقط موبایل (پاسخِ /health نیامده): ورود با ایمیل تا وصلِ فرستندهٔ واقعی خاموش است.
+  const can = channels || { phone: true, email: false };
   const [kind, setKind] = useState(can.phone ? "phone" : "email");
   const [id, setId] = useState("");
   const [code, setCode] = useState("");

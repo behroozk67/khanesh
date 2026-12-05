@@ -57,6 +57,7 @@ const navHtml = `
 </header>
 `;
 
+// ⚠️ onerrorِ نمادِ اینماد پایین با hashِ sha256 در CSPِ deploy/nginx.conf مجاز شده؛ هر تغییرِ آن متن hash را هم عوض می‌کند.
 const footerHtml = `
 <footer class="site-ftr" style="margin-top:3rem;padding:2rem 1.5rem;border-top:1px solid #e2e8f0;background:#f8fafc;color:#64748b;font-size:0.875rem">
   <div style="max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:1rem">

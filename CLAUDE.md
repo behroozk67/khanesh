@@ -68,7 +68,7 @@ khanesh-project/
 │                           token-store, theme) · src/content/khanesh/ (generated — never hand-edit) · src/components/
 ├── .claude/                agents/ · rules/ · skills/ · eval-gate/ · settings.local.json
 ├── .githooks/pre-commit    test/lint gate (core.hooksPath)
-├── MEDICAL_RULES.md        ⭐ clinical decision register (P-numbers) — pending human review
+├── MEDICAL_RULES.md        ⭐ clinical decision register (P-numbers) — physician sign-off 2026-12-05 up to P228 (top of file); later entries need their own
 ├── skills-lock.json · .agents/skills/ · .impeccable/ (submodule) · deploy/ (nginx.conf)
 └── CLAUDE.md
 ```
@@ -77,8 +77,8 @@ khanesh-project/
   reasoning, patient impact). Read it before changing a number in `refs.js` or a pattern threshold. Nothing there
   reaches code until a reviewer approves. A `MEDICAL_RULES` entry lands in the **same commit** as its behaviour (N37).
 - **"In `.gitignore`" proves nothing about what's tracked** — `git ls-files` answers that.
-- **`labmat-prototype/` is deleted, but the live `AVALAI_API_KEY` is still in git history** (`763c73d`) and is the same
-  key production uses. It must be rotated at AvalAI; deleting files never did it.
+- **`labmat-prototype/` is deleted; an old `AVALAI_API_KEY` is still in git history** (`763c73d`, `3416d63`). The owner
+  revoked it at AvalAI (2026-12-05). It is in no current file; removing it from history means a rewrite + force push.
 
 ### Routes (`App.jsx`)
 `/`, `/landing` → Landing · `/app` → AppEntry (first unfinished step) · `/app/intake/:step` → Intake · `/app/start` → StartChoice ·

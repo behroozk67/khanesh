@@ -404,6 +404,17 @@ export async function createJobRecord(jobId, userId, pagesTotal, memberId = null
   );
 }
 
+// مدتِ نگهداریِ نتیجه‌ها (سیاستِ حریمِ خصوصی): کمتر از ۳۶۷ روز پذیرفته نمی‌شود، چون موتور سابقهٔ یک‌سالهٔ
+// ALT/AST را از همین جدول می‌خواند (getRecentCompletedJobs، ۳۶۶ روز) و پاک‌سازیِ زودتر آن را بی‌صدا می‌بُرد.
+export const MIN_JOB_RETENTION_DAYS = 367;
+export async function purgeOldJobs(days) {
+  const d = Math.max(MIN_JOB_RETENTION_DAYS, Math.floor(Number(days)));
+  if (!Number.isFinite(d)) throw new Error('purgeOldJobs: days نامعتبر');
+  const db = await dbConn();
+  const r = await db.run(`DELETE FROM jobs WHERE created_at < datetime('now', ?)`, [`-${d} days`]);
+  return r.changes ?? 0;
+}
+
 // ── اعضای خانواده (P131) ─────────────────────────────────────
 const memberRow = (r) => (r ? { id: r.id, ...rowToProfile(r) } : null);
 

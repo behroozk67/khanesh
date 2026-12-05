@@ -89,7 +89,7 @@ import profileRouter, { withMember } from "./profile.js";
 import historyRouter, { recordAnalysis, ownerOf } from "./historyRoutes.js";
 import {
   initDb, createJobRecord, updateJobResult, getUserJobs, getJobById,
-  getLatestCompletedJob, getRecentCompletedJobs, saveContactMessage,
+  getLatestCompletedJob, getRecentCompletedJobs, saveContactMessage, purgeOldJobs,
   createPaymentRecord, getPaymentByAuthority, markPaymentVerifying, settlePaymentRecord, listStuckPayments, markPaymentFailed,
   getUserCredits, addUserCredits, deductUserCredit, getUserPlan, countRecentJobs, getFreeCredits
 } from "./database.js";
@@ -3003,6 +3003,15 @@ initDb()
     const reconcileMs = Number(process.env.RECONCILE_MS ?? 5 * 60 * 1000);
     if (process.env.NODE_ENV === "production" && reconcileMs > 0) {
       setInterval(() => { reconcileUnverifiedPayments().catch((e) => console.error("[payment] بررسیِ دوره‌ای:", e.message)); }, reconcileMs).unref();
+    }
+    // مدتِ نگهداریِ نتیجه‌ها، همان عددِ صفحهٔ /privacy (پیش‌فرض ۷۳۰ روز؛ کف ۳۶۷ در purgeOldJobs؛ «0» = خاموش).
+    const retentionDays = Number(process.env.JOB_RETENTION_DAYS ?? 730);
+    if (process.env.NODE_ENV === "production" && retentionDays > 0) {
+      const purge = () => purgeOldJobs(retentionDays)
+        .then((n) => { if (n) console.log(`[retention] ${n} نتیجهٔ قدیمی‌تر از ${retentionDays} روز پاک شد`); })
+        .catch((e) => console.error("[retention] پاک‌سازی:", e.message));
+      purge();
+      setInterval(purge, 24 * 60 * 60 * 1000).unref();
     }
     app.listen(PORT, () => {
     console.log(`سرور واسط (با MedlinePlus) روی پورت ${PORT} در حال اجراست`);

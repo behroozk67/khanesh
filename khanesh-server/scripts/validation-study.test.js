@@ -1,0 +1,37 @@
+// مطالعهٔ اعتبارسنجی: خروجیِ CSV بی‌هویت است و امتیازدهی کم‌برآوردِ فوریت را جدا می‌شمارد.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { exportRows, toCsv, parseCsv, score, REVIEW_COLS } from "./validation-study.mjs";
+
+const job = (id, urgency, extra = {}) => ({
+  id, status: "completed", updated_at: "2026-12-05 10:00:00",
+  result_json: JSON.stringify({
+    summary: `خلاصه، تماس 09121234567, "نقل"`,
+    extracted_tests: [{ test: "نام بیمار", value: "علی رضایی" }, { test: "Hb", value: "9.1", reference: "12-16" }],
+    _engine: { urgency, context: { sex: "female", age_text: "34" }, tests: [], patterns: [] }, ...extra,
+  }),
+});
+
+test("export: نام و شماره بیرون نمی‌رود؛ CSV رفت‌وبرگشت سالم است", () => {
+  const rows = exportRows([job("a", "emergency"), job("b", "routine"), { id: "c", status: "failed", result_json: "{}" }]);
+  assert.equal(rows.length, 3);   // سرستون + دو تفسیرِ کامل
+  const csv = toCsv(rows);
+  assert.doesNotMatch(csv, /علی رضایی|09121234567/);
+  assert.deepEqual(parseCsv(csv), rows.map((r) => r.map((x) => String(x ?? ""))));
+  assert.match(rows[1][4], /اورژانس/);
+});
+
+test("score: درصدِ خواندنِ درست، فوریتِ کم‌برآورد، یافتهٔ جاافتاده", () => {
+  const rows = exportRows([job("a", "emergency"), job("b", "routine"), job("c", "routine"), job("d", "routine")]);
+  const i = (name) => rows[0].indexOf(name);
+  const [ocr, urg, , missed] = REVIEW_COLS.map(i);
+  Object.assign(rows[1], { [ocr]: "بله", [urg]: "درست" });
+  Object.assign(rows[2], { [ocr]: "خیر", [urg]: "کم", [missed]: "پتاسیم بالا" });
+  Object.assign(rows[3], { [ocr]: "بله", [urg]: "زیاد", [missed]: "ندارد" });
+  const s = score(parseCsv(toCsv(rows)));   // سطرِ چهارم بی‌پاسخ است
+  assert.equal(s.sheets_reviewed, 3);
+  assert.equal(s.ocr_correct_pct, 66.7);
+  assert.deepEqual(s.urgency, { correct: 1, under: 1, over: 1 });
+  assert.equal(s.under_triage_pct, 33.3);
+  assert.equal(s.sheets_with_missed_finding, 1);
+});
