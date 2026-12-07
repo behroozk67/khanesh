@@ -730,15 +730,20 @@ export function runPatterns(engineOut) {
   //
   // هیچ‌وقت نمی‌شود همه‌ی الگوها را از قبل نوشت. پس اگر تستی
   // غیرطبیعی بود ولی قاعده‌ای نداشت، یک finding عمومی بساز.
-  if (findings.length === 0 && engineOut.abnormal.length > 0) {
-    const worst = [...engineOut.abnormal].sort(
+  // P231: ردیفِ جنسیت‌محورِ متناقض (برگهٔ جنسِ دیگر، کاربر «ادامه بده» زده) در تورِ «بی‌توضیح» با بازهٔ
+  //   جنسِ پروفایل تکرار نمی‌شود؛ قاعده‌اش عمداً حکم نداد، پس تور نباید همان مقایسه را به بیمار بگوید.
+  const netAbnormal = engineOut.sheetSex && engineOut.sheetSex !== engineOut.sex
+    ? engineOut.abnormal.filter((a) => a.test !== "TESTO")
+    : engineOut.abnormal;
+  if (findings.length === 0 && netAbnormal.length > 0) {
+    const worst = [...netAbnormal].sort(
       (a, b) => (rankOf(b) - rankOf(a))
     )[0];
     // نوزادِ < ۲۸ روز: بیلی‌روبین با بازهٔ بزرگسال سنجیده می‌شود، پس ۹ تا ۱۴ «بحرانی» درمی‌آید. اورژانسِ بیلی‌روبینِ نوزاد فقط از
     //   bilirubin_emergency (≥ ۱۵ mg/dL) می‌آید؛ این تور آن را بحرانی نمی‌شمارد و کفِ نوزادی «همین امروز» می‌گذارد (P63).
     const neoBili = (a) => isNeonate(engineOut.age) && /^BILI_/.test(a.test);
-    const hasCritical = engineOut.abnormal.some((a) => a.level === "critical" && !neoBili(a));
-    const hasMarked = engineOut.abnormal.some(
+    const hasCritical = netAbnormal.some((a) => a.level === "critical" && !neoBili(a));
+    const hasMarked = netAbnormal.some(
       (a) => !neoBili(a) && (a.level === "marked" || a.level === "critical" || levelGrade(a) >= 3)
     );
     // بحرانی → emergency، شدید → this_week، بقیه → routine
@@ -750,7 +755,7 @@ export function runPatterns(engineOut) {
       blocks_others: hasCritical,
       headline: "بعضی از نتایج خارج از محدوده طبیعی هستند",
       must_say:
-        `${engineOut.abnormal.length} مورد خارج از محدوده مرجع است` +
+        `${netAbnormal.length} مورد خارج از محدوده مرجع است` +
         (worst ? `، از جمله ${faName(worst.test)} با مقدار ${worst.value} (طبیعی ${worst.range})` : "") +
         ". برای این ترکیب توضیح آماده‌ای نداریم.",
       action: hasCritical
@@ -780,7 +785,7 @@ export function runPatterns(engineOut) {
   // (liver_pattern دربارهٔ AST/ALT حرف می‌زند بی‌آنکه اسمشان را بیاورد)، و
   // سورس‌خوانیِ خالص روی همان پنلِ فقر آهن IRON را «پوشش‌داده» جا زد.
   // با AND، پنلِ کبدی به یک مورد رسید و شکاف‌های واقعی سرِ جایشان ماندند.
-  if (findings.length > 0 && engineOut.abnormal.length > 0) {
+  if (findings.length > 0 && netAbnormal.length > 0) {
     // 🔴 بازبینیِ دور ۳ (R3-CR1): یافته‌ای که زیرِ یک blocker فقط briefش نشان داده می‌شود، کلیدهایی را که
     //    must_sayِ کاملش توضیح می‌داد «پوشش‌داده» می‌کرد و بعد همان متن با brief عوض می‌شد — HCTِ ۵۵ کنارِ Hbِ ۸.۳،
     //    MCH و RBCِ بالا روی برگهٔ پان‌سیتوپنی نه توضیح داشتند نه در این تور می‌آمدند (N18). چنین یافته‌ای فقط با
@@ -805,7 +810,7 @@ export function runPatterns(engineOut) {
         : [f.headline, f.must_say, f.action, (f.warnings ?? []).join(" ")].join(" "))
       .join(" ");
 
-    let orphans = engineOut.abnormal
+    let orphans = netAbnormal
       .filter((a) => !covered.has(a.test) && !textNamesTest(text, a.test))
       .sort((a, b) => rankOf(b) - rankOf(a));
 
@@ -832,7 +837,7 @@ export function runPatterns(engineOut) {
       return (RULE_READS.get(f.rule_id)?.has(a.test) || textNamesTest(t, a.test))
         && new RegExp(`(^|[^0-9.])${escN(a.value)}($|[^0-9])`).test(t);
     });
-    const unnamed = engineOut.abnormal.filter((a) => !quoted(a));
+    const unnamed = netAbnormal.filter((a) => !quoted(a));
     if (unnamed.length > 0 && hidden.size > 0) {
       const seen = (f) => `${f.headline ?? ""} ${compactBody(f)}`;
       // حریصانه، فوری‌ترین اول: یافته‌ای که فقط عددی را تکرار می‌کند که یافتهٔ نجات‌یافتهٔ قبلی گفته، پنهان می‌ماند

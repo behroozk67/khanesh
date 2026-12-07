@@ -34,3 +34,20 @@ test("P231-۳ — عنوانِ گروهِ باروری «بارداری» را �
   assert.match(text, /هورمون‌های جنسی/);
   assert.doesNotMatch(text, /بارداری/);
 });
+
+test("P231-۴ — تورِ «بی‌توضیح» هم تستوسترون را با بازهٔ مرد تکرار نمی‌کند", () => {
+  const only = runPatterns(runEngine({
+    tests: [row("Testosterone", "0.40", "ng/ml", "0.084 - 0.481")],
+    patient: { sex: "مرد", age: 46 }, sheetSex: "زن",
+  }));
+  assert.ok(!only.findings.some((f) => /تستوسترون/.test(f.must_say)), only.findings.map((f) => f.must_say).join("\n"));
+
+  const mixed = runPatterns(runEngine({
+    tests: [row("Testosterone", "0.40", "ng/ml", "0.084 - 0.481"),
+      row("Cholesterol", "250", "mg/dl", "<200"), row("HDL", "45", "mg/dl", ">40"),
+      row("Triglyceride", "120", "mg/dl", "<150")],
+    patient: { sex: "مرد", age: 46 }, sheetSex: "زن",
+  }));
+  const net = mixed.findings.filter((f) => f.rule_id === "unexplained_abnormal" || f.rule_id === "unmatched_abnormal");
+  assert.ok(!net.some((f) => /تستوسترون/.test(f.must_say)), net.map((f) => f.must_say).join("\n"));
+});
