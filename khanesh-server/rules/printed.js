@@ -178,6 +178,11 @@ function shiftedSentence(e, g, name, s) {
 }
 // بازهٔ ردیفِ جدول: همان انتخابِ متن. بارداری (بازهٔ برگه غیربارداری است)، «نزدیکِ مرز» (برچسبش با بازهٔ موتور است) و عددِ تصحیح‌شده بیرون‌اند.
 export function tableRangeOverride(e, g) {
+  // P233: ردیفی که با بازهٔ چاپ‌شدهٔ برگه طبیعی شده (P116) باید در جدول همان بازهٔ برگه را نشان دهد؛
+  //   وگرنه عددِ زیر/بالای بازهٔ موتور کنارِ برچسبِ «در محدودهٔ چاپ‌شدهٔ برگه» تناقض می‌سازد (مثلاً MCV 76.3 کنار 77–95).
+  if (g.printedNormal && g.printedRange) {
+    return { range: e.printedRanges?.[g.test] ?? g.printedRange, refSource: "بازهٔ چاپ‌شدهٔ همین برگه" };
+  }
   if (e.pregnant || g.nearLimit || !printedRangeAgrees(g, e) || /correction/.test(printedOf(g.test, g, e).derived_from ?? "")) return null;
   return { range: e.printedRanges[g.test], refSource: "بازهٔ چاپ‌شدهٔ همین برگه" };
 }
