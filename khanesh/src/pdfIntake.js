@@ -75,6 +75,15 @@ export async function openPdf(file) {
   }
 
   let made = null;
+  function cleanupWorker() {
+    // workerPort سراسری است؛ پاک‌نکردنش PDFِ بعدی را به کارگرِ مرده وصل می‌کند
+    GlobalWorkerOptions.workerPort = null;
+    if (made) {
+      try { made.worker.terminate(); } catch { /* ignore */ }
+      URL.revokeObjectURL(made.blobUrl);
+      made = null;
+    }
+  }
   try {
     made = await makeWorker();
     GlobalWorkerOptions.workerPort = made.worker;
@@ -88,11 +97,13 @@ export async function openPdf(file) {
   try {
     doc = await task.promise;
   } catch (e) {
+    const hadMade = !!made;
     // task.destroy کارگر را آزاد می‌کند؛ بدونش هر تلاشِ ناموفق یک worker جا می‌گذارد
     try { await task.destroy(); } catch { /* ignore */ }
+    cleanupWorker();
     console.error("[pdf] open failed:", e?.name, e?.message || e);
     // تازه وقتی کارگرِ خودمان ساخته نشده، شکست را به گردنِ استقرار می‌نویسیم
-    const code = !made
+    const code = !hadMade
       ? "worker"
       : e?.name === "PasswordException" ? "password" : "unreadable";
     throw new PdfIntakeError(code, e);
@@ -101,6 +112,7 @@ export async function openPdf(file) {
   const numPages = doc.numPages || 0;
   if (numPages === 0) {
     try { await doc.destroy(); } catch { /* ignore */ }
+    cleanupWorker();
     throw new PdfIntakeError("empty");
   }
 
@@ -130,13 +142,7 @@ export async function openPdf(file) {
 
   async function close() {
     try { await doc.destroy(); } catch { /* ignore */ }
-    // workerPort سراسری است؛ پاک‌نکردنش PDFِ بعدی را به کارگرِ مرده وصل می‌کند
-    GlobalWorkerOptions.workerPort = null;
-    if (made) {
-      try { made.worker.terminate(); } catch { /* ignore */ }
-      URL.revokeObjectURL(made.blobUrl);
-      made = null;
-    }
+    cleanupWorker();
   }
 
   return { numPages, renderPage, close };

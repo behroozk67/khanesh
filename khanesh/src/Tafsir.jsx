@@ -10,6 +10,14 @@ import PdfGuide from "./onboarding/PdfGuide.jsx";
 import { loadProfile, clearProfile, intakeStep, patientFromProfile, profileSummary } from "./onboarding/profileStore.js";
 import "./onboarding/onboarding.css";
 import LabHelix from "./onboarding/LabHelix.jsx";
+import LocalPreview from "./LocalPreview.jsx";
+import UploadCard from "./UploadCard.jsx";
+import { PlanBadge } from "./PlanGate.jsx";
+import { apiJson } from "./deviceId.js";
+import {
+  startJob, pollJob, storeJob, pendingJob, clearJob,
+  lastResult, clearResult,
+} from "./analyzeJob.js";
 
 function hasAuthToken() {
   try { return !!localStorage.getItem("auth_token"); } catch { return false; }
@@ -20,14 +28,6 @@ function signOut() {
   clearProfile();
   window.location.assign("/app");
 }
-import LocalPreview from "./LocalPreview.jsx";
-import UploadCard from "./UploadCard.jsx";
-import { PlanBadge } from "./PlanGate.jsx";
-import { apiJson } from "./deviceId.js";
-import {
-  startJob, pollJob, storeJob, pendingJob,
-  lastResult, clearResult,
-} from "./analyzeJob.js";
 
 // آدرس‌های بک‌اند در analyzeJob.js هستند (مسیرهای نسبی — Nginx پراکسی می‌کند).
 // ⚠️ باگ قبلی که نباید برگردد: "http://localhost:8787/..." روی سرور کار نمی‌کند،
@@ -117,6 +117,7 @@ export default function Tafsir() {
         .then((result) => { if (mountedRef.current) { setAiResult(result); setShow(true); } })
         .catch((e) => {
           if (!mountedRef.current || e.name === "AbortError") return;
+          if (e.code === "auth_required") { window.location.assign("/app"); return; }
           setAiError(e.message);
         })
         .finally(() => { if (mountedRef.current) { setAiLoading(false); setAiProgress(null); } });
@@ -318,6 +319,10 @@ export default function Tafsir() {
       if (mountedRef.current) setAiResult(data);
     } catch (e) {
       if (!mountedRef.current) return;   // کاربر رفته — setState نکن
+      if (e.code === "auth_required") {
+        window.location.assign("/app");
+        return;
+      }
       if (e.code === "PATIENT_MISMATCH") {
         setAiError(e.message);
         setMismatchError(true);
@@ -583,6 +588,7 @@ export default function Tafsir() {
           resumed={resumed}
           onResume={() => { setAiResult(resumed.result); setResumed(null); }}
           onClearResumed={() => { clearResult(); setResumed(null); }}
+          onDismissPayment={() => { clearJob(); clearResult(); setAiResult(null); setResumed(null); }}
           aiLoading={aiLoading} aiProgress={aiProgress}
           aiError={aiError} aiResult={aiResult}
           mismatchError={mismatchError}

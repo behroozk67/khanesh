@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SignIn from "./onboarding/SignIn.jsx";
-import { primeProfile } from "./onboarding/profileStore.js";
+import { primeProfile, intakeStep } from "./onboarding/profileStore.js";
 import { fetchHealth, channelsOf } from "./health.js";
 
 // ⚠️ قرینهٔ AUTH_REQUIRED در سمتِ سرور (khanesh-server/auth.js). پیش‌فرض خاموش،
@@ -63,7 +63,9 @@ export default function AuthGuard({ children }) {
       onSignedIn={(data) => {
         primeProfile(data.profile);
         setIsAuthenticated(true);
-        navigate("/app/intake/name", { replace: true });
+        if (!data?.profile || intakeStep(data.profile) !== "done") {
+          navigate("/app", { replace: true });
+        }
       }}
     />
   );

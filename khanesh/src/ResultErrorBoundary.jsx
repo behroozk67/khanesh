@@ -4,8 +4,14 @@ import { Component } from "react";
 // پیام خطا نشان می‌دهد، نه اینکه کل برنامه بلانک شود.
 // دامنه‌اش عمداً فقط ناحیهٔ نتیجه است.
 export default class ResultErrorBoundary extends Component {
-  constructor(props) { super(props); this.state = { failed: false }; }
+  constructor(props) { super(props); this.state = { failed: false, prevResetKey: props.resetKey }; }
   static getDerivedStateFromError() { return { failed: true }; }
+  static getDerivedStateFromProps(props, state) {
+    if (props.resetKey !== state.prevResetKey) {
+      return { failed: false, prevResetKey: props.resetKey };
+    }
+    return null;
+  }
   componentDidCatch(err) { console.error("رندر نتایج شکست:", err); }
   render() {
     if (this.state.failed) {

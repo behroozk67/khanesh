@@ -47,6 +47,7 @@ async function sendTelegramNotification(entry) {
   const url = `${apiBase}/bot${token}/sendMessage`;
   const res = await fetch(url, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: chatId,
@@ -84,7 +85,7 @@ async function sendEmailNotification(entry) {
     port,
     secure,
     auth: { user, pass },
-    tls: { rejectUnauthorized: false },
+    tls: { rejectUnauthorized: process.env.SMTP_ALLOW_INSECURE_TLS !== "true" },
   });
 
   const dateStr = new Date(entry.createdAt || Date.now()).toLocaleString("fa-IR", {
@@ -124,8 +125,12 @@ async function sendEmailNotification(entry) {
     `,
   };
 
-  const info = await transporter.sendMail(mailOptions);
-  return { ok: true, messageId: info.messageId };
+  try {
+    const info = await transporter.sendMail(mailOptions);
+    return { ok: true, messageId: info.messageId };
+  } finally {
+    transporter.close?.();
+  }
 }
 
 /**

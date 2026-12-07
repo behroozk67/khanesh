@@ -32,6 +32,7 @@ const STOP_FA = new Set([
 export function normalizeFa(s) {
   return String(s ?? "")
     .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
     .replace(/‌/g, "")
     .replace(/[ىي]/g, "ی")
     .replace(/ك/g, "ک")

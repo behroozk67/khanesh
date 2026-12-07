@@ -81,7 +81,7 @@ function SignInPage() {
   return (
     <>
       <PrivateHead title="ورود به حساب کاربری" />
-      <SignIn channels={channels} onSignedIn={() => nav("/app/intake/name", { replace: true })} />
+      <SignIn channels={channels} onSignedIn={() => nav("/app", { replace: true })} />
     </>
   );
 }
@@ -118,8 +118,8 @@ export default function App() {
           <Route path="/online-lab-interpretation" element={<OnlineInterpretationPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/pricing" element={<Navigate to="/app" replace />} /> {/* صفحهٔ قیمت غیرفعال؛ انتخابِ پلن پایینِ فرمِ اطلاعات است */}
-          <Route path="/payment/verify" element={<PaymentVerifyPage />} />
-          <Route path="/payment/simulated" element={<PaymentSimulatedPage />} />
+          <Route path="/payment/verify" element={<><PrivateHead title="تأیید پرداخت" /><PaymentVerifyPage /></>} />
+          <Route path="/payment/simulated" element={<><PrivateHead title="درگاه آزمایشی پرداخت" /><PaymentSimulatedPage /></>} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

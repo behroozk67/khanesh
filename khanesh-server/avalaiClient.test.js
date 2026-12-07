@@ -90,6 +90,22 @@ test("avalai: خطای دیگر می‌شود upstream_error با همان statu
   );
 });
 
+test("avalai: پاسخ ۲۰۰ با بدنهٔ غیر-JSON (مثل صفحهٔ HTML پروکسی) می‌شود upstream_error با ۵۰۲ و به پشتیبان می‌رود", async () => {
+  const broken200 = async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    json: async () => { throw new SyntaxError("Unexpected token '<'"); },
+    text: async () => "<html>gateway</html>",
+  });
+  const c = clientWith(broken200);
+  await assert.rejects(
+    () => c.call({ model: "m", messages: [] }),
+    (e) => e.message === "upstream_error" && e.status === 502,
+  );
+  assert.equal(c.lastFailure?.causeCode, "INVALID_JSON");
+});
+
 test("avalai: لغوِ AbortSignal.timeout می‌شود upstream_timeout", async () => {
   // فقط این حالت تایم‌اوتِ واقعی است.
   const c = clientWith(async () => {

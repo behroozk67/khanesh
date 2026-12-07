@@ -13,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ManualEntry } from "@/components/manual-entry";
 import { loadPdfLib, PdfRenderer, type PdfJob } from "@/components/pdf-renderer";
 import { Button, C, Card, faDigits, styles as u, T } from "@/components/ui";
-import { type AnalyzeResult, type ApiError, needsSignIn, type PaymentRequired, type Patient, pendingJob, pollJob, type Progress, startJob } from "@/lib/api";
+import { type AnalyzeResult, type ApiError, clearPendingJob, needsSignIn, type PaymentRequired, type Patient, pendingJob, pollJob, type Progress, startJob } from "@/lib/api";
 import { failure, success, tap, thump } from "@/lib/feedback";
 import { pregnancyPatient } from "@/lib/gate";
 import { payAndVerify } from "@/lib/pay";
@@ -242,11 +242,14 @@ export default function Interpret() {
       }
       const a = toLatin(age).trim();
       const patient: Patient = { age: a ? `${a} ${unit}` : null, sex, conditions: conds ?? [], ...preg };
-      const { id, pagesTotal } = await startJob(manual ? built.input : images, patient, ignoreMismatch);
+      const startCtl = new AbortController();
+      abort.current = startCtl;
+      const { id, pagesTotal } = await startJob(manual ? built.input : images, patient, ignoreMismatch, startCtl.signal);
       setProgress({ pagesTotal, pagesDone: 0 });
       follow(id, patient);
     } catch (e) {
       setBusy(false);
+      if ((e as Error).name === "AbortError") return;
       failure();
       setError((e as Error).message);
       if ((e as ApiError).code === "auth_required") router.push("/signin");
@@ -355,6 +358,7 @@ export default function Interpret() {
                   const v = await payAndVerify(pay.req.payment_url!, pay.req.authority!);
                   if (!v.result) throw new Error("پرداخت تأیید شد ولی نتیجه هنوز نرسیده؛ چند لحظه بعد دوباره «پرداخت و دیدن تفسیر» را بزنید.");
                   const recId = await saveAnalysis(pay.jobId, v.result, pay.patient);
+                  await clearPendingJob();
                   success();
                   setPay(null);
                   setImages([]);
@@ -367,6 +371,17 @@ export default function Interpret() {
                 }
               }}
             />
+            {!paying && (
+              <Button
+                kind="outline"
+                title="انصراف یا آپلود برگه دیگر"
+                onPress={async () => {
+                  tap();
+                  await clearPendingJob();
+                  setPay(null);
+                }}
+              />
+            )}
           </Card>
         )}
 

@@ -48,3 +48,21 @@ jobs:
       # بیلد در هوکِ pre-commit نیست، پس تا امروز یک بیلدِ شکسته
       # می‌توانست کامیت شود. فرانت‌اند تست ندارد و این نزدیک‌ترین چیز به آن است.
       - run: npm run build
+
+  mobile:
+    name: موبایل (همگام‌سازی محتوا + خودآزمون + تایپ‌چک)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run sync:check
+      - run: npm run selfcheck
+      - run: npm run tsc

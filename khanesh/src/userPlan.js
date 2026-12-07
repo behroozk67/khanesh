@@ -106,6 +106,33 @@ export function hasPlanFeature(featureKey, planId = null) {
   return !!cfg.features[featureKey];
 }
 
+let planInflight = null;
+let planCached = null;
+let planCachedToken = null;
+let planCachedAt = 0;
+const PLAN_CACHE_TTL_MS = 10_000;
+
+function fetchSharedPlan(token) {
+  const now = Date.now();
+  if (planCached && planCachedToken === token && now - planCachedAt < PLAN_CACHE_TTL_MS) {
+    return Promise.resolve(planCached);
+  }
+  if (planInflight && planCachedToken === token) return planInflight;
+  planCachedToken = token;
+  planInflight = fetch("/api/plan", { headers: { Authorization: `Bearer ${token}` } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (d) {
+        planCached = d;
+        planCachedAt = Date.now();
+      }
+      return d;
+    })
+    .catch(() => null)
+    .finally(() => { planInflight = null; });
+  return planInflight;
+}
+
 /**
  * هوک ری‌اکت جهت هماهنگی خودکار کامپوننت‌ها با تغییرات پلن
  */
@@ -113,17 +140,18 @@ export function useActivePlan() {
   const [planId, setPlanId] = useState(getActivePlanId);
   const [needsPlan, setNeedsPlan] = useState(false);
 
-  // منبع حقیقت پلن سرور است؛ localStorage فقط کشِ نمایش است.
+  // منبع حقیقت پلن سرور است؛ localStorage فقط کشِ نمایش است. یک درخواستِ مشترک برای همهٔ مصرف‌کننده‌ها.
   useEffect(() => {
-    const token = localStorage.getItem("auth_token");
+    let token = null;
+    try { token = localStorage.getItem("auth_token"); } catch { /* حالت خصوصی */ }
     if (!token) return;
-    fetch("/api/plan", { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.planId && PLANS_CONFIG[d.planId]) setActivePlanId(d.planId);
-        setNeedsPlan(d?.needsPlan === true);
-      })
-      .catch(() => {});
+    let alive = true;
+    fetchSharedPlan(token).then((d) => {
+      if (!alive || !d) return;
+      if (d.planId && PLANS_CONFIG[d.planId]) setActivePlanId(d.planId);
+      setNeedsPlan(d.needsPlan === true);
+    });
+    return () => { alive = false; };
   }, []);
 
   useEffect(() => {

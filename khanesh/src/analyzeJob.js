@@ -75,7 +75,8 @@ export function clearResult() { safeDel(LS_RESULT); }
  *    poll ۴۰۱ می‌گرفت — یعنی تحلیلِ پرداخت‌شده روی زمین می‌ماند.
  */
 function authHeaders(base = {}) {
-  const token = localStorage.getItem('auth_token');
+  let token = null;
+  try { token = localStorage.getItem('auth_token'); } catch { /* حالت خصوصی */ }
   // P120: شناسهٔ دستگاه هم لازم است — بدونِ آن، تحلیلِ کاربرِ ناشناس در
   // تاریخچهٔ هیچ مالکی نمی‌نشیند و «نوبتِ قبل» هیچ‌وقت پیدا نمی‌شود.
   const dev = deviceId();
@@ -132,15 +133,19 @@ export async function startJob(payload, signal) {
  */
 export async function pollJob(id, { onProgress, signal } = {}) {
   let failures = 0;
+  const startedAt = Date.now();
 
   for (;;) {
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+    if (Date.now() - startedAt > JOB_MAX_AGE_MS) {
+      clearJob();
+      throw new Error("مهلت انتظار تحلیل به پایان رسید. لطفاً دوباره تلاش کنید.");
+    }
 
     let res, data = null;
     try {
       res = await fetch(JOB_URL + encodeURIComponent(id), { headers: authHeaders(), signal });
       try { data = await res.json(); } catch { /* JSON نبود */ }
-      failures = 0;
     } catch (e) {
       if (e.name === "AbortError") throw e;
       if (++failures >= MAX_POLL_FAILURES) {
@@ -150,6 +155,16 @@ export async function pollJob(id, { onProgress, signal } = {}) {
       await sleep(POLL_MS * Math.min(failures, 3), signal);
       continue;
     }
+
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      if (++failures >= MAX_POLL_FAILURES) {
+        throw new Error(data?.error || "سرویس موقتاً در دسترس نیست. لطفاً کمی بعد دوباره تلاش کنید.");
+      }
+      onProgress?.({ degraded: true });
+      await sleep(POLL_MS * Math.min(failures, 3), signal);
+      continue;
+    }
+    failures = 0;
 
     if (res.status === 404) {
       clearJob();

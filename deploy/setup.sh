@@ -19,7 +19,7 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
 fi
 
 id khanesh >/dev/null 2>&1 || useradd --system --home /opt/khanesh --shell /usr/sbin/nologin khanesh
-mkdir -p /opt/khanesh/app /opt/khanesh/web /var/lib/khanesh /etc/khanesh
+mkdir -p /opt/khanesh/app /opt/khanesh/web /opt/khanesh/downloads /var/lib/khanesh /etc/khanesh
 chown -R khanesh:khanesh /opt/khanesh /var/lib/khanesh
 chmod 750 /var/lib/khanesh
 
@@ -32,6 +32,7 @@ DB_FILE=/var/lib/khanesh/database.sqlite
 TRUST_PROXY=1
 ALLOWED_ORIGINS=https://${DOMAIN},https://www.${DOMAIN}
 JWT_SECRET=$(openssl rand -hex 32)
+FREE_LEDGER_SALT=$(openssl rand -hex 32)
 AUTH_REQUIRED=false
 EOF
 fi

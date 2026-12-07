@@ -80,5 +80,5 @@ export async function payAndVerify(paymentUrl: string, authority: string) {
     closed = resolve;
     router.push({ pathname: "/pay", params: { url: paymentUrl } });
   });
-  return verifyPayment(authority);
+  return verifyWithRetry(authority);
 }

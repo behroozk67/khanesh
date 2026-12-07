@@ -20,6 +20,10 @@ const SCORE_JS = firstExisting(
   join(root, "..", "khanesh-server", "rules", "score.js"),
   join(root, "..", "khanesh-project", "khanesh-server", "rules", "score.js"),
 );
+const SERVER_CONDITIONS_JS = firstExisting(
+  join(root, "..", "khanesh-server", "rules", "conditions.js"),
+  join(root, "..", "khanesh-project", "khanesh-server", "rules", "conditions.js"),
+);
 const SRC = SITE_SRC ? dirname(SITE_SRC) : join(root, "..", "khanesh-project", "khanesh", "src");
 const OUT = join(root, "src", "content", "khanesh");
 
@@ -119,6 +123,13 @@ if (SCORE_JS) {
   const siteMin = String(outputs.get("resultModel.js")).match(/RADAR_MIN_SYSTEMS\s*=\s*(\d+)/)?.[1];
   if (!serverMin || !siteMin) throw new Error(`score threshold guard: constant not found (server=${serverMin}, site=${siteMin})`);
   if (serverMin !== siteMin) throw new Error(`score threshold drift: server MIN_SYSTEMS=${serverMin}, site RADAR_MIN_SYSTEMS=${siteMin}`);
+}
+if (SERVER_CONDITIONS_JS) {
+  const serverActive = [...(readFileSync(SERVER_CONDITIONS_JS, "utf8").match(/ACTIVE_CONDITIONS\s*=\s*new Set\(\[([^\]]+)\]\)/)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const mobileAsked = [...(readFileSync(join(root, "src", "lib", "conditions.ts"), "utf8").match(/ASKED_CONDITIONS[^=]*=\s*\[([^\]]+)\]/)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  if (!serverActive.length || !mobileAsked.length) throw new Error("conditions guard: ACTIVE_CONDITIONS or ASKED_CONDITIONS not found");
+  const missingConds = serverActive.filter((id) => !mobileAsked.includes(id));
+  if (missingConds.length) throw new Error(`conditions drift: server ACTIVE_CONDITIONS missing from mobile ASKED_CONDITIONS: ${missingConds.join(", ")}`);
 }
 
 if (checkOnly) {

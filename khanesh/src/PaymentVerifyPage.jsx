@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { toFaDigits } from "./digits.js";
-import { storeResult } from "./analyzeJob.js";
+import { storeResult, clearJob } from "./analyzeJob.js";
 import { setActivePlanId, PLANS_CONFIG } from "./userPlan.js";
+import { apiHeaders } from "./deviceId.js";
 import { LabMateLogo } from "./LabMateLogo.jsx";
 
 const REDIRECT_MS = 8000;
@@ -47,11 +48,7 @@ export default function PaymentVerifyPage() {
       try {
         const res = await fetch("/api/payment/verify", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-device-id": localStorage.getItem("khanesh_device_id") || "",
-            ...(localStorage.getItem("auth_token") ? { Authorization: `Bearer ${localStorage.getItem("auth_token")}` } : {}),
-          },
+          headers: apiHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ authority, status }),
         });
 
@@ -66,6 +63,7 @@ export default function PaymentVerifyPage() {
           if (data.result) {
             storeResult(data.result);
           }
+          clearJob();
           setState({
             loading: false,
             success: true,

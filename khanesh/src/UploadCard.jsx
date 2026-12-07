@@ -5,7 +5,7 @@ import ExtractedTests from "./ExtractedTests.jsx";
 import PaymentCard from "./PaymentCard.jsx";
 import { asText, asList } from "./safeText.js";
 import { toFaDigits } from "./digits.js";
-import { progressText, etaText } from "./analyzeJob.js";
+import { progressText, etaText, clearJob } from "./analyzeJob.js";
 import { MAX_IMAGES } from "./imageIntake.js";
 
 // پیشرفتِ آماده‌سازیِ صفحه‌های PDF (specs/017) — بی‌آن، تبدیلِ چندثانیه‌ایِ
@@ -29,7 +29,7 @@ function busyText(p) {
 
 export default function UploadCard({
   images, imgBusy, imgProgress = null, onFile, removeImage, moveImage,
-  resumed, onResume, onClearResumed,
+  resumed, onResume, onClearResumed, onDismissPayment,
   aiLoading, aiProgress, aiError, aiResult,
   mismatchError, onIgnoreMismatch, onCancelMismatch,
   typedCount = 0, runAI, onCancel, resultRef,
@@ -335,28 +335,35 @@ export default function UploadCard({
       {/* مرحله پرداخت امن زرین‌پال پس از تایید خوانش عکس توسط OCR */}
       {aiResult?.status === "awaiting_payment" && (
         <div ref={resultRef} tabIndex={-1} className="result-anchor">
-          <PaymentCard
-            jobId={aiResult.job_id}
-            planId={aiResult.plan_id}
-            hasCritical={aiResult.has_critical}
-            urgency={aiResult.urgency}
-            criticalBanner={aiResult.critical_banner}
-            amount={aiResult.amount}
-            testsCount={aiResult.tests_count}
-            testNames={aiResult.test_names}
-            paymentUrl={aiResult.payment_url}
-            authority={aiResult.authority}
-            onCancel={() => {
-              if (typeof onClearResumed === "function") onClearResumed();
-              window.location.reload();
-            }}
-          />
+          <ResultErrorBoundary resetKey={aiResult}>
+            <PaymentCard
+              jobId={aiResult.job_id}
+              planId={aiResult.plan_id}
+              hasCritical={aiResult.has_critical}
+              urgency={aiResult.urgency}
+              criticalBanner={aiResult.critical_banner}
+              amount={aiResult.amount}
+              testsCount={aiResult.tests_count}
+              testNames={aiResult.test_names}
+              paymentUrl={aiResult.payment_url}
+              authority={aiResult.authority}
+              onCancel={() => {
+                clearJob();
+                if (typeof onDismissPayment === "function") {
+                  onDismissPayment();
+                  return;
+                }
+                if (typeof onClearResumed === "function") onClearResumed();
+                window.location.reload();
+              }}
+            />
+          </ResultErrorBoundary>
         </div>
       )}
 
       {aiResult && !aiResult.error && !aiResult.parseError && aiResult.status !== "awaiting_payment" && (
         <div ref={resultRef} tabIndex={-1} className="result-anchor">
-          <ResultErrorBoundary>
+          <ResultErrorBoundary resetKey={aiResult}>
             <ResultView result={aiResult} asText={asText} asList={asList} />
           </ResultErrorBoundary>
         </div>

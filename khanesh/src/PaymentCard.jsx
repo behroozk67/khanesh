@@ -19,6 +19,10 @@ export default function PaymentCard({
 }) {
   const [loading, setLoading] = useState(false);
   const plan = PLANS_CONFIG[planId] || PLANS_CONFIG.starter;
+  const numericAmount = typeof amount === "number" && Number.isFinite(amount)
+    ? amount
+    : (amount != null && Number.isFinite(Number(amount)) ? Number(amount) : null);
+  const formattedAmount = numericAmount != null ? toFaDigits(numericAmount.toLocaleString("fa-IR")) : "—";
   const banner = criticalBanner && typeof criticalBanner.title === "string" && typeof criticalBanner.body === "string" ? criticalBanner : null;
 
   function handlePay() {
@@ -93,7 +97,7 @@ export default function PaymentCard({
         <div className="pay-card__invoice-row">
           <span>مبلغ قابل پرداخت:</span>
           <span style={{ fontSize: "16px", color: "var(--ink)" }}>
-            {toFaDigits(amount.toLocaleString("fa-IR"))} تومان
+            {numericAmount != null ? `${formattedAmount} تومان` : formattedAmount}
           </span>
         </div>
       </div>
@@ -113,7 +117,7 @@ export default function PaymentCard({
                 <rect x="2" y="5" width="20" height="14" rx="2" />
                 <line x1="2" y1="10" x2="22" y2="10" />
               </svg>
-              <span>پرداخت و مشاهده آنی تفسیر آزمایش ({toFaDigits(amount.toLocaleString("fa-IR"))} تومان)</span>
+              <span>{numericAmount != null ? `پرداخت و مشاهده آنی تفسیر آزمایش (${formattedAmount} تومان)` : "پرداخت و مشاهده آنی تفسیر آزمایش"}</span>
             </>
           )}
         </button>

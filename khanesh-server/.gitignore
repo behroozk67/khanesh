@@ -1,2 +1,6 @@
 node_modules
 .env
+database.sqlite*
+analysis-audit.jsonl*
+.traces/
+.tmp/

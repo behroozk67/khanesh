@@ -88,7 +88,16 @@ export function createAvalAIClient({ apiKey, baseUrl, timeoutMs, fetchImpl, name
       throw e;
     }
 
-    const data = await upstream.json();
+    let data;
+    try {
+      data = await upstream.json();
+    } catch (parseErr) {
+      console.error(`${name} invalid JSON on HTTP ${upstream.status}: model=${model}`, parseErr.message);
+      const e = new Error("upstream_error");
+      e.status = 502;
+      lastFailure = { code: e.message, causeCode: "INVALID_JSON", model, at: new Date().toISOString() };
+      throw e;
+    }
 
     const finishReason = data?.choices?.[0]?.finish_reason;
     if (finishReason === "length") {

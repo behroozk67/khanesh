@@ -18,6 +18,9 @@ function dbConn() {
     _dbPromise = open({
       filename: process.env.DB_FILE || path.join(process.cwd(), 'database.sqlite'),
       driver: sqlite3.Database
+    }).then(async (db) => {
+      await db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
+      return db;
     });
     // ⚠️ PRAGMA foreign_keys عمداً روشن نمی‌شود: در حالتِ AUTH خاموش، jobs با user_id=1 نوشته می‌شود و
     //    ردیفِ users برایش نیست — روشن کردنش هر تحلیلِ ناشناس را می‌شکست. حذفِ آبشاری در deleteUserCascade صریح است.
@@ -38,6 +41,19 @@ export async function closeDb() {
 
 // یک اتصالِ مشترک داریم: تراکنشِ هم‌زمان «cannot start a transaction within a transaction» می‌دهد، پس پشتِ هم اجرا می‌شوند.
 let txTail = Promise.resolve();
+async function withWriteLock(fn) {
+  let release;
+  const done = new Promise((r) => { release = r; });
+  const wait = txTail;
+  txTail = txTail.then(() => done);
+  await wait;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
 async function beginTx(db) {
   let release;
   const done = new Promise((r) => { release = r; });
@@ -183,6 +199,9 @@ export async function initDb() {
     );
     CREATE INDEX IF NOT EXISTS idx_payments_authority ON payments(authority);
     CREATE INDEX IF NOT EXISTS idx_payments_job_id ON payments(job_id);
+    CREATE INDEX IF NOT EXISTS idx_payments_status_created ON payments(status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_jobs_user_created ON jobs(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs(created_at);
   `);
 
   const ucols = await db.all('PRAGMA table_info(users)');
@@ -206,6 +225,7 @@ export async function initDb() {
   // برای سقفِ روزانهٔ کل: زمانِ هدیه (NULL برای هدیهٔ یک‌بارهٔ کاربرانِ موجود، تا سقف را مصرف نکند)
   const lcols = await db.all('PRAGMA table_info(free_grant_ledger)');
   if (!lcols.some((x) => x.name === 'granted_at')) await db.exec('ALTER TABLE free_grant_ledger ADD COLUMN granted_at TEXT');
+  await db.exec('CREATE INDEX IF NOT EXISTS idx_free_ledger_granted ON free_grant_ledger(granted_at)');
 
   await grantExistingUsersV2(db);
   console.log("✅ Database initialized");
@@ -279,28 +299,29 @@ export async function getUser(phone) {
 
 export async function createUser(phone) {
   const db = await dbConn();
-  // هدیهٔ ثبت‌نام فقط برای حسابِ موبایلی (ایمیل هدیه ندارد). دفتر مانع هدیهٔ دوباره بعد از حذفِ حساب می‌شود:
-  // ردیفِ دفتر هست ⇒ همان ماندهٔ قبلی و همان مهلت؛ نیست ⇒ هدیهٔ تازه، مگر سقفِ روزانهٔ کل پر باشد.
-  // shortcut: سقف «بخوان، بعد بنویس» است؛ ثبت‌نامِ هم‌زمان می‌تواند چند هدیه از سقف بگذرد. اگر مسئله شد، در تراکنش ببر.
-  const hash = identityHash(phone);
-  const n = signupCredits();
-  let g = await db.get(`SELECT remaining, trial_until FROM free_grant_ledger WHERE identity_hash = ?`, [hash]);
-  if (!g && n > 0) {
-    const since = new Date(Date.now() - 86400000).toISOString();
-    const day = (await db.get(`SELECT COUNT(*) c FROM free_grant_ledger WHERE granted_at > ?`, [since])).c;
-    if (day >= envInt('FREE_SIGNUP_DAILY_MAX', 200)) {
-      console.error(`[FREE-GRANT] هدیه داده نشد: سقفِ روزانهٔ کل (امروز ${day} هدیه).`);
-    } else {
-      const trial = new Date(Date.now() + TRIAL_DAYS * 86400000).toISOString();
-      await db.run(
-        `INSERT OR IGNORE INTO free_grant_ledger (identity_hash, remaining, trial_until, granted_at) VALUES (?, ?, ?, ?)`,
-        [hash, n, trial, new Date().toISOString()]
-      );
-      g = await db.get(`SELECT remaining, trial_until FROM free_grant_ledger WHERE identity_hash = ?`, [hash]);
+  return withWriteLock(async () => {
+    // هدیهٔ ثبت‌نام فقط برای حسابِ موبایلی (ایمیل هدیه ندارد). دفتر مانع هدیهٔ دوباره بعد از حذفِ حساب می‌شود:
+    // ردیفِ دفتر هست ⇒ همان ماندهٔ قبلی و همان مهلت؛ نیست ⇒ هدیهٔ تازه، مگر سقفِ روزانهٔ کل پر باشد.
+    const hash = identityHash(phone);
+    const n = signupCredits();
+    let g = await db.get(`SELECT remaining, trial_until FROM free_grant_ledger WHERE identity_hash = ?`, [hash]);
+    if (!g && n > 0) {
+      const since = new Date(Date.now() - 86400000).toISOString();
+      const day = (await db.get(`SELECT COUNT(*) c FROM free_grant_ledger WHERE granted_at > ?`, [since])).c;
+      if (day >= envInt('FREE_SIGNUP_DAILY_MAX', 200)) {
+        console.error(`[FREE-GRANT] هدیه داده نشد: سقفِ روزانهٔ کل (امروز ${day} هدیه).`);
+      } else {
+        const trial = new Date(Date.now() + TRIAL_DAYS * 86400000).toISOString();
+        await db.run(
+          `INSERT OR IGNORE INTO free_grant_ledger (identity_hash, remaining, trial_until, granted_at) VALUES (?, ?, ?, ?)`,
+          [hash, n, trial, new Date().toISOString()]
+        );
+        g = await db.get(`SELECT remaining, trial_until FROM free_grant_ledger WHERE identity_hash = ?`, [hash]);
+      }
     }
-  }
-  const result = await db.run(`INSERT INTO users (phone, free_credits, trial_until) VALUES (?, ?, ?)`, [phone, g?.remaining ?? 0, g?.trial_until ?? null]);
-  return { id: result.lastID, phone };
+    const result = await db.run(`INSERT INTO users (phone, free_credits, trial_until) VALUES (?, ?, ?)`, [phone, g?.remaining ?? 0, g?.trial_until ?? null]);
+    return { id: result.lastID, phone };
+  });
 }
 
 export async function getUserById(id) {
@@ -315,7 +336,7 @@ export async function getUserByEmail(email) {
 
 export async function createUserWithEmail(email) {
   const db = await dbConn();
-  const result = await db.run(`INSERT INTO users (email) VALUES (?)`, [email]);
+  const result = await withWriteLock(() => db.run(`INSERT INTO users (email) VALUES (?)`, [email]));
   return { id: result.lastID, email };
 }
 
@@ -353,20 +374,22 @@ export async function getProfile(userId) {
 
 export async function upsertProfile(userId, patch) {
   const db = await dbConn();
-  await db.run(`INSERT OR IGNORE INTO profiles (user_id) VALUES (?)`, [userId]);
-  const sets = [];
-  const vals = [];
-  for (const [k, col] of Object.entries(PROFILE_COLS)) {
-    if (!(k in patch)) continue;
-    let v = patch[k];
-    if (k === 'conditions') v = JSON.stringify(v);
-    if (k === 'pregnant' || k === 'conditionsAnswered') v = v ? 1 : 0;
-    sets.push(`${col} = ?`);
-    vals.push(v);
-  }
-  if (sets.length) {
-    await db.run(`UPDATE profiles SET ${sets.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`, [...vals, userId]);
-  }
+  await withWriteLock(async () => {
+    await db.run(`INSERT OR IGNORE INTO profiles (user_id) VALUES (?)`, [userId]);
+    const sets = [];
+    const vals = [];
+    for (const [k, col] of Object.entries(PROFILE_COLS)) {
+      if (!(k in patch)) continue;
+      let v = patch[k];
+      if (k === 'conditions') v = JSON.stringify(v);
+      if (k === 'pregnant' || k === 'conditionsAnswered') v = v ? 1 : 0;
+      sets.push(`${col} = ?`);
+      vals.push(v);
+    }
+    if (sets.length) {
+      await db.run(`UPDATE profiles SET ${sets.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`, [...vals, userId]);
+    }
+  });
   return getProfile(userId);
 }
 
@@ -375,6 +398,7 @@ export async function deleteUserCascade(userId) {
   const db = await dbConn();
   const release = await beginTx(db);
   try {
+    await db.run(`UPDATE payments SET user_id = NULL WHERE user_id = ?`, [userId]);
     await db.run(`DELETE FROM jobs WHERE user_id = ?`, [userId]);
     // تاریخچهٔ صاحبِ حساب و همهٔ عضوها (u:<id> و u:<id>:m:<memberId>)
     const owners = `owner = ? OR owner LIKE ?`;
@@ -398,10 +422,10 @@ export async function deleteUserCascade(userId) {
 
 export async function createJobRecord(jobId, userId, pagesTotal, memberId = null) {
   const db = await dbConn();
-  await db.run(
+  await withWriteLock(() => db.run(
     `INSERT INTO jobs (id, user_id, pages_total, status, member_id) VALUES (?, ?, ?, ?, ?)`,
     [jobId, userId, pagesTotal, 'pending', memberId]
-  );
+  ));
 }
 
 // مدتِ نگهداریِ نتیجه‌ها (سیاستِ حریمِ خصوصی): کمتر از ۳۶۷ روز پذیرفته نمی‌شود، چون موتور سابقهٔ یک‌سالهٔ
@@ -411,7 +435,7 @@ export async function purgeOldJobs(days) {
   const d = Math.max(MIN_JOB_RETENTION_DAYS, Math.floor(Number(days)));
   if (!Number.isFinite(d)) throw new Error('purgeOldJobs: days نامعتبر');
   const db = await dbConn();
-  const r = await db.run(`DELETE FROM jobs WHERE created_at < datetime('now', ?)`, [`-${d} days`]);
+  const r = await withWriteLock(() => db.run(`DELETE FROM jobs WHERE created_at < datetime('now', ?)`, [`-${d} days`]));
   return r.changes ?? 0;
 }
 
@@ -446,12 +470,12 @@ function memberColumns(patch) {
 export async function createFamilyMember(userId, patch, max) {
   const db = await dbConn();
   const { cols, vals } = memberColumns(patch);
-  const r = await db.run(
+  const r = await withWriteLock(() => db.run(
     `INSERT INTO family_members (user_id, ${cols.join(', ')})
      SELECT ?, ${cols.map(() => '?').join(', ')}
      WHERE (SELECT COUNT(*) FROM family_members WHERE user_id = ?) < ?`,
     [userId, ...vals, userId, max]
-  );
+  ));
   return r.changes === 1 ? getFamilyMember(userId, r.lastID) : null;
 }
 
@@ -459,10 +483,10 @@ export async function updateFamilyMember(userId, memberId, patch) {
   const db = await dbConn();
   const { cols, vals } = memberColumns(patch);
   if (cols.length) {
-    await db.run(
+    await withWriteLock(() => db.run(
       `UPDATE family_members SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?`,
       [...vals, memberId, userId]
-    );
+    ));
   }
   return getFamilyMember(userId, memberId);
 }
@@ -491,10 +515,10 @@ export async function deleteFamilyMember(userId, memberId) {
 
 export async function updateJobResult(jobId, status, resultJson) {
   const db = await dbConn();
-  await db.run(
+  await withWriteLock(() => db.run(
     `UPDATE jobs SET status = ?, result_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [status, JSON.stringify(resultJson), jobId]
-  );
+  ));
 }
 
 export async function getUserJobs(userId) {
@@ -609,7 +633,7 @@ export async function getOwnerObservations(owner, { since = null } = {}) {
 export async function linkDeviceHistoryToUser(deviceOwner, userOwner) {
   if (!deviceOwner || !userOwner || deviceOwner === userOwner) return 0;
   const db = await dbConn();
-  const r = await db.run(`UPDATE lab_events SET owner = ? WHERE owner = ?`, [userOwner, deviceOwner]);
+  const r = await withWriteLock(() => db.run(`UPDATE lab_events SET owner = ? WHERE owner = ?`, [userOwner, deviceOwner]));
   return r?.changes || 0;
 }
 
@@ -632,21 +656,30 @@ export async function deleteLabEvent(owner, labId) {
 /** پاک‌سازیِ کاملِ تاریخچهٔ یک مالک (حذفِ حساب). */
 export async function deleteOwnerHistory(owner) {
   const db = await dbConn();
-  await db.run(`DELETE FROM lab_observations WHERE lab_id IN (SELECT id FROM lab_events WHERE owner = ?)`, [owner]);
-  await db.run(`DELETE FROM lab_events WHERE owner = ?`, [owner]);
+  const release = await beginTx(db);
+  try {
+    await db.run(`DELETE FROM lab_observations WHERE lab_id IN (SELECT id FROM lab_events WHERE owner = ?)`, [owner]);
+    await db.run(`DELETE FROM lab_events WHERE owner = ?`, [owner]);
+    await db.exec('COMMIT');
+  } catch (e) {
+    await db.exec('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    release();
+  }
 }
 
 /** ثبت پیام تماس و بازخورد */
 export async function saveContactMessage({ name, contact, subject, message, ip }) {
   const db = await dbConn();
-  const res = await db.run(
+  const res = await withWriteLock(() => db.run(
     'INSERT INTO contact_messages (name, contact, subject, message, ip) VALUES (?, ?, ?, ?, ?)',
     name || null,
     contact,
     subject || null,
     message,
     ip || null
-  );
+  ));
   return { id: res.lastID, name, contact, subject, message, ip, createdAt: new Date() };
 }
 
@@ -654,12 +687,24 @@ export async function saveContactMessage({ name, contact, subject, message, ip }
 
 export async function createPaymentRecord({ authority, jobId, userId, planId, amount, currency = 'IRT' }) {
   const db = await dbConn();
-  const res = await db.run(
+  const res = await withWriteLock(() => db.run(
     `INSERT INTO payments (authority, job_id, user_id, plan_id, amount, currency, status)
      VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
     [authority, jobId || null, userId || null, planId, amount, currency]
-  );
+  ));
   return { id: res.lastID, authority, jobId, userId, planId, amount, status: 'pending' };
+}
+
+export async function createPaymentRecordIfAbsent({ authority, jobId, userId, planId, amount, currency = 'IRT' }) {
+  const db = await dbConn();
+  return withWriteLock(async () => {
+    await db.run(
+      `INSERT OR IGNORE INTO payments (authority, job_id, user_id, plan_id, amount, currency, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+      [authority, jobId || null, userId || null, planId, amount, currency]
+    );
+    return db.get(`SELECT * FROM payments WHERE authority = ?`, [authority]);
+  });
 }
 
 export async function getPaymentByAuthority(authority) {
@@ -671,7 +716,7 @@ export async function getPaymentByAuthority(authority) {
 // پولی شاید گرفته شده؛ زرین‌پال دیگر آن را در unVerified نمی‌آورد، پس بررسیِ دوره‌ای از همین وضعیت پیدایش می‌کند.
 export async function markPaymentVerifying(authority) {
   const db = await dbConn();
-  await db.run(`UPDATE payments SET status = 'verifying' WHERE authority = ? AND status != 'paid'`, [authority]);
+  await withWriteLock(() => db.run(`UPDATE payments SET status = 'verifying' WHERE authority = ? AND status != 'paid'`, [authority]));
 }
 
 // «در حالِ تأیید» که ۲۰ دقیقه مانده (مهلتِ درگاه گذشته، پس verifyِ زنده‌ای در جریان نیست). بعد از ۷ روز رها می‌شود.
@@ -694,7 +739,7 @@ export async function settlePaymentRecord(authority, { refId, cardPan, cardHash 
       [refId, cardPan || null, cardHash || null, authority]
     );
     const firstTime = r.changes === 1;
-    if (firstTime && credit?.userId) await addUserCredits(credit.userId, credit.credits, credit.planId);
+    if (firstTime && credit?.userId) await _addUserCredits(db, credit.userId, credit.credits, credit.planId);
     await db.exec('COMMIT');
     return { firstTime };
   } catch (e) {
@@ -708,7 +753,7 @@ export async function settlePaymentRecord(authority, { refId, cardPan, cardHash 
 export async function markPaymentFailed(authority) {
   const db = await dbConn();
   // بدونِ این شرط، ردیفِ paid به failed برمی‌گشت و تأییدِ بعدی (۱۰۱) با firstTime اعتبار را دوباره می‌داد.
-  await db.run(`UPDATE payments SET status = 'failed' WHERE authority = ? AND status != 'paid'`, [authority]);
+  await withWriteLock(() => db.run(`UPDATE payments SET status = 'failed' WHERE authority = ? AND status != 'paid'`, [authority]));
 }
 
 /** تعدادِ تحلیل‌های شروع‌شدهٔ این کاربر در ۲۴ ساعتِ گذشته — سقفِ روزانه‌ای که با ری‌استارت صفر نمی‌شود. */
@@ -728,9 +773,8 @@ export async function getUserCredits(userId) {
 // خریدِ پلن پایین‌تر اعتبار را اضافه می‌کند ولی قابلیت‌های پلن بالاتر را نمی‌گیرد.
 const planRankSql = (x) => `(CASE ${x} WHEN 'unicorn' THEN 3 WHEN 'empire' THEN 2 ELSE 1 END)`;
 
-export async function addUserCredits(userId, creditsToAdd, planId) {
+async function _addUserCredits(db, userId, creditsToAdd, planId) {
   if (!userId) return;
-  const db = await dbConn();
   await db.run(
     `UPDATE users
      SET credits = credits + ?,
@@ -738,6 +782,12 @@ export async function addUserCredits(userId, creditsToAdd, planId) {
      WHERE id = ?`,
     [creditsToAdd, planId || 'starter', planId || 'starter', userId]
   );
+}
+
+export async function addUserCredits(userId, creditsToAdd, planId) {
+  if (!userId) return;
+  const db = await dbConn();
+  await withWriteLock(() => _addUserCredits(db, userId, creditsToAdd, planId));
 }
 
 const TRIAL_DAYS = 30;
@@ -773,19 +823,21 @@ export async function getTrialUntil(userId) {
 export async function deductUserCredit(userId, { free = false } = {}) {
   if (!userId) return false;
   const db = await dbConn();
-  if (!free) {
-    const r = await db.run(`UPDATE users SET credits = credits - 1 WHERE id = ? AND credits > 0`, [userId]);
+  return withWriteLock(async () => {
+    if (!free) {
+      const r = await db.run(`UPDATE users SET credits = credits - 1 WHERE id = ? AND credits > 0`, [userId]);
+      return r.changes === 1;
+    }
+    const now = new Date().toISOString();
+    const r = await db.run(
+      `UPDATE users
+       SET free_credits = CASE WHEN free_credits > 0 AND trial_until > ? THEN free_credits - 1 ELSE free_credits END,
+           credits      = CASE WHEN free_credits > 0 AND trial_until > ? THEN credits ELSE credits - 1 END
+       WHERE id = ? AND ((free_credits > 0 AND trial_until > ?) OR credits > 0)`,
+      [now, now, userId, now]
+    );
     return r.changes === 1;
-  }
-  const now = new Date().toISOString();
-  const r = await db.run(
-    `UPDATE users
-     SET free_credits = CASE WHEN free_credits > 0 AND trial_until > ? THEN free_credits - 1 ELSE free_credits END,
-         credits      = CASE WHEN free_credits > 0 AND trial_until > ? THEN credits ELSE credits - 1 END
-     WHERE id = ? AND ((free_credits > 0 AND trial_until > ?) OR credits > 0)`,
-    [now, now, userId, now]
-  );
-  return r.changes === 1;
+  });
 }
 
 export async function getUserPlan(userId) {

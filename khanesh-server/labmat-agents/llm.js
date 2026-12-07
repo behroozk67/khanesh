@@ -36,12 +36,13 @@ async function callLLM(systemPrompt, userPrompt, options = {}) {
     });
 
     if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`LLM Error ${response.status}: ${errText}`);
+      const errText = await response.text().catch(() => "");
+      throw new Error(`LLM Error ${response.status} (len=${errText.length})`);
     }
 
     const data = await response.json();
-    const content = data.choices[0].message.content;
+    const content = data?.choices?.[0]?.message?.content;
+    if (!content) return null;
     
     try {
       return JSON.parse(content);

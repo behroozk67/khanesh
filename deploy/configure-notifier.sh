@@ -14,45 +14,29 @@ SMTP_PASS_VAL="${SMTP_PASS:-}"
 SMTP_HOST_VAL="${SMTP_HOST:-smtp.gmail.com}"
 SMTP_PORT_VAL="${SMTP_PORT:-465}"
 
-ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o BatchMode=yes "root@$HOST" "bash -s" <<REMOTE
-set -euo pipefail
+{
+  [ -n "$BOT_TOKEN" ]         && printf 'TELEGRAM_NOTIFY_BOT_TOKEN=%s\n' "$BOT_TOKEN"
+  [ -n "$CHAT_ID" ]           && printf 'TELEGRAM_NOTIFY_CHAT_ID=%s\n' "$CHAT_ID"
+  [ -n "$TG_RELAY" ]          && printf 'TELEGRAM_API_BASE=%s\n' "$TG_RELAY"
+  [ -n "$NOTIFY_EMAIL_ADDR" ] && printf 'NOTIFY_EMAIL=%s\n' "$NOTIFY_EMAIL_ADDR"
+  [ -n "$SMTP_USER_VAL" ]     && printf 'SMTP_USER=%s\n' "$SMTP_USER_VAL"
+  [ -n "$SMTP_PASS_VAL" ]     && printf 'SMTP_PASS=%s\n' "$SMTP_PASS_VAL"
+  [ -n "$SMTP_HOST_VAL" ]     && printf 'SMTP_HOST=%s\n' "$SMTP_HOST_VAL"
+  [ -n "$SMTP_PORT_VAL" ]     && printf 'SMTP_PORT=%s\n' "$SMTP_PORT_VAL"
+  true
+} | ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o BatchMode=yes "root@$HOST" 'set -euo pipefail
 ENV=/etc/khanesh/env
-cp -a "\$ENV" "\$ENV.bak-\$(date +%Y%m%d-%H%M%S)"
-TMP=\$(mktemp)
+cp -a "$ENV" "$ENV.bak-$(date +%Y%m%d-%H%M%S)"
+TMP=$(mktemp)
 
-# فیلتر متغیرهای قبلی اعلان
-grep -E '^[A-Z0-9_]+=' "\$ENV" | grep -vE '^(TELEGRAM_NOTIFY_BOT_TOKEN|TELEGRAM_NOTIFY_CHAT_ID|TELEGRAM_API_BASE|NOTIFY_EMAIL|SMTP_USER|SMTP_PASS|SMTP_HOST|SMTP_PORT)=' > "\$TMP"
+# فیلتر متغیرهای قبلی اعلان و افزودن مقادیر جدید بدون ارزیابی شل روی کاراکترهای خاص رمزها
+grep -E "^[A-Z0-9_]+=" "$ENV" | grep -vE "^(TELEGRAM_NOTIFY_BOT_TOKEN|TELEGRAM_NOTIFY_CHAT_ID|TELEGRAM_API_BASE|NOTIFY_EMAIL|SMTP_USER|SMTP_PASS|SMTP_HOST|SMTP_PORT)=" > "$TMP" || true
+cat >> "$TMP"
 
-if [ -n "$BOT_TOKEN" ]; then
-  echo "TELEGRAM_NOTIFY_BOT_TOKEN=$BOT_TOKEN" >> "\$TMP"
-fi
-if [ -n "$CHAT_ID" ]; then
-  echo "TELEGRAM_NOTIFY_CHAT_ID=$CHAT_ID" >> "\$TMP"
-fi
-if [ -n "$TG_RELAY" ]; then
-  echo "TELEGRAM_API_BASE=$TG_RELAY" >> "\$TMP"
-fi
-if [ -n "$NOTIFY_EMAIL_ADDR" ]; then
-  echo "NOTIFY_EMAIL=$NOTIFY_EMAIL_ADDR" >> "\$TMP"
-fi
-if [ -n "$SMTP_USER_VAL" ]; then
-  echo "SMTP_USER=$SMTP_USER_VAL" >> "\$TMP"
-fi
-if [ -n "$SMTP_PASS_VAL" ]; then
-  echo "SMTP_PASS=$SMTP_PASS_VAL" >> "\$TMP"
-fi
-if [ -n "$SMTP_HOST_VAL" ]; then
-  echo "SMTP_HOST=$SMTP_HOST_VAL" >> "\$TMP"
-fi
-if [ -n "$SMTP_PORT_VAL" ]; then
-  echo "SMTP_PORT=$SMTP_PORT_VAL" >> "\$TMP"
-fi
-
-chown root:khanesh "\$TMP"
-chmod 640 "\$TMP"
-mv "\$TMP" "\$ENV"
+chown root:khanesh "$TMP"
+chmod 640 "$TMP"
+mv "$TMP" "$ENV"
 echo "Notifier environment variables configured."
 systemctl restart khanesh
 sleep 4
-systemctl is-active khanesh
-REMOTE
+systemctl is-active khanesh'

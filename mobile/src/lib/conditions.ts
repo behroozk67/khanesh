@@ -16,5 +16,5 @@ export const CONDITIONS = [
   { id: "hospitalized", fa: "بستری در بیمارستان (بخش، ICU یا اورژانس)", icon: "bed" },
 ] as const;
 
-// What the profile asks. A condition picked before this list was narrowed still shows, so it can be seen and removed.
-export const ASKED_CONDITIONS: string[] = ["htn", "dm2", "ckd", "dialysis", "thal_trait", "cancer", "hospitalized"];
+// What the profile asks. Every server ACTIVE_CONDITIONS entry must stay selectable here (guarded by sync-content.mjs).
+export const ASKED_CONDITIONS: string[] = ["htn", "dm2", "hypothyroid", "ckd", "dialysis", "thal_trait", "chd", "cancer", "hospitalized"];

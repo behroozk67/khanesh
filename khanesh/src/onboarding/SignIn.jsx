@@ -4,6 +4,7 @@ import OnbShell from "./OnbShell.jsx";
 import Icon from "./icons.jsx";
 import { normalizeDigits, toFaDigits } from "../digits.js";
 import { primeProfile } from "./profileStore.js";
+import { deviceId } from "../deviceId.js";
 
 // ============================================================
 // ورود (specs/011، US1): دو راه — موبایل با پیامک یا ایمیل — هر دو با کدِ شش‌رقمی.
@@ -32,8 +33,7 @@ const CHANNEL = {
 };
 
 async function post(url, body) {
-  let devId = "";
-  try { devId = localStorage.getItem("khanesh_device_id_v1") || ""; } catch {}
+  const devId = deviceId();
   const headers = { "content-type": "application/json" };
   if (devId) headers["x-device-id"] = devId;
   const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
@@ -62,8 +62,8 @@ function OtpBoxes({ value, onChange, invalid, describedBy }) {
   }
   function onKey(i, e) {
     if (e.key === "Backspace" && !digits[i]) { e.preventDefault(); set(Math.max(0, i - 1), ""); focus(i - 1); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); focus(i + 1); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); focus(i - 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); focus(i - 1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); focus(i + 1); }
   }
   function onPaste(e) {
     const clean = normalizeDigits(e.clipboardData.getData("text")).replace(/\D/g, "").slice(0, 6);
@@ -109,6 +109,13 @@ export default function SignIn({ onSignedIn, channels }) {
   const [succeeded, setSucceeded] = useState(false);
   const [wait, setWait] = useState(0);
   const c = CHANNEL[kind];
+
+  useEffect(() => {
+    if (channels && !channels[kind] && channels[CHANNEL[kind].other]) {
+      setKind(CHANNEL[kind].other);
+      setId(""); setCode(""); setStep("id"); setError(""); setWait(0);
+    }
+  }, [channels, kind]);
 
   useEffect(() => {
     if (wait <= 0) return;

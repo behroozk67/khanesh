@@ -15,6 +15,7 @@ echo "› بیلد فرانت"
 
 TMP="$(mktemp -d)"
 tar -C "$ROOT/khanesh-server" --exclude=node_modules --exclude=.env --exclude='database.sqlite*' \
+    --exclude='analysis-audit.jsonl*' --exclude=.traces --exclude=.tmp --exclude=.hermes \
     --exclude=promptfoo --exclude='*.test.js' --exclude='_p*.mjs' --exclude='probe-*.mjs' -czf "$TMP/app.tgz" .
 tar -C "$ROOT/khanesh/dist" -czf "$TMP/web.tgz" .
 tar -C "$ROOT" -czf "$TMP/deploy.tgz" deploy

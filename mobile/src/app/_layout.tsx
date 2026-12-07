@@ -17,11 +17,12 @@ if (Platform.OS === "web" && typeof document !== "undefined") document.documentE
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ Vazirmatn_400Regular, Vazirmatn_700Bold });
+  const [loaded, fontError] = useFonts({ Vazirmatn_400Regular, Vazirmatn_700Bold });
+  const ready = loaded || !!fontError;
   useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
-  }, [loaded]);
-  if (!loaded) return null;
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+  if (!ready) return null;
   return (
     <View style={[{ flex: 1, backgroundColor: C.bg }, RTL]}>
     <StatusBar style={mode === "dark" ? "light" : "dark"} />

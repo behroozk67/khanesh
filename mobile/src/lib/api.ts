@@ -90,6 +90,10 @@ async function authError(status: number, data: { error?: string } | null) {
 
 type PendingJob = { id: string; startedAt: number; pagesTotal: number; patient: Patient };
 
+export async function clearPendingJob(): Promise<void> {
+  await AsyncStorage.removeItem(KEY_JOB).catch(() => {});
+}
+
 export async function pendingJob(): Promise<PendingJob | null> {
   const j = await readJson<PendingJob>(KEY_JOB);
   if (!j?.id) return null;
@@ -154,14 +158,18 @@ export async function pollJob(
   { onProgress, signal }: { onProgress?: (p: Progress) => void; signal?: AbortSignal } = {},
 ): Promise<AnalyzeResult | PaymentRequired> {
   let failures = 0;
+  const startedAt = Date.now();
   for (;;) {
     if (signal?.aborted) throw new Error("aborted");
+    if (Date.now() - startedAt > JOB_MAX_AGE_MS) {
+      await AsyncStorage.removeItem(KEY_JOB);
+      throw new ApiError("مهلت انتظار تحلیل به پایان رسید. لطفاً دوباره تلاش کنید.");
+    }
     let res: Response;
     let data: any = null;
     try {
       res = await fetch(`${BASE}/api/analyze/job/${encodeURIComponent(id)}`, { headers: await headers(), signal });
       data = await res.json().catch(() => null);
-      failures = 0;
     } catch (e) {
       if ((e as Error).name === "AbortError") throw e;
       if (++failures >= MAX_POLL_FAILURES) throw new ApiError("اتصال برقرار نشد. لطفاً دوباره تلاش کنید.");
@@ -169,6 +177,16 @@ export async function pollJob(
       await sleep(POLL_MS * Math.min(failures, 3), signal);
       continue;
     }
+
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      if (++failures >= MAX_POLL_FAILURES) {
+        throw new ApiError(data?.error || "سرویس موقتاً در دسترس نیست. لطفاً کمی بعد دوباره تلاش کنید.");
+      }
+      onProgress?.({ degraded: true });
+      await sleep(POLL_MS * Math.min(failures, 3), signal);
+      continue;
+    }
+    failures = 0;
 
     if (res.status === 404) {
       await AsyncStorage.removeItem(KEY_JOB);
@@ -217,7 +235,11 @@ let health: Promise<Health | null> | null = null;
 export function fetchHealth() {
   health ??= fetch(`${BASE}/health`)
     .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
+    .catch(() => null)
+    .then((d) => {
+      if (!d) health = null;
+      return d;
+    });
   return health;
 }
 

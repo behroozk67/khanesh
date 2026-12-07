@@ -31,12 +31,16 @@ function newId() {
 }
 
 export function createJob(meta = {}) {
-  // اگر سقف پر شد، قدیمی‌ترین کارِ تمام‌شده را بینداز بیرون
+  // اگر سقف پر شد، اول قدیمی‌ترین کارِ تمام‌شده (done/error) را بینداز بیرون؛ کارِ در انتظار پرداخت (awaiting_payment) فقط در صورت ناچاری حذف می‌شود.
   if (jobs.size >= MAX_JOBS) {
-    const oldestDone = [...jobs.entries()]
+    const entries = [...jobs.entries()];
+    const terminal = entries
+      .filter(([, j]) => j.status === "done" || j.status === "error")
+      .sort((a, b) => a[1].createdAt - b[1].createdAt)[0];
+    const victim = terminal ?? entries
       .filter(([, j]) => j.status !== "running")
       .sort((a, b) => a[1].createdAt - b[1].createdAt)[0];
-    if (oldestDone) jobs.delete(oldestDone[0]);
+    if (victim) jobs.delete(victim[0]);
   }
 
   const id = newId();

@@ -318,8 +318,8 @@ export default function ResultView({ result, asText, asList }) {
       document.title = prevTitle;
     };
   }, [printing, sampleDate]);
-  // نمای تخصصی فقط روی مسیرِ موتور معنا دارد؛ بیرونِ آن همیشه ساده.
-  const expert = hasEngine && viewMode === "expert";
+  // نمای تخصصی فقط روی مسیرِ موتور و پلنِ مجاز معنا دارد؛ بیرونِ آن همیشه ساده.
+  const expert = hasEngine && viewMode === "expert" && can("expertView");
   const urgency = eng?.urgency ?? "none";
   // ⚠️ کلیدهایی که موتور صریحاً «بی‌توضیح» اعلام کرده. پیش‌تر اینجا فقط یک
   //    بولینِ کل‌پنلی از `patterns` ساخته می‌شد و به هر ردیفِ غیرطبیعی
@@ -589,7 +589,8 @@ export default function ResultView({ result, asText, asList }) {
           </p>
           <ul className="bullet-list">
             {asList(result.sources).map((u, i) => {
-              const href = asText(u);
+              const href = asText(u).trim();
+              if (!/^https?:\/\//i.test(href)) return null;
               return (
                 <li key={i}>
                   <a href={href} target="_blank" rel="noopener noreferrer" className="link">

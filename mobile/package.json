@@ -1,6 +1,6 @@
 {
   "name": "azmayar-mobile",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/vazirmatn": "^0.4.1",
@@ -63,6 +63,7 @@
     "tsc": "tsc --noEmit",
     "sync": "node scripts/sync-content.mjs",
     "sync:check": "node scripts/sync-content.mjs --check",
+    "selfcheck": "node src/lib/selfcheck.ts",
     "prestart": "node scripts/sync-content.mjs",
     "pretsc": "node scripts/sync-content.mjs"
   },

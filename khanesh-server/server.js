@@ -66,7 +66,8 @@ import { isFecalBloodName } from "./rules/serology.js";
 function auditAnalysis(rec) {
   try {
     const dir = process.env.DB_FILE ? path.dirname(process.env.DB_FILE) : process.cwd();
-    fs.appendFileSync(path.join(dir, "analysis-audit.jsonl"), JSON.stringify({ ts: new Date().toISOString(), ...rec }) + "\n");
+    fs.promises.appendFile(path.join(dir, "analysis-audit.jsonl"), JSON.stringify({ ts: new Date().toISOString(), ...rec }) + "\n")
+      .catch((e) => console.error("audit write failed:", e?.message ?? e));
   } catch (e) {
     console.error("audit write failed:", e?.message ?? e);   // هرگز درخواست را نمی‌شکند
   }
@@ -88,9 +89,9 @@ import authRouter, { requireAuth, optionalUser, authBootReport, AUTH_REQUIRED, o
 import profileRouter, { withMember } from "./profile.js";
 import historyRouter, { recordAnalysis, ownerOf } from "./historyRoutes.js";
 import {
-  initDb, createJobRecord, updateJobResult, getUserJobs, getJobById,
+  initDb, closeDb, createJobRecord, updateJobResult, getUserJobs, getJobById,
   getLatestCompletedJob, getRecentCompletedJobs, saveContactMessage, purgeOldJobs,
-  createPaymentRecord, getPaymentByAuthority, markPaymentVerifying, settlePaymentRecord, listStuckPayments, markPaymentFailed,
+  createPaymentRecord, createPaymentRecordIfAbsent, getPaymentByAuthority, markPaymentVerifying, settlePaymentRecord, listStuckPayments, markPaymentFailed,
   getUserCredits, addUserCredits, deductUserCredit, getUserPlan, countRecentJobs, getFreeCredits
 } from "./database.js";
 import { notifyNewContactMessage } from "./notifier.js";
@@ -1274,7 +1275,7 @@ const analyzeHandler = async (req, res) => {
     if (Array.isArray(imageDataUrls)) images = imageDataUrls;
     else if (typeof imageDataUrl === "string") images = [imageDataUrl];
 
-    images = images.filter((u) => typeof u === "string" && u.startsWith("data:image"));
+    images = images.filter((u) => typeof u === "string" && /^data:image\/(?:jpeg|jpg|png|webp|heic|heif|gif|bmp);base64,/i.test(u));
 
     if (images.length > MAX_IMAGES) {
       return res.status(400).json({
@@ -1302,7 +1303,7 @@ const analyzeHandler = async (req, res) => {
       // req._onPage را فقط مسیرِ ناهمگام (job) ست می‌کند؛ مسیر همگام undefined است.
       // روی req نشسته نه در سطحِ ماژول، تا با چند درخواستِ همزمان قاطی نشود.
       const pages = await readImages(images, req._onPage);
-      tr.stage("ocr", { pages: pages.map((p) => ({ ok: !p.error, error: p.error ?? null, tests: p.tests ?? null, patient: p.patient ?? null })) });
+      tr.stage("ocr", { pages: pages.map((p) => ({ ok: !p.error, error: p.error ?? null, tests: p.ocr?.tests ?? p.tests ?? null, patient: p.ocr?.patient ?? p.patient ?? null })) });
 
       const merged = mergePages(pages);
       tr.stage("merge", {
@@ -2534,8 +2535,16 @@ app.get("/api/plan", requireAllowedOrigin, requireAuth, withMember, async (req, 
 // اندپوینت‌های پرداخت زرین‌پال و مدیریت اشتراک
 // ============================================================
 
+const paymentLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.PAYMENT_RATE_LIMIT_MAX || process.env.RATE_LIMIT_MAX || 40),
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "تعداد درخواست‌های پرداخت بیش از حد مجاز است. کمی بعد دوباره تلاش کنید." },
+});
+
 /** درخواست پرداخت و دریافت لینک درگاه زرین‌پال برای یک پلن مشخص */
-app.post("/api/payment/request", requireAllowedOrigin, requireAuth, async (req, res) => {
+app.post("/api/payment/request", requireAllowedOrigin, paymentLimiter, requireAuth, async (req, res) => {
   try {
     // jobId عمداً از بدنه خوانده نمی‌شود: پرداختِ یک کار فقط هنگامِ خودِ تحلیل (/api/analyze/start) به آن وصل می‌شود.
     const { planId = "starter" } = req.body || {};
@@ -2586,16 +2595,18 @@ app.post("/api/payment/request", requireAllowedOrigin, requireAuth, async (req, 
  */
 async function settlePayment(payment, verifyRes) {
   const plan = PLAN_CONFIG[payment.plan_id] || PLAN_CONFIG.starter;
-  // unlockPaidJob تا وقتی کار در حافظه است تکرارپذیر است، پس تکرارِ بعد از شکستِ تراکنش همان «یک نوبت کمتر» را می‌دهد.
-  const unlockedResult = payment.job_id
-    ? unlockPaidJob(payment.job_id, { authority: payment.authority, refId: verifyRes.refId, cardPan: verifyRes.cardPan })
-    : null;
+  const memJob = payment.job_id ? getJob(payment.job_id) : null;
+  const canUnlock = !!(memJob && payment.authority && memJob.paymentInfo?.authority === payment.authority);
   // تحلیلِ بازشده یکی از نوبت‌های همین پلن است و هرگز از اعتبار کم نشده؛ کارِ ازدست‌رفته (ری‌استارت) نوبتش را نگه می‌دارد.
+  // ⚠️ ابتدا در دیتابیس commit می‌شود تا شکستِ تراکنش هرگز نتیجهٔ در-حافظه را بی‌پرداخت باز نکند.
   const { firstTime } = await settlePaymentRecord(
     payment.authority,
     { refId: verifyRes.refId, cardPan: verifyRes.cardPan, cardHash: verifyRes.cardHash },
-    payment.user_id ? { userId: payment.user_id, credits: Math.max(plan.credits - (unlockedResult ? 1 : 0), 0), planId: plan.id } : null,
+    payment.user_id ? { userId: payment.user_id, credits: Math.max(plan.credits - (canUnlock ? 1 : 0), 0), planId: plan.id } : null,
   );
+  const unlockedResult = canUnlock
+    ? unlockPaidJob(payment.job_id, { authority: payment.authority, refId: verifyRes.refId, cardPan: verifyRes.cardPan })
+    : null;
   if (unlockedResult) {
     updateJobResult(payment.job_id, 'completed', unlockedResult).catch(() => {});
     const owner = firstTime && getJob(payment.job_id)?.paymentInfo?.historyOwner;
@@ -2635,7 +2646,7 @@ async function reconcileUnverifiedPayments() {
 }
 
 /** تایید نهایی پرداخت (Verify) پس از بازگشت بیمار از درگاه شاپرک/زرین‌پال */
-app.post("/api/payment/verify", requireAllowedOrigin, async (req, res) => {
+app.post("/api/payment/verify", requireAllowedOrigin, paymentLimiter, async (req, res) => {
   try {
     // Status ِ آدرسِ برگشت را هر کسی می‌تواند بنویسد؛ فقط پاسخِ verifyِ زرین‌پال پرداخت را رد یا تأیید می‌کند.
     const { authority } = req.body || {};
@@ -2709,7 +2720,7 @@ app.get("/api/payment/myket/key", requireAllowedOrigin, (req, res) => {
  * خریدِ درون‌برنامه‌ایِ کافه‌بازار یا مایکت (فقط اپِ همان فروشگاه). تکرارپذیر: اپ هر خریدِ مصرف‌نشده را هنگامِ باز شدن دوباره می‌فرستد.
  * پلن از شناسهٔ محصول و وضعیت از سرورِ فروشگاه؛ از کلاینت فقط توکن و شناسه پذیرفته می‌شود.
  */
-app.post("/api/payment/:store(bazaar|myket)", requireAllowedOrigin, requireAuth, async (req, res) => {
+app.post("/api/payment/:store(bazaar|myket)", requireAllowedOrigin, paymentLimiter, requireAuth, async (req, res) => {
   const name = req.params.store;
   const store = STORES[name];
   try {
@@ -2754,8 +2765,8 @@ app.post("/api/payment/:store(bazaar|myket)", requireAllowedOrigin, requireAuth,
     if (!payment) {
       const plan = PLAN_CONFIG[planId];
       const job = typeof jobId === "string" && bindJobPayment(jobId, userId, authority) ? jobId : null;
-      await createPaymentRecord({ authority, jobId: job, userId, planId, amount: planAmount(plan) });
-      payment = await getPaymentByAuthority(authority);
+      payment = await createPaymentRecordIfAbsent({ authority, jobId: job, userId, planId, amount: planAmount(plan) });
+      if (payment && payment.user_id !== userId) return res.status(409).json({ error: "این خرید متعلق به حساب دیگری است." });
     }
     const unlocked = await settlePayment(payment, { refId: purchaseToken.slice(-12), cardPan: null, cardHash: null });
     consumePurchase(purchaseToken).catch(() => {});
@@ -2801,7 +2812,12 @@ app.post("/api/labmat/analyze", requireAllowedOrigin, requireAuth, analyzeLimite
     const { app: labmatGraph } = await import("./labmat-agents/graph.js");
     
     console.log("[LabMat API] Starting 10-Agent Graph...");
-    const initialState = { rawData };
+    const engineOutput = runEngine(rawData);
+    const patternOutput = runPatterns(engineOutput);
+    const safeEngineOut = { ...engineOutput };
+    delete safeEngineOut.note;
+    delete safeEngineOut.patient;
+    const initialState = { rawData, engineOutput: safeEngineOut, patternOutput };
     const finalState = await labmatGraph.invoke(initialState);
     
     console.log("[LabMat API] Graph execution finished.");
@@ -3013,7 +3029,7 @@ initDb()
       purge();
       setInterval(purge, 24 * 60 * 60 * 1000).unref();
     }
-    app.listen(PORT, () => {
+    const httpServer = app.listen(PORT, () => {
     console.log(`سرور واسط (با MedlinePlus) روی پورت ${PORT} در حال اجراست`);
     console.log(`مدل متن: ${TEXT_MODEL} | مدل بینایی: ${VISION_MODEL} | مهلت: ${AI_TIMEOUT_MS}ms`);
     console.log(`آپلود چند عکس: تا ${MAX_IMAGES} عکس | همزمانی ${IMAGE_CONCURRENCY} | ${OCR_RETRIES} تلاش مجدد`);
@@ -3034,6 +3050,21 @@ initDb()
     // P174: اگر AvalAI از همان لحظهٔ بوت قطع است، اولین کاربر منتظرش نماند.
     if (avalai.checkPrimary) { console.log("پشتیبانِ هوش مصنوعی: روشن (هرمز)"); avalai.checkPrimary(VISION_MODEL); }
   });
+    if (process.env.NODE_ENV === "production") {
+      let shuttingDown = false;
+      const shutdown = (sig) => {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        console.log(`[shutdown] دریافت ${sig} — بستن اتصال‌ها...`);
+        const forceTimer = setTimeout(() => process.exit(0), 15_000);
+        forceTimer.unref?.();
+        httpServer.close(() => {
+          closeDb().catch(() => {}).finally(() => process.exit(0));
+        });
+      };
+      process.once("SIGTERM", () => shutdown("SIGTERM"));
+      process.once("SIGINT", () => shutdown("SIGINT"));
+    }
 }).catch((err) => {
   console.error("❌ بوت سرور شکست خورد:", err.message);
   process.exit(1);

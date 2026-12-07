@@ -27,7 +27,7 @@ echo 'SMSIR_PARAM=CODE'   >> "$TMP"
 chown root:khanesh "$TMP"
 chmod 640 "$TMP"
 mv "$TMP" "$ENV"
-sed -E 's/(JWT_SECRET|API_KEY)=.*/\1=<set>/' "$ENV"
+sed -E '/^(AUTH_REQUIRED|SMSIR_PARAM|NODE_ENV|PORT|TRUST_PROXY)=/!s/=.*$/=<set>/' "$ENV"
 systemctl restart khanesh
 sleep 4
 systemctl is-active khanesh

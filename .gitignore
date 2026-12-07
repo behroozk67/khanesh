@@ -59,6 +59,10 @@ labmat-prototype/node_modules/
 # لاگِ حسابرسیِ تحلیل‌ها: JSONL با متادیتای هر درخواست (تعداد ردیف، الگوها، ساعت).
 # دادهٔ عملیاتی است، نه کد — با git add -A داخلِ تاریخ می‌نشست.
 /khanesh-server/analysis-audit.jsonl
+/khanesh-server/analysis-audit.jsonl.*
+/khanesh-server/.tmp/
+/.tmp-*/
+/database.sqlite-*
 # صفحهٔ ذخیره‌شدهٔ مرورگر (scratch) برای بررسیِ چشمی
 /khanesh/ddg.html
 /khanesh/g1.html

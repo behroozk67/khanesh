@@ -33,7 +33,10 @@ export const ZARINPAL_ERRORS = {
  */
 export function normalizeIranianMobile(phone) {
   if (!phone) return null;
-  const ascii = String(phone).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).trim();
+  const ascii = String(phone)
+    .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .trim();
   const digits = ascii.replace(/\D/g, "");
   if (digits.length === 11 && digits.startsWith("09")) return digits;
   if (digits.length === 12 && digits.startsWith("989")) return `0${digits.slice(2)}`;

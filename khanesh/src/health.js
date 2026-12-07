@@ -15,7 +15,11 @@ export function fetchHealth() {
   if (!cached) {
     cached = fetch('/api/health')
       .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
+      .catch(() => null)
+      .then((d) => {
+        if (!d) cached = null;
+        return d;
+      });
   }
   return cached;
 }
