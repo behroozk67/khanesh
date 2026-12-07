@@ -438,7 +438,7 @@ const DIRECTIVE_TAIL = new RegExp(`(?:${DIRECTIVE.source})\\s*(?:و|—)\\s+(.+)
 const VISIT_AND_TAIL = /^[^.]*?با پزشک\s+و\s+(.+)$/;
 // P147: «… وقت بگیرید و این آزمایش‌ها را بخواهید.» بعد از رفتنِ زمان‌بندی تنها می‌ماند و به فهرستی اشاره می‌کرد که در همان جمله نیست
 //   (آزمایش‌ها جدا، «درخواست آزمایش X از پزشک»، می‌آیند) — سطرِ خالیِ «این آزمایش‌ها را بخواهید.» در توصیه‌ها.
-const DANGLING_REQUEST = /^این آزمایش‌ها را بخواهید\.?$/;
+const DANGLING_REQUEST = /^(این آزمایش‌ها را بخواهید\.?|آزمایش‌های زیر را بخواهید\.?)$/;
 function contentTail(s) {
   const tail = (s.match(DIRECTIVE_TAIL) ?? s.match(VISIT_AND_TAIL))?.[1]?.trim();
   return tail && !isTimelineSentence(tail) && !DANGLING_REQUEST.test(tail) ? tail : null;

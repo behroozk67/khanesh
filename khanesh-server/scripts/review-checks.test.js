@@ -52,3 +52,19 @@ test("RV3 — کارِ ناموفق و بستهٔ گزارش: پرچم‌دار�
   const asked = reviewJob({ id: "m", status: "failed", updated_at: "x", result_json: JSON.stringify({ code: "PATIENT_MISMATCH", error: "جنسیت فرق دارد" }) });
   assert.equal(asked.flags[0].code, "patient_mismatch_asked");
 });
+
+test("RV4 — ناسازگاریِ برگه/پروفایل پرچمِ جدای patient_mismatch می‌گیرد، خطای خواندنِ برگه نیست", () => {
+  const j = reviewJob(row({
+    summary: "a", interpretation: "b",
+    ocr_warnings: [
+      "روی برگه جنسیت «زن» چاپ شده، ولی تفسیر با جنسیتِ پروفایلِ شما («مرد») انجام شد. اگر پروفایل اشتباه است، آن را اصلاح کنید.",
+      "سنِ چاپ‌شده روی برگه (48 سال) با سنِ پروفایل (46 سال) فرق دارد؛ تفسیر با سنِ پروفایل انجام شد.",
+      "صفحه تار بود",
+    ],
+    _engine: { tests: [{}], urgency: "routine" },
+  }));
+  const codes = Object.fromEntries(j.flags.map((f) => [f.code, f.detail]));
+  assert.equal(codes.patient_mismatch.length, 2);
+  assert.deepEqual(codes.ocr_warnings, ["صفحه تار بود"]);
+  assert.ok(!("patient_mismatch_asked" in codes));
+});

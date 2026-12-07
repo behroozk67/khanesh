@@ -50,6 +50,10 @@ export const DHEAS_VERY_HIGH_UGDL = 700;
 
 const g = (e, key) => e.graded.find((x) => x.test === key);
 const low = (e, key) => { const x = g(e, key); return !!(x?.abnormal && x.dir === "low"); };
+// P231: برگهٔ جنسِ دیگر (کاربر پس از پرسشِ ناسازگاری «ادامه بده» زده). مقدار از برگهٔ جنسِ دیگر آمده و
+//   بازهٔ پروفایل روی آن معنا ندارد؛ قاعده‌های محورِ جنسی در این حالت حکم نمی‌دهند (هشدارِ ناسازگاری
+//   جداگانه به بیمار گفته می‌شود). CBC و بقیهٔ بازه‌های جنسی‌محور دست نمی‌خورند (P227).
+const sexConflict = (e) => !!e.sheetSex && e.sheetSex !== e.sex;
 const fmt = (n) => String(+Number(n).toFixed(2));
 const lln = (key) => getRef(key, "M", 40)?.[0];
 // مقدارِ بی‌بازه‌ای که قاعده از ungraded می‌خواند (N17: val(e) فقط graded را می‌بیند).
@@ -342,7 +346,7 @@ export const RULES_REPRODUCTIVE = [
   //    برابرِ هیپوفیز) حکم نمی‌شود — فقط نقل، و اگر نیستند پیشنهاد.
   {
     id: "male_gonadal_axis",
-    match: (e) => e.sex === "M" && (low(e, "TESTO") || tubuleSignal(e)),
+    match: (e) => e.sex === "M" && !sexConflict(e) && (low(e, "TESTO") || tubuleSignal(e)),
     build: (e) => {
       const t = g(e, "TESTO");
       const lowT = low(e, "TESTO");
@@ -397,7 +401,7 @@ export const RULES_REPRODUCTIVE = [
   //    می‌فرستد (کلاریفای Q6)، چون پروژسترونِ بارداری «تخمک‌گذاری» نیست.
   {
     id: "luteal_progesterone",
-    match: (e) => e.sex === "F" && e.ungraded?.PROG_D21?.reason === "threshold",
+    match: (e) => e.sex === "F" && !sexConflict(e) && e.ungraded?.PROG_D21?.reason === "threshold",
     build: (e) => {
       const v = e.ungraded.PROG_D21.value;
       const ok = v > PROG_OVULATION_NGML;
@@ -525,7 +529,7 @@ export const RULES_REPRODUCTIVE = [
     id: "female_ovarian_axis",
     match: (e) => {
       const f = noRangeEntry(e, "FSH_D3");
-      return e.sex === "F" && !!f && f.value > FSH_POI_IU && !(e.age != null && e.age >= POSTMENOPAUSE_AGE);
+      return e.sex === "F" && !sexConflict(e) && !!f && f.value > FSH_POI_IU && !(e.age != null && e.age >= POSTMENOPAUSE_AGE);
     },
     build: (e) => {
       const f = noRangeEntry(e, "FSH_D3");
@@ -557,7 +561,7 @@ export const RULES_REPRODUCTIVE = [
     id: "amh_level",
     match: (e) => {
       const v = amhNgMl(noRangeEntry(e, "AMH"));
-      return e.sex === "F" && v != null && (v < AMH_LOW_NGML || v > AMH_HIGH_NGML);
+      return e.sex === "F" && !sexConflict(e) && v != null && (v < AMH_LOW_NGML || v > AMH_HIGH_NGML);
     },
     build: (e) => {
       const v = amhNgMl(noRangeEntry(e, "AMH"));
@@ -586,7 +590,7 @@ export const RULES_REPRODUCTIVE = [
     id: "female_androgen_excess",
     match: (e) => {
       const v = dheasUgDl(e, noRangeEntry(e, "DHEAS"));
-      return e.sex === "F" && v != null && v > DHEAS_VERY_HIGH_UGDL;
+      return e.sex === "F" && !sexConflict(e) && v != null && v > DHEAS_VERY_HIGH_UGDL;
     },
     build: (e) => {
       const v = dheasUgDl(e, noRangeEntry(e, "DHEAS"));

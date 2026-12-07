@@ -258,6 +258,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   alkp: "ALP", alp: "ALP", alkalinephosphatase: "ALP",
   bilit: "BILI_T", bilid: "BILI_D",   // P111: املاي واقعیِ برگه («BILIT»/«BILID» چاپ می‌شود)
   ggt: "GGT", gammagt: "GGT", gamagt: "GGT",   // P111: «Gama GT» با یک m
+  // P230: برگه‌ها نامِ بلند را هم چاپ می‌کنند («GAMMA GLUTAMYL TRANSFERASE»). بی‌این کلید، ردیف unmapped
+  //   می‌شد، در متن «تفسیر نشد» می‌ماند و هیچ قاعده‌ای (ggt_isolated) آن را نمی‌دید.
+  gammaglutamyltransferase: "GGT", gammaglutamyltranspeptidase: "GGT", ggtp: "GGT",
   // specs/029 (P176): اسیدهای صفراوی — فقط بازهٔ چاپ‌شده (PRINTED_REF_ONLY_KEYS، D3)
   bileacid: "BILE_ACID", bileacids: "BILE_ACID", totalbileacid: "BILE_ACID", totalbileacids: "BILE_ACID", serumbileacid: "BILE_ACID", serumbileacids: "BILE_ACID",
   bileacidtotal: "BILE_ACID", bileacidstotal: "BILE_ACID", serumbileacidstotal: "BILE_ACID", totalbileacidstba: "BILE_ACID", totalbileacidtba: "BILE_ACID",
@@ -366,6 +369,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   //   بی‌این، LDL و HDLِ واقعیِ بیمار نادیده می‌رفت و در «تفسیر نشدند» می‌نشست (پنلِ چربیِ رانِ ۴۶).
   hdl: "HDL", hdlc: "HDL", hdlcholesterol: "HDL", "hdl-c": "HDL", hdlcholestrol: "HDL", hdlchol: "HDL", hdlcholest: "HDL",
   ldl: "LDL", ldlc: "LDL", ldlcholesterol: "LDL", "ldl-c": "LDL", ldlcholestrol: "LDL", ldlchol: "LDL", ldlcholest: "LDL",
+  // P230: نامِ بلندِ «LOW DENSITY LIPOPROTEIN(LDL)» (برگه‌های واقعیِ ۲۰۲۶-۱۲-۰۶). بی‌این، LDL درجه‌بندی
+  //   نمی‌شد و متنِ چربی می‌گفت «LDL روی این برگه نیست»، در حالی که همان ردیف با عدد چاپ شده بود.
+  lowdensitylipoprotein: "LDL", lowdensitylipoproteinldl: "LDL",
   // ⚠️ norm() خط تیره و فاصله را می‌اندازد، پس «Apo-B» و «Apo B» هر دو «apob»
   //    می‌شوند و کلیدِ جدایی لازم ندارند. فارسی هم ي→ی و نیم‌فاصله نرمال می‌شود.
   // P223 (مورد ۱۱، S20): Lp(a). norm() پرانتز و فاصله را می‌اندازد ⇒ «Lipoprotein (a)» = lipoproteina.
@@ -4026,6 +4032,9 @@ export function runEngine(ocr, opts = {}) {
     ...(sampleDate ? { sample_date: sampleDate } : {}),
     sex, age,
     pregnant: pregnantF,
+    // P231: فقط وقتی جنسِ چاپ‌شده با جنسِ تفسیر فرق دارد (کاربر «ادامه بده» زده). قاعده‌های محورِ جنسی
+    //   با این فیلد حکم نمی‌دهند؛ آزمایش از برگهٔ جنسِ دیگر آمده و بازهٔ پروفایل روی آن معنا ندارد.
+    ...(sheetSex && sex && sheetSex !== sex ? { sheetSex } : {}),
     // specs/011: همهٔ شناسه‌های گزارش‌شده؛ قاعده‌ها فقط شناسه‌های ACTIVE_CONDITIONS را می‌خوانند.
     conditions,
     graded,

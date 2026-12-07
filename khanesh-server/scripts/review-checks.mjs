@@ -30,6 +30,10 @@ const RAW_KEYS = Object.keys(FA_NAMES).filter((k) =>
 // «CA 125» / «CA 19-9» نامِ تومورمارکر است، نه کلیدِ CA (کلسیم): کلیدی که پشتش عدد بیاید شمرده نمی‌شود.
 const RAW_KEY_RE = new RegExp(`(?<![A-Za-z0-9_-])(${RAW_KEYS.join("|")})(?![A-Za-z0-9_-]|\\s*\\d)`, "g");
 
+// بات: یادداشت‌های ناسازگاریِ برگه/پروفایل از server.js — جمله‌های «روی برگه جنسیت …» و «سنِ چاپ‌شده …».
+//   این‌ها خطای OCR نیستند؛ پرچمِ جدای patient_mismatch می‌گیرند.
+const PROFILE_MISMATCH_NOTE = /^(?:روی برگه جنسیت|سنِ چاپ‌شده روی برگه)/;
+
 const texts = (r) => [r?.summary, r?.interpretation, ...(Array.isArray(r?.general_recommendations) ? r.general_recommendations : [])]
   .filter((x) => typeof x === "string");
 
@@ -58,7 +62,13 @@ export function reviewJob({ id, status, updated_at, result_json }) {
 
   if (e?.uncovered?.length) flag("uncovered_abnormal", e.uncovered.map(faName));
   if (e?.unread?.length) flag("unread_rows", e.unread.length);   // فقط شمارش: متنِ چاپیِ آزاد است
-  if (r?.ocr_warnings?.length) flag("ocr_warnings", r.ocr_warnings.map(scrub));
+  // بات: ناسازگاریِ جنسیت/سنِ برگه با پروفایل، خطای خواندنِ برگه نیست؛ جدا شمرده می‌شود تا
+  //   آمارِ روزانه «هشدار خواندن برگه» را باد نکند و تصمیمِ کاربر (ادامه بده) دیده شود.
+  const warnings = Array.isArray(r?.ocr_warnings) ? r.ocr_warnings : [];
+  const mismatch = warnings.filter((w) => PROFILE_MISMATCH_NOTE.test(String(w)));
+  const ocrW = warnings.filter((w) => !PROFILE_MISMATCH_NOTE.test(String(w)));
+  if (mismatch.length) flag("patient_mismatch", mismatch.map(scrub));
+  if (ocrW.length) flag("ocr_warnings", ocrW.map(scrub));
   const lowConf = (r?.extracted_tests ?? []).filter((t) => String(t?.value).includes("⚠️")).length;
   if (lowConf) flag("low_confidence_values", lowConf);
   const guessedUnits = (e?.unitConversions ?? []).filter((u) => u?.basis && u.basis !== "printed");
