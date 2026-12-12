@@ -976,6 +976,20 @@ export function runPatterns(engineOut) {
   applyPregnancyAnemiaReferral(findings, engineOut);   // P107 (L12): بارداری + Hb < ۹ ⇒ ارجاع به پزشکِ زنان/ماما
   applyInpatientVoice(findings, engineOut);   // ۲۰۲۶-۱۰-۰۸: بستری ⇒ «به پرستار/پزشکِ بخش اطلاع دهید»؛ فوریت دست‌نخورده
   applyPrintedRange(findings, engineOut);   // ۲۰۲۶-۱۰-۰۷: بازهٔ چاپ‌شدهٔ برگه کنارِ بازهٔ موتور — فقط نمایش
+  // P235 (f452da18): اگر عددی که یافته را ساخته از روی عکس با اطمینانِ کم خوانده شده، همین را در متنِ همان یافته یادآوری کن.
+  if (Array.isArray(engineOut.lowConfidence) && engineOut.lowConfidence.length) {
+    const lowVals = new Set(
+      (engineOut.graded ?? [])
+        .filter((g) => g.abnormal && engineOut.lowConfidence.includes(g.test))
+        .map((g) => String(g.value))
+    );
+    const note = " توجه: این عدد از روی عکس با اطمینان کم خوانده شده؛ پیش از نگرانی حتماً آن را با عددِ چاپ‌شده روی برگهٔ اصلی مقایسه کنید.";
+    for (const f of findings) {
+      if (f.key_number != null && lowVals.has(String(f.key_number)) && typeof f.must_say === "string" && !f.must_say.includes("اطمینان کم خوانده شده")) {
+        f.must_say = f.must_say.trimEnd() + note;
+      }
+    }
+  }
   applyQualGloss(findings);   // بندِ ۵ (LIS ۲۰۲۶-۱۰-۰۶): «Negative» ⇒ «Negative» (منفی) — فقط معنا، بی‌تغییرِ حکم
   applyBareFluidVoice(findings, engineOut);
 

@@ -7,7 +7,7 @@
 // ⚠️ متنِ همهٔ قاعده‌ها حکم نمی‌دهد؛ «مطرح می‌کند». و برای هر ردیف سه‌حالت: بالا / پایین-یا-منفی / نامفهوم.
 // ============================================================
 import { bandNeutDiscordance, serologyReactive, urinePositive, urineCellCount, urineCellState, castAxis, qualState, qualVerdict, ungradedFa, bhbLevel, cultureSaysContaminated } from "./patterns_utils.js";
-import { utiFires, bacteriuriaFires, bacteriaSignificant } from "./patterns_nephrology.js";
+import { utiFires, bacteriuriaFires, bacteriaSignificant, WBC_RE, urineLooksCloudy } from "./patterns_nephrology.js";
 import { RULES_BIOCHEM } from "./patterns_biochem.js";
 import { netUrgency, ALBUMIN_LOW_WARNING } from "./patterns_p73_gaps.js";
 import { parseReference } from "./units.js";
@@ -536,7 +536,6 @@ function bhbBuild(e) {
 
 // ── ۱۴) نیتریت/پیوریِ تنها (uti_pattern دو نشانه می‌خواهد؛ N1 بازِ CLAUDE.md) ──
 const NIT_RE = /nitrit|نیتریت/i;   // P113: «Nitrit» (غلطِ املاییِ LIS) هم نیتریت است — بی‌این، مثبتش یافته نمی‌ساخت
-const WBC_RE = /wbc|pus\s*cells?|پوس\s*سل|leukocyt/i;
 const LE_RE = /leukocyte|استراز|esterase/i;
 // IDSA/ACOG/USPSTF: در بارداری باکتری‌ی بی‌علامت هم باید با کشتِ ادرار پیدا و درمان شود؛ نوار (نیتریت/استراز) حساسیتِ کمی دارد
 // و نتیجهٔ منفیِ آن در بارداری کافی نیست (به‌ویژه ۱۲–۱۶ هفتگی). پس بارداریِ اعلام‌شده ⇒ این هفته + کشت.
@@ -663,8 +662,13 @@ export const RULES_COVERAGE_GAPS = [
     build: (e) => {
       const w = urineCellCount(e, WBC_RE);
       // «Many» عدد ندارد (P84): مقدارِ چاپ‌شده نقل می‌شود، نه عددِ ساختگی (N6).
+      // بازهٔ چاپ‌شده («5-10») هم عیناً نقل می‌شود نه فقط سقفِ آن (N5).
       const wRaw = Object.entries(e.qual || {}).find(([k]) => WBC_RE.test(k) && !/cast|esterase|استراز/i.test(k))?.[1];
-      const wFa = w != null ? `${w} در هر میدانِ میکروسکوپ است (حدِ معمول تا ۵)` : `«${wRaw}» گزارش شده است (حدِ معمول تا ۵ در هر میدانِ میکروسکوپ)`;
+      const wRawStr = wRaw != null ? String(wRaw).trim() : "";
+      const wIsRange = /^\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?$/.test(wRawStr);
+      const wFa = wIsRange ? `${wRawStr} در هر میدانِ میکروسکوپ است (حدِ معمول تا ۵)`
+        : w != null ? `${w} در هر میدانِ میکروسکوپ است (حدِ معمول تا ۵)`
+        : `«${wRaw}» گزارش شده است (حدِ معمول تا ۵ در هر میدانِ میکروسکوپ)`;
       const preg = e.pregnant === true;
       const bact = bacteriaSignificant(e);
       const week = preg || bact;   // باکتری + پیوری = دو نشانه در عمل، هم‌سطحِ uti_likely (this_week)
@@ -675,6 +679,7 @@ export const RULES_COVERAGE_GAPS = [
         must_say:
           `گلبولِ سفیدِ ادرار ${wFa}. گلبولِ سفیدِ ادرار علت‌های متعددی دارد: عفونتِ ادراری (حتی وقتی نوار هنوز منفی است)، سنگ، التهابِ مجاری و گاهی آلودگیِ نمونه. ` +
           "چون نیتریت و لکوسیت‌استرازِ مثبت کنارش نیست، به‌تنهایی نمی‌شود عفونت را قطعی دانست." +
+          (urineLooksCloudy(e) ? " کدر بودنِ ظاهرِ ادرار هم با همین تصویر جور است." : "") +
           (bact ? " باکتریِ قابل‌توجه هم در همین ادرار گزارش شده؛ همراهِ گلبولِ سفیدِ بالا، این‌ها کنارِ هم به عفونتِ ادراری نزدیک‌ترند تا به آلودگیِ نمونه، و کشتِ ادرار آن را روشن می‌کند." : "") +
           (preg ? " " + PREGNANCY_URINE_SENTENCE : ""),
         action: week

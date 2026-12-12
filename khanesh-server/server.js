@@ -165,6 +165,7 @@ const QUAL_NEGATIVE = /^\s*(neg|negative|nil|none|absent|not\s*(seen|detected)|n
 const QUAL_WORDS = [
   // P220 (S31): «ظاهرِ ادرار کدر» وقتی یافتهٔ عفونت کدر بودن را گفته، «توضیح‌داده‌نشده» نیست.
   [/appearance|turbid|clarity/i, /کدر/],
+  [/color|رنگ/i, /قرمز|سرخ|تیره/],
   // P220: ردیفِ کشت (و تعدادِ کلنیِ آن) وقتی یافتهٔ کشت هست توضیح داده شده است.
   [/culture|colony/i, /کشت/],
   // specs/012 (P68): ردیف‌های سرولوژی هم در qual‌اند؛ بی‌این جفت‌ها، برگهٔ فقط-VDRL «ردیفِ ادرارِ توضیح‌داده‌نشده» گزارش می‌شد (T45).
@@ -174,7 +175,7 @@ const QUAL_WORDS = [
   [/\bsm\b|smith|rnp|scl.?70|jo.?1|centromere/i, /Sm|RNP|Scl|Jo|سانترومر/], [/cardiolipin|\bacl\b|glycoprotein|b2gpi|lupus ?anticoag|drvvt/i, /آنتی‌فسفولیپید|کاردیولیپین|لوپوس‌آنتی‌کوآگولان/],
   [/\bcea\b|\bafp\b|ca ?125|ca ?19|ca ?15|b2m|microglobulin|calcitonin|chromogranin|\bcga\b|\bpsa\b/i, /تومورمارکر|PSA|Free PSA|CEA|AFP|CA|بتا|کلسی‌تونین|کروموگرانین/],  [/calprotectin|\bfit\b|fobt|fob|\bob\b|\bobt\b|occult|خون مخفی/i, /کالپروتکتین|خونِ مخفی|FIT|FOBT/],
   [/pylori|helicobacter|\bubt\b|breath|هلیکوباکتر/i, /هلیکوباکتر/], [/thyroglobulin|anti.?tg|trab|\btsi\b|tbii|tsh ?receptor|تیروگلوبولین/i, /تیروگلوبولین|TRAb/],
-  [/nitrit/i, /نیتریت/], [/leuk|wbc|pus/i, /گلبول سفید|لکوسیت|چرک|عفونت/], [/rbc|blood|hgb|hemo/i, /خون|گلبول قرمز/],
+  [/nitrit/i, /نیتریت/], [/leuk|w\.?b\.?c\.?|pus/i, /گلبول سفید|لکوسیت|چرک|عفونت/], [/r\.?b\.?c\.?|blood|hgb|hemo/i, /خون|گلبول قرمز/],
   [/protein|alb/i, /پروتئین|آلبومین/], [/glu|sugar/i, /قند/], [/keton/i, /کتون/], [/gravity|\bsg\b/i, /وزن مخصوص|غلظت/],
   [/bili/i, /بیلی/], [/urobil/i, /اوروبیلینوژن/], [/cast/i, /سیلندر/], [/crystal|oxalat|urat/i, /کریستال/],
   [/epithel/i, /اپیتلیال|سنگفرشی|کلیه/], [/bacter/i, /باکتری/], [/yeast|candida/i, /قارچ|مخمر/],
@@ -197,7 +198,7 @@ const COMBINED_URINE_ROW = /^urine\s|leukocyte\s*esterase|^nitrit|^bacteri/i;
 const URINE_LOOK_FA = { "Urine Color": "رنگِ ادرار", "Urine Appearance": "ظاهرِ ادرار" };
 const URINE_LOOK_NORMAL = /^((pale|light|dark)[\s-]*)?yellow$|^straw$|^colou?rless$|^(semi[\s-]*)?clear$|^(زرد|زرد\s*روشن|زرد\s*پررنگ|کم‌?رنگ|بی‌?رنگ|شفاف|نیمه\s*شفاف)$/i;
 // ردیفِ شمارشِ میکروسکوپیِ ادرار با عدد یا بازه («1-2»): قاعده‌های ادرار آن را می‌خوانند؛ اگر یافته‌ای نساختند، موتور آن را غیرعادی ندید.
-const URINE_COUNT_ROW = /wbc|rbc|pus|leuk|epithel/i;
+const URINE_COUNT_ROW = /w\.?b\.?c\.?|r\.?b\.?c\.?|pus|leuk|epithel/i;
 const URINE_COUNT_VALUE = /^\d+(\.\d+)?(\s*-\s*\d+(\.\d+)?)?$/;
 function qualRowIsQuiet(name, v) {
   if (!v || QUAL_NEGATIVE.test(v)) return true;
@@ -212,7 +213,7 @@ function qualRowIsQuiet(name, v) {
   //   پیش‌تر «Urine RBC (1-2)» و «Epithelial Cells (1-2)» در «چیزی نشان می‌دهند ولی توضیح داده نشده‌اند» می‌آمدند (README S32).
   const m = URINE_COUNT_VALUE.test(v) && v.match(/[\d.]+(?=\s*$)/);
   if (m && URINE_COUNT_ROW.test(name)) {
-    const upper = /rbc/i.test(name) ? 2 : 5;
+    const upper = /r\.?b\.?c\.?/i.test(name) ? 2 : 5;
     if (Number(m[0]) <= upper) return true;
   }
   return false;

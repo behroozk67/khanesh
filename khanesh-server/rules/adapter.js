@@ -1893,6 +1893,8 @@ export function ocrToEngineInput(ocr) {
   const absRefs = {};
   // ۲۰۲۶-۱۰-۰۷: بازهٔ چاپ‌شدهٔ هر ردیف (کلید → رشتهٔ خام) — فقط برای نمایش کنارِ بازهٔ موتور (printedRangesFor)؛ هیچ درجه‌بندی‌ای از آن نمی‌آید.
   const printedRefsAll = {};
+  // P235 (f452da18): کلیدهایی که OCR آن‌ها را با اطمینانِ کم خوانده — تا در متنِ یافته یادآوریِ تطبیق با برگه بیاید.
+  const lowConfidence = new Set();
   // کلیدهای *_ABS که از «درصد × WBC» ساخته شدند ⇒ درصدِ چاپ‌شده. عددِ مطلق روی برگه نیست (N5).
   const derivedAbs = {};
   // بازهٔ چاپ‌شدهٔ ردیفِ درصدی (۲۰–۴۵٪) برای همان کلیدهای derivedAbs — فقط برای گزارشِ درصد کنارِ عدد (۲۰۲۶-۱۰-۰۸)؛ درجه‌بندی نمی‌شود.
@@ -2229,7 +2231,7 @@ export function ocrToEngineInput(ocr) {
     //   خواننده‌ای برای میکروسکوپیِ مدفوع نداریم ⇒ «تفسیر نشدند». رنگ (STOOL_COLOR) و خونِ مخفی/کالپروتکتین خوانندهٔ خود را دارند.
     //   فقط ردیف‌های میکروسکوپی (سلول/مخاط/کریستال)؛ آنتی‌ژنِ هلیکوباکتر، خونِ مخفی و کالپروتکتین کانالِ خودشان را دارند (S01).
     if (/stool|feces|faeces|fa?ecal|مدفوع/i.test(t.name)
-        && /rbc|wbc|pus|leuk|erythro|blood\s*cells?|epithel|bacteri|yeast|mucus|crystal|cast|گلبول|چرک|مخاط/i.test(t.name)) {
+        && /r\.?b\.?c\.?|w\.?b\.?c\.?|pus|leuk|erythro|blood\s*cells?|epithel|bacteri|yeast|mucus|crystal|cast|گلبول|چرک|مخاط/i.test(t.name)) {
       unmapped.push(t.name);
       continue;
     }
@@ -2642,8 +2644,12 @@ export function ocrToEngineInput(ocr) {
         if (ek === "CRP_Q") { t = resolveRowUnit("CRP_Q", t, nv); if (!t) continue; }
         // specs/023 (P136، G1): بازهٔ چاپ‌شدهٔ RF پیش از continue ثبت می‌شود تا PRINTED_FIRST_KEYS آن را ببیند.
         if (ek === "RF" && t.reference && !("RF" in printedRefsAll)) printedRefsAll.RF = String(t.reference);
+        // P235 (d4410d73): بازهٔ چاپیِ CRP_Q (در واحدِ mg/L) و اطمینانِ کم پیش از continue ثبت می‌شوند.
+        const crpIsMgDl = ek === "CRP_Q" && /mg\/dl/i.test(String(t.unit || ""));
+        if (ek === "CRP_Q" && !crpIsMgDl && t.reference && !("CRP_Q" in printedRefsAll)) printedRefsAll.CRP_Q = String(t.reference);
+        if (t.confidence === "low") lowConfidence.add(ek);
         // mg/dL → mg/L برای CRP (برگه‌های ایرانی هر دو را می‌دهند)
-        tests[ek] = (ek === "CRP_Q" && /mg\/dl/i.test(String(t.unit || "")))
+        tests[ek] = crpIsMgDl
           ? +(nv * BRANCH_FACTORS.CRP_MGDL_TO_MGL).toFixed(1)
           : nv;
       } else {
@@ -2722,6 +2728,7 @@ export function ocrToEngineInput(ocr) {
     if (UNIT_KEPT.has(engineKey) && !(engineKey in printedUnits)) printedUnits[engineKey] = t.unit ?? null;
     // بازهٔ ردیفِ درصدی (۲–۵٪) مالِ کلیدِ *_ABS نیست؛ فقط ردیف‌های غیرِ دیفرانسیل.
     if (t.reference && !/_ABS$|_PCT$/.test(engineKey) && !(engineKey in printedRefsAll)) printedRefsAll[engineKey] = String(t.reference);
+    if (t.confidence === "low" && !/_ABS$|_PCT$/.test(engineKey)) lowConfidence.add(engineKey);
     if (t.reference && /(_ABS|_PCT)$/.test(engineKey) && !(engineKey in absRefs)) absRefs[engineKey] = String(t.reference);   // P113
     if (t.reference && /_PCT$/.test(engineKey) && !(engineKey in pctRefs)) pctRefs[engineKey] = String(t.reference);
 
@@ -3122,6 +3129,7 @@ export function ocrToEngineInput(ocr) {
     ckmbUnitless,
     printedRefs,
     printedRefsAll,
+    lowConfidence,
     absRefs,
     derivedAbs,
     derivedAbsRefs,
@@ -3316,7 +3324,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -3946,6 +3954,13 @@ export function runEngine(ocr, opts = {}) {
     const f = convFactor.get(g.test) ?? 1;
     const pr = { lo: pr0.lo == null ? null : pr0.lo * f, hi: pr0.hi == null ? null : pr0.hi * f };
     const lo = Number(m[1]), hi = Number(m[2]);
+    // P235 (d4410d73): کیت‌های CRP کمی اغلب «Up to 6.0» یا «Up to 10.0» (mg/L) چاپ می‌کنند — یک‌طرفه (lo=null/0) و تا ۲× سقفِ موتور (۵).
+    //   فقط CRP_Q و فقط در بازهٔ منطقیِ mg/L (۱ تا ۱۵)؛ P184 (LDL «< 100») و بقیهٔ کلیدها دست نمی‌خورند.
+    if (g.test === "CRP_Q" && pr.hi != null && (pr.lo == null || pr.lo === 0) && pr.hi >= 1 && pr.hi <= 15 && pr.hi !== hi) {
+      const round = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.abs(x) >= 10 ? +x.toFixed(1) : +x.toFixed(2));
+      printedRanges[g.test] = `0–${round(pr.hi)}`;
+      continue;
+    }
     // P188-باز: کفِ ۰ِ موتور (بیلی‌روبین ۰–۱٫۴) نسبت ندارد؛ آن‌وقت فقط سقف هم‌مقیاس سنجیده می‌شود و کفِ چاپی ≥ ۰ کافی است.
     //   کفِ چاپی باید مثبت بماند: «< X» (کفِ ۰) مثلِ پیش بیرون می‌ماند (خواننده‌های printedRanges، P184 LDL، فرضشان همین است).
     const zeroLo = lo === 0 && pr.lo > 0 && pr.lo < pr.hi;
@@ -4086,6 +4101,7 @@ export function runEngine(ocr, opts = {}) {
     diffFailed,
     // فقط وقتی هست، تا خروجیِ برگه‌های بی‌بازهٔ متفاوت بایت‌به‌بایت همان بماند (فریزها).
     ...(Object.keys(printedRanges).length ? { printedRanges } : {}),
+    ...(lowConfidence.size ? { lowConfidence: [...lowConfidence] } : {}),
     // P184: سقفِ چاپیِ LDL (مثلاً «< 100») در printedRanges نمی‌آید؛ جملهٔ «LDL بالا نیست» باید آن را ببیند.
     ...(printedRefsAll.LDL ? { ldlPrintedRef: String(printedRefsAll.LDL) } : {}),
     // P206: بازهٔ چاپیِ CK، تا متن اختلافش با بازهٔ موتور را بگوید.

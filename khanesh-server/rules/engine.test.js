@@ -6450,7 +6450,7 @@ test("M104d: برگه‌های فقط-ادرار و فقط-CBC — تفسیر ب
   //    سنجیده شد، نه فرض (cmp104، b9068df در برابرِ درختِ کاری): یافته‌ها و نمره‌های هر شش پنلِ ادرار یکسان‌اند و qual
   //    فقط همین یک کلید را اضافه دارد. (۱.۰۳۰ِ U4 درونِ بازهٔ مرجع است و — پس از بازبینیِ #۶ — یافته نمی‌سازد.)
   const P = {
-    U1: [{ age: 30, sex: "F" }, [["Color", "Yellow"], ["Appearance", "Clear"], ["Specific Gravity", "1.020"], ["pH", "6"], ["WBC", "15-20", "/hpf"], ["RBC", "8-10", "/hpf"]], "9eca1da29a677a67"], // ⚠️ بند ۵ (۲۰۲۶-۱۰-۰۶، عمدی): Color/Appearance از unmapped به qual («Urine Color/Appearance»)؛ با حذفِ همین دو کلید از qual همان b0107ea1f6ce3285 برمی‌گردد — یافته/فوریت/نمره یکسان
+    U1: [{ age: 30, sex: "F" }, [["Color", "Yellow"], ["Appearance", "Clear"], ["Specific Gravity", "1.020"], ["pH", "6"], ["WBC", "15-20", "/hpf"], ["RBC", "8-10", "/hpf"]], "66d56966b91baae5"], // ⚠️ P234 عمدی: urine_pyuria_alone بازهٔ چاپی «15-20» را عیناً نقل می‌کند نه فقط سقف «20»؛ قبلی 9eca1da29a677a67 (بند ۵)
     U2: [{ age: 30, sex: "F" }, [["Specific Gravity", "1.015"], ["Nitrite", "Positive"], ["Leukocyte Esterase", "Positive"], ["WBC", "20-25"]], "7c70c5473cb2f281"],
     U3: [{ age: 50, sex: "M" }, [["Urine Protein", "3+"], ["Urine Glucose", "2+"], ["Ketone", "2+"]], "168c7692214c68b2" /* P201 عمدی: فقط «دیابت کنترل‌نشده» ← «دیابت یا کنترل‌نبودنِ قندِ آن»؛ با جملهٔ پیشین 84811a0618256be2 برمی‌گردد */],
     U4: [{ age: 30, sex: "M" }, [["pH", "5"], ["Specific Gravity", "1.030"], ["Bacteria", "Many"]], "af1dba53d8bbe636"], // ⚠️ ۲۰۲۶-۱۰-۰۱: «اگر باردار هستید» از برگهٔ مرد حذف شد (M276b)؛ اثبات: با canBePregnant≡true همین هشِ قبلی برمی‌گشت

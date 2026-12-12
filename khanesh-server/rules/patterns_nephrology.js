@@ -47,9 +47,9 @@ const URINE_RBC_UPPER_HPF = 2;
 const URINE_WBC_UPPER_HPF = 5;
 const LE_RE = /leukocyte|استراز|esterase/i;
 const NIT_RE = /nitrite|نیتریت/i;
-const WBC_RE = /wbc|pus\s*cells?|پوس\s*سل|leukocyt/i;   // ۲۰۲۶-۱۰-۰۳: «Pus cell» با فاصله جور نمی‌شد و پیوری بی‌صدا می‌افتاد
+const WBC_RE = /w\.?b\.?c\.?|pus\s*cells?|پوس\s*سل|leukocyt/i;   // ۲۰۲۶-۱۰-۰۳: «Pus cell»؛ P235: «W.B.C.» با نقطه
 const BLOOD_RE = /urine\s*blood|ur\s*blood|خون\s*ادرار|hematuria/i;
-const RBC_RE = /rbc|گلبول\s*قرمز/i;
+const RBC_RE = /r\.?b\.?c\.?|گلبول\s*قرمز/i;
 
 // matchهای uti_pattern و bacteriuria_no_inflammation به‌صورتِ تابعِ نام‌دار، تا قاعدهٔ استراز بپرسد
 // «آن قاعده فعال شد؟» به‌جای بازنویسیِ شرطش (الگوی anemiaCrisisOwns، درسِ M91e). رفتار بی‌تغییر است.
@@ -57,7 +57,15 @@ const RBC_RE = /rbc|گلبول\s*قرمز/i;
 export const cultureOnSheet = (e) => Object.keys(e?.qual ?? {}).some((k) => /^urine\s*culture/i.test(k));
 const urineBacteriaSeen = (e) => Object.entries(e?.qual ?? {}).some(([k, v]) => /bacteri|باکتری/i.test(k) &&
   String(v ?? "").trim() !== "" && !/^\s*(neg|negative|nil|none|absent|not\s*seen|منفی|ندارد|دیده\s*نشد|-|0)\s*$/i.test(String(v)));
-const urineLooksCloudy =(e) => Object.entries(e?.qual ?? {}).some(([k, v]) => /urine appearance|ظاهر/i.test(k) && /cloud|turbid|hazy|کدر/i.test(String(v)));
+const urineLooksCloudy = (e) => Object.entries(e?.qual ?? {}).some(([k, v]) => /urine appearance|ظاهر/i.test(k) && /cloud|turbid|hazy|کدر/i.test(String(v)));
+const urineLooksRed = (e) => Object.entries(e?.qual ?? {}).some(([k, v]) => /urine color|رنگ/i.test(k) && /red|pink|bloody|قرمز|سرخ/i.test(String(v)));
+function urineLookBloodSentence(e) {
+  const red = urineLooksRed(e), cloudy = urineLooksCloudy(e);
+  if (red && cloudy) return " قرمز و کدر بودنِ ادرار هم با وجودِ خون در آن جور است.";
+  if (red) return " قرمز بودنِ رنگِ ادرار هم با وجودِ خون در آن جور است.";
+  if (cloudy) return " کدر بودنِ ظاهرِ ادرار هم با همین تصویر جور است.";
+  return "";
+}
 function utiFires(e) {
   const le = urinePositive(e, LE_RE);
   const nit = urinePositive(e, NIT_RE);
@@ -119,7 +127,7 @@ function esteraseWithoutCellsFires(e) {
 // specs/006: patterns_urinalysis می‌پرسد «باکتریِ بی‌التهاب فعال شد؟» — با همین تابع، نه با بازنویسیِ شرطش.
 export { utiFires, bacteriuriaFires, bacteriaSignificant, esteraseWithoutCellsFires };
 // urine_rows.js همین ثابت‌ها را می‌خواند تا ردیفِ فهرست با قاعدهٔ متن یک آستانه داشته باشد.
-export { LE_RE, NIT_RE, WBC_RE, BLOOD_RE, RBC_RE, URINE_RBC_UPPER_HPF, URINE_WBC_UPPER_HPF };
+export { LE_RE, NIT_RE, WBC_RE, BLOOD_RE, RBC_RE, URINE_RBC_UPPER_HPF, URINE_WBC_UPPER_HPF, urineLooksCloudy };
 // P149: مقدارهای چاپ‌شدهٔ ادرار برای متنِ گلومرولونفریت (عینِ برگه، N5). ردیفِ سیلندر («RBC Cast») گلبولِ قرمزِ آزاد نیست.
 function gnUrineFa(e) {
   const nk = (s) => String(s).toLowerCase().replace(/[\s.\-_()/%#:]/g, "");
@@ -416,7 +424,7 @@ export const RULES_NEPHROLOGY = [
 export function urineBloodOnSheet(e) {
   const blood = urinePositive(e, /urine\s*blood|ur\s*blood|خون\s*ادرار|hematuria/i);
   // P84 (N19): «RBC: Many» ⇒ همان «بالا»؛ پیش‌تر null و هیچ یافته‌ای (۳۰–۴۰ this_week بود، «Many» هیچ).
-  const rbcHigh = urineCellState(e, /rbc|گلبول\s*قرمز/i, 3) === "high";
+  const rbcHigh = urineCellState(e, RBC_RE, 3) === "high";
   return blood || rbcHigh;
 }
 // گلبولِ قرمز در *میکروسکوپ* بالا (همان شاخهٔ hematuriaBase). نوارِ مثبت با میکروسکوپِ منفی «گلبول دیده نشده» می‌گوید (N21).
@@ -1026,7 +1034,9 @@ const RULES_NEPHROLOGY_B = [
           (rbcCast
             ? " در همین برگه «سیلندرِ گلبولِ قرمز» هم گزارش شده — قالب‌هایی که فقط درونِ لوله‌های خودِ کلیه شکل می‌گیرند — و این از منشأِ کلیویِ خون پشتیبانی می‌کند." +
               othersSentence(e)   // B4: سیلندرهای دیگر گم نمی‌شوند
-            : ""),
+            : "") +
+          urineLookBloodSentence(e),
+        sources: ["KDIGO_CKD"],
         action: soon
           ? "ظرف ۲۴ تا ۴۸ ساعتِ آینده با پزشک مراجعه کنید و این برگه را همراه ببرید. اگر ادرارتان کم شده، ورمِ تازه دارید یا تنگیِ نفس دارید، همان روز به اورژانس بروید."
           : lupusAction(e)   // P211 (برگهٔ S26): متخصص‌ها در دستورِ اول نام برده می‌شوند.

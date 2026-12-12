@@ -1548,6 +1548,8 @@ export function anemiaInflammationFa(e) {
   const hgb = g("HGB"), crp = g("CRP_Q");
   if (!(hgb?.abnormal && hgb.dir === "low" && crp?.abnormal && crp.dir === "high")) return "";
   if (g("IRON") && g("FERRITIN")) return "";   // پنل هست: iron_deficiency_panel / anemia_chronic_disease مالک‌اند
+  // P235 (d4410d73): وقتی فریتین هست و iron_deficiency_panel همین حالا پیوندِ آهن و التهاب را می‌گوید، CRP دوباره در بندِ کم‌خونی تکرار نشود.
+  if (g("FERRITIN") && (ferritinBelowIdCut(e) || whoInflamIronDeficiency(e))) return "";
   return `CRP شما هم بالاست (${crp.value}، حد طبیعی ${crp.range}). التهاب خودش می‌تواند کم‌خونی بسازد و فریتین را هم بالا ببرد؛ ` +
     "پس برای جدا کردنِ آن از کمبود آهن، آهن سرم و TIBC باید کنار فریتین خوانده شوند. ";
 }
