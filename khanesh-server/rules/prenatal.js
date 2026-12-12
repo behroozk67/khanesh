@@ -43,11 +43,20 @@ export const PRENATAL_WEAK = Object.freeze({
   inhibina: "INHA", inhibinamom: "INHA", dimericinhibina: "INHA", اینهیبینa: "INHA", اینهیبین: "INHA", inhibin: "INHA",
 });
 
+// سونوگرافیِ همراهِ غربالگریِ سه‌ماههٔ اول (P236، کد 59887862): نامِ کامل شاهدِ قوی است؛ کوته‌نوشتِ «CRL»/«NB» فقط روی برگهٔ غربالگری ادعا می‌شود.
+export const PRENATAL_ULTRASOUND_STRONG = Object.freeze({
+  crownrumplength: "CRL", crownrumplengthcrl: "CRL", طولسریدمی: "CRL", طولسریدمیجنین: "CRL",
+  nasalbone: "NB", nasalbonenb: "NB", استخوانبینی: "NB", استخوانبینیجنین: "NB",
+});
+export const PRENATAL_ULTRASOUND_WEAK = Object.freeze({
+  crl: "CRL", nb: "NB",
+});
+
 /** «ntmm» → {base:"nt", mom:false, unit:"mm"}، «freeβhcgmom» → {base:"freeβhcg", mom:true}. norm() پرانتزِ واحد را جدا نمی‌کند (C7). */
 export function baseName(k) {
   let s = String(k ?? ""), mom = false, unit = null;
   for (;;) {
-    const m = s.match(/(mom|mm|pgml|ngml|miuml|iuml|iul|nmoll|ugl|mgdl)$/);
+    const m = s.match(/(mom|mm|cm|pgml|ngml|miuml|iuml|iul|nmoll|ugl|mgdl)$/);
     if (!m || m.index === 0) break;
     if (m[1] === "mom") mom = true; else unit = unit ?? m[1];
     s = s.slice(0, m.index);
@@ -71,6 +80,9 @@ export function riskKind(name) {
   const riskish = /risk|خطر|ریسک|trisomy|تریزومی|down|داون|edward|ادوارد|patau|پاتو|neural\s*tube|\bntd\b|\bontd\b/.test(s);
   if (!riskish) return null;
   if (/neural\s*tube|\bo?ntd\b|نقص\s*لوله|لولهٔ?\s*عصبی/.test(s)) return "NTD";
+  // P236 (کد 0aafec9e): ردیفِ ترکیبیِ «Trisomy 18/13» یا «تریزومی ۱۸ و ۱۳» در گزارش‌های غربالگری سه‌ماههٔ اول
+  if ((/edward|ادوارد/.test(s) && /patau|پاتو/.test(s)) ||
+      /(trisomy|تریزومی|\bt)\s*-?\s*(18\s*(?:\/|&|and|و|-)\s*(?:trisomy\s*|تریزومی\s*|\bt\s*-?\s*)?13|13\s*(?:\/|&|and|و|-)\s*(?:trisomy\s*|تریزومی\s*|\bt\s*-?\s*)?18)\b/.test(s)) return "T18_13";
   if (/edward|ادوارد|(trisomy|تریزومی|\bt)\s*-?\s*18\b/.test(s)) return "T18";
   if (/patau|پاتو|(trisomy|تریزومی|\bt)\s*-?\s*13\b/.test(s)) return "T13";
   if (/down|داون|(trisomy|تریزومی|\bt)\s*-?\s*21\b/.test(s)) return "T21";
@@ -134,13 +146,33 @@ export function parseRiskCategory(raw) {
   return null;
 }
 
+// مجموعهٔ بسته برای استخوانِ بینیِ جنین (NB) — هیچ متنِ خامی از OCR به must_say نمی‌رود (PN78).
+const NB_PRESENT = /^(present|seen|visible|normal|positive|\+|دیده\s*شد|مشاهده\s*شد|موجود|رویت\s*شد|رؤیت\s*شد)$/i;
+const NB_ABSENT = /^(absent|not\s*seen|not\s*visible|invisible|negative|-|دیده\s*نشد|مشاهده\s*نشد|عدم\s*مشاهده|عدم\s*رویت|عدم\s*رؤیت|غایب)$/i;
+const NB_HYPO = /^(hypoplastic|hypoplasia|هیپوپلاستیک|کوچک)$/i;
+export function parseNasalBone(raw) {
+  const s = String(raw ?? "").replace(/[().]/g, "").trim();
+  if (!s) return null;
+  if (NB_PRESENT.test(s)) return "present";
+  if (NB_ABSENT.test(s)) return "absent";
+  if (NB_HYPO.test(s)) return "hypoplastic";
+  return null;
+}
+
 /** سطرِ NT فقط وقتی NT است که مقدارش عددی باشد («NT: Negative»، «NT: Not tested» نه — بازبینیِ کد P4). */
 const hasDigit = (v) => /[\d۰-۹]/.test(String(v ?? ""));
 
 /** نامِ نرمال‌شده → { base, mom, unit } و کلیدِ قوی/ضعیفِ آن. */
 function lookup(name, norm) {
-  const b = baseName(norm(name));
-  return { ...b, strong: PRENATAL_STRONG[b.base] ?? PRENATAL_STRONG[norm(name)] ?? null, weak: PRENATAL_WEAK[b.base] ?? PRENATAL_WEAK[norm(name)] ?? null };
+  const n = norm(name);
+  const b = baseName(n);
+  return {
+    ...b,
+    strong: PRENATAL_STRONG[b.base] ?? PRENATAL_STRONG[n] ?? null,
+    weak: PRENATAL_WEAK[b.base] ?? PRENATAL_WEAK[n] ?? null,
+    usStrong: PRENATAL_ULTRASOUND_STRONG[b.base] ?? PRENATAL_ULTRASOUND_STRONG[n] ?? null,
+    usWeak: PRENATAL_ULTRASOUND_WEAK[b.base] ?? PRENATAL_ULTRASOUND_WEAK[n] ?? null,
+  };
 }
 
 /**
@@ -154,6 +186,7 @@ export function isPrenatalSheet(rows, norm) {
     if (!t?.name) return false;
     const L = lookup(t.name, norm);
     if (L.strong && (L.strong !== "NT" || hasDigit(t.value))) return true;
+    if (L.usStrong && (L.usStrong === "CRL" ? hasDigit(t.value) : parseNasalBone(t.value) != null)) return true;
     if (isMomUnit(t.unit) || momInValue(t.value) || L.mom) return true;
     if (riskKind(t.name) && riskRole(t.name) !== "background" && (parseRiskDenominator(t.value) != null || parseRiskCategory(t.value))) return true;
     const dk = datingKind(t.name);
@@ -163,13 +196,16 @@ export function isPrenatalSheet(rows, norm) {
 
 /**
  * گذرِ ۲: کلیدِ کانالِ prenatal برای یک ردیف، یا null (ردیف به مسیرِ عادی می‌رود).
- * @returns {{kind:"marker", key:string, claimed_by:string, nameMom:boolean, nameUnit:string|null} | {kind:"risk", trisomy:string, role:string} | {kind:"dating", which:string} | null}
+ * @returns {{kind:"marker", key:string, claimed_by:string, nameMom:boolean, nameUnit:string|null} | {kind:"ultrasound", key:string, nameMom:boolean, nameUnit:string|null} | {kind:"risk", trisomy:string, role:string} | {kind:"dating", which:string} | null}
  */
 export function prenatalClaim(t, sheetIsPrenatal, norm) {
   if (!t?.name) return null;
   const L = lookup(t.name, norm);
   const ext = { nameMom: L.mom, nameUnit: L.unit };
   if (L.strong && (L.strong !== "NT" || hasDigit(t.value))) return { kind: "marker", key: L.strong, claimed_by: "name", ...ext };
+  if (L.usStrong && (sheetIsPrenatal || (L.usStrong === "CRL" ? hasDigit(t.value) : parseNasalBone(t.value) != null))) {
+    return { kind: "ultrasound", key: L.usStrong, ...ext };
+  }
   const rk = riskKind(t.name);
   if (rk && (sheetIsPrenatal || parseRiskDenominator(t.value) != null)) return { kind: "risk", trisomy: rk, role: riskRole(t.name) };
   if (L.weak) {
@@ -178,6 +214,7 @@ export function prenatalClaim(t, sheetIsPrenatal, norm) {
     return null;
   }
   if (sheetIsPrenatal) {
+    if (L.usWeak) return { kind: "ultrasound", key: L.usWeak, ...ext };
     const dk = datingKind(t.name);
     if (dk) return { kind: "dating", which: dk };
   }

@@ -27,7 +27,7 @@ import { computePhenoAge } from "./pheno_age.js";
 import { routeSerology, isFecalBloodName } from "./serology.js";
 // P117: کانالِ مشاهده‌های توصیفیِ مدفوع (رنگ/قوام/بقایای غذایی/مخاط/خونِ آشکار/تخم/کیست).
 import { stoolFieldOf } from "./stool.js";
-import { isPrenatalSheet, prenatalClaim, prenatalItem, parseRiskDenominator, parseRiskCategory, parseGaDays } from "./prenatal.js";
+import { isPrenatalSheet, prenatalClaim, prenatalItem, parseRiskDenominator, parseRiskCategory, parseGaDays, parseNasalBone } from "./prenatal.js";
 import { specimenSheetEvidence, specimenClaim, BARE_FLUID_LOOKALIKES, UNIT_24H, fluidNamed } from "./specimen.js";
 import { parseSampleDate } from "./sampledate.js";
 import { isCastKey, castRoute, isSgKey, sgValue, SG_KEY, isCrystalKey, crystalRoute, epithelialKind, epithelialRoute,
@@ -2045,6 +2045,19 @@ export function ocrToEngineInput(ocr) {
         const raw = String(t.value ?? "").trim();
         if (pc.which === "basis") prenatal.dating.basis_raw = raw;
         else prenatal.dating[pc.which] = { raw, days: parseGaDays(raw, toNum) };
+        continue;
+      }
+      if (pc?.kind === "ultrasound") {
+        const raw = String(t.value ?? "").trim();
+        const us = (prenatal.ultrasound ??= {});
+        if (pc.key === "CRL") {
+          const it = prenatalItem("CRL", t, toNum, "companion", pc);
+          if (!us.CRL) us.CRL = it;
+          else if (us.CRL.raw !== it.raw) unmapped.push(t.name);
+        } else if (pc.key === "NB") {
+          if (!us.NB) us.NB = { key: "NB", name: t.name, raw, status: parseNasalBone(raw) };
+          else if (us.NB.raw !== raw) unmapped.push(t.name);
+        }
         continue;
       }
     }

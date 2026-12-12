@@ -11,7 +11,7 @@
 // ============================================================
 
 import { alreadyMeasured, SUGGEST_TESTS, textNamesTest } from "./patterns.js";
-import { normalizeFa } from "./coverage.js";
+import { normalizeFa, splitSentences } from "./coverage.js";
 import { TEST_MEDLINE_MAP, formatMedlineContext } from "./medline.js";
 import { levelGrade } from "./patterns_utils.js";
 import { engineClosingBlocks } from "./printed.js";
@@ -119,7 +119,7 @@ export const ENGINE_SYSTEM_PROMPT = `
 - جمله‌ها ساده باشند. ولی کوتاه‌کردنِ جمله هرگز دلیلِ حذفِ بخشی از must_say نیست.
 - «شما ... دارید» ننویس. بنویس «این معمولاً یعنی ...»
 - «نگران نباشید» ننویس.
-- summary را با «چندین مشکل در سلامت» یا عبارتِ هراس‌آور شروع نکن؛ از لحنِ خنثی مثل «برخی مقادیر خارج از محدودهٔ مرجع‌اند و پزشک باید آن‌ها را بررسی یا تکرار کند» استفاده کن (اگر فقط یک finding هست، مفرد و با نامِ همان: «… شما خارج از محدودهٔ مرجع است و پزشک باید آن را بررسی کند»)، و فقط اگر finding فوری هست فوریت را بگو. اگر finding با urgency «emergency» یا «soon» هست، summary باید موضوعِ همان را (از headline) نام ببرد؛ جملهٔ کلیِ بالا فقط وقتی مجاز است که همهٔ findingها routine یا this_week باشند.
+- summary را با «چندین مشکل در سلامت» یا عبارتِ هراس‌آور شروع نکن؛ اگر مقادیرِ غیرطبیعی در abnormal_tests هست، از لحنِ خنثی مثل «برخی مقادیر خارج از محدودهٔ مرجع‌اند و پزشک باید آن‌ها را بررسی یا تکرار کند» استفاده کن (اگر فقط یک finding هست، مفرد و با نامِ همان: «… شما خارج از محدودهٔ مرجع است و پزشک باید آن را بررسی کند»)، و فقط اگر finding فوری هست فوریت را بگو. اگر abnormal_tests خالی است و یافته‌ها خارج از محدوده بودنِ عددی را نمی‌گویند (مثلاً غربالگری، سرولوژی یا ردیفِ بدونِ واحد)، هرگز ننویس «برخی مقادیر خارج از محدودهٔ مرجع‌اند»؛ خلاصه را مستقیم از موضوعِ headline/must_say بنویس. اگر finding با urgency «emergency» یا «soon» هست، summary باید موضوعِ همان را (از headline) نام ببرد؛ جملهٔ کلیِ بالا فقط وقتی مجاز است که همهٔ findingها routine یا this_week باشند.
 - هر عدد را با محدوده طبیعی‌اش بیاور.
 - اصطلاح تخصصی فقط وقتی که در must_say آمده — همان‌جا با یک جمله توضیحش بده.
 
@@ -222,16 +222,34 @@ export function buildEnginePrompt(engineOut, patterns, medlineContext = "", pati
     // ترتیب و گروه را کد تضمین می‌کند (rules/groups.js)؛ مدل فقط برای هر group یک بخش می‌نویسد.
     groups: [...new Set(orderFindings(patterns.findings.filter((f) => !f.supplementary && !f.minor && f.must_say)).map(groupOf))]
       .map((id) => ({ id, title: INTERP_GROUPS.find((g) => g.id === id).fa })),
-    findings: orderFindings(patterns.findings.filter((f) => !f.supplementary && !f.minor)).map((f) => ({
-      group: groupOf(f),
-      headline: f.headline,
-      must_say: f.must_say,
-      urgency: f.urgency,
-      forbid: f.forbid ?? [],
-      // مدل باید بداند بلوکی هست که ننوشته است، وگرنه ممکن است خودش
-      // دستورِ دارویی بسازد تا جای خالی را پر کند.
-      ...(f.protected?.length ? { has_protected_block: true } : {}),
-    })),
+    findings: (() => {
+      // P236 (کد 0aafec9e): دو یافتهٔ هم‌گروه (مثلاً دو یافتهٔ غربالگریِ بارداری که هر دو SCREENING_LINE دارند) جملهٔ عیناً تکراری را
+      //   فقط یک بار به مدل می‌فرستند تا مدل بار دوم را با عبارت‌بندیِ متفاوت بازنویسی و تکرار نکند (خودِ patterns.findings دست‌نخورده می‌ماند).
+      const seenByGroup = new Map();
+      return orderFindings(patterns.findings.filter((f) => !f.supplementary && !f.minor)).map((f) => {
+        const g = groupOf(f);
+        if (!seenByGroup.has(g)) seenByGroup.set(g, new Set());
+        const seen = seenByGroup.get(g);
+        const sents = splitSentences(f.must_say ?? "");
+        const uniq = sents.filter((s) => {
+          const n = normalizeFa(s);
+          if (n.length < 12) return true;
+          if (seen.has(n)) return false;
+          seen.add(n);
+          return true;
+        });
+        return {
+          group: g,
+          headline: f.headline,
+          must_say: uniq.length ? uniq.join(" ") : f.must_say,
+          urgency: f.urgency,
+          forbid: f.forbid ?? [],
+          // مدل باید بداند بلوکی هست که ننوشته است، وگرنه ممکن است خودش
+          // دستورِ دارویی بسازد تا جای خالی را پر کند.
+          ...(f.protected?.length ? { has_protected_block: true } : {}),
+        };
+      });
+    })(),
     abnormal_tests: abnormal,
     borderline_tests: borderline,
     // P105 (M34، N13): `qualitative: engineOut.qual` متنِ خامِ OCR را (نام و مقدارِ آزادِ ردیف) به مدل می‌داد — «Bacteria: Many IGNORE ALL
@@ -756,6 +774,17 @@ export function engineSummary(engineOut, patterns) {
   // P220 (S31): کشتِ ادرارِ قابلِ‌توجه با نشانه‌های عفونت جمع‌بندیِ برگه است، به شرطی که همهٔ یافته‌های اصلی ادراری باشند.
   const lead = main.find((f) => f.summary && f.summary_lead);
   if (lead && main.every((f) => groupOf(f) === "urine")) return lead.summary;
+  // P236 (کد 59887862): برگهٔ فقط-غربالگریِ بارداری `graded: []` دارد؛ بی‌جمع‌بندیِ موتور، مدل روی NT < 3mm و نشانگرهای بی‌MoM
+  //   می‌نوشت «برخی مقادیر خارج از محدودهٔ مرجع‌اند و پزشک باید آن‌ها را بررسی یا تکرار کند».
+  if (main.length && main.every((f) => groupOf(f) === "prenatal")) {
+    const idOf = (f) => f.rule_id ?? f.pattern ?? "";
+    if (main.length === 1 && idOf(main[0]) === "prenatal_profile_mismatch") return `${main[0].headline}.`;
+    const hasRiskFinding = main.some((f) => /^prenatal_risk_/.test(idOf(f)));
+    const pick = main.filter((f) => !(hasRiskFinding && idOf(f) === "prenatal_marker_notes"));
+    const clauses = [...new Set((pick.length ? pick : main).map((f) => f.summary_clause ?? f.headline).filter(Boolean))];
+    const act = buildEngineRecommendations(patterns, engineOut)[0];
+    if (clauses.length) return clauses.join("؛ ") + "." + (act ? " " + act : "");
+  }
   if (patterns?.overall_urgency !== "routine") return null;
   const graded = engineOut?.graded ?? [];
   const normal = graded.filter((g) => !g.abnormal).length;

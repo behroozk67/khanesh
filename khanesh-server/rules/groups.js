@@ -42,9 +42,10 @@ export const INTERP_GROUPS = [
   // ── هورمون و ایمونولوژی ──
   { id: "thyroid", fa: "تیروئید", cues: ["تیروئید"] },
   { id: "adrenal", fa: "غدد هیپوفیز و فوق‌کلیه", cues: ["هیپوفیز", "فوق‌کلیه"] },
-  // P231: «بارداری» از عنوان برداشته شد — عنوانِ ثابت روی گزارشِ مردِ ۴۶ ساله هم می‌نشست.
-  //   یافته‌های بارداری خودشان «بارداری» را در جملهٔ اول دارند (cue)، پس عنوان لازم ندارند.
+  // P231: «بارداری» از عنوانِ repro برداشته شد تا روی برگهٔ مردان ننشیند.
+  // P236 (کدهای 0aafec9e و 59887862): غربالگریِ بارداری گروهِ مستقل دارد تا NT و نشانگرهای جفتی زیرِ «هورمون‌های جنسی» معرفی نشوند.
   { id: "repro", fa: "هورمون‌های جنسی", cues: ["هورمون", "بارداری", "منی"] },
+  { id: "prenatal", fa: "غربالگری بارداری", cues: ["غربالگری", "تریزومی", "پشت گردن", "جنین"] },
   { id: "immune", fa: "ایمنی و خودایمنی", cues: ["خودایمنی", "ایمنی"] },
   { id: "infect", fa: "عفونت و سرولوژی", cues: ["عفونت", "سرولوژی"] },
   { id: "tumor", fa: "نشانگرهای تومورال", cues: ["تومورال", "نشانگر"] },
@@ -100,7 +101,8 @@ const RULE_GROUP_LISTS = {
   adrenal: T(`hyperprolactinemia cortisol_untimed adrenal_insufficiency_likely adrenal_insufficiency_indeterminate
     cortisol_am_high_nonspecific cushing_screen_positive cushing_likely adrenal_discordant ohp17_child_context aldosterone_renin_result gh_igf1_result`),
   repro: T(`semen_analysis male_gonadal_axis luteal_progesterone hcg_result female_ovarian_axis amh_level female_androgen_excess dheas_very_high_nonfemale dheas_child_high
-    reproductive_hormone_context prenatal_profile_mismatch prenatal_risk_t18_t13_high prenatal_risk_t21_high prenatal_t21_pattern_fts
+    reproductive_hormone_context`),
+  prenatal: T(`prenatal_profile_mismatch prenatal_risk_t18_t13_high prenatal_risk_t21_high prenatal_t21_pattern_fts
     prenatal_ntd_afp prenatal_nt_raised prenatal_ue3_very_low prenatal_risk_intermediate prenatal_risk_unrated prenatal_papp_a_low
     prenatal_window_invalid prenatal_risk_low prenatal_marker_notes prenatal_concentration_unread`),
   immune: T(`ana_family_result anca_result hla_b27_result anti_ccp_result complement_result lupus_activity_link ssc_antibody_result

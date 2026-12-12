@@ -32,10 +32,10 @@ const ACTION = {
 };
 
 const DIAGNOSTIC_FA =
-  "پاسخِ قطعی با آزمونِ تشخیصی به دست می‌آید: نمونه‌برداری از پرزهای جفتی (CVS) در هفتهٔ ۱۰ تا ۱۳ یا آمنیوسنتز از هفتهٔ ۱۵ به بعد، " +
-  "که معمولاً با ریزآرایهٔ کروموزومی (CMA) بررسی می‌شود. آزمایشِ DNAِ آزادِ جنین در خونِ مادر (cfDNA/NIPT) هم گزینه‌ای است که مشاورِ ژنتیک دربارهٔ آن تصمیم می‌گیرد؛ آن هم غربالگری است، نه تشخیص.";
+  "آزمون‌های تشخیصی شامل نمونه‌برداری از پرزهای جفتی (CVS) در هفتهٔ ۱۰ تا ۱۳ یا آمنیوسنتز از هفتهٔ ۱۵ به بعد است " +
+  "که معمولاً با ریزآرایهٔ کروموزومی (CMA) بررسی می‌شوند؛ آزمایشِ DNAِ آزادِ جنین در خونِ مادر (cfDNA/NIPT) هم گزینه‌ای غیرتشخیصی است که مشاورِ ژنتیک دربارهٔ آن تصمیم می‌گیرد.";
 
-const pn = (e) => e?.prenatal ?? { markers: {}, risk: {}, dating: {} };
+const pn = (e) => e?.prenatal ?? { markers: {}, risk: {}, dating: {}, ultrasound: {} };
 const item = (e, k) => pn(e).markers?.[k] ?? null;
 const momOf = (e, k) => { const it = item(e, k); return it?.readable && it.mom != null ? it.mom : null; };
 // عدد همان‌طور که روی برگه چاپ شده («1.0»، «0,45») — نه عددِ تجزیه‌شده (N5).
@@ -45,7 +45,7 @@ const pr = (e, k) => (String(item(e, k)?.raw ?? "").match(/^[\d.,٫۰-۹]+/) ?? 
 // 🔴 بازبینیِ کد P2: متنِ خامِ OCR (قابلِ کنترل توسطِ سازندهٔ برگه) هرگز به must_say — که به مدل می‌رسد — کپی نمی‌شود
 //    (notes.md). فقط عددِ تجزیه‌شده/دستهٔ بستهٔ خودِ موتور و واحدِ کوتاهِ لاتین نقل می‌شود.
 const safeUnit = (u) => (/^[A-Za-zµμ\/.]{1,12}$/.test(String(u ?? "")) ? String(u) : "");
-const hasAny = (e) => Object.keys(pn(e).markers ?? {}).length > 0 || Object.keys(pn(e).risk ?? {}).length > 0;
+const hasAny = (e) => Object.keys(pn(e).markers ?? {}).length > 0 || Object.keys(pn(e).risk ?? {}).length > 0 || Object.keys(pn(e).ultrasound ?? {}).length > 0;
 
 // پرسش ۵: پروفایلِ مرد یا کودک ⇒ هیچ تفسیری؛ فقط یک جملهٔ ناهم‌خوانی.
 const profileMismatch = (e) => hasAny(e) && (e.sex === "M" || (typeof e.age === "number" && e.age < 16));
@@ -107,7 +107,14 @@ function datingProblems(e) {
 }
 
 // ── خطرِ چاپ‌شده: یک طبقه‌بند، یک برچسب (شکلِ mineralAxis) ──
-const TRISOMY_FA = { T21: "تریزومی ۲۱ (سندرم داون)", T18: "تریزومی ۱۸ (سندرم ادواردز)", T13: "تریزومی ۱۳ (سندرم پاتو)", NTD: "نقصِ لولهٔ عصبی" };
+const TRISOMY_FA = {
+  T21: "تریزومی ۲۱ (سندرم داون)",
+  T18: "تریزومی ۱۸ (سندرم ادواردز)",
+  T13: "تریزومی ۱۳ (سندرم پاتو)",
+  T18_13: "تریزومی ۱۸ و ۱۳ (سندرم ادواردز و پاتو)",
+  NTD: "نقصِ لولهٔ عصبی",
+};
+const isT18Or13 = (tri) => tri === "T18" || tri === "T13" || tri === "T18_13";
 function riskTier(e, tri, r) {
   if (r.category) return r.category;                     // دستهٔ خودِ آزمایشگاه مقدم است (FR-011)
   const d = r.denominator;
@@ -120,24 +127,24 @@ function riskTier(e, tri, r) {
   if (a.fts && a.quad) return null;                      // برگهٔ ترکیبی: نمی‌دانیم کدام برش — فقط نقل
   if (tri === "T21" && a.fts) return d <= 100 ? "high" : d <= 1000 ? "intermediate" : "low";   // FMF ✅
   if (tri === "T21" && a.quad) return d <= 270 ? "high" : "low";                             // کوآد ✅
-  if (tri === "T18" && a.quad) return d <= 100 ? "high" : "low";                             // کوآد ✅
+  if ((tri === "T18" || tri === "T18_13") && a.quad) return d <= 100 ? "high" : "low";       // کوآد ✅
   // T18/T13ِ سه‌ماههٔ اول بی‌دستهٔ چاپ‌شده — «۴: A+» (تصمیمِ کاربر، ۲۰۲۶-۱۰-۰۴، P81): فقط مخرجِ ≤ ۱۰۰ پرخطر است، چون زیرِ هر
   // دو مرزِ محتملِ منابع (۱:۱۰۰ و ۱:۱۵۰) می‌افتد. بازهٔ ۱:۱۰۱ تا ۱:۱۵۰ ⚠️ است و تا تأییدِ بازبین فقط نقل می‌شود (null).
   // ⚠️ خودِ ۱:۱۰۰ برای سه‌ماههٔ اول از منبعِ بازشده تأیید نشده — انتخابِ مالک است، نه نصِ منبع.
-  if ((tri === "T18" || tri === "T13") && a.fts) return d <= 100 ? "high" : null;
+  if (isT18Or13(tri) && a.fts) return d <= 100 ? "high" : null;
   return null;
 }
 // NTDِ پرخطر را prenatal_ntd_afp می‌گوید؛ بقیهٔ ردیفِ NTD (کم‌خطر یا بی‌دسته) همین‌جا نقل می‌شود تا بی‌صدا نیفتد (N28).
 function riskRows(e) {
   const r = pn(e).risk ?? {};
-  const rows = ["T21", "T18", "T13"].filter((t) => r[t]).map((t) => ({ tri: t, ...r[t], tier: riskTier(e, t, r[t]) }));
+  const rows = ["T21", "T18_13", "T18", "T13"].filter((t) => r[t]).map((t) => ({ tri: t, ...r[t], tier: riskTier(e, t, r[t]) }));
   if (r.NTD && r.NTD.category !== "high") rows.push({ tri: "NTD", ...r.NTD, tier: r.NTD.category ?? null });
   return rows;
 }
 export function riskAxis(e) {
   const rows = riskRows(e);
   if (!rows.length) return null;
-  if (rows.some((x) => (x.tri === "T18" || x.tri === "T13") && x.tier === "high")) return "t18_t13_high";
+  if (rows.some((x) => isT18Or13(x.tri) && x.tier === "high")) return "t18_t13_high";
   if (rows.some((x) => x.tri === "T21" && x.tier === "high")) return "t21_high";
   if (rows.some((x) => x.tier === "intermediate")) return "intermediate";
   if (rows.some((x) => x.tier == null)) return "unrated";
@@ -149,8 +156,14 @@ function riskQuote(e) {
     const how = x.category ? `آزمایشگاه آن را «${tierFa[x.tier] ?? x.tier}» گزارش کرده` :
       x.tier ? `طبقِ مرزِ رایجِ منابع ${tierFa[x.tier]} حساب می‌شود` :
       "مرزِ پرخطر بودنِ آن را خودِ آزمایشگاه تعیین می‌کند و روی برگه نیامده";
-    const printed = x.denominator != null ? `1:${x.denominator}` : "بدونِ عددِ خوانا";
-    return `خطرِ محاسبه‌شده برای ${TRISOMY_FA[x.tri]} روی برگهٔ شما «${printed}» است و ${how}.`;
+    // P236 (کد 0aafec9e): وقتی برگه فقط برچسبِ کیفی («High Risk»/«Low Risk») بدونِ نسبتِ ۱:N چاپ کرده، عبارتِ «بدونِ عددِ خوانا»
+    //   شبیهِ جای‌نگهدار یا خطای خواندنِ عکس بود.
+    if (x.denominator == null) {
+      return x.category
+        ? `خطرِ محاسبه‌شده برای ${TRISOMY_FA[x.tri]} روی برگهٔ شما بدونِ نسبتِ عددی آمده و ${how}.`
+        : `خطرِ محاسبه‌شده برای ${TRISOMY_FA[x.tri]} روی برگهٔ شما بدونِ نسبتِ عددی چاپ شده و ${how}.`;
+    }
+    return `خطرِ محاسبه‌شده برای ${TRISOMY_FA[x.tri]} روی برگهٔ شما «1:${x.denominator}» است و ${how}.`;
   }).join(" ");
 }
 
@@ -233,7 +246,11 @@ function missingFa(e) {
   const m = pn(e).markers ?? {};
   const a = arms(e);
   const want = [...(a.fts ? FTS_KEYS : []), ...(a.quad ? QUAD_KEYS : [])];
-  if (!Object.keys(m).length) return "مقدارِ خودِ نشانگرها (MoM) روی برگه نیامده؛ فقط خطرِ محاسبه‌شده چاپ شده است.";
+  if (!Object.keys(m).length) {
+    return Object.keys(pn(e).risk ?? {}).length
+      ? "مقدارِ خودِ نشانگرها (MoM) روی برگه نیامده؛ فقط خطرِ محاسبه‌شده چاپ شده است."
+      : "نشانگرهای خونیِ غربالگری و ضخامتِ پشتِ گردن (NT) روی این برگه نیامده‌اند.";
+  }
   const miss = want.filter((k) => !m[k]);
   return miss.length ? `این نشانگرها روی برگهٔ شما نیامده‌اند و دربارهٔ آن‌ها چیزی نمی‌توان گفت: ${miss.map(faName).join("، ")}.` : "";
 }
@@ -265,6 +282,7 @@ function finish(e, id, urgency, f) {
     headline: f.headline, must_say: must,
     always_show: true, brief: `${first} ${SCREENING_LINE}`,
     suggest: f.suggest ?? [], warnings: f.warnings ?? [],
+    ...(f.summary_clause ? { summary_clause: f.summary_clause } : {}),
     ...(f.key_number != null ? { key_number: f.key_number } : {}),
   };
 }
@@ -292,6 +310,7 @@ function riskBuild(label, urgency) {
     const high = label === "t18_t13_high" || label === "t21_high";
     return finish(e, `prenatal_risk_${label}`, urgency, {
       headline: RISK_HEAD[label], must_say: body,
+      ...(label === "unrated" ? { summary_clause: "خطرِ محاسبه‌شده در غربالگریِ بارداری روی برگه ثبت شده و باید با مرزِ همان آزمایشگاه سنجیده شود" } : {}),
       suggest: high ? ["ارجاع به مشاورِ ژنتیک"] : [],
     });
   };
@@ -380,12 +399,40 @@ function concBuild(e) {
     return u ? `${faName(k)} روی برگهٔ شما «${pr(e, k)} ${u}» است` : `${faName(k)} روی برگهٔ شما «${pr(e, k)}» و بدونِ واحد آمده`;
   });
   const unitless = keys.some((k) => !safeUnit(item(e, k).unit));
+  const hasRisk = riskRows(e).length > 0;
   return finish(e, "prenatal_concentration_unread", "routine", {
     headline: "مقدارِ نشانگرهای غربالگریِ بارداری بدونِ MoM چاپ شده است",
     must_say: rows.join("؛ ") + ". " +
       (unitless ? "عددِ بی‌واحد معلوم نمی‌کند که MoM است یا غلظت. " : "") +
-      "این عددها فقط وقتی معنا دارند که آزمایشگاه آن‌ها را با میانهٔ همان هفتهٔ بارداری مقایسه کند (MoM) یا خطرِ محاسبه‌شده را چاپ کند؛ این‌جا به‌تنهایی ارزیابی نمی‌شوند. نتیجهٔ MoM و خطرِ محاسبه‌شده را از آزمایشگاه بخواهید.",
+      (hasRisk
+        ? "این عددها با واحدِ خام و بدونِ MoM چاپ شده‌اند؛ معنای آن‌ها در همان خطرِ محاسبه‌شدهٔ آزمایشگاه است و این‌جا به‌تنهایی ارزیابی نمی‌شوند."
+        : "این عددها فقط وقتی معنا دارند که آزمایشگاه آن‌ها را با میانهٔ همان هفتهٔ بارداری مقایسه کند (MoM) یا خطرِ محاسبه‌شده را چاپ کند؛ این‌جا به‌تنهایی ارزیابی نمی‌شوند. اگر صفحهٔ جدول یا نمودارِ خطرِ نهایی را هم دارید، ملاک همان است؛ وگرنه نتیجهٔ MoM و خطرِ محاسبه‌شده را از آزمایشگاه بخواهید."),
   });
+}
+
+function ultrasoundNotes(e) {
+  const u = pn(e).ultrasound ?? {};
+  const out = [];
+  if (u.CRL) {
+    const it = u.CRL, unit = String(it.unit ?? "").trim();
+    const uFa = /^(mm|میلی\s*متر|میلی‌متر)$/i.test(unit) ? "میلی‌متر"
+      : /^(cm|سانتی\s*متر|سانتی‌متر)$/i.test(unit) ? "سانتی‌متر"
+      : safeUnit(unit);
+    if (it.readable) {
+      const num = (String(it.raw ?? "").match(/^[\d.,٫۰-۹]+/) ?? [""])[0];
+      out.push(`${faName("CRL")} روی برگه ${num}${uFa ? " " + uFa : ""} ثبت شده که در سونوگرافیِ غربالگری برای سنجشِ سنِ بارداری و بازهٔ اندازه‌گیریِ NT به کار می‌رود.`);
+    } else {
+      out.push(`${faName("CRL")} روی برگه به‌صورتِ عددِ روشن نیامده و تفسیر نشد.`);
+    }
+  }
+  if (u.NB) {
+    const st = u.NB.status;
+    if (st === "present") out.push(`${faName("NB")} روی برگه «دیده شد» گزارش شده است.`);
+    else if (st === "absent") out.push(`${faName("NB")} روی برگه «دیده نشد» گزارش شده است؛ این یافته به‌تنهایی تشخیص نیست، ولی در غربالگریِ سه‌ماههٔ اول اهمیت دارد و باید همراه با خطرِ محاسبه‌شده توسط پزشک یا مشاورِ ژنتیک بررسی شود.`);
+    else if (st === "hypoplastic") out.push(`${faName("NB")} روی برگه «کم‌رشد (هیپوپلاستیک)» گزارش شده است و باید همراه با خطرِ محاسبه‌شده توسط پزشک بررسی شود.`);
+    else out.push(`${faName("NB")} روی برگه ثبت شده و بررسیِ آن همراه با سایر یافته‌های سونوگرافی با پزشک است.`);
+  }
+  return out;
 }
 
 function notesKeys(e) {
@@ -393,18 +440,30 @@ function notesKeys(e) {
   return PRENATAL_KEYS.filter((k) => item(e, k) && !ex.has(k));
 }
 function notesBuild(e) {
+  const keys = notesKeys(e);
+  const parts = [...keys.map((k) => markerNote(e, k)), ...ultrasoundNotes(e)];
+  const hasMomNote = keys.some((k) => item(e, k)?.mom != null);
+  const ntUnderCut = keys.includes("NT") && ntMm(e) != null;
+  const summaryClause = ntUnderCut && !hasMomNote
+    ? "ضخامتِ پشتِ گردنِ جنین (NT) کمتر از مرزِ ۳ میلی‌متر است"
+    : "نشانگرهای غربالگریِ بارداری خوانده شدند و معنای آن‌ها در خطرِ محاسبه‌شدهٔ آزمایشگاه سنجیده می‌شود";
   return finish(e, "prenatal_marker_notes", "routine", {
     headline: "نشانگرهای غربالگریِ بارداریِ روی برگهٔ شما",
+    summary_clause: summaryClause,
     // brief: همهٔ یادداشت‌ها (کوتاه‌اند و هر کدام عددِ یک نشانگر را دارد) — نه فقط جملهٔ اول.
-    brief: notesKeys(e).map((k) => markerNote(e, k)).join(" "),
-    must_say: notesKeys(e).map((k) => markerNote(e, k)).join(" ") +
-      " «طبیعی» بودنِ یک نشانگرِ تنها به‌صورتِ MoM در این برنامه هنوز تعریف نشده؛ معنای این عددها در خطرِ محاسبه‌شدهٔ آزمایشگاه است.",
+    brief: parts.join(" "),
+    must_say: parts.join(" ") +
+      (hasMomNote ? " «طبیعی» بودنِ یک نشانگرِ تنها به‌صورتِ MoM در این برنامه هنوز تعریف نشده؛ معنای این عددها در خطرِ محاسبه‌شدهٔ آزمایشگاه است." : ""),
   });
 }
 
 function mismatchBuild(e) {
   const who = e.sex === "M" ? "مرد" : "کمتر از ۱۶ سال";
-  const names = [...PRENATAL_KEYS.filter((k) => item(e, k)).map(faName), ...Object.keys(pn(e).risk ?? {}).map((t) => `خطرِ ${TRISOMY_FA[t] ?? t}`)];
+  const names = [
+    ...PRENATAL_KEYS.filter((k) => item(e, k)).map(faName),
+    ...Object.keys(pn(e).ultrasound ?? {}).map(faName),
+    ...Object.keys(pn(e).risk ?? {}).map((t) => `خطرِ ${TRISOMY_FA[t] ?? t}`),
+  ];
   return {
     pattern: "prenatal_profile_mismatch", urgency: "routine", action: ACTION.routine,
     headline: "ردیف‌های غربالگریِ بارداری با پروفایلِ شما جور نیست",
@@ -428,7 +487,7 @@ export const RULES_PRENATAL = [
   rule("prenatal_papp_a_low", (e) => active(e) && pappaLow(e), pappaLowBuild),
   rule("prenatal_window_invalid", (e) => active(e) && datingProblems(e).length > 0, windowBuild),
   rule("prenatal_risk_low", (e) => active(e) && riskAxis(e) === "low", riskBuild("low", "routine")),
-  rule("prenatal_marker_notes", (e) => active(e) && notesKeys(e).length > 0, notesBuild),
+  rule("prenatal_marker_notes", (e) => active(e) && (notesKeys(e).length > 0 || ultrasoundNotes(e).length > 0), notesBuild),
   rule("prenatal_concentration_unread", (e) => active(e) && concentrationOnly(e).length > 0, concBuild),
 ];
 // ترتیبِ بالا همان اولویتِ «یافتهٔ اصلی» است (mismatch هرگز با بقیه هم‌زمان نیست).
