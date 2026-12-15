@@ -95,6 +95,37 @@ export function readSerologyValue(raw) {
   return { state: "unknown", titre: null };
 }
 
+/**
+ * P237: خواندنِ هلیکوباکتر پیلوری (آنتی‌ژن مدفوع/تنفسی یا IgG) — واژهٔ آزمایشگاه، یا عددِ ELISA در برابرِ مرزِ چاپ‌شدهٔ همان ردیف.
+ * @returns {{state:"pos"|"neg"|"equiv"|"unknown", titre:number|null}}
+ */
+export function hpyloriRead(raw, reference) {
+  const base = readSerologyValue(raw);
+  if (base.state !== "unknown") return base;
+  if (reference == null) return base;
+  const q = qualState(faDigits(raw));
+  if (q.state !== "num") return base;
+  const c = labelledCuts(reference, "positive|pos|reactive|مثبت|واکنش ?گر", "negative|neg|non[- ]?reactive|منفی");
+  if (c.pos || c.neg) {
+    if (q.cmp === "<" || q.cmp === "≤") {
+      const negLine = c.neg ?? (c.pos ? { op: c.pos.op === ">" ? "≤" : "<", cut: c.pos.cut } : null);
+      return negLine && q.n <= negLine.cut ? { state: "neg", titre: null } : base;
+    }
+    if (q.cmp === ">" || q.cmp === "≥") {
+      const posLine = c.pos ?? (c.neg ? { op: c.neg.op === "<" ? "≥" : ">", cut: c.neg.cut } : null);
+      return posLine && q.n >= posLine.cut ? { state: "pos", titre: null } : base;
+    }
+    if (c.pos && passes(q.n, c.pos)) return { state: "pos", titre: null };
+    if (c.neg && passes(q.n, c.neg)) return { state: "neg", titre: null };
+    if (c.pos && c.neg && q.n >= c.neg.cut && q.n <= c.pos.cut) return { state: "equiv", titre: null };
+    return base;
+  }
+  const vd = abVerdict(q.n, q.cmp, reference);
+  if (vd === "within") return { state: "neg", titre: null };
+  if (vd === "above") return { state: "pos", titre: null };
+  return base;
+}
+
 const GREY_RE = /equivocal|borderline|grey|gray|indeterminate|intermediate|مرزی|مشکوک|بینابینی/i;
 const NUM = "([\\d.]+)";
 const opOf = (s) => (s === ">" ? ">" : s === "<" ? "<" : s === "≤" || s === "<=" || s === "=<" ? "≤" : "≥");
@@ -549,7 +580,7 @@ export function routeSerology(key, t, sexHint = null, ageHint = null) {
   }
   if (isHpyloriKey(k)) {
     if (!hpyloriKind(k)) return { to: "unmapped" };
-    return readSerologyValue(t.value).state === "unknown" ? { to: "unmapped" } : { to: "qual" };
+    return hpyloriRead(t.value, t.reference).state === "unknown" ? { to: "unmapped" } : { to: "qual" };
   }
   if (RUBELLA_IGG_RE.test(k)) {
     return rubellaRead(t.value, t.reference).state === "unknown" ? { to: "unmapped" } : { to: "qual" };

@@ -426,7 +426,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   procalcitonin: "PCT_SEPSIS",
   // ⚠️ مخفف برهنهٔ «pct» اینجا نیست — با پلاکت‌کریت (شاخص پلاکتیِ CBC، برگه‌های Sysmex) تصادم دارد.
   //    گیت‌شده روی واحد است: pctKey() پایین‌تر.
-  crpquant: "CRP_Q", hscrp: "CRP_Q", crpquantitative: "CRP_Q", crpq: "CRP_Q", quantitativecrp: "CRP_Q", qcrp: "CRP_Q",
+  crpquant: "CRP_Q", hscrp: "CRP_Q", crpquantitative: "CRP_Q", crpquantitive: "CRP_Q", crpq: "CRP_Q", quantitativecrp: "CRP_Q", quantitivecrp: "CRP_Q", qcrp: "CRP_Q",
   ammonia: "NH3", nh3: "NH3",
   hco3: "HCO3", bicarbonate: "HCO3", co2: "HCO3",
   totalco2: "HCO3", tco2: "HCO3",   // P173 (specs/028): همان سابقهٔ «CO2»
@@ -4016,7 +4016,10 @@ export function runEngine(ocr, opts = {}) {
     if (g.test === "CREAT" && g.value > 1.5 * band[1]) continue;
     if (!(sideOnly && g.dir === "low")) {
       if (pr.hi != null && !near(pr.hi, band[1])) continue;
-      if (pr.lo != null && !near(pr.lo, band[0])) continue;
+      // P237: آهنِ سرم در ADULT_REFS بازهٔ مشترکِ ۶۰–۱۷۰ دارد ولی کیت‌های زنانِ ایران اغلب کفِ ۲۳–۳۷ چاپ می‌کنند؛
+      //   وقتی سقفِ برگه هم‌مقیاسِ µg/dL است (pr.hi نزدیکِ ۱۷۰)، کفِ پایین‌ترِ برگه نباید مانعِ تخفیف شود.
+      const ironFemaleLow = g.test === "IRON" && g.dir === "low" && pr.hi != null && near(pr.hi, band[1]);
+      if (pr.lo != null && !ironFemaleLow && !near(pr.lo, band[0])) continue;
     }
     if (printedVerdict(raw, g.value, sex, age) !== "within") continue;
     Object.assign(g, {
@@ -4119,6 +4122,8 @@ export function runEngine(ocr, opts = {}) {
     ...(printedRefsAll.LDL ? { ldlPrintedRef: String(printedRefsAll.LDL) } : {}),
     // P206: بازهٔ چاپیِ CK، تا متن اختلافش با بازهٔ موتور را بگوید.
     ...(printedRefsAll.CK ? { ckPrintedRef: String(printedRefsAll.CK) } : {}),
+    // P237: بازهٔ چاپیِ AMH، تا اگر عدد داخل بازهٔ آزمایشگاه ولی بالای ۵ بود، اختلافش با برگه توضیح داده شود.
+    ...(printedRefsAll.AMH ? { amhPrintedRef: String(printedRefsAll.AMH) } : {}),
     ...(Object.keys(derivedAbs).length ? { derivedAbs } : {}),
     ...(Object.keys(derivedAbsRefs).length ? { derivedAbsRefs } : {}),
     abnormal: graded.filter((g) => g.abnormal),

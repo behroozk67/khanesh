@@ -23,7 +23,7 @@
 
 import { HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE, getRef } from "./refs.js";
 import { faName } from "./names.js";
-import { normUnit } from "./units.js";
+import { normUnit, parseReference } from "./units.js";
 import { qualVerdict } from "./patterns_utils.js";
 
 // ── آستانه‌های تشخیصیِ تأییدشده (جدا از بازه‌های مرجع — «یک عدد، یک کار») ──
@@ -566,13 +566,17 @@ export const RULES_REPRODUCTIVE = [
     build: (e) => {
       const v = amhNgMl(noRangeEntry(e, "AMH"));
       const isLow = v < AMH_LOW_NGML;
+      const pr = !isLow && e.amhPrintedRef ? parseReference(e.amhPrintedRef, e.sex, e.age) : null;
+      const inPrinted = !!(pr && pr.hi != null && v <= pr.hi && (pr.lo == null || v >= pr.lo));
       return {
         pattern: "amh_level",
         urgency: "routine",
         headline: isLow ? "AMHِ شما پایین است" : "AMHِ شما بالاست",
         must_say: isLow
           ? `AMHِ شما ${fmt(v)} ng/mL است و از ${AMH_LOW_NGML} کمتر است؛ این می‌تواند یعنی ذخیرهٔ تخمدان کمتر از معمول است. AMH با بالا رفتنِ سن کم می‌شود، قرص‌های ضدبارداریِ هورمونی هم آن را کمی پایین می‌آورند، و این عدد به‌تنهایی شانسِ باروری را پیش‌بینی نمی‌کند. حدِ دقیق به کیت بستگی دارد.`
-          : `AMHِ شما ${fmt(v)} ng/mL است و از ${AMH_HIGH_NGML} بیشتر است؛ AMHِ بالا با تخمدانِ پلی‌کیستیک هم‌خوان است، ولی تشخیص با پزشک و ترکیبِ چند معیار (نظمِ قاعدگی، نشانه‌های آندروژن، سونوگرافی) است و AMH به‌تنهایی کافی نیست. حدِ دقیق به کیت بستگی دارد.`,
+          : `AMHِ شما ${fmt(v)} ng/mL است و از ${AMH_HIGH_NGML} بیشتر است` +
+            (inPrinted ? ` (هرچند داخلِ بازهٔ چاپ‌شدهٔ آزمایشگاه یعنی ${e.amhPrintedRef} قرار می‌گیرد)` : "") +
+            `؛ AMHِ بالا با تخمدانِ پلی‌کیستیک هم‌خوان است، ولی تشخیص با پزشک و ترکیبِ چند معیار (نظمِ قاعدگی، نشانه‌های آندروژن، سونوگرافی) است و AMH به‌تنهایی کافی نیست. حدِ دقیق به کیت بستگی دارد.`,
         action: "در نوبتِ عادی با پزشک مطرح کنید.",
         suggest: [],
         warnings: [],

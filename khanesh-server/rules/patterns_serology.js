@@ -16,7 +16,7 @@
 //    CDC_STI_2021 (سیفلیس؛ «Syphilis During Pregnancy» و «Congenital Syphilis» همان راهنما)، CDC_PINKBOOK_RUBELLA،
 //    ACOG_RH_PB181 (← Baylor)، ACG_HPYLORI_2024 (← خلاصهٔ رسمیِ ACG).
 // ============================================================
-import { readSerologyValue, rubellaRead, isSyphilisKey, isRubellaIggKey, isIctKey, isHpyloriKey, hpyloriKind, k0, torchKindOf, torchRead } from "./serology.js";
+import { readSerologyValue, hpyloriRead, rubellaRead, isSyphilisKey, isRubellaIggKey, isIctKey, isHpyloriKey, hpyloriKind, k0, torchKindOf, torchRead } from "./serology.js";
 import { canBePregnant } from "./patterns_utils.js";
 
 // N20: جملهٔ زمان‌بندی از خودِ urgency می‌آید — همان متنِ patterns_coverage_gaps.js.
@@ -189,13 +189,13 @@ function ictBuild(e) {
 
 // ═══════════ ۴) هلیکوباکتر پیلوری ═══════════
 function hpBuild(e) {
-  const rows = rowsBy(e, isHpyloriKey).map((x) => ({ ...x, kind: hpyloriKind(x.name), ...readSerologyValue(x.raw) }));
+  const rows = rowsBy(e, isHpyloriKey).map((x) => ({ ...x, kind: hpyloriKind(x.name), ...hpyloriRead(x.raw, e.serologyRef?.[x.name] ?? null) }));
   const active = rows.filter((x) => x.kind === "active");
   const sero = rows.filter((x) => x.kind === "serology");
   const urgency = "routine";
   const base = { pattern: "h_pylori_result", urgency, action: ACTION[urgency], warnings: [], sources: ["ACG_HPYLORI_2024"] };
   const seroNote = (s) => s
-    ? ` ${s.name} هم «${s.raw}» است؛ آنتی‌بادی می‌تواند از عفونتِ گذشته باقی مانده باشد، و برای عفونتِ فعلی آزمایشِ آنتی‌ژن/تنفسیِ همین برگه ملاک است.`
+    ? ` ${s.name} هم «${s.raw}»${s.state === "equiv" ? " (مرزی)" : ""} است؛ آنتی‌بادی می‌تواند از عفونتِ گذشته باقی مانده باشد، و برای عفونتِ فعلی آزمایشِ آنتی‌ژن/تنفسیِ همین برگه ملاک است.`
     : "";
   const aPos = active.find((x) => x.state === "pos");
   if (aPos) {
@@ -210,7 +210,18 @@ function hpBuild(e) {
       must_say:
         `نتیجهٔ ${aPos.name} «${aPos.raw}» است. آزمایشِ آنتی‌ژنِ مدفوع و تستِ تنفسیِ اوره خودِ میکروب را نشان می‌دهند، پس مثبت بودنشان یعنی عفونتِ فعال ` +
         "با هلیکوباکتر پیلوری. طبقِ راهنمای کالج گوارش آمریکا (ACG) عفونتِ تأییدشده درمان می‌شود؛ نوع و طولِ درمان را پزشک تعیین می‌کند، " +
-        "و دست‌کم چهار هفته پس از پایانِ درمان، آزمایشِ دوباره نشان می‌دهد میکروب از بین رفته یا نه." + discord + seroNote(sero.find((s) => s.state === "pos")),
+        "و دست‌کم چهار هفته پس از پایانِ درمان، آزمایشِ دوباره نشان می‌دهد میکروب از بین رفته یا نه." + discord + seroNote(sero.find((s) => s.state === "pos" || s.state === "equiv")),
+      suggest: [],
+    };
+  }
+  const aEquiv = active.find((x) => x.state === "equiv");
+  if (aEquiv) {
+    return {
+      ...base,
+      headline: "آزمایش هلیکوباکتر پیلوری شما در محدودهٔ مرزی است",
+      must_say:
+        `نتیجهٔ ${aEquiv.name} «${aEquiv.raw}» در محدودهٔ مرزیِ گزارش‌شده توسط آزمایشگاه است و به‌تنهایی مثبت یا منفی قطعی نیست؛ پزشک ممکن است تکرار آزمایش را لازم بداند.` +
+        seroNote(sero.find((s) => s.state === "pos" || s.state === "equiv")),
       suggest: [],
     };
   }
@@ -223,7 +234,7 @@ function hpBuild(e) {
       must_say:
         `نتیجهٔ ${a.name} «${a.raw}» است${others.length ? ` (و ${others.join("، ")})` : ""}. اگر در دو هفتهٔ پیش از آزمایش داروی کاهندهٔ اسیدِ معده از نوعِ مهارکنندهٔ پمپِ پروتون (مثل امپرازول یا پنتوپرازول) ` +
         "یا در چهار هفتهٔ پیش از آن آنتی‌بیوتیک یا ترکیباتِ بیسموت مصرف کرده‌اید، جوابِ منفی ممکن است کاذب باشد؛ این را با پزشک مطرح کنید." +
-        seroNote(sero.find((s) => s.state === "pos")),
+        seroNote(sero.find((s) => s.state === "pos" || s.state === "equiv")),
       suggest: [],
     };
   }
@@ -236,6 +247,16 @@ function hpBuild(e) {
         `نتیجهٔ ${s.name} «${s.raw}» است. آنتی‌بادی پس از عفونت تا مدت‌ها در خون می‌ماند، پس مثبت بودنش نشان نمی‌دهد عفونت الان فعال است یا در گذشته بوده. ` +
         "برای دانستنِ این‌که میکروب الان هست، آزمایشِ آنتی‌ژنِ مدفوع یا تستِ تنفسیِ اوره لازم است.",
       suggest: ["آنتی‌ژن مدفوع یا تست تنفسی اوره برای هلیکوباکتر"],
+    };
+  }
+  if (s.state === "equiv") {
+    return {
+      ...base,
+      headline: "آنتی‌بادی هلیکوباکتر پیلوری در خون شما در محدودهٔ مرزی است",
+      must_say:
+        `نتیجهٔ ${s.name} «${s.raw}» در محدودهٔ مرزیِ گزارش‌شده توسط آزمایشگاه است و به‌تنهایی عفونتِ فعال را تأیید یا رد نمی‌کند. ` +
+        "اگر علائمِ گوارشی دارید، پزشک برای تشخیصِ عفونتِ فعال آزمایشِ آنتی‌ژنِ مدفوع یا تستِ تنفسیِ اوره را ترجیح می‌دهد.",
+      suggest: [],
     };
   }
   return {

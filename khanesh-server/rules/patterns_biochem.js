@@ -1657,8 +1657,14 @@ export const RULES_BIOCHEM = [
       const cond100 = s.kind === "conditional" && s.test === "100";
       // P93-ج: ناشتای ۹۳–۱۲۵ِ بی‌نشانِ OGTT — هر دو منبع غیرطبیعی می‌دانند، برچسب‌شان فرق دارد.
       const early = s.kind === "conditional" && s.fastEarly && f >= MOH_EARLY_PRE;
+      // «روی برگه نیست» فقط برای ردیفی که نه سنجیده شد نه چاپ شد (N4: ungraded = چاپ‌شده).
+      const absent = (v, k) => v == null && !e.ungraded?.[k];
+      const missing = s.kind !== "negative" || s.test === "gct" ? [] : [absent(f, "GLU_F") && "ناشتا", absent(h1, "GLU_1H") && "یک‌ساعته",
+        absent(h2, "GLU_2H") && "دوساعته", s.test === "100" && absent(h3, "GLU_3H") && "سه‌ساعته"].filter(Boolean);
+      const incompleteNeg = s.kind === "negative" && missing.length > 0;
       const head = cond100 ? "دیابتِ بارداری با این آزمون تأیید نشده، ولی پیگیری لازم است"
-        : early ? "قندِ ناشتای شما در بارداری بالاتر از حدِ طبیعی است و پیگیری لازم است" : {
+        : early ? "قندِ ناشتای شما در بارداری بالاتر از حدِ طبیعی است و پیگیری لازم است"
+        : incompleteNeg ? "آزمونِ تحملِ قندِ بارداری روی این برگه کامل نیست" : {
         overt: "قندِ شما در بارداری در محدودهٔ دیابت است، نه فقط دیابتِ بارداری",
         definite: "قندِ شما در محدودهٔ دیابتِ بارداری است",
         conditional: "قندِ شما ممکن است در محدودهٔ دیابتِ بارداری باشد",
@@ -1669,7 +1675,9 @@ export const RULES_BIOCHEM = [
         partial: "بخشی از آزمونِ قندِ بارداریِ شما بی‌واحد چاپ شده و سنجیده نشد",
       }[s.kind];
       const T75 = "(ناشتا ۹۲، یک‌ساعته ۱۸۰، دوساعته ۱۵۳)", T100 = "(ناشتا ۹۵، یک‌ساعته ۱۸۰، دوساعته ۱۵۵، سه‌ساعته ۱۴۰)";
-      const tail = {
+      const tail = incompleteNeg
+        ? `در آزمونِ ${s.test === "100" ? "۱۰۰" : "۷۵"} گرمی، عددِ اندازه‌گیری‌شده به معیارِ دیابتِ بارداری ${s.test === "100" ? T100 : T75} نرسیده، ولی چون عددِ ${missing.join(" و ")} روی این برگه نیست، نمی‌توان با همین برگه دیابتِ بارداری را رد کرد.`
+        : {
         overt: "قندِ ناشتای ۱۲۶ یا بیشتر، یا HbA1c ۶٫۵٪ یا بیشتر، در بارداری در محدودهٔ دیابتِ آشکار است، نه فقط دیابتِ بارداری.",
         definite: {
           "75": `در آزمونِ ۷۵ گرمیِ تحملِ قند، رسیدنِ حتی یکی از این سه عدد ${T75} به معیار برای دیابتِ بارداری کافی است.`,
@@ -1695,10 +1703,6 @@ export const RULES_BIOCHEM = [
         partial: unitCheck && s.partialNone ? "واحدِ این عدد را با آزمایشگاه تأیید کنید."
           : unitCheck ? "واحدِ این عدد را با آزمایشگاه تأیید کنید؛ تا آن وقت نمی‌توان گفت این آزمون منفی است، و ماما یا پزشکتان آن را با برگهٔ آزمایشگاه می‌خواند." : "تا عددِ بی‌واحد با واحدش خوانده نشود، نمی‌توان گفت این آزمون منفی است؛ ماما یا پزشکتان آن را با برگهٔ آزمایشگاه می‌خواند.",
       }[s.kind];
-      // «روی برگه نیست» فقط برای ردیفی که نه سنجیده شد نه چاپ شد (N4: ungraded = چاپ‌شده).
-      const absent = (v, k) => v == null && !e.ungraded?.[k];
-      const missing = s.kind !== "negative" || s.test === "gct" ? [] : [absent(f, "GLU_F") && "ناشتا", absent(h1, "GLU_1H") && "یک‌ساعته",
-        absent(h2, "GLU_2H") && "دوساعته", s.test === "100" && absent(h3, "GLU_3H") && "سه‌ساعته"].filter(Boolean);
       const printed = (k) => e.ungraded?.[k]?.value ?? null;
       return {
         pattern: "gestational_diabetes_range",
@@ -1709,7 +1713,6 @@ export const RULES_BIOCHEM = [
           : (printed("GLU_GCT") ?? h2 ?? printed("GLU_1H") ?? printed("GLU_3H") ?? f ?? a1c),
         headline: head,
         must_say: line.join(" ") + " " + tail +
-          (missing.length ? ` عددِ ${missing.join(" و ")} روی این برگه نیست.` : "") +
           (s.kind === "definite" || (s.kind === "conditional" && !cond100 && !early) ? " دیابتِ بارداری با کنترلِ قند قابلِ مدیریت است و پیگیری‌اش برای شما و جنین مهم است." : ""),
         action: owner
           ? "زمانِ مراجعه را یافتهٔ «قندِ بسیار بالا» تعیین می‌کند؛ این برگه را همراه ببرید."

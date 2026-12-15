@@ -1163,7 +1163,7 @@ const UBILI_POS_RE = /^(trace|رگه|\+{1,4}|[1-4]\s*\+|\+\s*[1-4]|pos(itive)?|�
 function urineBiliValueState(v) {
   const s = String(v ?? "").trim().replace(/[.,;:،؛]+$/, "").trim();
   if (!s || EQUIVOCAL_RE.test(s)) return "unknown";
-  if (/^<|کمتر|less\s*than/i.test(s) || CAST_ABSENT_RE.test(s)) return "negative";
+  if (/^<|کمتر|less\s*than/i.test(s) || /^(norm(al)?|نرمال|طبیعی)$/i.test(s) || CAST_ABSENT_RE.test(s)) return "negative";
   return UBILI_POS_RE.test(s) ? "positive" : "unknown";
 }
 /** "positive" | "negative" | "unknown" | "absent" */
@@ -1645,9 +1645,9 @@ export function mergeRbcMorph(items) {
   }
   return [...by.values()];
 }
-// P107 (L7)، P146: قاعدگی فقط برای کسی که می‌تواند قاعده شود؛ جنس/سنِ نامعلوم ⇒ true (متنِ قبلی). پیش‌تر در patterns_hematology.js.
+// P107 (L7)، P146، P237: قاعدگی فقط برای کسی که می‌تواند قاعده شود (باردار نیست)؛ جنس/سنِ نامعلوم ⇒ true (متنِ قبلی). پیش‌تر در patterns_hematology.js.
 export function mayMenstruate(e) {
-  if (e.sex === "M") return false;
+  if (e.sex === "M" || e.pregnant === true) return false;
   const a = typeof e.age === "number" ? e.age : null;
   return a == null || (a >= 10 && a < 55);
 }

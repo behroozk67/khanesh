@@ -388,6 +388,9 @@ export const HGB_PREGNANCY_LOW = 11.0;
 // P229 ردیفِ ۷ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): سه‌ماههٔ دوم (هفتهٔ ۱۴ تا ۲۷) کفِ ۱۰٫۵ — WHO 2024 Haemoglobin cutoffs (از حافظه؛ متن باز نشد).
 //   هفتهٔ نامعلوم ⇒ همان ۱۱٫۰ (محتاطانه‌تر).
 export const HGB_PREGNANCY_T2_LOW = 10.5;
+// P237: هماتوکریتِ بارداری هم‌تراز با Hb (CDC/WHO: ۳۳٪ در سه‌ماههٔ اول و سوم و هفتهٔ نامعلوم، ۳۲٪ در سه‌ماههٔ دوم).
+export const HCT_PREGNANCY_LOW = 33;
+export const HCT_PREGNANCY_T2_LOW = 32;
 const HGB_HIGH = { M: 17.5, F: 16 };
 // P87 تصمیمِ ۸ (۲۰۲۶-۱۰-۰۶، تصمیمِ کاربر): حدِ بالای کلسیمِ ادرارِ ۲۴ساعتهٔ بزرگسال از Mayo — مرد < ۲۵۰، زن < ۲۰۰ mg/24h؛
 //   همان عدد آستانهٔ خطرِ سنگ است. کف ۱۰۰ (بازهٔ کیت/هنری) می‌ماند چون FHH از همان جهت ساخته می‌شود.
@@ -496,6 +499,7 @@ export function getRef(testKey, sex, age, { pregnant = false, gestWeeks = null }
   // بیلی‌روبینِ غیرمستقیمِ نوزادِ < ۱۴ روز: بازهٔ منبع‌دار نداریم و بازهٔ بزرگسال (۰٫۱–۱) غلط است ⇒ سنجیده نمی‌شود (P63).
   if (testKey === 'BILI_I' && age != null && age * 365 < 14 && !getPedRef(testKey, age)) return null;
   if (testKey === 'HGB' && pregnant && sex === 'F') return hgbRef(sex, age, { pregnant, gestWeeks });
+  if (testKey === 'HCT' && pregnant && sex === 'F') return [gestWeeks != null && gestWeeks >= 14 && gestWeeks < 28 ? HCT_PREGNANCY_T2_LOW : HCT_PREGNANCY_LOW, ADULT_REFS.HCT.F[1]];
   if (isPediatricRCPCH(age)) {
     const ped = getPedRef(testKey, age, sex);
     if (ped) return ped;
@@ -558,6 +562,7 @@ export function getRefSource(testKey, age) {
 }
 
 export function getUnit(testKey) {
+  if (testKey === 'ESR') return 'mm/h';
   return ADULT_REFS[testKey]?.unit ?? '';
 }
 
