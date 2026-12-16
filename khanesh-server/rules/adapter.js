@@ -74,7 +74,7 @@ function normRaw(s) {
   for (let i = 0; i < 3 && METHOD_PAREN_RE.test(str); i++) str = str.replace(METHOD_PAREN_RE, "");
   return str
     .toLowerCase()
-    .replace(/[\s._\-\/()%#,]/g, "")   // «،»/«,» هم: «Glucose, Fasting»، «Potassium, Serum»
+    .replace(/[\s._\-\/()%#,"]/g, "")   // «،»/«,» و «"» هم: «Glucose, Fasting»، «25 (OH) Vitamin "D"TOTAL»
     .replace(/[يی]/g, "ی")
     .replace(/[كک]/g, "ک")
     // برگهٔ ایرانی (۲۰۲۶-۱۱-۱۱): «ة/ۀ» ⇒ «ه»؛ کشیده (ـ) و اعراب حذف — هیچ کلیدی در NAME_MAP این نویسه‌ها را ندارد.
@@ -95,7 +95,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   hb: "HGB", hgb: "HGB", hemoglobin: "HGB", haemoglobin: "HGB", هموگلوبین: "HGB",
   hct: "HCT", hematocrit: "HCT", haematocrit: "HCT", pcv: "HCT", هماتوکریت: "HCT",
   mcv: "MCV", mch: "MCH", mchc: "MCHC",
-  plt: "PLT", platelet: "PLT", plateletcount: "PLT", پلاکت: "PLT",
+  plt: "PLT", platelet: "PLT", platlate: "PLT", plateletcount: "PLT", پلاکت: "PLT",
   retic: "RETIC", reticulocyte: "RETIC",
   // specs/007 (G8): شمارشِ *مطلقِ* رتیکولوسیت (×10⁹/L) کلیدِ جدای خود را دارد و هرگز RETIC ِ درصدی نیست.
   // بی‌بازه (P52) ⇒ همیشه noRef، حتی نوزاد — ردیفِ PED_REFS.RETIC_ABS واحدِ نامعلوم دارد (REF_DIFF.md).
@@ -255,7 +255,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   // برگهٔ HIS (۲۰۲۶-۱۱-۱۱): OCR «ALP (ALK)» را «(ALP (ALK» برمی‌گرداند ⇒ «alpalk»؛ همان شکلِ astsgot/altsgpt.
   alpalk: "ALP", alkalp: "ALP",
   alt: "ALT", sgpt: "ALT", altsgpt: "ALT",
-  alkp: "ALP", alp: "ALP", alkalinephosphatase: "ALP",
+  alkp: "ALP", alp: "ALP", alkalinephosphatase: "ALP", alkalinphosphatase: "ALP",
   bilit: "BILI_T", bilid: "BILI_D",   // P111: املاي واقعیِ برگه («BILIT»/«BILID» چاپ می‌شود)
   ggt: "GGT", gammagt: "GGT", gamagt: "GGT",   // P111: «Gama GT» با یک m
   // P230: برگه‌ها نامِ بلند را هم چاپ می‌کنند («GAMMA GLUTAMYL TRANSFERASE»). بی‌این کلید، ردیف unmapped
@@ -349,7 +349,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   chromium: "CHROMIUM", کروم: "CHROMIUM", molybdenum: "MOLYBDENUM", مولیبدن: "MOLYBDENUM",
   pantothenicacid: "VIT_B5", vitaminb5: "VIT_B5", ویتامینb5: "VIT_B5", ویتامینب۵: "VIT_B5", ویتامینب5: "VIT_B5",
   urineiodine: "U_IODINE", urinaryiodine: "U_IODINE", iodineurine: "U_IODINE", یدادرار: "U_IODINE",
-  "25ohd": "VIT_D", "25ohvitamind": "VIT_D", "25hydroxyvitamind": "VIT_D",
+  "25ohd": "VIT_D", "25ohvitamind": "VIT_D", "25ohvitamindtotal": "VIT_D", "25hydroxyvitamind": "VIT_D",
   vitamind25oh: "VIT_D", "ویتامیند": "VIT_D",
   vitd25oh: "VIT_D", "25ohvitd": "VIT_D", vitd25hydroxy: "VIT_D",   // P109: «Vit D (25 OH)»
   tsh: "TSH",
@@ -1322,7 +1322,7 @@ const STOOL_PAGE_RE = /^(stool|feces|faeces|fecal|faecal|(fecal|faecal|stool)?ca
 //   isFecalBloodName در serology.js)، کالرکتانتین/کالپروتکتین و رنگ. ردیف‌های دیگر (W.B.C، RBC، مخاط …) خواننده
 //   ندارند و باید در «تفسیر نشدند» بنشینند، نه در ادرار یا CBC (N25/N4).
 //   پیش‌تر این فهرست جدا از AI_IDSِ سروالوژی نگه‌داری می‌شد و دو بار از هم جدا افتاد (N3).
-const STOOL_OTHER_ROW_RE = /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|colou?r|رنگ|consistency|stoolconsistency|قوام|undigestedfoods?|undigestedfoodstuff|undigestedfibers?|vegetablefibers?|foodremnants?|بقایایغذایی|هضمنشده|mucus|mucous|mucusthreads?|مخاط|blood|grossblood|visibleblood|stoolblood|fecalblood|ova|ovaofparasites|ovaandparasites?|parasiteova|protozoa|protozoacysts?|parasitecysts?|cysts?|تخمانگل|کیست)/;
+const STOOL_OTHER_ROW_RE = /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|colou?r|رنگ|consist[ae]ncy|stoolconsist[ae]ncy|قوام|undigestedfoods?|undigestedfoodstuff|undigestedfibers?|vegetablefibers?|foodremnants?|بقایایغذایی|هضمنشده|mucus|mucous|mucusthreads?|مخاط|blood|grossblood|visibleblood|stoolblood|fecalblood|ova|ovaofparasites|ovaofworms|ovaandparasites?|parasiteova|protozoa|protozoacysts?|parasitecysts?|cysts?|تخمانگل|کیست)/;
 const isStoolReaderRow = (key) => isFecalBloodName(key) || STOOL_OTHER_ROW_RE.test(key);
 function detectStoolPages(ocrTests) {
   const pages = new Set();
@@ -2820,11 +2820,15 @@ export function ocrToEngineInput(ocr) {
     t = resolveRowUnit(engineKey, t, v);
     if (!t) continue;
 
-    // پرولاکتینِ بی‌واحد با محدودهٔ چاپ‌شدهٔ بالای ۶۰ (۱۰۲–۴۹۶) mIU/L است، نه ng/mL: حدِ بالای ng/mL هیچ‌وقت نزدیکِ ۶۰ نیست.
-    //   بدون این، «PRL 400» بی‌واحد ⇒ «۴۰۰ ng/mL … هیپوفیز» (هشدارِ کاذب، N3/N5). بی‌محدودهٔ چاپ‌شده همان رفتارِ قبلی (ng/mL).
-    if (engineKey === "PRL" && !String(t.unit ?? "").trim() && t.reference) {
+    // پرولاکتین با محدودهٔ چاپ‌شدهٔ بالای ۶۰ (مثل ۱۰۲–۴۹۶ یا ۳۳–۴۱۳) mIU/L است، نه ng/mL: حدِ بالای ng/mL هیچ‌وقت نزدیکِ ۶۰ نیست.
+    //   P238 (کد 228edae7): حتی اگر OCR یا برگه کنارِ بازهٔ ۳۳–۴۱۳ واحدِ اشتباهِ «ng/mL» چاپ کرده باشد (یا بازه چندباندی باشد مثل
+    //   «Men: 31-433 Woman 118-555 Women (Not pregnant): 33-413» که parseReference آن را نمی‌شکند)، تضادِ بیش از ۱۰ برابری
+    //   با بازهٔ چاپ‌شده نشان می‌دهد عدد mIU/L است و نباید با سقفِ ۲۵ ng/mL هشدارِ هیپوفیز بگیرد.
+    if (engineKey === "PRL" && t.reference && (!String(t.unit ?? "").trim() || /^(ng\/ml|[µμu]g\/l)$/i.test(normUnit(t.unit)))) {
       const pr = parseReference(t.reference, inferSex(ocr));
-      if (pr?.hi >= 60) t = { ...t, unit: "mIU/L", _basis: "reference" };
+      const refHighs = [...String(t.reference).matchAll(/\d+(?:\.\d+)?\s*[-–—]\s*(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])).filter(Number.isFinite);
+      const isMiuRef = (pr?.hi >= 60) || (refHighs.length > 0 && refHighs.every((h) => h >= 60));
+      if (isMiuRef) t = { ...t, unit: "mIU/L", _basis: "reference" };
     }
     // مدتِ پرهیزِ منی بر حسب «روز» سنجیده می‌شود؛ «72 hours» (= ۳ روز) «۷۲ روز» خوانده می‌شد.
     if (engineKey === "SEMEN_ABSTINENCE" && /^(h|hr|hrs|hour|hours|ساعت)$/i.test(String(t.unit ?? "").trim())) v = v / 24;
@@ -3073,10 +3077,28 @@ export function ocrToEngineInput(ocr) {
   //   بدون دیف را اشتباهاً نگیرد.
   const wbcVeryHigh = tests.WBC != null && tests.WBC > 50;
   const diffCollapsed = diffPcts.length >= 1 && pctSum < 10;
+  // P238 (کد 0ad16b07): وقتی OCR شمارشِ مطلقِ ×10³/µL را با واحدِ «%» خوانده (مثلاً NEU 5.45، LYM 1.73، MONO 0.869، EOS 0.38، BASO 0.082
+  //   که مجموعشان دقیقاً برابر WBC 8.51 است)، به‌جای حذفِ بی‌صدای کلِ دیف، به شمارشِ مطلق (/µL) بازیابی می‌شوند.
+  const diffAbsMislabeledPct =
+    diffPcts.length >= 3 && pctSum < 50 &&
+    tests.WBC != null && tests.WBC > 0 && tests.WBC < 50 &&
+    tests.NEUT_PCT > 0 && tests.LYMPH_PCT > 0 &&
+    Math.abs(pctSum - tests.WBC) / tests.WBC <= 0.15;
+  if (diffAbsMislabeledPct) {
+    for (const [p, a] of [
+      ["NEUT_PCT", "NEUT_ABS"], ["LYMPH_PCT", "LYMPH_ABS"],
+      ["MONO_PCT", "MONO_ABS"], ["EOS_PCT", "EOS_ABS"], ["BASO_PCT", "BASO_ABS"], ["BAND_PCT", "BAND_ABS"],
+    ]) {
+      if (tests[p] != null && tests[a] == null) tests[a] = Math.round(tests[p] * 1000);
+      delete tests[p];
+    }
+  }
   const diffFailed =
-    (diffPcts.length >= 3 && pctSum < 50) ||
-    (neutZeroOrNull && lymphZeroOrNull && atLeastOneZero) ||
-    (wbcVeryHigh && diffCollapsed);
+    !diffAbsMislabeledPct && (
+      (diffPcts.length >= 3 && pctSum < 50) ||
+      (neutZeroOrNull && lymphZeroOrNull && atLeastOneZero) ||
+      (wbcVeryHigh && diffCollapsed)
+    );
 
   if (diffFailed) {
     // شمارش‌های مطلق را دور بریز — بی‌معنی‌اند

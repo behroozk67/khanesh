@@ -63,7 +63,13 @@ const noRangeEntry = (e, k) => {
 };
 const unitOf = (u) => normUnit(String(u?.unit ?? "")).replace(/[µμ]|mc/g, "u");
 // AMH فقط با ng/mL (= µg/L) سنجیده می‌شود؛ pmol/L و بی‌واحد حکم نمی‌گیرند (ضریبِ pmol/L قرارداد است — P47 #17، N3).
-const amhNgMl = (u) => (u && /^(ng\/ml|ug\/l)$/.test(unitOf(u)) ? u.value : null);
+// P238 (کد 228edae7): مقدارِ < 1.0 بی‌واحد که بازهٔ چاپی هم دارد در *هر دو* واحدِ ng/mL و pmol/L زیرِ حدِ پایین (1.0 ng/mL) است.
+const amhNgMl = (u, e) => {
+  if (!u) return null;
+  if (/^(ng\/ml|ug\/l)$/.test(unitOf(u))) return u.value;
+  if (!unitOf(u) && e?.amhPrintedRef && u.value < AMH_LOW_NGML) return u.value;
+  return null;
+};
 // DHEA-S فقط با µg/dL: adapter µmol/L را از قبل به µg/dL تبدیل کرده و ردیفش در unitConversions است.
 const dheasUgDl = (e, u) => (u && (/^ug\/dl$/.test(unitOf(u)) || e.unitConversions?.some((c) => c.test === "DHEAS")) ? u.value : null);
 // P165 (US5): DHEA-Sِ خیلی بالا در مرد یا جنسِ نامعلوم — همان حدِ ۷۰۰ (بالاتر از سقفِ هر دو جنس ⇒ حکمِ بی‌جنس مجاز، N50).
@@ -560,12 +566,14 @@ export const RULES_REPRODUCTIVE = [
   {
     id: "amh_level",
     match: (e) => {
-      const v = amhNgMl(noRangeEntry(e, "AMH"));
+      const v = amhNgMl(noRangeEntry(e, "AMH"), e);
       return e.sex === "F" && !sexConflict(e) && v != null && (v < AMH_LOW_NGML || v > AMH_HIGH_NGML);
     },
     build: (e) => {
-      const v = amhNgMl(noRangeEntry(e, "AMH"));
+      const u = noRangeEntry(e, "AMH");
+      const v = amhNgMl(u, e);
       const isLow = v < AMH_LOW_NGML;
+      const hasUnit = !!unitOf(u);
       const pr = !isLow && e.amhPrintedRef ? parseReference(e.amhPrintedRef, e.sex, e.age) : null;
       const inPrinted = !!(pr && pr.hi != null && v <= pr.hi && (pr.lo == null || v >= pr.lo));
       return {
@@ -573,7 +581,10 @@ export const RULES_REPRODUCTIVE = [
         urgency: "routine",
         headline: isLow ? "AMHِ شما پایین است" : "AMHِ شما بالاست",
         must_say: isLow
-          ? `AMHِ شما ${fmt(v)} ng/mL است و از ${AMH_LOW_NGML} کمتر است؛ این می‌تواند یعنی ذخیرهٔ تخمدان کمتر از معمول است. AMH با بالا رفتنِ سن کم می‌شود، قرص‌های ضدبارداریِ هورمونی هم آن را کمی پایین می‌آورند، و این عدد به‌تنهایی شانسِ باروری را پیش‌بینی نمی‌کند. حدِ دقیق به کیت بستگی دارد.`
+          ? (hasUnit
+              ? `AMHِ شما ${fmt(v)} ng/mL است و از ${AMH_LOW_NGML} کمتر است؛`
+              : `AMHِ شما ${fmt(v)} است و از ${AMH_LOW_NGML} کمتر است (در هر دو واحدِ رایجِ ng/mL و pmol/L پایین محسوب می‌شود)؛`) +
+            ` این می‌تواند یعنی ذخیرهٔ تخمدان کمتر از معمول است. AMH با بالا رفتنِ سن کم می‌شود، قرص‌های ضدبارداریِ هورمونی هم آن را کمی پایین می‌آورند، و این عدد به‌تنهایی شانسِ باروری را پیش‌بینی نمی‌کند. حدِ دقیق به کیت بستگی دارد.`
           : `AMHِ شما ${fmt(v)} ng/mL است و از ${AMH_HIGH_NGML} بیشتر است` +
             (inPrinted ? ` (هرچند داخلِ بازهٔ چاپ‌شدهٔ آزمایشگاه یعنی ${e.amhPrintedRef} قرار می‌گیرد)` : "") +
             `؛ AMHِ بالا با تخمدانِ پلی‌کیستیک هم‌خوان است، ولی تشخیص با پزشک و ترکیبِ چند معیار (نظمِ قاعدگی، نشانه‌های آندروژن، سونوگرافی) است و AMH به‌تنهایی کافی نیست. حدِ دقیق به کیت بستگی دارد.`,

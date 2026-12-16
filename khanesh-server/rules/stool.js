@@ -60,11 +60,11 @@ export const STOOL_OBS_KEYS = new Set([
  * «Blood» و «Mucus»ِ برهنه فقط روی شاهدی از مدفوع پذیرفته می‌شوند (N25).
  */
 export const STOOL_FIELD_RULES = [
-  ["STOOL_CONSISTENCY", /^(consistency|stoolconsistency|قوام|قواممدفوع)$/],
+  ["STOOL_CONSISTENCY", /^(consist[ae]ncy|stoolconsist[ae]ncy|قوام|قواممدفوع)$/],
   ["STOOL_UNDIGESTED", /^(undigestedfood|undigestedfoods|undigestedfoodstuff|undigestedfoodparticles|undigestedfibers?|vegetablefibers?|foodremnants?|بقایایغذایی|هضمنشده)$/],
   ["STOOL_MUCUS", /^(mucus|mucous|mucusthreads?|mucousthreads?|مخاط|مخاطمدفوع)$/],
   ["STOOL_BLOOD", /^(grossblood|visibleblood|blood|stoolblood|fecalblood|faecalblood|خونآشکار|خون)$/],
-  ["STOOL_OVA", /^(ova|ovaofparasites|ovaandparasites|ovaandparasite|parasiteova|parasitesova|ovaandcyst|تخمانگل)$/],
+  ["STOOL_OVA", /^(ova|ovaofparasites|ovaofworms|ovaandparasites|ovaandparasite|parasiteova|parasitesova|ovaandcyst|تخمانگل)$/],
   ["STOOL_CYST", /^(protozoacyst|protozoacysts|protozoa|cysts?|parasitecysts?|کیست|کیستپروتوزوآ)$/],
 ];
 /** کلیدِ مشاهدهٔ مدفوع برای یک نامِ چاپی (یا null). */

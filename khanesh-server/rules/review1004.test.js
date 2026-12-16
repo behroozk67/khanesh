@@ -181,7 +181,7 @@ test("M380: بیلی‌روبین مستقیم↑ و غیرمستقیم↑ تن�
   const d = go(45, [row("Bilirubin Direct", 1.2, "mg/dL")]);
   assert.deepEqual(ids(d), ["bilirubin_direct_high"], ids(d).join());
   assert.match(find(d, "bilirubin_direct_high").must_say, /بیلی‌روبین مستقیم شما 1.2/);
-  assert.match(find(d, "bilirubin_direct_high").must_say, /ALP روی این برگه نیست/, "arm غایب");
+  assert.match(find(d, "bilirubin_direct_high").must_say, /ALP.*روی این برگه نیست/, "arm غایب");
   const i = go(45, [row("Bilirubin Indirect", 2.5, "mg/dL"), row("Hb", 14, "g/dL"), row("ALT", 20, "U/L"), row("AST", 20, "U/L")]);
   assert.deepEqual(ids(i), ["bilirubin_indirect_high"], ids(i).join());
   assert.match(find(i, "bilirubin_indirect_high").must_say, /ژیلبر/);

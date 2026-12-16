@@ -727,7 +727,7 @@ const OCR_PROMPT = `تو یک استخراج‌کنندهٔ دقیق داده ا
   "not_lab_sheet": false
 }
 
-not_lab_sheet فقط وقتی true است که در کلِ سند هیچ ردیفِ آزمایشی نیست و سند چیزِ دیگری است (مثلاً گزارشِ پاتولوژی، کولونوسکوپی، آندوسکوپی، سونوگرافی، رادیولوژی یا نسخه). اگر سند هم ردیفِ آزمایش دارد و هم گزارشِ دیگری، ردیف‌ها را مثلِ همیشه بخوان و false بگذار.
+not_lab_sheet فقط وقتی true است که در کلِ سند هیچ ردیفِ آزمایشی نیست و سند چیزِ دیگری است (مثلاً گزارشِ پاتولوژی، پاپ‌اسمیر/سیتولوژی، کولونوسکوپی، آندوسکوپی، سونوگرافی، رادیولوژی یا نسخه). اگر سند هم ردیفِ آزمایش دارد و هم گزارشِ دیگری، ردیف‌ها را مثلِ همیشه بخوان و false بگذار.
 flag یکی از "H" | "L" | null است.
 confidence یکی از "high" | "low" است.`;
 
@@ -1060,13 +1060,16 @@ export function mergePages(pageResults) {
     unreadableNotes: notes,
     mismatch,
     okCount: ok.length,
-    notLabSheet: ok.some((p) => p.ocr?.not_lab_sheet === true) || notes.some((n) => NOT_LAB_NOTE_RE.test(String(n))),
+    notLabSheet: ok.some((p) => p.ocr?.not_lab_sheet === true) || notes.some((n) => NOT_LAB_NOTE_RE.test(String(n))) ||
+      (tests.length > 0 && tests.every((t) => CYTOLOGY_ROW_RE.test(`${t?.name ?? ""} ${t?.value ?? ""}`))),
   };
 }
 
 // بات بازبینی ۲۰۲۶-۱۲-۰۴: گزارشِ پاتولوژی/کولونوسکوپی «۰ تست» می‌داد و کاربر پیامِ «عکس واضح‌تری بگیرید» می‌گرفت. خواننده
 //   خودش در یادداشت گفته بود سند برگهٔ آزمایش نیست. فقط وقتی هیچ مقداری خوانده نشده به کار می‌رود (مسیرِ تفسیر دست نمی‌خورد).
-export const NOT_LAB_NOTE_RE = /(not|نیست)[^.]{0,40}(lab|آزمایش)|(برگه|سند)[^.]{0,40}آزمایش[^.]{0,30}نیست|patholog|colonoscop|endoscop|radiolog|sonograph|ultrasound|biopsy|پاتولوژی|کولونوسکوپی|آندوسکوپی|سونوگرافی|رادیولوژی|بیوپسی/i;
+export const NOT_LAB_NOTE_RE = /(not|نیست)[^.]{0,40}(lab|آزمایش)|(برگه|سند)[^.]{0,40}آزمایش[^.]{0,30}نیست|patholog|cytolog|pap\s*smear|colonoscop|endoscop|radiolog|sonograph|ultrasound|biopsy|پاتولوژی|سیتولوژی|پاپ[‌ ]?اسمیر|کولونوسکوپی|آندوسکوپی|سونوگرافی|رادیولوژی|بیوپسی/i;
+// P238 (کد 036bb10f): گزارشِ پاپ‌اسمیر/سیتولوژی که OCR آن را به ردیف‌های متنی (SPECIMEN ADEQUACY / intraepithelial lesion) شکسته.
+const CYTOLOGY_ROW_RE = /specimen\s*(type|adequacy)|endocervical|transformation\s*zone|intraepithelial\s*lesion|liquid[- ]based|pap\s*smear|bethesda/i;
 
 /**
  * یک صفحه: صاف‌کردن (P191) و خواندن. اگر صفحهٔ چرخانده‌شده ۰ تست داد، عکسِ اصلی یک بار دیگر خوانده می‌شود —

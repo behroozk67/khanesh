@@ -687,6 +687,17 @@ const biliDirectHigh = {
   build: (e) => {
     const d = g(e, "BILI_D");
     const urgency = netUrgency(e, d, isNeonate(e.age));
+    // P238 (کد 4f4304bb): ادغامِ جمله‌های پشت‌سرهم «... روی این برگه نیست.» در یک جمله.
+    const comps = [
+      [K.BILI_T, "بیلی‌روبین تام"], [K.ALP, "ALP"], [K.GGT, "GGT"], [K.ALT, "ALT"], [K.AST, "AST"],
+    ].map(([k, fa]) => ({ fa, s: comp(e, k, fa) }));
+    const present = comps.filter((c) => !c.s.endsWith("روی این برگه نیست.")).map((c) => c.s);
+    const absent = comps.filter((c) => c.s.endsWith("روی این برگه نیست.")).map((c) => c.fa);
+    const absentLine = absent.length === 1
+      ? `${absent[0]} روی این برگه نیست.`
+      : absent.length > 1
+        ? `${absent.slice(0, -1).join("، ")} و ${absent[absent.length - 1]} روی این برگه نیستند.`
+        : "";
     return {
       pattern: "bilirubin_direct_high",
       urgency,
@@ -695,7 +706,7 @@ const biliDirectHigh = {
       must_say:
         `بیلی‌روبین مستقیم شما ${d.value} است (حد طبیعی ${d.range}). بیلی‌روبین مستقیم همان بخشی است که کبد پردازش کرده و باید با صفرا دفع شود؛ بالا رفتنش معمولاً به مشکل در کبد یا مسیرِ خروجِ صفرا (مثل سنگ یا انسداد مجاری صفراوی) مربوط است. ` +
         "برای پیدا کردنِ علت، پزشک معمولاً آن را کنارِ ALP، GGT و آنزیم‌های کبد (ALT و AST) می‌خواند. " +
-        [comp(e, K.BILI_T, "بیلی‌روبین تام"), comp(e, K.ALP, "ALP"), comp(e, K.GGT, "GGT"), comp(e, K.ALT, "ALT"), comp(e, K.AST, "AST")].join(" "),
+        [...present, absentLine].filter(Boolean).join(" "),
       action: ACT[urgency],
       suggest: ["ALP", "GGT", "AST"],
       warnings: [BILI_WARN],
