@@ -7,6 +7,7 @@ import { GUIDES, tierLabel, catPath } from "./testCatalog.js";
 import GuideCarousel from "./GuideCarousel.jsx";
 import GuideIcon from "./guideIcons.jsx";
 import { useSeoHead } from "./useSeoHead.js";
+import { SEO_PAGE_META } from "./seoMeta.js";
 import "./site.css";
 
 // ============================================================
@@ -183,16 +184,16 @@ const bucketOf = (col) => (col === FA_COL ? FA_KEY : col >= "A" ? col : HOME_KEY
 
 export default function Tests() {
   useSeoHead({
-    title: "راهنمای آزمایش‌های پزشکی و چکاپ — فهرست کامل",
-    description: "راهنمای جامع بیش از ۳۰۰ آزمایش پزشکی و ۱۷ دسته تخصصی؛ رنج نرمال، علت بالا و پایین بودن مقادیر و شرایط نمونه‌گیری به زبان ساده.",
+    title: SEO_PAGE_META["/tests"].title,
+    description: SEO_PAGE_META["/tests"].description,
     canonical: "/tests",
     ogType: "website",
     jsonLd: {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
-      "name": `راهنمای آزمایش‌های پزشکی — ${BRAND_FA}`,
+      "name": `${SEO_PAGE_META["/tests"].title} — ${BRAND_FA}`,
       "url": "https://azmayarapp.ir/tests",
-      "description": "فهرست و راهنمای آزمایش‌های پزشکی به زبان ساده",
+      "description": SEO_PAGE_META["/tests"].description,
       "inLanguage": "fa-IR",
     },
   });

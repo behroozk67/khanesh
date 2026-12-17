@@ -4,6 +4,7 @@ import { Nav, Footer } from "./Landing.jsx";
 import { SRC } from "./sources.js";
 import { useSeoHead } from "./useSeoHead.js";
 import { jalaliToIso } from "./jalali.js";
+import { buildTestSeoTitle, buildTestSeoDesc, buildTestJsonLd, cleanSeoDesc, SEO_BRAND_FA, SEO_ORIGIN } from "./seoMeta.js";
 import "./site.css";
 
 // ============================================================
@@ -186,45 +187,56 @@ export default function Guide({ c }) {
 
   const isCat = pathname.startsWith("/tests/");
   const isTest = pathname.startsWith("/test/");
+  const testKey = isTest ? pathname.slice("/test/".length) : "";
 
-  const seoTitle = c.seo?.title || (
-    isCat
-      ? `${c.title} — راهنمای جامع و فهرست آزمایش‌ها`
-      : isTest
-        ? `آزمایش ${c.title} چیست؟ رنج نرمال و تفسیر`
-        : c.title
-  );
+  const seoTitle = isTest
+    ? buildTestSeoTitle(testKey, c.title, c.seo?.title, c.aka, false)
+    : c.seo?.title || (isCat ? `${c.title} — راهنمای جامع و فهرست آزمایش‌ها` : c.title);
 
-  const rawDesc = c.seo?.description || c.card?.p?.[0] || (typeof c.about === "string" ? c.about : null);
-  const seoDesc = rawDesc
-    ? (typeof rawDesc === "string" ? rawDesc : "").replace(/\s+/g, " ").trim()
-    : "راهنمای جامع، محدوده مرجع و تفسیر بالینی آزمایش پزشکی به زبان ساده در آزمایار اپ.";
+  const rawDesc = c.seo?.description || c.card?.p?.[0] || (typeof c.about === "string" ? c.about : "");
+  const seoDesc = isTest
+    ? buildTestSeoDesc(testKey, c.title, c.seo?.description, typeof c.card?.p?.[0] === "string" ? c.card.p[0] : "")
+    : cleanSeoDesc(typeof rawDesc === "string" && rawDesc ? rawDesc : "راهنمای جامع، محدوده مرجع و تفسیر بالینی آزمایش پزشکی به زبان ساده در آزمایار اپ.", 160);
 
   const jsonLd = useMemo(() => {
     if (isTest) {
-      return {
-        "@context": "https://schema.org",
-        "@type": "MedicalWebPage",
-        "name": c.title,
-        "url": `https://azmayarapp.ir${pathname}`,
-        "description": seoDesc,
-        "inLanguage": "fa-IR",
-        // P230: تاریخِ آخرین بازبینیِ محتوای همین صفحه (نه بازبینیِ پزشک؛ آن فقط در «درباره ما» است).
-        ...(jalaliToIso(c.updated) ? { "lastReviewed": jalaliToIso(c.updated), "dateModified": jalaliToIso(c.updated) } : {}),
-      };
+      // P230 + SEO E-E-A-T: تاریخ آخرین بازبینی محتوا + منابع بالینی (citation) + BreadcrumbList فارسی (بدون ادعای reviewedBy پزشکی روی راهنماها).
+      const srcList = (c.sources || []).map((id) => SRC[id]).filter(Boolean);
+      return buildTestJsonLd({
+        origin: SEO_ORIGIN,
+        pathname,
+        title: c.title,
+        description: seoDesc,
+        reviewedIso: jalaliToIso(c.updated),
+        catTitle: c.catTitle || "",
+        catHref: c.catHref || "",
+        srcList,
+      });
     }
     if (isCat) {
       return {
         "@context": "https://schema.org",
-        "@type": "CollectionPage",
-        "name": c.title,
-        "url": `https://azmayarapp.ir${pathname}`,
-        "description": seoDesc,
-        "inLanguage": "fa-IR",
+        "@graph": [
+          {
+            "@type": "CollectionPage",
+            "name": c.title,
+            "url": `${SEO_ORIGIN}${pathname}`,
+            "description": seoDesc,
+            "inLanguage": "fa-IR",
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": SEO_BRAND_FA, "item": `${SEO_ORIGIN}/` },
+              { "@type": "ListItem", "position": 2, "name": "راهنمای آزمایش‌ها", "item": `${SEO_ORIGIN}/tests` },
+              { "@type": "ListItem", "position": 3, "name": c.title, "item": `${SEO_ORIGIN}${pathname}` },
+            ],
+          },
+        ],
       };
     }
     return null;
-  }, [isTest, isCat, c.title, c.updated, pathname, seoDesc]);
+  }, [isTest, isCat, c.title, c.updated, c.catTitle, c.catHref, c.sources, pathname, seoDesc]);
 
   useSeoHead({
     title: seoTitle,
@@ -265,8 +277,16 @@ export default function Guide({ c }) {
       <Nav />
 
       <nav className="site-wrap site-wrap--read" aria-label="مسیر راهنما" style={{ paddingTop: '1.25rem', fontSize: '0.875rem' }}>
+        <Link to="/" style={{ color: 'var(--brand-ink)', textDecoration: 'none' }}>{SEO_BRAND_FA}</Link>
+        <span style={{ margin: '0 0.45rem', color: 'var(--line-soft)' }}>/</span>
         <Link to="/tests" style={{ color: 'var(--brand-ink)', textDecoration: 'none', fontWeight: 600 }}>راهنمای آزمایش‌ها</Link>
-        <span style={{ margin: '0 0.5rem', color: 'var(--line-soft)' }}>/</span>
+        {c.catTitle && c.catHref && (
+          <>
+            <span style={{ margin: '0 0.45rem', color: 'var(--line-soft)' }}>/</span>
+            <Link to={c.catHref} style={{ color: 'var(--brand-ink)', textDecoration: 'none' }}>{c.catTitle}</Link>
+          </>
+        )}
+        <span style={{ margin: '0 0.45rem', color: 'var(--line-soft)' }}>/</span>
         <span style={{ color: 'var(--ink)' }}>{c.title}</span>
       </nav>
 
@@ -415,12 +435,16 @@ export default function Guide({ c }) {
           </section>
 
           <p className="site-art-disclaimer">
-            این صفحه آموزشی است و جای معاینه، تشخیص یا نسخهٔ پزشک را نمی‌گیرد. تصمیم دربارهٔ
-            درمان یا تکرار آزمایش با پزشک شماست.
+            این صفحه آموزشی است و بر پایهٔ منابع معتبر بالینیِ بالا تدوین شده و جای معاینه، تشخیص یا نسخهٔ پزشک را نمی‌گیرد. برای بررسی همزمان شاخص‌های برگه با قواعد بالینیِ بازبینی‌شده توسط پزشک دارای پروانهٔ نظام پزشکی، می‌توانید از{" "}
+            <Link to="/online-lab-interpretation" style={{ color: 'var(--brand-ink)', fontWeight: 600 }}>تفسیر آنلاین جواب آزمایش با عکس</Link>{" "}
+            یا{" "}
+            <Link to="/" style={{ color: 'var(--brand-ink)', fontWeight: 600 }}>سامانهٔ تفسیر آزمایش خون آنلاین</Link>{" "}
+            استفاده کنید (<Link to="/methodology" style={{ color: 'var(--brand-ink)' }}>مشاهدهٔ روش‌شناسی و مبنای علمی</Link>).
           </p>
 
           <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '1.5rem' }}>
             <Link to="/app" className="site-art-back" style={{ fontWeight: 600, color: 'var(--brand-ink)' }}>← ورود به برنامهٔ تحلیل نتایج</Link>
+            <Link to="/online-lab-interpretation" className="site-art-back">تفسیر آنلاین جواب آزمایش با عکس</Link>
             <Link to="/tests" className="site-art-back">همهٔ آزمایش‌ها →</Link>
           </div>
         </div>

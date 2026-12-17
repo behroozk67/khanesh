@@ -11,9 +11,11 @@ import { CATEGORY_PAGES } from "../src/guideContent.js";
 import { EXTRA_TESTS } from "../src/content/extraTests.js";
 import { TEST_PAGES } from "../src/testContent.js";
 import { SRC } from "../src/sources.js";
+import { INTERFERENCE_SOURCES } from "../src/content/interference/index.js";
 import { jalaliToIso } from "../src/jalali.js";
 import { REVIEWER, REVIEW_SCOPE_FA, REVIEWER_JSONLD } from "../src/reviewer.js";
 import { OI, OI_PATH } from "../src/onlineInterpretationContent.js";
+import { SEO_PAGE_META, buildTestSeoTitle, buildTestSeoDesc, cleanSeoDesc, buildTestJsonLd } from "../src/seoMeta.js";
 
 const BRAND_FA = "آزمایار اپ";
 const ORIGIN = process.env.SITE_ORIGIN || "https://azmayarapp.ir";
@@ -39,16 +41,16 @@ function escapeHtml(str) {
     .replace(/'/g, "&#039;");
 }
 
-function cleanDesc(str, max = 175) {
-  if (!str) return "";
-  return String(str).replace(/\s+/g, " ").trim().slice(0, max);
+function cleanDesc(str, max = 160) {
+  return cleanSeoDesc(str, max);
 }
 
 // ناوبریِ مشترک بالای صفحات
 const navHtml = `
 <header class="site-hdr" style="padding:1rem 1.5rem;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
   <a href="/" style="font-weight:800;font-size:1.25rem;color:#0f172a;text-decoration:none" title="${BRAND_FA} — دستیار تفسیر آزمایش">${BRAND_FA} <span style="font-size:0.85rem;font-weight:600;color:#0284c7">| دستیار تفسیر آزمایش</span></a>
-  <nav style="display:flex;gap:1rem;align-items:center;font-size:0.95rem">
+  <nav style="display:flex;gap:1rem;align-items:center;font-size:0.95rem;flex-wrap:wrap">
+    <a href="/online-lab-interpretation" style="color:#0369a1;font-weight:600;text-decoration:none">تفسیر آنلاین با عکس</a>
     <a href="/tests" style="color:#475569;text-decoration:none">فهرست آزمایش‌ها</a>
     <a href="/reference-ranges" style="color:#475569;text-decoration:none">محدوده مرجع</a>
     <a href="/units-guide" style="color:#475569;text-decoration:none">واحدهای سنجش</a>
@@ -125,6 +127,7 @@ function renderLanding() {
       </p>
       <div style="display:flex;gap:1rem;flex-wrap:wrap">
         <a href="/app" style="background:#0284c7;color:#fff;padding:0.75rem 1.5rem;border-radius:0.5rem;font-weight:600;text-decoration:none">شروع تفسیر آزمایش خون</a>
+        <a href="/online-lab-interpretation" style="background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;padding:0.75rem 1.5rem;border-radius:0.5rem;font-weight:600;text-decoration:none">تفسیر آنلاین جواب آزمایش با عکس</a>
         <a href="/tests" style="background:#e0f2fe;color:#0369a1;padding:0.75rem 1.5rem;border-radius:0.5rem;font-weight:600;text-decoration:none">راهنمای ۳۰۰+ آزمایش پزشکی</a>
       </div>
     </header>
@@ -256,6 +259,9 @@ function renderCategoryPage(catId) {
           `).join("")}
         </div>
       </section>
+      <p style="margin-top:2rem;font-size:0.9rem;color:#475569;line-height:1.7">
+        اگر برگهٔ آزمایش در دست دارید، در صفحهٔ <a href="/online-lab-interpretation" style="color:#0284c7;font-weight:600">تفسیر آنلاین جواب آزمایش با عکس</a> یا <a href="/" style="color:#0284c7;font-weight:600">تفسیر آزمایش خون آنلاین</a> می‌توانید همهٔ شاخص‌ها را همزمان بر پایهٔ قواعد بالینی (<a href="/methodology" style="color:#0284c7">روش‌شناسی و بازبینی پزشکی</a>) بررسی کنید.
+      </p>
     </article>
   </main>
   ${footerHtml}
@@ -266,22 +272,18 @@ function renderCategoryPage(catId) {
 // ۴. تولید صفحه تک‌آزمایش (تفسیر، رنج نرمال، علل بالا و پایین)
 // ۸ آزمایشِ بعدیِ همان دسته، حلقه‌وار از جای خودِ صفحه. قبلاً همه‌جا ۸ موردِ اولِ دسته می‌آمد؛
 // پس بقیهٔ صفحه‌ها فقط ۲–۳ لینکِ داخلیِ ورودی داشتند (Search Console: «کشف‌شده/خزیده، ایندکس‌نشده»).
-function relatedRing(items, key, n) {
+function relatedRing(items, key, n, exclude = []) {
   const id = (it) => it.k || it.slug;
+  const skip = new Set([key, ...exclude]);
   const at = items.findIndex((it) => id(it) === key || (it.slug || it.k) === key);
   const rot = at < 0 ? items : [...items.slice(at + 1), ...items.slice(0, at)];
-  return rot.filter((it) => id(it) !== key && (it.slug || it.k) !== key).slice(0, n);
-}
-
-// عنوانِ «آزمایش X چیست؟…» در نتایج گوگل حدودِ ۶۰ نویسه جا دارد؛ اول توضیحِ پرانتزیِ آخر، بعد «رنج نرمال و تفسیر» می‌افتد.
-function testTitle(name) {
-  const MAX = 65;
-  const full = `آزمایش ${name} چیست؟ رنج نرمال و تفسیر — ${BRAND_FA}`;
-  if (full.length <= MAX) return full;
-  const bare = name.replace(/\s*\([^)]*\)\s*$/, "");
-  const t2 = `آزمایش ${bare} چیست؟ رنج نرمال و تفسیر — ${BRAND_FA}`;
-  if (t2.length <= MAX) return t2;
-  return `آزمایش ${bare} چیست؟ — ${BRAND_FA}`;
+  return rot
+    .filter((it) => {
+      const k = id(it);
+      if (skip.has(k) || skip.has(it.slug || it.k)) return false;
+      return !(TEST_PAGES[k]?.canonical || EXTRA_TESTS[k]?.canonical);
+    })
+    .slice(0, n);
 }
 
 function renderTestPage(key) {
@@ -289,14 +291,17 @@ function renderTestPage(key) {
   const found = extraBySlug(key);
   const item = found?.item;
   const cat = found?.cat || (m ? catOfTest(key) : null);
+  const cp = cat ? CATEGORY_PAGES[cat.id] : null;
   // همان محتوایی که TestPage/ExtraTestPage در اپ نشان می‌دهند؛ قبلاً صفحه‌های REF (b12، inr، pt…) هیچ‌کدام را نداشتند
   const x = TEST_PAGES[key] || EXTRA_TESTS[key] || {};
   const testName = m?.label || item?.n || key;
   const unit = m?.unit || item?.u || "";
+  const updated = x.updated || cp?.updated || "۷ مرداد ۱۴۰۵";
   const md = (s) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   const h2 = (t) => `<h2 style="font-size:1.35rem;font-weight:700;color:#0f172a;margin-bottom:1rem">${t}</h2>`;
   const list = (arr) => `<ul style="color:#475569;padding-inline-start:1.25rem">${arr.map((s) => `<li style="margin-bottom:0.5rem">${md(s)}</li>`).join("")}</ul>`;
-  const srcIds = [...new Set([...(x.guideline?.ids || []), ...(x.sources || [])])].filter((id) => SRC[id]);
+  const fallbackSrc = m ? ["HENRY", "MEDLINEPLUS"] : ["MEDLINEPLUS", "MERCK_PRO"];
+  const srcIds = [...new Set([...(x.guideline?.ids || []), ...(x.sources || cp?.sources || fallbackSrc), ...INTERFERENCE_SOURCES])].filter((id) => SRC[id]);
 
   let about = m?.about || item?.d || x.quick?.[0] || "";
   // results[] جهت ندارد (مثبت/منفی، طبیعی/غیرطبیعی)؛ قبلاً results[0] زیرِ «بالا بودن» می‌آمد و D-dimer «منفی = خبرِ خوب» را زیرِ «بالا» نشان می‌داد
@@ -308,12 +313,17 @@ function renderTestPage(key) {
   ${navHtml}
   <main style="max-width:840px;margin:2rem auto;padding:0 1.5rem">
     <nav style="font-size:0.875rem;color:#64748b;margin-bottom:1.5rem">
-      <a href="/tests" style="color:#64748b;text-decoration:none">آزمایش‌ها</a> / 
+      <a href="/" style="color:#64748b;text-decoration:none">${BRAND_FA}</a> / 
+      <a href="/tests" style="color:#64748b;text-decoration:none">راهنمای آزمایش‌ها</a> / 
       ${cat ? `<a href="${catPath(cat.id)}" style="color:#64748b;text-decoration:none">${escapeHtml(cat.t)}</a> / ` : ""}
       <span>${escapeHtml(testName)}</span>
     </nav>
     <article>
       <header style="margin-bottom:2rem;border-bottom:1px solid #e2e8f0;padding-bottom:1.5rem">
+        <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;margin-bottom:0.6rem;font-size:0.82rem;color:#475569">
+          <span>آخرین بازبینی محتوا: ${escapeHtml(updated)}</span>
+          <span style="background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:0.15rem 0.55rem;border-radius:999px;font-weight:600">✓ بر پایهٔ منابع معتبر بالینی</span>
+        </div>
         <h1 style="font-size:2rem;font-weight:800;color:#0f172a;margin-bottom:0.75rem">تفسیر آزمایش ${escapeHtml(testName)}</h1>
         ${unit ? `<div style="display:inline-block;background:#f1f5f9;color:#475569;padding:0.2rem 0.6rem;border-radius:0.375rem;font-size:0.875rem;margin-bottom:1rem">واحد اندازه‌گیری: ${escapeHtml(unit)}</div>` : ""}
         <p style="font-size:1.1rem;color:#334155">${escapeHtml(about)}</p>
@@ -393,14 +403,14 @@ function renderTestPage(key) {
       </div>
 
       <p style="margin-top:1.5rem;font-size:0.875rem;color:#64748b;line-height:1.7">
-        آزمایار اپ به شما کمک می‌کند تا با <a href="/" style="color:#0284c7;font-weight:600;text-decoration:underline">تفسیر آنلاین آزمایش خون</a> بر پایهٔ منابع معتبر بالینی، نتیجه آزمایش ${escapeHtml(testName)} را در کنار سایر مقادیر بررسی کرده و با آگاهی بیشتر با پزشک معالج مشورت کنید.
+        این راهنمای آموزشی بر پایهٔ منابع بالینیِ فهرست‌شده در بالا تدوین شده و جایگزین معاینهٔ پزشک نیست. در سامانهٔ <a href="/online-lab-interpretation" style="color:#0284c7;font-weight:600;text-decoration:underline">تفسیر آنلاین جواب آزمایش با عکس</a> و <a href="/" style="color:#0284c7;font-weight:600;text-decoration:underline">تفسیر آنلاین آزمایش خون</a> در آزمایار اپ، نتیجهٔ آزمایش ${escapeHtml(testName)} در کنار سایر مقادیر برگه بر پایهٔ قواعد بالینیِ بازبینی‌شده توسط پزشک (<a href="/methodology" style="color:#0284c7;text-decoration:underline">روش‌شناسی</a>) تحلیل می‌شود.
       </p>
 
       ${cat && cat.items && cat.items.length > 1 ? `
       <section style="margin-top:3rem;border-top:1px solid #e2e8f0;padding-top:1.5rem">
         <h2 style="font-size:1.25rem;font-weight:700;color:#0f172a;margin-bottom:1rem">سایر آزمایش‌های مرتبط در دستهٔ ${escapeHtml(cat.t)}</h2>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-          ${relatedRing(cat.items, key, 8).map(it => `
+          ${relatedRing(cat.items, key, 8, x.related).map(it => `
             <a href="${it.to || testPath(it.k || item?.slug || it.slug)}" style="padding:0.4rem 0.8rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:0.375rem;font-size:0.875rem;color:#334155;text-decoration:none">${escapeHtml(it.n || it.k)}</a>
           `).join("")}
         </div>
@@ -461,8 +471,8 @@ for (const p of uniquePaths) {
   let canonicalOverride = null;
 
   if (p === "/") {
-    title = `تفسیر آزمایش خون آنلاین | هوشمند و بر پایه منابع بالینی — ${BRAND_FA}`;
-    description = "تفسیر آنلاین برگه آزمایش خون و چکاپ با هوش مصنوعی و بر پایه راهنماهای معتبر بالینی. عکس برگه را بارگذاری کنید یا مقادیر فاکتورها را وارد نمایید تا نتیجه به زبان ساده تحلیل شود.";
+    title = `${SEO_PAGE_META["/"].title} — ${BRAND_FA}`;
+    description = SEO_PAGE_META["/"].description;
     ogType = "website";
     bodyHtml = renderLanding();
     jsonLd = {
@@ -526,8 +536,8 @@ for (const p of uniquePaths) {
       ]
     };
   } else if (p === "/tests") {
-    title = `راهنمای آزمایش‌های پزشکی و چکاپ — فهرست کامل — ${BRAND_FA}`;
-    description = "راهنمای جامع بیش از ۳۰۰ آزمایش پزشکی و ۱۷ دسته تخصصی؛ رنج نرمال، علت بالا و پایین بودن مقادیر و شرایط نمونه‌گیری به زبان ساده در آزمایار اپ.";
+    title = `${SEO_PAGE_META["/tests"].title} — ${BRAND_FA}`;
+    description = SEO_PAGE_META["/tests"].description;
     bodyHtml = renderTestsIndex();
     jsonLd = {
       "@context": "https://schema.org",
@@ -538,8 +548,8 @@ for (const p of uniquePaths) {
       inLanguage: "fa-IR",
     };
   } else if (p === "/reference-ranges") {
-    title = `مقادیر مرجع (رنج نرمال) در آزمایش‌های پزشکی به چه معناست؟ — ${BRAND_FA}`;
-    description = "مفهوم محدوده مرجع (Reference Range) در برگه آزمایش چگونه تعیین می‌شود؟ بررسی علت تفاوت بازه نرمال در آزمایشگاه‌ها، عوامل موثر مانند سن و جنسیت و آستانه‌های بالینی.";
+    title = `${SEO_PAGE_META["/reference-ranges"].title} — ${BRAND_FA}`;
+    description = SEO_PAGE_META["/reference-ranges"].description;
     ogType = "article";
     bodyHtml = renderStaticArticle(title, description, [
       { t: "محدودهٔ مرجع چیست؟", d: "بازهٔ اعدادی است که ۹۵ درصد از افراد سالم در آن قرار می‌گیرند؛ بنابراین ۵ درصد افراد سالم ممکن است خارج از این محدوده باشند." },
@@ -547,8 +557,8 @@ for (const p of uniquePaths) {
       { t: "آستانهٔ تصمیم‌گیری بالینی (Decision Limits)", d: "در آزمایش‌هایی مانند قند خون یا کلسترول، به جای میانگین جامعه سالم، راهنماهای بالینی جهانی آستانه تعیین می‌کنند." },
     ]);
   } else if (p === "/units-guide") {
-    title = `تبدیل واحدهای آزمایش: mg/dL، mmol/L و واحد SI — ${BRAND_FA}`;
-    description = "چرا یک آزمایش در برگه‌های مختلف با mg/dL یا mmol/L گزارش می‌شود؟ راهنمای تفاوتِ واحدهای SI و متعارف و شیوهٔ تبدیلِ آن‌ها، از جمله HbA1c و الکترولیت‌ها.";
+    title = `${SEO_PAGE_META["/units-guide"].title} — ${BRAND_FA}`;
+    description = SEO_PAGE_META["/units-guide"].description;
     ogType = "article";
     bodyHtml = renderStaticArticle(title, description, [
       { t: "تفاوت واحدهای SI و واحدهای متعارف (Conventional)", d: "برخی آزمایشگاه‌ها نتایج را بر حسب mg/dL گزارش می‌کنند و برخی بر حسب mmol/L یا µmol/L." },
@@ -708,37 +718,35 @@ for (const p of uniquePaths) {
   } else if (p.startsWith("/test/")) {
     const key = p.replace("/test/", "");
     const m = REF[key];
+    const found = extraBySlug(key);
+    const item = found?.item;
+    const cat = found?.cat || (m ? catOfTest(key) : null);
+    const cp = cat ? CATEGORY_PAGES[cat.id] : null;
+    const xx = TEST_PAGES[key] || EXTRA_TESTS[key] || {};
+    const testName = m?.label || item?.n || key;
+    const primaryText = m ? (m.about || "") : (item?.d || xx.quick?.[0] || xx.measures?.[0] || "");
     ogType = "article";
 
-    if (m) {
-      // «X چیست؟» = عبارتی که کاربر واقعاً جست‌وجو می‌کند (Search Console)؛ همهٔ صفحه‌ها قبلاً یک قالب «تفسیر آزمایش X» بودند.
-      const tp = TEST_PAGES[key] || {};
-      title = tp.seoTitle ? `${tp.seoTitle} — ${BRAND_FA}` : testTitle(m.label);
-      description = cleanDesc(tp.seoDesc || `${m.about || ""} راهنمای کامل خواندن جواب آزمایش ${m.label}، شرایط ناشتایی و تداخلات دارویی در آزمایار اپ.`);
-    } else {
-      const found = extraBySlug(key);
-      const item = found?.item;
-      const x = EXTRA_TESTS[key] || {};
-      const testName = item?.n || key;
-      title = x.seoTitle ? `${x.seoTitle} — ${BRAND_FA}` : testTitle(testName);
-      const firstDesc = item?.d || x.quick?.[0] || x.measures?.[0] || "";
-      description = cleanDesc(x.seoDesc || `${firstDesc} راهنما و کاربرد بالینی آزمایش ${testName} در آزمایار اپ.`);
-    }
+    title = buildTestSeoTitle(key, testName, xx.seoTitle, xx.aka, true);
+    description = buildTestSeoDesc(key, testName, xx.seoDesc, primaryText);
 
     bodyHtml = renderTestPage(key);
-    const xx = TEST_PAGES[key] || EXTRA_TESTS[key] || {};
-    const catId = (extraBySlug(key)?.cat || (m ? catOfTest(key) : null))?.id;
-    const reviewed = jalaliToIso(xx.updated || CATEGORY_PAGES[catId]?.updated || "۷ مرداد ۱۴۰۵");
+    const reviewed = jalaliToIso(xx.updated || cp?.updated || "۷ مرداد ۱۴۰۵");
     if (xx.canonical) canonicalOverride = `${ORIGIN}${xx.canonical}`;
-    jsonLd = {
-      "@context": "https://schema.org",
-      "@type": "MedicalWebPage",
-      name: title.replace(` — ${BRAND_FA}`, ""),
-      url: `${ORIGIN}${p}`,
+    const fallbackSrc = m ? ["HENRY", "MEDLINEPLUS"] : ["MEDLINEPLUS", "MERCK_PRO"];
+    const srcList = [...new Set([...(xx.guideline?.ids || []), ...(xx.sources || cp?.sources || fallbackSrc), ...INTERFERENCE_SOURCES])]
+      .map((id) => SRC[id])
+      .filter(Boolean);
+    jsonLd = buildTestJsonLd({
+      origin: ORIGIN,
+      pathname: p,
+      title: testName,
       description,
-      inLanguage: "fa-IR",
-      ...(reviewed ? { lastReviewed: reviewed, dateModified: reviewed } : {}),
-    };
+      reviewedIso: reviewed,
+      catTitle: cat?.t || "",
+      catHref: cat ? catPath(cat.id) : "",
+      srcList,
+    });
   }
 
   const canonical = canonicalOverride || `${ORIGIN}${p}`;

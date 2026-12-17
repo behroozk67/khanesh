@@ -1,11 +1,12 @@
 import { Nav, Footer } from "./Landing";
 import { useSeoHead } from "./useSeoHead.js";
+import { SEO_PAGE_META } from "./seoMeta.js";
 import "./site.css";
 
 export default function ReferenceRanges() {
   useSeoHead({
-    title: "مقادیر مرجع (رنج نرمال) در آزمایش‌های پزشکی به چه معناست؟",
-    description: "محدوده مرجع (Reference Range) در برگه آزمایش چگونه تعیین می‌شود؟ بررسی علت تفاوت بازه نرمال در آزمایشگاه‌ها، عوامل موثر مانند سن و جنسیت و آستانه‌های بالینی.",
+    title: SEO_PAGE_META["/reference-ranges"].title,
+    description: SEO_PAGE_META["/reference-ranges"].description,
     canonical: "/reference-ranges",
     ogType: "article",
   });

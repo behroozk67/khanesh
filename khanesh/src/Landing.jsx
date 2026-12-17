@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { FaqModal } from "./LandingFaq.jsx";
 import HowArt from "./howArt.jsx";
 import { useSeoHead } from "./useSeoHead.js";
+import { SEO_PAGE_META } from "./seoMeta.js";
 import LandingPricing from "./LandingPricing.jsx";
 import "./site.css";
 
@@ -217,8 +218,8 @@ function FaqSection() {
 
 export default function Landing() {
   useSeoHead({
-    title: `تفسیر آزمایش خون آنلاین | هوشمند و بر پایه منابع بالینی — ${BRAND_FA}`,
-    description: "تفسیر آنلاین برگه آزمایش خون و چکاپ با هوش مصنوعی و بر پایه راهنماهای معتبر بالینی. عکس برگه را بارگذاری کنید یا مقادیر فاکتورها را وارد نمایید تا نتیجه به زبان ساده تحلیل شود.",
+    title: `${SEO_PAGE_META["/"].title} — ${BRAND_FA}`,
+    description: SEO_PAGE_META["/"].description,
     canonical: "/",
     ogType: "website",
     jsonLd: {
@@ -627,12 +628,16 @@ function Hero() {
                 <span>{f.q}</span><i aria-hidden="true" />
               </button>
             ))}
-            <a href={APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer"
+            <a href={APP_MYKET_URL} target="_blank" rel="noopener noreferrer"
                className="lh-acc lh-acc-btn" style={{ textDecoration: "none" }}>
-              <span>دانلود اپ آزمایار (اندروید)</span>
+              <span>دانلود اپ آزمایاراپ از مایکت</span>
+            </a>
+            <a href={APP_BAZAAR_URL} target="_blank" rel="noopener noreferrer"
+               className="lh-acc lh-acc-btn" style={{ textDecoration: "none" }}>
+              <span>دانلود از کافه‌بازار (با نام آزماتفسیر)</span>
             </a>
             <a href={IOS_WEB_URL} className="lh-acc lh-acc-btn" style={{ textDecoration: "none" }}>
-              <span>اپ آزمایار برای آیفون (نسخهٔ وب)</span>
+              <span>اپ آزمایاراپ برای آیفون (نسخهٔ وب)</span>
             </a>
           </div>
 
@@ -700,16 +705,19 @@ function HowItWorks() {
 
       <div className="hw-cta">
         <Link to="/app" className="btn btn--primary btn--pill btn--lg">تحلیل نتایج من</Link>
-        <a href={APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill btn--lg">دانلود اپ آزمایار (اندروید)</a>
-        <a href={IOS_WEB_URL} className="btn btn--secondary btn--pill btn--lg">اپ آزمایار برای آیفون (نسخهٔ وب)</a>
+        <a href={APP_MYKET_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill btn--lg">دانلود اپ آزمایاراپ از مایکت</a>
+        <a href={APP_BAZAAR_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill btn--lg">دانلود از کافه‌بازار (با نام آزماتفسیر)</a>
+        <a href={IOS_WEB_URL} className="btn btn--secondary btn--pill btn--lg">اپ آزمایاراپ برای آیفون (نسخهٔ وب)</a>
       </div>
     </section>
   );
 }
 
-// APK روی سرورِ خودمان است (/opt/khanesh/downloads/azmayar.apk، بیرون از web تا deploy پاکش نکند؛ بخشِ /downloads/ در deploy/nginx.conf).
-// انتشارِ جدید: فایل را با همین نام روی سرور جایگزین کن؛ کدِ سایت عوض نمی‌شود.
-const APP_DOWNLOAD_URL = "/downloads/azmayar.apk";
+// صفحهٔ آزمایاراپ در مایکت (شناسهٔ بسته = ir.azmayarapp.app).
+const APP_MYKET_URL = "https://myket.ir/app/ir.azmayarapp.app";
+// صفحهٔ آزمایار اپ در کافه بازار (شناسهٔ بسته = APP_PACKAGE سرور). گزینهٔ دومِ دانلود
+// اندروید برای کسانی که نسخهٔ بازار را ترجیح می‌دهند یا اجازهٔ نصبِ APK بیرونی را ندارند.
+const APP_BAZAAR_URL = "https://cafebazaar.ir/app/ir.azmayarapp.app";
 // نسخهٔ وبِ اپ برای آیفون (/opt/khanesh/m، بیرون از web). با <a> نه <Link>: روترِ سایت مسیرِ /m ندارد.
 const IOS_WEB_URL = "/m/";
 
@@ -797,6 +805,7 @@ function ReviewBasis() {
         </div>
         <Link to="/tests" className="btn btn--secondary btn--pill">راهنمای آزمایش‌ها</Link>
         <Link to="/methodology" className="site-more" style={{ marginInlineStart: "1rem" }}>روش‌شناسی کامل ←</Link>
+        <Link to="/online-lab-interpretation" className="site-more" style={{ marginInlineStart: "1rem" }}>تفسیر آنلاین جواب آزمایش با عکس ←</Link>
       </div>
     </section>
   );
@@ -849,7 +858,7 @@ function Resources() {
         <h3>اکنون منبع هر یافته هم ذکر می‌شود</h3>
         <p>
           از این نسخه به بعد، هر آستانه‌ای که از یک راهنمای منتشرشده گرفته شده باشد، منبع آن کنار همان یافته نوشته می‌شود. تبدیل واحدهای SI، نکته‌های کیفیت نمونه (CLSI) و «کمترین تغییر معنادار» (EFLM) نیز به نتیجه اضافه شده است.{" "}
-          <Link className="site-more" to="/app">بیشتر بدانید ←</Link>
+          <Link className="site-more" to="/online-lab-interpretation">تفسیر آنلاین برگه آزمایش ←</Link>
         </p>
       </aside>
     </section>
@@ -894,8 +903,9 @@ export function Footer() {
         </p>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: '1.25rem' }}>
           <Link to="/app" className="btn btn--primary btn--pill">تحلیل نتایج من</Link>{" "}
-          <a href={APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill">دانلود اپ آزمایار</a>
-          <a href={IOS_WEB_URL} className="btn btn--secondary btn--pill">اپ آزمایار برای آیفون (نسخهٔ وب)</a>
+          <a href={APP_MYKET_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill">دانلود اپ آزمایاراپ از مایکت</a>
+          <a href={APP_BAZAAR_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill">دانلود از کافه‌بازار (با نام آزماتفسیر)</a>
+          <a href={IOS_WEB_URL} className="btn btn--secondary btn--pill">اپ آزمایاراپ برای آیفون (نسخهٔ وب)</a>
           <a
             referrerPolicy="origin"
             target="_blank"

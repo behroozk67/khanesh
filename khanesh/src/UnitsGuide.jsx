@@ -1,11 +1,12 @@
 import { Nav, Footer } from "./Landing";
 import { useSeoHead } from "./useSeoHead.js";
+import { SEO_PAGE_META } from "./seoMeta.js";
 import "./site.css";
 
 export default function UnitsGuide() {
   useSeoHead({
-    title: "تبدیل واحدهای آزمایش: mg/dL، mmol/L و واحد SI",
-    description: "چرا یک آزمایش در برگه‌های مختلف با mg/dL یا mmol/L گزارش می‌شود؟ راهنمای تفاوتِ واحدهای SI و متعارف و شیوهٔ تبدیلِ آن‌ها، از جمله HbA1c و الکترولیت‌ها.",
+    title: SEO_PAGE_META["/units-guide"].title,
+    description: SEO_PAGE_META["/units-guide"].description,
     canonical: "/units-guide",
     ogType: "article",
   });

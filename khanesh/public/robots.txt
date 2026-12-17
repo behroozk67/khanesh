@@ -4,5 +4,6 @@ Disallow: /app
 Disallow: /signin
 Disallow: /profile
 Disallow: /api/
+Disallow: /downloads/
 
 Sitemap: https://azmayarapp.ir/sitemap.xml
