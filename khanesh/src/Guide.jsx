@@ -5,6 +5,7 @@ import { SRC } from "./sources.js";
 import { useSeoHead } from "./useSeoHead.js";
 import { jalaliToIso } from "./jalali.js";
 import { buildTestSeoTitle, buildTestSeoDesc, buildTestJsonLd, cleanSeoDesc, SEO_BRAND_FA, SEO_ORIGIN } from "./seoMeta.js";
+import { bidi } from "./bidi.jsx";
 import "./site.css";
 
 // ============================================================
@@ -37,29 +38,18 @@ const slug = (prefix, i) => `${prefix}-${i}`;
 // رنگِ بلوکِ کارت‌های «انواع آزمایش»، به ترتیبِ جایگاه: یکی پُر، بقیه کم‌رنگ.
 const TONES = ["deep", "soft", "warm"];
 
-/* ---------- عدد + واحدِ لاتین در متنِ راست‌به‌چپ ----------
-   «۱۵۰ mg/dL (۱٫۷ mmol/L)» در یک بندِ RTL جابه‌جا می‌شد («mg/dL ۱۵۰»، پرانتزِ وارونه).
-   هر مقدارِ عدد+واحد (با پرانتزِ دورش، بازه و <، >) یک جزیرهٔ LTR می‌شود؛ بقیهٔ متن دست‌نخورده. */
-const NUM = "[<>≥≤]?[\\d۰-۹]+(?:[٫.,][\\d۰-۹]+)*(?:\\s?[–-]\\s?[\\d۰-۹]+(?:[٫.,][\\d۰-۹]+)*)?";
-const UNIT = "(?:[A-Za-zµμ%][A-Za-z0-9µμ%·²³^]*(?:/[A-Za-zµμ0-9]+)*)";
-const QTY = `\\(${NUM}\\s?${UNIT}\\)|${NUM}\\s?${UNIT}`;
-const QTY_RE = new RegExp(`(${QTY})`, "g");
-const bidi = (t) =>
-  typeof t !== "string" ? t
-    : t.split(QTY_RE).map((s, i) => (i % 2 ? <bdi dir="ltr" key={i}>{s}</bdi> : s));
-
 /* ---------- یک بند/فهرست/جدول ---------- */
 function Block({ b, id }) {
   return (
     <div className="site-art-block">
-      {b.h2 && <h2 className="site-art-h2" id={id}>{b.h2}</h2>}
-      {b.h3 && <h3 className="site-art-h3" id={id}>{b.h3}</h3>}
+      {b.h2 && <h2 className="site-art-h2" id={id}>{bidi(b.h2)}</h2>}
+      {b.h3 && <h3 className="site-art-h3" id={id}>{bidi(b.h3)}</h3>}
       {b.p?.map((t, i) => <p className="site-art-p" key={i}>{bidi(t)}</p>)}
       {b.ul && (
         <ul className="site-art-ul">
           {b.ul.map((it, i) => (
             <li key={i}>
-              {typeof it === "string" ? bidi(it) : (<><b>{it.b}</b> {bidi(it.t)}</>)}
+              {typeof it === "string" ? bidi(it) : (<><b>{bidi(it.b)}</b> {bidi(it.t)}</>)}
             </li>
           ))}
         </ul>
@@ -68,7 +58,7 @@ function Block({ b, id }) {
         <div className="site-art-tw">
           <table className="site-art-table">
             <thead>
-              <tr>{b.table.head.map((h, i) => <th key={i}>{h}</th>)}</tr>
+              <tr>{b.table.head.map((h, i) => <th key={i}>{bidi(h)}</th>)}</tr>
             </thead>
             <tbody>
               {b.table.rows.map((r, i) => (
@@ -293,10 +283,12 @@ export default function Guide({ c }) {
       {/* ---------- سربرگ ---------- */}
       <header className="site-wrap site-wrap--read site-art-hero">
         <span className="site-art-updated">آخرین بازبینی: {c.updated}</span>
-        <h1>{c.title}</h1>
+        <h1>{bidi(c.title)}</h1>
         {c.aka?.length > 0 && (
           <p className="site-art-aka">
-            <b>نام‌های دیگر:</b> {c.aka.join("، ")}
+            <b>نام‌های دیگر:</b> {c.aka.map((a, i) => (
+              <span key={i}>{i > 0 ? "، " : ""}{bidi(a)}</span>
+            ))}
           </p>
         )}
         <span className="site-art-badge">
@@ -310,8 +302,8 @@ export default function Guide({ c }) {
           {/* ---------- کادرِ تعریف ---------- */}
           {c.card && (
             <section className="site-art-card" id="card">
-              <h2 className="site-art-card-h">{c.card.h}</h2>
-              {c.card.p.map((t, i) => <p className="site-art-p" key={i}>{t}</p>)}
+              <h2 className="site-art-card-h">{bidi(c.card.h)}</h2>
+              {c.card.p.map((t, i) => <p className="site-art-p" key={i}>{bidi(t)}</p>)}
             </section>
           )}
 

@@ -8,6 +8,7 @@ import GuideCarousel from "./GuideCarousel.jsx";
 import GuideIcon from "./guideIcons.jsx";
 import { useSeoHead } from "./useSeoHead.js";
 import { SEO_PAGE_META } from "./seoMeta.js";
+import { bidi } from "./bidi.jsx";
 import "./site.css";
 
 // ============================================================
@@ -153,8 +154,8 @@ function SlideCard({ c, cta }) {
         </span>
         <GuideIcon name={c.icon} size={88} />
       </Link>
-      <h3><Link to={c.to}>{c.t}</Link></h3>
-      {c.d && <p>{c.d}</p>}
+      <h3><Link to={c.to}>{bidi(c.t)}</Link></h3>
+      {c.d && <p>{bidi(c.d)}</p>}
       <Link className="btn btn--secondary btn--pill" to={c.to}>{cta}</Link>
     </article>
   );
@@ -412,10 +413,10 @@ export default function Tests() {
                       to={it.to}
                     >
                       <b>
-                        {it.n}
-                        {it.u && <i>{it.u}</i>}
+                        {bidi(it.n)}
+                        {it.u && <i dir="ltr">{it.u}</i>}
                       </b>
-                      {it.d && <p>{it.d}</p>}
+                      {it.d && <p>{bidi(it.d)}</p>}
                       <em className={`site-t-${it.tier}`}>
                         {tierLabel(it) ? `${tierLabel(it)} — راهنما ←` : "راهنمای آزمایش ←"}
                       </em>
@@ -428,9 +429,7 @@ export default function Tests() {
         </div>
 
         <p className="site-note">
-          محدودهٔ مرجعِ هر آزمایش به سن و جنسیت بستگی دارد، بنابراین در همین فهرست نوشته
-          نشده است؛ وقتی مشخصاتتان را در فرم وارد کنید، بازهٔ متناسب با خودتان کنار هر عدد
-          نشان داده می‌شود. {BRAND} جای پزشک را نمی‌گیرد و تشخیص نمی‌دهد.
+          محدودهٔ مرجع هر آزمایش به سن، جنس و روش سنجش آزمایشگاه بستگی دارد؛ برای دریافت بازهٔ متناسب با مشخصات فردی، می‌توانید عدد آزمایش را در سامانه وارد کنید. {BRAND} ابزار کمک‌آموزشی است و جایگزین تشخیص پزشک نمی‌شود.
         </p>
 
         <Link to="/app" className="btn btn--primary btn--pill btn--lg site-az-cta">
