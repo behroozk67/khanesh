@@ -168,15 +168,17 @@ function mpvBuild(e) {
   //   MPV به دستگاه وابسته است؛ اگر عدد داخلِ بازهٔ چاپ‌شدهٔ همان آزمایشگاه است، همین گفته می‌شود.
   const printed = parseReference(e.printedRanges?.MPV ?? "");
   const inPrinted = printed && printed.lo != null && printed.hi != null && m.value >= printed.lo && m.value <= printed.hi;
+  // P239 (کد 276dd641): وقتی MPV بیرون از بازهٔ چاپ‌شدهٔ خودِ برگه هم هست، همان بازهٔ برگه (هم‌خوان با _engine.tests) نقل شود نه بازهٔ ثابتِ 7.5–11.5.
+  const shownRange = e.printedRanges?.MPV || m.range;
   const quiet = pltState === "normal";
   return {
     pattern: "mpv_result",
     urgency: "routine",
     ...(quiet ? { info: true, minor_line: inPrinted
       ? `MPV ${m.value} fL: داخلِ بازهٔ چاپ‌شدهٔ آزمایشگاه (${e.printedRanges.MPV}) و کمی بیرون از بازهٔ مرجعِ عمومی (${m.range})؛ پلاکتِ همین برگه طبیعی است، پس به‌تنهایی معنای بالینی ندارد`
-      : `MPV ${m.value} fL (بازهٔ مرجع ${m.range}): پلاکتِ همین برگه طبیعی است، پس MPV به‌تنهایی معنای بالینی ندارد` } : {}),
+      : `MPV ${m.value} fL (بازهٔ مرجع ${shownRange}): پلاکتِ همین برگه طبیعی است، پس MPV به‌تنهایی معنای بالینی ندارد` } : {}),
     headline: hi ? "اندازهٔ متوسطِ پلاکت‌ها (MPV) بزرگ‌تر از حد طبیعی است" : "اندازهٔ متوسطِ پلاکت‌ها (MPV) کوچک‌تر از حد طبیعی است",
-    must_say: `MPV ${m.value} fL است (بازهٔ مرجع ${m.range}). MPV میانگینِ اندازهٔ پلاکت‌هاست و به‌تنهایی تشخیص نمی‌دهد؛ دستگاه‌ها و نگهداریِ نمونه بر آن اثر می‌گذارند. ` + pltSentence,
+    must_say: `MPV ${m.value} fL است (بازهٔ مرجع ${shownRange}). MPV میانگینِ اندازهٔ پلاکت‌هاست و به‌تنهایی تشخیص نمی‌دهد؛ دستگاه‌ها و نگهداریِ نمونه بر آن اثر می‌گذارند. ` + pltSentence,
     action: ACTION.routine,
     suggest: [],
     warnings: [],

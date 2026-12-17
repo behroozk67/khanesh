@@ -786,7 +786,12 @@ export function engineSummary(engineOut, patterns) {
     if (clauses.length) return clauses.join("؛ ") + "." + (act ? " " + act : "");
   }
   if (patterns?.overall_urgency !== "routine") return null;
-  const graded = engineOut?.graded ?? [];
+  // P239 (کد 276dd641): در تعارضِ جنسیت، P231 عمداً TESTO را از متن و تورِ بی‌توضیح کنار می‌گذارد؛
+  //   اگر در مخرجِ «X از Y» بماند، خلاصه «۲۶ از ۲۸ … ۱ نکتهٔ جزئی» می‌گوید و ۱ موردِ دوم بی‌نام می‌ماند.
+  const sexConflict = !!(engineOut?.sheetSex && engineOut.sheetSex !== engineOut.sex);
+  const graded = sexConflict
+    ? (engineOut?.graded ?? []).filter((g) => g.test !== "TESTO")
+    : (engineOut?.graded ?? []);
   const normal = graded.filter((g) => !g.abnormal).length;
   if (graded.length < 5 || normal < 2 * (graded.length - normal)) return null;
   const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
@@ -1022,7 +1027,7 @@ function buildNormalResultAdult(engineOut) {
             "دربارهٔ آن‌ها حکمی نمی‌دهیم؛ تفسیرشان با پزشک است."
           : "") +
         (borderline.length
-          ? ` چند مورد نزدیک حد محدوده هستند: ${borderline.map((b) => faName(b.test)).join("، ")}. این به‌خودی‌خود معنایی ندارد، ولی اگر نتیجه قبلی دارید مقایسه کنید.`
+          ? ` ${borderline.length === 1 ? "یک مورد نزدیک حد محدوده است" : "چند مورد نزدیک حد محدوده هستند"}: ${borderline.map((b) => faName(b.test)).join("، ")}. این به‌خودی‌خود معنایی ندارد، ولی اگر نتیجه قبلی دارید مقایسه کنید.`
           : ""),
       general_recommendations: ["این برگه را به پزشک نشان دهید تا مقادیرِ تفسیرنشده را بررسی کند."],
       warnings: [],
@@ -1056,7 +1061,7 @@ function buildNormalResultAdult(engineOut) {
           (unread ? " چند ردیفِ دیگرِ این برگه را موتور تفسیر نمی‌کند و دربارهٔ آن‌ها «طبیعی» نمی‌گوییم؛ فهرستشان در هشدارِ همین صفحه آمده است." : "")
         : "هیچ‌کدام از مقادیر خارج از محدوده مرجع نیست.") +
       (borderline.length
-        ? ` چند مورد نزدیک حد محدوده هستند: ${borderline.map((b) => faName(b.test)).join("، ")}. این به‌خودی‌خود معنایی ندارد، ولی اگر نتیجه قبلی دارید مقایسه کنید.`
+        ? ` ${borderline.length === 1 ? "یک مورد نزدیک حد محدوده است" : "چند مورد نزدیک حد محدوده هستند"}: ${borderline.map((b) => faName(b.test)).join("، ")}. این به‌خودی‌خود معنایی ندارد، ولی اگر نتیجه قبلی دارید مقایسه کنید.`
         : ""),
     general_recommendations: [unread ? "این برگه را به پزشک نشان دهید تا مقادیرِ تفسیرنشده را بررسی کند." : "نتایج را در پرونده خود نگه دارید."],
     warnings: [],

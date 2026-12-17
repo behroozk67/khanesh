@@ -252,9 +252,13 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   urinecalcium24h: "U_CA", calcium24hurine: "U_CA", ucalcium: "U_CA",
   کلسیمادرار: "U_CA", کلسیمادرار۲۴ساعته: "U_CA", دفعکلسیمادرار: "U_CA",
   ast: "AST", sgot: "AST", astsgot: "AST",
+  serumglutamicoxaloacetictransaminase: "AST", serumglutamicoxaloacetictransaminasesgotast: "AST",
+  "serumglutamicoxaloacetictransaminase:sgotast": "AST",
   // برگهٔ HIS (۲۰۲۶-۱۱-۱۱): OCR «ALP (ALK)» را «(ALP (ALK» برمی‌گرداند ⇒ «alpalk»؛ همان شکلِ astsgot/altsgpt.
   alpalk: "ALP", alkalp: "ALP",
   alt: "ALT", sgpt: "ALT", altsgpt: "ALT",
+  serumglutamicpyruvictransaminase: "ALT", serumglutamicpyruvictransaminasesgptalt: "ALT",
+  "serumglutamicpyruvictransaminase:sgptalt": "ALT",
   alkp: "ALP", alp: "ALP", alkalinephosphatase: "ALP", alkalinphosphatase: "ALP",
   bilit: "BILI_T", bilid: "BILI_D",   // P111: املاي واقعیِ برگه («BILIT»/«BILID» چاپ می‌شود)
   ggt: "GGT", gammagt: "GGT", gamagt: "GGT",   // P111: «Gama GT» با یک m
@@ -349,7 +353,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   chromium: "CHROMIUM", کروم: "CHROMIUM", molybdenum: "MOLYBDENUM", مولیبدن: "MOLYBDENUM",
   pantothenicacid: "VIT_B5", vitaminb5: "VIT_B5", ویتامینb5: "VIT_B5", ویتامینب۵: "VIT_B5", ویتامینب5: "VIT_B5",
   urineiodine: "U_IODINE", urinaryiodine: "U_IODINE", iodineurine: "U_IODINE", یدادرار: "U_IODINE",
-  "25ohd": "VIT_D", "25ohvitamind": "VIT_D", "25ohvitamindtotal": "VIT_D", "25hydroxyvitamind": "VIT_D",
+  "25ohd": "VIT_D", "25ohd3": "VIT_D", "25ohvitamind": "VIT_D", "25ohvitamind3": "VIT_D",
+  "25ohvitamindtotal": "VIT_D", "25hydroxyvitamind": "VIT_D",
+  "25ohvitamind3cholecalciferol": "VIT_D", vitamind3cholecalciferol: "VIT_D", cholecalciferol: "VIT_D",
   vitamind25oh: "VIT_D", "ویتامیند": "VIT_D",
   vitd25oh: "VIT_D", "25ohvitd": "VIT_D", vitd25hydroxy: "VIT_D",   // P109: «Vit D (25 OH)»
   tsh: "TSH",
@@ -363,7 +369,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   // ⚠️ املاهای واقعیِ برگه‌های ایرانی. این‌ها تایپیِ ما نیستند — عیناً روی
   //    برگه چاپ شده‌اند و بدونشان تست «خوانده ولی تفسیرنشده» می‌ماند.
   chol: "CHOL", cholesterol: "CHOL", totalcholesterol: "CHOL",
-  cholestrol: "CHOL", cholestrole: "CHOL", colesterol: "CHOL",
+  cholestrol: "CHOL", cholestrole: "CHOL", colesterol: "CHOL", cholestroltotal: "CHOL", totalcholestrol: "CHOL",
   cholesterole: "CHOL", cholestérol: "CHOL", کلسترول: "CHOL",
   // P113 (۲۰۲۶-۱۰-۲۷): برگه‌ها «HDL-chol/LDL-chol/VLDL-chol» چاپ می‌کنند (norm نقطه‌خط را می‌زد ⇒ hdlchol).
   //   بی‌این، LDL و HDLِ واقعیِ بیمار نادیده می‌رفت و در «تفسیر نشدند» می‌نشست (پنلِ چربیِ رانِ ۴۶).
@@ -606,6 +612,8 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   alkphos: "ALP", alkphosphatase: "ALP", alkph: "ALP", got: "AST", gpt: "ALT",
   tlc: "WBC", totalleukocytecount: "WBC",
   freethyroxine: "FT4", thyroidstimulatinghormone: "TSH", tshultra: "TSH", ultrasensitivetsh: "TSH",
+  thyroidstimulatinghormonetshthyropin: "TSH", thyroidstimulatinghormonetshthyrotropin: "TSH",
+  tshthyropin: "TSH", thyropin: "TSH", thyrotropin: "TSH",
   glycatedhemoglobin: "HBA1C", glycatedhaemoglobin: "HBA1C", glycosylatedhemoglobin: "HBA1C",
   cholesteroltotal: "CHOL", totalironbindingcapacity: "TIBC", reticulocytecount: "RETIC",
   urate: "URIC", serumurate: "URIC", thrombocyte: "PLT",
@@ -4041,7 +4049,10 @@ export function runEngine(ocr, opts = {}) {
       // P237: آهنِ سرم در ADULT_REFS بازهٔ مشترکِ ۶۰–۱۷۰ دارد ولی کیت‌های زنانِ ایران اغلب کفِ ۲۳–۳۷ چاپ می‌کنند؛
       //   وقتی سقفِ برگه هم‌مقیاسِ µg/dL است (pr.hi نزدیکِ ۱۷۰)، کفِ پایین‌ترِ برگه نباید مانعِ تخفیف شود.
       const ironFemaleLow = g.test === "IRON" && g.dir === "low" && pr.hi != null && near(pr.hi, band[1]);
-      if (pr.lo != null && !ironFemaleLow && !near(pr.lo, band[0])) continue;
+      // P239 (کد 8905d4e8): RDW-SDِ پایین آسیب‌شناختی نیست؛ در نوزادان بازهٔ چاپیِ دستگاه (35–56 fL)
+      //   هم‌مقیاسِ fL است (pr.hi نزدیکِ 75)، ولی نسبتِ کفِ 55/35=1.57 از 1.5 رد می‌شد و هشدارِ کاذب می‌ساخت.
+      const rdwSdLow = g.test === "RDW_SD" && g.dir === "low" && pr.hi != null && near(pr.hi, band[1]);
+      if (pr.lo != null && !ironFemaleLow && !rdwSdLow && !near(pr.lo, band[0])) continue;
     }
     if (printedVerdict(raw, g.value, sex, age) !== "within") continue;
     Object.assign(g, {
