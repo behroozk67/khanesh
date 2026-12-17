@@ -1,8 +1,10 @@
-import { useParams, Navigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import Guide from "./Guide.jsx";
+import NotFoundPage from "./NotFoundPage.jsx";
 import { toFaDigits } from "./digits.js";
 import { guideById, tierLabel } from "./testCatalog.js";
 import { CATEGORY_PAGES, SYMPTOMS } from "./guideContent.js";
+import { CANONICAL_TEST_ALIASES } from "./seoMeta.js";
 
 // صفحهٔ یک دستهٔ آزمایش — «/tests/<id>».
 //
@@ -16,11 +18,13 @@ export default function CategoryPage() {
   const g = guideById(cat);
   const c = CATEGORY_PAGES[cat];
 
-  // شناسهٔ ناشناخته → برگشت به فهرست، نه صفحهٔ خالی
-  if (!g || !c) return <Navigate to="/tests" replace />;
+  // شناسهٔ ناشناخته → صفحهٔ ۴۰۴ واضح و بدون Soft-404
+  if (!g || !c) return <NotFoundPage />;
+
+  const visibleItems = g.items.filter((it) => !CANONICAL_TEST_ALIASES[it.k]);
 
   // بخشِ «چه علائمی به این آزمایش‌ها می‌رسند؟» — از SYMPTOMS می‌آید و نه از
-  // خودِ صفحه، تا هر ۱۷ دسته یک قالب و یک هشدارِ پایانی داشته باشند.
+  // خودِ صفحه، تا هر ۱۶ دسته یک قالب و یک هشدارِ پایانی داشته باشند.
   const sx = SYMPTOMS[cat];
 
   const content = {
@@ -29,8 +33,8 @@ export default function CategoryPage() {
       ? [...(c.blocks || []), { h2: sx.h, p: sx.p, ul: sx.ul, note: sx.note }]
       : c.blocks,
     more: {
-      h: c.more?.h || `آزمایش‌های بیشتر در این دسته (${toFaDigits(g.items.length)})`,
-      items: g.items.map((it) => ({
+      h: c.more?.h || `آزمایش‌های بیشتر در این دسته (${toFaDigits(visibleItems.length)})`,
+      items: visibleItems.map((it) => ({
         n: it.n,
         // هر آیتم صفحه‌ای دارد: آزمایشِ فرم → TestPage، بقیه → ExtraTestPage،
         // پنل → صفحهٔ همان دسته. `hint` وضعیتِ پوشش را نگه می‌دارد، چون لینک

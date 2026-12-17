@@ -7,7 +7,7 @@ import { GUIDES, tierLabel, catPath } from "./testCatalog.js";
 import GuideCarousel from "./GuideCarousel.jsx";
 import GuideIcon from "./guideIcons.jsx";
 import { useSeoHead } from "./useSeoHead.js";
-import { SEO_PAGE_META } from "./seoMeta.js";
+import { SEO_PAGE_META, CANONICAL_TEST_ALIASES } from "./seoMeta.js";
 import { bidi } from "./bidi.jsx";
 import "./site.css";
 
@@ -207,6 +207,7 @@ export default function Tests() {
     const uniq = new Map();
     GUIDES.forEach((g) =>
       g.items.forEach((it) => {
+        if (CANONICAL_TEST_ALIASES[it.k]) return;
         if (!uniq.has(it.n)) uniq.set(it.n, it);
       })
     );

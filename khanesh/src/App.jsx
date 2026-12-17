@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
-import Tafsir from "./Tafsir";
+import Landing from "./Landing";
 import AuthGuard from "./AuthGuard";
 import Profile from "./Profile";
 import History from "./History";
@@ -32,11 +32,11 @@ function PrivateHead({ title = "تفسیر آزمایش" }) {
 //    index.html را برگرداند (try_files $uri /index.html در Nginx). اگر آن
 //    fallback نباشد، /app همین امروز هم روی رفرشِ مستقیم ۴۰۴ می‌دهد.
 //
-// ⚠️ صفحه‌های محتوایی (راهنماها و صفحهٔ فرود) با lazy بارگذاری می‌شوند.
-//    دلیلش اندازه است، نه سلیقه: متنِ ۱۷ دسته و ۴۶ آزمایش چند صد کیلوبایت
-//    است و بیمارِ روی موبایل که فقط آمده عددِ برگه‌اش را بفهمد، نباید منتظرِ
-//    دانلودِ آن بماند. مسیرِ "/" — یعنی خودِ ابزار — عمداً lazy نیست.
-const Landing = lazy(() => import("./Landing"));
+// ⚠️ صفحه‌های محتوایی و خودِ ابزارِ پس از ورود (/app/:mode) با lazy بارگذاری می‌شوند؛
+//    صفحهٔ فرود («/») عمداً غیر-lazy است تا در رندر اولیه هیچ پرش «در حال بارگذاری…»
+//    رخ ندهد و LCP و خزش اولیه بدون مکث باشد.
+const Tafsir = lazy(() => import("./Tafsir"));
+const NotFoundPage = lazy(() => import("./NotFoundPage.jsx"));
 const Tests = lazy(() => import("./Tests"));
 const CategoryPage = lazy(() => import("./CategoryPage"));
 const TestPage = lazy(() => import("./TestPage"));
@@ -107,8 +107,9 @@ export default function App() {
           <Route path="/history" element={<AuthGuard><PrivateHead title="تاریخچهٔ آزمایش‌ها" /><History /></AuthGuard>} />
           {/* راهنمای آزمایش‌ها: فهرستِ دسته‌ها و فهرستِ الفبایی */}
           <Route path="/tests" element={<Tests />} />
-          {/* صفحهٔ یک دسته (۱۷ دسته) و صفحهٔ یک آزمایش (۴۶ آزمایشِ فرم). */}
+          {/* صفحهٔ یک دسته (۱۶ دسته) و صفحهٔ یک آزمایش. */}
           <Route path="/tests/:cat" element={<CategoryPage />} />
+          <Route path="/test/t3_nmol" element={<Navigate to="/test/t3_ngdl" replace />} />
           <Route path="/test/:key" element={<TestPage />} />
           <Route path="/reference-ranges" element={<ReferenceRanges />} />
           <Route path="/units-guide" element={<UnitsGuide />} />
@@ -122,7 +123,7 @@ export default function App() {
           <Route path="/payment/simulated" element={<><PrivateHead title="درگاه آزمایشی پرداخت" /><PaymentSimulatedPage /></>} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

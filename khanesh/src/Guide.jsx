@@ -4,7 +4,7 @@ import { Nav, Footer } from "./Landing.jsx";
 import { SRC } from "./sources.js";
 import { useSeoHead } from "./useSeoHead.js";
 import { jalaliToIso } from "./jalali.js";
-import { buildTestSeoTitle, buildTestSeoDesc, buildTestJsonLd, cleanSeoDesc, SEO_BRAND_FA, SEO_ORIGIN } from "./seoMeta.js";
+import { buildCategorySeoTitle, buildTestSeoTitle, buildTestSeoDesc, buildTestJsonLd, cleanSeoDesc, SEO_BRAND_FA, SEO_ORIGIN } from "./seoMeta.js";
 import { bidi } from "./bidi.jsx";
 import "./site.css";
 
@@ -181,7 +181,7 @@ export default function Guide({ c }) {
 
   const seoTitle = isTest
     ? buildTestSeoTitle(testKey, c.title, c.seo?.title, c.aka, false)
-    : c.seo?.title || (isCat ? `${c.title} — راهنمای جامع و فهرست آزمایش‌ها` : c.title);
+    : c.seo?.title || (isCat ? buildCategorySeoTitle(c.title, false) : c.title);
 
   const rawDesc = c.seo?.description || c.card?.p?.[0] || (typeof c.about === "string" ? c.about : "");
   const seoDesc = isTest

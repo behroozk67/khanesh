@@ -6,6 +6,7 @@ import { catOfTest, catPath, tierLabel, relatedBlock } from "./testCatalog.js";
 import { CATEGORY_PAGES } from "./guideContent.js";
 import { TEST_PAGES } from "./testContent.js";
 import { SRC } from "./sources.js";
+import { CANONICAL_TEST_ALIASES } from "./seoMeta.js";
 import { interferenceBlocks, DRUG_POINTER, INTERFERENCE_SOURCES } from "./content/interference/index.js";
 
 // «WHO — راهنمای… (۲۰۲۴)» برای بندِ آستانه‌های راهنما. اگر شناسه در رجیستری
@@ -157,7 +158,7 @@ export default function TestPage() {
   const more = g && {
     h: `آزمایش‌های مرتبط در «${g.t}»`,
     items: g.items
-      .filter((it) => it.k !== key)
+      .filter((it) => it.k !== key && !CANONICAL_TEST_ALIASES[it.k])
       .map((it) => ({
         n: it.n,
         to: it.to,

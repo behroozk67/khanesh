@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { BRAND_FA } from "./Logo.jsx";
 
 export const SITE_ORIGIN = "https://azmayarapp.ir";
+export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-image.png`;
 
 function setMeta(key, value, isProperty = false) {
   if (typeof document === "undefined") return;
@@ -60,6 +61,7 @@ export function useSeoHead({
   canonical,
   robots = "index,follow",
   ogType = "website",
+  ogImage = DEFAULT_OG_IMAGE,
   jsonLd,
 }) {
   const jsonLdStr = jsonLd ? JSON.stringify(jsonLd) : "";
@@ -89,20 +91,29 @@ export function useSeoHead({
       const cleanDesc = description.replace(/\s+/g, " ").trim().slice(0, 180);
       setMeta("description", cleanDesc);
       setMeta("og:description", cleanDesc, true);
+      setMeta("twitter:description", cleanDesc);
     }
 
-    // ۴. متاتگ‌های OpenGraph
+    // ۴. متاتگ‌های OpenGraph و Twitter Card
+    const resolvedOgImage = ogImage && ogImage.startsWith("/") ? `${SITE_ORIGIN}${ogImage}` : (ogImage || DEFAULT_OG_IMAGE);
     setMeta("og:title", fullTitle, true);
     setMeta("og:type", ogType || "website", true);
     setMeta("og:site_name", BRAND_FA, true);
     setMeta("og:locale", "fa_IR", true);
+    setMeta("og:image", resolvedOgImage, true);
+    setMeta("og:image:width", "1200", true);
+    setMeta("og:image:height", "630", true);
+    setMeta("og:image:alt", fullTitle, true);
+    setMeta("twitter:card", "summary_large_image");
+    setMeta("twitter:title", fullTitle);
+    setMeta("twitter:image", resolvedOgImage);
 
     // ۵. ربات‌ها (Robots)
     setMeta("robots", robots || "index,follow");
 
     // ۶. داده‌های ساخت‌یافته (JSON-LD)
     setJsonLd(jsonLdStr);
-  }, [title, description, canonical, robots, ogType, jsonLdStr]);
+  }, [title, description, canonical, robots, ogType, ogImage, jsonLdStr]);
 }
 
 export function SeoHead(props) {

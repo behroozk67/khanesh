@@ -1,9 +1,10 @@
-import { Navigate } from "react-router-dom";
 import Guide from "./Guide.jsx";
+import NotFoundPage from "./NotFoundPage.jsx";
 import { extraBySlug, catPath, tierLabel, relatedBlock } from "./testCatalog.js";
 import { CATEGORY_PAGES } from "./guideContent.js";
 import { EXTRA_TESTS } from "./content/extraTests.js";
 import { SRC } from "./sources.js";
+import { CANONICAL_TEST_ALIASES } from "./seoMeta.js";
 import { interferenceBlocks, DRUG_POINTER, INTERFERENCE_SOURCES } from "./content/interference/index.js";
 
 // ============================================================
@@ -54,9 +55,8 @@ const COVERAGE = {
 
 export default function ExtraTestPage({ slug }) {
   const found = extraBySlug(slug);
-  // اسلاگی که در هیچ دسته‌ای نیست، یعنی لینکِ قدیمی یا آدرسِ دستی — برگشت به
-  // فهرست، نه صفحهٔ خالی. همان رفتارِ TestPage برای کلیدِ ناشناخته.
-  if (!found) return <Navigate to="/tests" replace />;
+  // اسلاگی که در هیچ دسته‌ای نیست → صفحهٔ ۴۰۴ شفاف با لینک به فهرست آزمایش‌ها
+  if (!found) return <NotFoundPage />;
 
   const { item, cat } = found;
   const x = EXTRA_TESTS[slug] || {};
@@ -158,7 +158,7 @@ export default function ExtraTestPage({ slug }) {
   const more = {
     h: `آزمایش‌های مرتبط در «${cat.t}»`,
     items: cat.items
-      .filter((it) => it.slug !== slug)
+      .filter((it) => it.slug !== slug && !CANONICAL_TEST_ALIASES[it.k])
       .map((it) => ({
         n: it.n,
         to: it.to,

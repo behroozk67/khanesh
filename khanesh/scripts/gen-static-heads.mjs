@@ -15,7 +15,7 @@ import { INTERFERENCE_SOURCES } from "../src/content/interference/index.js";
 import { jalaliToIso } from "../src/jalali.js";
 import { REVIEWER, REVIEW_SCOPE_FA, REVIEWER_JSONLD } from "../src/reviewer.js";
 import { OI, OI_PATH } from "../src/onlineInterpretationContent.js";
-import { SEO_PAGE_META, buildTestSeoTitle, buildTestSeoDesc, cleanSeoDesc, buildTestJsonLd } from "../src/seoMeta.js";
+import { SEO_PAGE_META, CANONICAL_TEST_ALIASES, buildCategorySeoTitle, buildTestSeoTitle, buildTestSeoDesc, cleanSeoDesc, buildTestJsonLd } from "../src/seoMeta.js";
 
 const BRAND_FA = "آزمایار اپ";
 const ORIGIN = process.env.SITE_ORIGIN || "https://azmayarapp.ir";
@@ -201,7 +201,7 @@ function renderTestsIndex() {
       <span>راهنمای آزمایش‌ها</span>
     </nav>
     <h1 style="font-size:2rem;font-weight:800;color:#0f172a;margin-bottom:1rem">راهنمای جامع آزمایش‌های پزشکی و چکاپ</h1>
-    <p style="font-size:1.1rem;color:#475569;margin-bottom:2.5rem">راهنمای تخصصی بیش از ۳۰۰ آزمایش پزشکی در ۱۶ دسته بالینی؛ رنج نرمال، علت بالا یا پایین بودن مقادیر، شرایط نمونه‌گیری و تفسیر تشخیصی.</p>
+    <p style="font-size:1.1rem;color:#475569;margin-bottom:2.5rem">راهنمای تخصصی بیش از ۲۸۰ آزمایش پزشکی در ۱۶ دسته بالینی؛ رنج نرمال، علت بالا یا پایین بودن مقادیر، شرایط نمونه‌گیری و تفسیر تشخیصی.</p>
     
     ${GUIDES.map(g => `
       <section style="margin-bottom:3rem">
@@ -210,7 +210,7 @@ function renderTestsIndex() {
         </h2>
         <p style="font-size:0.95rem;color:#64748b;margin-bottom:1rem">${escapeHtml(g.d || "")}</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0.75rem">
-          ${g.items.map(item => `
+          ${g.items.filter((item) => !CANONICAL_TEST_ALIASES[item.k]).map(item => `
             <a href="${item.to || testPath(item.k || item.slug)}" style="display:block;padding:0.75rem 1rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:0.5rem;text-decoration:none">
               <strong style="color:#0284c7;display:block">${escapeHtml(item.n || item.k)}</strong>
               ${item.u ? `<span style="font-size:0.8rem;color:#64748b">${escapeHtml(item.u)}</span>` : ""}
@@ -250,7 +250,7 @@ function renderCategoryPage(catId) {
       <section style="margin-top:2.5rem">
         <h2 style="font-size:1.4rem;font-weight:700;margin-bottom:1.25rem">فهرست آزمایش‌های این دسته</h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0.75rem">
-          ${(g?.items || []).map(item => `
+          ${(g?.items || []).filter((item) => !CANONICAL_TEST_ALIASES[item.k]).map(item => `
             <a href="${item.to || testPath(item.k || item.slug)}" style="display:block;padding:0.75rem 1rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:0.5rem;text-decoration:none">
               <strong style="color:#0284c7;display:block">${escapeHtml(item.n || item.k)}</strong>
               ${item.u ? `<span style="font-size:0.8rem;color:#64748b">${escapeHtml(item.u)}</span>` : ""}
@@ -457,7 +457,7 @@ const paths = ["/", "/tests", "/reference-ranges", "/units-guide", "/how-to-capt
 for (const g of GUIDES) paths.push(catPath(g.id));
 const keys = new Set();
 for (const g of GUIDES) for (const i of g.items) keys.add(i.k || i.slug);
-for (const k of [...keys].sort()) paths.push(testPath(k));
+for (const k of [...keys].sort()) if (!CANONICAL_TEST_ALIASES[k]) paths.push(testPath(k));
 
 const uniquePaths = [...new Set(paths)];
 let count = 0;
@@ -595,7 +595,7 @@ for (const p of uniquePaths) {
     };
   } else if (p === "/methodology") {
     title = `روش‌شناسی تفسیر آزمایش: از قاعده تا جملهٔ ساده — ${BRAND_FA}`;
-    description = "آزمایار اپ چطور تفسیر می‌کند: هر قاعده پیش از کد در سند قواعد بالینی ثبت می‌شود، منبعش کنار هر یافته می‌آید، واحد ناشناخته تفسیر نمی‌شود و هیچ تشخیصی داده نمی‌شود.";
+    description = "روش‌شناسی آزمایار اپ: هر قاعده پیش از کد در سند بالینی ثبت می‌شود، منبعش کنار یافته می‌آید، واحد ناشناخته تفسیر نمی‌شود و تشخیص قطعی داده نمی‌شود.";
     ogType = "article";
     bodyHtml = renderStaticArticle(title, description, [
       { t: "هر قاعده پیش از کد ثبت می‌شود", d: "هیچ آستانه‌ای حین کدنویسی اختراع نمی‌شود؛ هر قاعده با بازهٔ مرجع، آستانهٔ بحرانی، توصیهٔ پیگیری، سطح اطمینان، منبع و تاریخ بازبینی ثبت و سپس به موتور راه می‌یابد. منبع هر یافته کنار همان یافته در خروجی نمایش داده می‌شود." },
@@ -683,7 +683,7 @@ for (const p of uniquePaths) {
     };
   } else if (p === "/pricing") {
     title = `تعرفه و پلن‌های تفسیر آنلاین آزمایش — ${BRAND_FA}`;
-    description = "تعرفه پلن‌های تفسیر آزمایش خون آزمایار اپ: پلن پایه تک‌نوبت، پایش سلامت ۳ نوبته با تحلیل روند و گزارش رسمی PDF، و پلن خانواده ۶ نوبته. پرداخت امن شتاب از طریق درگاه زرین‌پال.";
+    description = "تعرفه پلن‌های تفسیر آزمایش خون آزمایار اپ: پلن پایه تک‌نوبت، پایش سلامت ۳ نوبته با تحلیل روند و PDF، و پلن خانواده ۶ نوبته با پرداخت امن زرین‌پال.";
     ogType = "website";
     bodyHtml = renderStaticArticle("تعرفه و پلن‌های تفسیر آزمایش آزمایار اپ", "انتخاب پلن مناسب برای چکاپ فردی یا پایش سلامت خانواده با ضمانت کیفیت خوانش و پرداخت امن زرین‌پال.", [
       { t: "پلن پایه (Starter)", d: "تفسیر کامل برگه آزمایش، بررسی تمام شاخص‌ها با بازه مرجع بالینی، تعیین فوریت و چکیده روان فارسی." },
@@ -703,7 +703,7 @@ for (const p of uniquePaths) {
     const catId = p.replace("/tests/", "");
     const cp = CATEGORY_PAGES[catId] || {};
     const catTitle = cp.title || catId;
-    title = `${catTitle} — راهنمای جامع و فهرست آزمایش‌ها — ${BRAND_FA}`;
+    title = buildCategorySeoTitle(catTitle, true);
     description = cleanDesc(cp.card?.p?.[0] || cp.p?.[0] || `راهنمای جامع آزمایش‌های دستهٔ ${catTitle}، رنج نرمال و دلایل انجام آزمایش در آزمایار اپ.`);
     ogType = "article";
     bodyHtml = renderCategoryPage(catId);
@@ -760,6 +760,9 @@ for (const p of uniquePaths) {
   html = html.replace(/<meta property="og:description" content=".*?"\s*\/?>/s, `<meta property="og:description" content="${escapeHtml(description)}" />`);
   html = html.replace(/<meta property="og:url" content=".*?"\s*\/?>/s, `<meta property="og:url" content="${canonical}" />`);
   html = html.replace(/<meta property="og:type" content=".*?"\s*\/?>/s, `<meta property="og:type" content="${ogType}" />`);
+  html = html.replace(/<meta property="og:image:alt" content=".*?"\s*\/?>/s, `<meta property="og:image:alt" content="${escapeHtml(title)}" />`);
+  html = html.replace(/<meta name="twitter:title" content=".*?"\s*\/?>/s, `<meta name="twitter:title" content="${escapeHtml(title)}" />`);
+  html = html.replace(/<meta name="twitter:description" content=".*?"\s*\/?>/s, `<meta name="twitter:description" content="${escapeHtml(description)}" />`);
 
   if (jsonLd) {
     const jsonLdTag = `<script type="application/ld+json" id="seo-jsonld">${JSON.stringify(jsonLd)}</script>\n  `;
