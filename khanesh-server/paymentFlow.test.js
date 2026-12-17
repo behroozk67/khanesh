@@ -22,6 +22,7 @@ globalThis.fetch = async (u, o) => {
   if (s.includes("zarinpal.com")) {
     let data;
     if (s.endsWith("request.json")) {
+      if (process.env.FAKE_ZARINPAL_FAIL === "1") return new Response(JSON.stringify({ errors: { message: "gateway down" } }), { status: 503 });
       const authority = "A00000000000000000000000000000" + (++n);
       // فقط تراکنشی که با auto_verify=false ساخته شده در فهرستِ تأییدنشده می‌نشیند (رفتارِ مستندِ زرین‌پال).
       if (JSON.parse(o.body).metadata?.auto_verify === false) unverified.add(authority);
@@ -281,6 +282,28 @@ test("پیش‌فاکتورِ برگهٔ اورژانسی هشدار دارد و
     assert.equal(normal.has_critical, false);
   });
 });
+
+test("P240: در شکستِ صدور پیش‌فاکتور زرین‌پال (۵۰۳)، هشدارِ اورژانس همچنان به بیمار می‌رسد ولی متنِ کامل قفل می‌ماند", async () => {
+  await withServer({ FAKE_ZARINPAL_FAIL: "1" }, async ({ tokenFor, call }) => {
+    const u = await tokenFor("09120000001");
+    const critical = { patient: PANEL.patient, testResults: "K 7.5", tests: [{ name: "Potassium", value: 7.5 }, { name: "Hemoglobin", value: 15, unit: "g/dL" }] };
+    const job = await runJob(call, u, critical);
+    assert.equal(job.status, "error");
+    assert.equal(job.status_code, 503);
+    assert.equal(job.has_critical, true, "پرچم بحرانی در خطای درگاه نباید گم شود");
+    assert.equal(job.urgency, "emergency", "سطح فوریت در خطای درگاه نباید گم شود");
+    assert.equal(job.result?.code, "PAYMENT_UNAVAILABLE");
+    assert.equal(job.result?.has_critical, true);
+    assert.equal(job.result?.urgency, "emergency");
+    assert.equal(job.result?.interpretation, undefined, "متنِ کاملِ تفسیر نباید در خطای درگاه لو برود");
+
+    const normal = await runJob(call, await tokenFor("09120000002"), PANEL);
+    assert.equal(normal.status, "error");
+    assert.equal(normal.status_code, 503);
+    assert.equal(normal.result?.has_critical, false);
+  });
+});
+
 
 test("پرداختِ بدونِ برگشت به سایت: بررسیِ دوره‌ای آن را تأیید و اعتبار را ثبت می‌کند", async () => {
   await withServer({ RECONCILE_MS: "200" }, async ({ tokenFor, call }) => {

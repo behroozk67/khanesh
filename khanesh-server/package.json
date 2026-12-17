@@ -14,7 +14,7 @@
     "promptfoo:view": "promptfoo view"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20.17"
   },
   "nodemonConfig": {
     "watch": [

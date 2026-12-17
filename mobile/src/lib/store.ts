@@ -57,19 +57,28 @@ export async function getRecord(id: string) {
 
 /** Saves a finished analysis; returns the stored record id (an older copy of the same sheet keeps its id). */
 export async function saveAnalysis(id: string, result: HistoryRecord["result"], patient: HistoryRecord["patient"]) {
-  // Fail closed: a reply without engine tests (old server path) could hide an urgent finding, so it is never shown as a result.
-  if (!Array.isArray(result._engine?.tests)) throw new Error("پاسخ سرور کامل نبود و نتیجه نمایش داده نشد. دوباره تلاش کنید.");
+  // Valid server "uninterpreted" response has summary + interpretation and no engine tests; keep fail-closed for anything else.
+  const isValidUninterpreted =
+    (result as { _uninterpreted?: unknown })._uninterpreted === true &&
+    typeof (result as { summary?: unknown }).summary === "string" &&
+    typeof (result as { interpretation?: unknown }).interpretation === "string";
+  if (!Array.isArray(result._engine?.tests) && !isValidUninterpreted) {
+    throw new Error("پاسخ سرور کامل نبود و نتیجه نمایش داده نشد. دوباره تلاش کنید.");
+  }
+  const normalizedResult = Array.isArray(result._engine?.tests)
+    ? result
+    : { ...result, _engine: { ...(result._engine ?? {}), tests: [] } };
   const rec: HistoryRecord = {
     id,
     at: new Date().toISOString(),
-    sampleDate: typeof result._engine?.context?.sample_date === "string" ? result._engine.context.sample_date : null,
-    sig: sheetSig(result),
+    sampleDate: typeof normalizedResult._engine?.context?.sample_date === "string" ? normalizedResult._engine.context.sample_date : null,
+    sig: sheetSig(normalizedResult),
     patient,
-    result,
+    result: normalizedResult,
   };
   const next = upsert(await loadHistory(), rec);
   await write(KEY_HISTORY, next);
-  return next.find((r) => r.sig === rec.sig || (rec.sampleDate && r.sampleDate === rec.sampleDate))?.id ?? id;
+  return next.find((r) => r.id === rec.id || (r.sig === rec.sig && (!rec.sampleDate || !r.sampleDate || r.sampleDate === rec.sampleDate)))?.id ?? id;
 }
 
 export async function removeRecord(id: string) {

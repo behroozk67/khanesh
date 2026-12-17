@@ -22,7 +22,7 @@ import { getUnit } from './rules/refs.js';
 import { compareSeries, comparisonFa, faDate, toTime } from './rules/history.js';
 import {
   insertLabEvent, listLabEvents, getLabEvent, getLabEventByJob,
-  getOwnerObservations, deleteLabEvent, deleteOwnerHistory,
+  getOwnerObservations, deleteLabEvent, deleteOwnerHistory, updateJobSampleDate,
 } from './database.js';
 
 const router = express.Router();
@@ -172,9 +172,10 @@ router.patch('/labs/:id', ...guard, async (req, res) => {
     if (t > Date.now() + 24 * 3600 * 1000) return res.status(400).json({ error: 'تاریخِ آزمایش نمی‌تواند در آینده باشد.' });
     const ev = await getLabEvent(req.historyOwner, req.params.id);
     if (!ev) return res.status(404).json({ error: 'این آزمایش در تاریخچه پیدا نشد.' });
+    const takenIso = new Date(t).toISOString();
     await insertLabEvent({
       id: ev.id, owner: req.historyOwner, jobId: ev.job_id,
-      takenAt: new Date(t).toISOString(),
+      takenAt: takenIso,
       source: ev.source,
       labName: String(req.body?.labName ?? ev.lab_name ?? '').slice(0, 80) || null,
       observations: (ev.observations ?? []).map((o) => ({
@@ -182,6 +183,7 @@ router.patch('/labs/:id', ...guard, async (req, res) => {
         abnormal: o.abnormal === 1, dir: o.dir,
       })),
     });
+    if (ev.job_id) await updateJobSampleDate(ev.job_id, takenIso.slice(0, 10)).catch(() => {});
     return res.json({ ok: true });
   } catch (e) {
     console.error('DB Error in PATCH /api/history/labs/:id:', e.message);

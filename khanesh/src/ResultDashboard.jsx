@@ -123,7 +123,8 @@ export default function ResultDashboard({
     () => {
       if (overall == null) return null;
       const rows = Array.isArray(result?.extracted_tests) && result.extracted_tests.length ? result.extracted_tests : all;
-      return hashStr(rows.map((t) => `${t.name ?? t.key}:${t.value}`).sort().join('|'));
+      // P240: سرور نام ردیف استخراج‌شده را در `test` می‌گذارد؛ خواندن `name ?? key` باعث می‌شد نام به undefined تبدیل شود.
+      return hashStr(rows.map((t) => `${t.test ?? t.name ?? t.key ?? ''}:${t.value}`).sort().join('|'));
     },
     [result, all, overall]
   );

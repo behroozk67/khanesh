@@ -435,8 +435,31 @@ export async function purgeOldJobs(days) {
   const d = Math.max(MIN_JOB_RETENTION_DAYS, Math.floor(Number(days)));
   if (!Number.isFinite(d)) throw new Error('purgeOldJobs: days نامعتبر');
   const db = await dbConn();
-  const r = await withWriteLock(() => db.run(`DELETE FROM jobs WHERE created_at < datetime('now', ?)`, [`-${d} days`]));
-  return r.changes ?? 0;
+  const cutoff = `-${d} days`;
+  const release = await beginTx(db);
+  try {
+    // P240: انقضای ۷۳۰ روزه شامل رویدادها و مشاهدات عددی تاریخچه هم می‌شود، نه فقط جدول jobs.
+    await db.run(
+      `DELETE FROM lab_observations WHERE lab_id IN (
+         SELECT id FROM lab_events WHERE created_at < datetime('now', ?)
+            OR (job_id IS NOT NULL AND job_id IN (SELECT id FROM jobs WHERE created_at < datetime('now', ?)))
+       )`,
+      [cutoff, cutoff]
+    );
+    await db.run(
+      `DELETE FROM lab_events WHERE created_at < datetime('now', ?)
+          OR (job_id IS NOT NULL AND job_id IN (SELECT id FROM jobs WHERE created_at < datetime('now', ?)))`,
+      [cutoff, cutoff]
+    );
+    const r = await db.run(`DELETE FROM jobs WHERE created_at < datetime('now', ?)`, [cutoff]);
+    await db.exec('COMMIT');
+    return r.changes ?? 0;
+  } catch (e) {
+    await db.exec('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    release();
+  }
 }
 
 // ── اعضای خانواده (P131) ─────────────────────────────────────
@@ -519,6 +542,22 @@ export async function updateJobResult(jobId, status, resultJson) {
     `UPDATE jobs SET status = ?, result_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [status, JSON.stringify(resultJson), jobId]
   ));
+}
+
+/** P240: همگام‌سازی تاریخ نمونهٔ ویرایش‌شده در تاریخچه با result_json جدول jobs (تا priorFromStoredResult تاریخ جدید را بخواند). */
+export async function updateJobSampleDate(jobId, sampleDate) {
+  if (!jobId || !sampleDate) return false;
+  const db = await dbConn();
+  return withWriteLock(async () => {
+    const row = await db.get(`SELECT result_json FROM jobs WHERE id = ?`, [jobId]);
+    if (!row?.result_json) return false;
+    let parsed;
+    try { parsed = JSON.parse(row.result_json); } catch { return false; }
+    if (!parsed || typeof parsed !== 'object' || !parsed._engine) return false;
+    parsed._engine.context = { ...(parsed._engine.context ?? {}), sample_date: String(sampleDate).slice(0, 10) };
+    await db.run(`UPDATE jobs SET result_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [JSON.stringify(parsed), jobId]);
+    return true;
+  });
 }
 
 export async function getUserJobs(userId) {
@@ -653,13 +692,19 @@ export async function deleteLabEvent(owner, labId) {
   }
 }
 
-/** پاک‌سازیِ کاملِ تاریخچهٔ یک مالک (حذفِ حساب). */
+/** پاک‌سازیِ کاملِ تاریخچهٔ یک مالک (همراه با کارهای ثبت‌شدهٔ همان مالک در جدول jobs؛ P240). */
 export async function deleteOwnerHistory(owner) {
   const db = await dbConn();
   const release = await beginTx(db);
   try {
     await db.run(`DELETE FROM lab_observations WHERE lab_id IN (SELECT id FROM lab_events WHERE owner = ?)`, [owner]);
     await db.run(`DELETE FROM lab_events WHERE owner = ?`, [owner]);
+    const m = /^u:(\d+)(?::m:(\d+))?$/.exec(String(owner ?? ''));
+    if (m) {
+      const uid = Number(m[1]);
+      if (m[2] != null) await db.run(`DELETE FROM jobs WHERE user_id = ? AND member_id = ?`, [uid, Number(m[2])]);
+      else await db.run(`DELETE FROM jobs WHERE user_id = ? AND member_id IS NULL`, [uid]);
+    }
     await db.exec('COMMIT');
   } catch (e) {
     await db.exec('ROLLBACK').catch(() => {});
@@ -726,9 +771,9 @@ export async function listStuckPayments() {
     AND created_at < datetime('now', '-20 minutes') AND created_at > datetime('now', '-7 days')`);
 }
 
-// «paid» و اعتبار در یک تراکنش: سقوط بینِ این دو، پرداختِ paidِ بی‌اعتبار نمی‌گذارد.
+// «paid»، اعتبار و (در صورت بازشدنِ کار) ذخیرهٔ نتیجه در یک تراکنش: سقوط بینِ این‌ها پرداختِ paidِ بی‌نتیجه یا بی‌اعتبار نمی‌گذارد (P240).
 // firstTime=true فقط برای اولین تأیید؛ تأیید دوباره (callback + refresh + بررسیِ دوره‌ای) اعتبار را دوباره اضافه نمی‌کند.
-export async function settlePaymentRecord(authority, { refId, cardPan, cardHash }, credit = null) {
+export async function settlePaymentRecord(authority, { refId, cardPan, cardHash }, credit = null, jobSave = null) {
   const db = await dbConn();
   const release = await beginTx(db);
   try {
@@ -740,6 +785,12 @@ export async function settlePaymentRecord(authority, { refId, cardPan, cardHash 
     );
     const firstTime = r.changes === 1;
     if (firstTime && credit?.userId) await _addUserCredits(db, credit.userId, credit.credits, credit.planId);
+    if (jobSave?.jobId && jobSave.resultJson !== undefined) {
+      await db.run(
+        `UPDATE jobs SET status = 'completed', result_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [JSON.stringify(jobSave.resultJson), jobSave.jobId]
+      );
+    }
     await db.exec('COMMIT');
     return { firstTime };
   } catch (e) {
@@ -838,6 +889,44 @@ export async function deductUserCredit(userId, { free = false } = {}) {
     );
     return r.changes === 1;
   });
+}
+
+/**
+ * P240: کسر ۱ اعتبار و ذخیرهٔ نتیجهٔ کامل‌شده در یک تراکنشِ واحد (سقوط بینِ کسر و ذخیره دیگر اعتبار را نمی‌سوزاند).
+ */
+export async function deductCreditAndSaveJob(userId, { free = false, jobId, resultJson } = {}) {
+  if (!userId) return false;
+  const db = await dbConn();
+  const release = await beginTx(db);
+  try {
+    let r;
+    if (!free) {
+      r = await db.run(`UPDATE users SET credits = credits - 1 WHERE id = ? AND credits > 0`, [userId]);
+    } else {
+      const now = new Date().toISOString();
+      r = await db.run(
+        `UPDATE users
+         SET free_credits = CASE WHEN free_credits > 0 AND trial_until > ? THEN free_credits - 1 ELSE free_credits END,
+             credits      = CASE WHEN free_credits > 0 AND trial_until > ? THEN credits ELSE credits - 1 END
+         WHERE id = ? AND ((free_credits > 0 AND trial_until > ?) OR credits > 0)`,
+        [now, now, userId, now]
+      );
+    }
+    const ok = r.changes === 1;
+    if (ok && jobId && resultJson !== undefined) {
+      await db.run(
+        `UPDATE jobs SET status = 'completed', result_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [JSON.stringify(resultJson), jobId]
+      );
+    }
+    await db.exec('COMMIT');
+    return ok;
+  } catch (e) {
+    await db.exec('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    release();
+  }
 }
 
 export async function getUserPlan(userId) {

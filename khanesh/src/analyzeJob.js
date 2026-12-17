@@ -209,6 +209,12 @@ export async function pollJob(id, { onProgress, signal } = {}) {
     if (data.status === "error" || (data.status_code && data.status_code >= 400)) {
       const err = new Error(data.result?.error || "تحلیل با خطا مواجه شد.");
       if (data.result?.code) err.code = data.result.code;
+      const hasCrit = data.result?.has_critical === true || data.has_critical === true;
+      const urg = data.result?.urgency ?? data.urgency ?? null;
+      const banner = data.result?.critical_banner ?? data.critical_banner ?? null;
+      if (hasCrit) err.has_critical = true;
+      if (urg) err.urgency = urg;
+      if (banner) err.critical_banner = banner;
       throw err;
     }
     storeResult(data.result);

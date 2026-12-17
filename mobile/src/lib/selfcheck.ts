@@ -60,6 +60,26 @@ eq(knownTests(list)[0].name, "هموگلوبین");
 eq(overview([], now), null);
 eq(overview(list, now)!.score, 66);
 eq(sheetSig({ extracted_tests: [{ name: "a", value: 1 }, { name: "b", value: 2 }] }), sheetSig({ extracted_tests: [{ name: "b", value: 2 }, { name: "a", value: 1 }] }));
+// P240: server extracted_tests uses `test` field — ALT 25 vs AST 25 must NOT collide
+eq(
+  sheetSig({ extracted_tests: [{ test: "ALT", value: "25 U/L" }] }) !== sheetSig({ extracted_tests: [{ test: "AST", value: "25 U/L" }] }),
+  true,
+  "ALT 25 and AST 25 must have different signatures",
+);
+// P240: identical values on two different sample dates stay as 2 distinct visits
+const d1 = upsert([], { ...rec("v1", "2026-01-02T00:00:00Z", 80, [14, "g/dL"], "2026-01-02"), sig: "same" });
+eq(upsert(d1, { ...rec("v2", "2026-02-02T00:00:00Z", 80, [14, "g/dL"], "2026-02-02"), sig: "same" }).length, 2, "different sample dates must not overwrite");
+// P240: two disjoint panels on the same sample date stay as 2 separate records
+const p1: HistoryRecord = { ...rec("p1", "2026-01-02T00:00:00Z", 80, [14, "g/dL"], "2026-01-02"), sig: "s-cbc" };
+const p2: HistoryRecord = {
+  id: "p2", at: "2026-01-02T01:00:00Z", sampleDate: "2026-01-02", sig: "s-tsh",
+  patient: { age: null, sex: null },
+  result: { _engine: { tests: [{ key: "TSH", name: "TSH", value: 2.1, unit: "µIU/mL", range: "0.4 - 4.5", abnormal: false }] } },
+};
+eq(upsert(upsert([], p1), p2).length, 2, "disjoint panels on same date must not overwrite");
+// P240: overview daysSince uses sampleDate, not upload timestamp
+const dated = [rec("dt", "2026-01-31T00:00:00Z", 80, [14, "g/dL"], "2026-01-01")];
+eq(overview(dated, Date.parse("2026-02-01T00:00:00Z"))!.daysSince, 31, "daysSince uses sampleDate (31 days, not 1)");
 
 // ---------- habit challenges ----------
 eq(dayOfWeek(new Date(2026, 10, 7)), 0, "2026-11-07 is Saturday = 0");

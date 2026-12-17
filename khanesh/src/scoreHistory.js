@@ -46,7 +46,9 @@ export function recordScore(owner, score, sig, sampleDate = null) {
     const list = (Array.isArray(all[owner]) ? all[owner] : []).filter(
       (e) => e && e.v === SCORE_VERSION && typeof e.date === 'string' && Number.isFinite(e.score)
     );
-    let cur = list.find((e) => e.sig === sig) ?? (sampleDate ? list.find((e) => e.sampleDate === sampleDate) : undefined);
+    // P240: تکرار مقدارهای یکسان در دو تاریخ نمونهٔ متفاوت نباید نقطهٔ قبلی را پاک کند.
+    let cur = list.find((e) => e.sig === sig && (!sampleDate || !e.sampleDate || e.sampleDate === sampleDate))
+      ?? (sampleDate ? list.find((e) => e.sampleDate === sampleDate && e.sig === sig) : undefined);
     // همان برگه دوباره تفسیر شد (مثلاً با موتورِ تازه): امتیازش جایگزین می‌شود، نوبتِ تازه نیست.
     if (cur) { cur.score = score; cur.sig = sig; if (sampleDate) cur.sampleDate = sampleDate; }
     if (!cur) {

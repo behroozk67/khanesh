@@ -49,6 +49,7 @@ export default function Interpret() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState("");
+  const [errorAlert, setErrorAlert] = useState<Pick<PaymentRequired, "has_critical" | "urgency" | "critical_banner"> | null>(null);
   const [mismatch, setMismatch] = useState(false); // server asked: is this sheet really yours?
   const [pay, setPay] = useState<{ req: PaymentRequired; jobId: string; patient: Patient } | null>(null);
   const [paying, setPaying] = useState(false);
@@ -63,6 +64,7 @@ export default function Interpret() {
     abort.current = ctl;
     setBusy(true);
     setError("");
+    setErrorAlert(null);
     try {
       const r = await pollJob(id, { signal: ctl.signal, onProgress: (p) => setProgress((prev) => ({ ...prev, ...p })) });
       // AnalyzeResult has an index signature, so `in` can't narrow the union.
@@ -81,8 +83,12 @@ export default function Interpret() {
     } catch (e) {
       if (!ctl.signal.aborted) {
         failure();
-        setError((e as Error).message);
-        setMismatch((e as ApiError).code === "PATIENT_MISMATCH");
+        const err = e as ApiError;
+        setError(err.message);
+        setMismatch(err.code === "PATIENT_MISMATCH");
+        setErrorAlert(err.has_critical || err.urgency === "soon"
+          ? { has_critical: err.has_critical === true, urgency: err.urgency ?? null, critical_banner: err.critical_banner ?? null }
+          : null);
       }
     } finally {
       setBusy(false);
@@ -227,6 +233,7 @@ export default function Interpret() {
 
   async function run(ignoreMismatch = false) {
     setError("");
+    setErrorAlert(null);
     setMismatch(false);
     setPay(null);
     thump();
@@ -260,17 +267,25 @@ export default function Interpret() {
   const hasInput = manual || images.length > 0;
   const ageNum = parseFloat(toLatin(age));
   const built = buildManual(vals, urine, sex, age.trim() && Number.isFinite(ageNum) ? ageNum * UNIT_YEARS[unit] : null, !!preg.pregnant);
-  const errorView = !!error && (
-    <Animated.View entering={FadeIn}>
-      <T style={{ color: C.bad }}>{error}</T>
+  const errorNotice = errorAlert ? payNotice(errorAlert) : null;
+  const errorView = (!!error || !!errorNotice) && (
+    <Animated.View entering={FadeIn} style={{ gap: 10 }}>
+      {errorNotice && (
+        <View style={[s.notice, { borderColor: errorNotice.tone === "bad" ? C.bad : C.warn, backgroundColor: errorNotice.tone === "bad" ? C.badSoft : C.amberSoft }]}>
+          <T b style={{ color: errorNotice.tone === "bad" ? C.bad : C.noteInk }}>{errorNotice.title}</T>
+          <T style={{ color: errorNotice.tone === "bad" ? C.bad : C.noteInk }}>{errorNotice.body}</T>
+        </View>
+      )}
+      {!!error && <T style={{ color: C.bad }}>{error}</T>}
       {mismatch && hasInput && !busy && (
-        <View style={{ gap: 8, marginTop: 12 }}>
+        <View style={{ gap: 8, marginTop: 4 }}>
           <Button title="ادامه بده" onPress={() => run(true)} />
           <Button
             kind="outline"
             title="منصرف شدم"
             onPress={() => {
               setError("");
+              setErrorAlert(null);
               setMismatch(false);
             }}
           />

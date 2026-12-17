@@ -176,7 +176,17 @@ export function jobView(j) {
     pages_total: j.pagesTotal,
     pages_done: j.pagesDone,
     last_page_tests: j.lastPageTests,
-    ...(j.status === "running" ? {} : { status_code: j.statusCode, result: j.result }),
+    ...(j.status === "running" ? {} : {
+      status_code: j.statusCode,
+      result: j.result,
+      ...(j.status === "error" && (j.result?.has_critical === true || j.result?.urgency)
+        ? {
+            has_critical: j.result.has_critical === true,
+            urgency: j.result.urgency ?? null,
+            critical_banner: j.result.critical_banner ?? null,
+          }
+        : {}),
+    }),
   };
 }
 

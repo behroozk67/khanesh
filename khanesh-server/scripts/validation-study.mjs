@@ -50,24 +50,67 @@ export function exportRows(jobRows) {
   return out;
 }
 
-/** CSVِ پرشده → شاخص‌ها. سطرِ بی‌پاسخ شمرده نمی‌شود. */
+/** نرمال‌سازی برچسبِ فوریت (فارسی/انگلیسی) برای جدول توافق و زیرگروه اورژانس (P240). */
+function normUrg(v) {
+  const s = String(v ?? "").trim().toLowerCase();
+  if (!s) return null;
+  if (/اورژانس|emergency/.test(s)) return "emergency";
+  if (/۲۴|24|۴۸|48|به‌زودی|به زودی|فوری|soon/.test(s)) return "soon";
+  if (/هفته|week/.test(s)) return "this_week";
+  if (/معمول|عادی|routine/.test(s)) return "routine";
+  if (/بدون|طبیعی|none/.test(s)) return "none";
+  return s;
+}
+
+/** CSVِ پرشده → شاخص‌ها (با تفکیک زیرگروه اورژانس، جدول توافق و شمارش ردیف‌های بی‌پاسخ؛ P240). */
 export function score(rows) {
   const [head, ...body] = rows;
   const col = (name) => head.indexOf(name);
-  const [ocr, urg, , missed, wrong] = REVIEW_COLS.map(col);
+  const engUrgCol = col("فوریت موتور");
+  const [ocr, urg, urgTrue, missed, wrong] = REVIEW_COLS.map(col);
   const yes = (v) => /^\s*(بله|yes|y)\s*$/i.test(v ?? "");
   const no = (v) => /^\s*(خیر|no|n)\s*$/i.test(v ?? "");
   const filled = (v) => String(v ?? "").trim() && !/^\s*(-|ندارد|خیر|no)\s*$/i.test(v);
-  const answered = body.filter((r) => yes(r[ocr]) || no(r[ocr]) || String(r[urg] ?? "").trim());
+  // سطرهایی که فقط ستون یافتهٔ جاافتاده یا جملهٔ خطرناک در آن‌ها پر شده نیز نباید گم شوند (P240).
+  const answered = body.filter(
+    (r) => yes(r[ocr]) || no(r[ocr]) || String(r[urg] ?? "").trim() || String(r[urgTrue] ?? "").trim() || filled(r[missed]) || filled(r[wrong])
+  );
   const u = (k) => answered.filter((r) => String(r[urg] ?? "").trim() === k).length;
   const urgN = u("درست") + u("کم") + u("زیاد");
   const pct = (a, b) => (b ? Math.round((1000 * a) / b) / 10 : null);
+
+  // زیرگروه اورژانس و جدول توافقِ موتور در برابر پزشک
+  let emergReviewed = 0;
+  let emergUnder = 0;
+  const confusion = {};
+  for (const r of answered) {
+    const eng = engUrgCol >= 0 ? normUrg(r[engUrgCol]) : null;
+    const judge = String(r[urg] ?? "").trim();
+    const doc = normUrg(r[urgTrue]) ?? (judge === "درست" ? eng : null);
+    if (eng && doc) {
+      confusion[eng] ??= {};
+      confusion[eng][doc] = (confusion[eng][doc] ?? 0) + 1;
+    }
+    if (doc === "emergency") {
+      emergReviewed++;
+      if (judge === "کم" || (eng && eng !== "emergency")) emergUnder++;
+    }
+  }
+
   return {
+    total_rows: body.length,
     sheets_reviewed: answered.length,
+    unanswered_rows: body.length - answered.length,
     ocr_correct_pct: pct(answered.filter((r) => yes(r[ocr])).length, answered.filter((r) => yes(r[ocr]) || no(r[ocr])).length),
     urgency: { correct: u("درست"), under: u("کم"), over: u("زیاد") },
     urgency_correct_pct: pct(u("درست"), urgN),
-    under_triage_pct: pct(u("کم"), urgN),   // خطرناک‌ترین شاخص
+    under_triage_pct: pct(u("کم"), urgN),   // کم‌برآورد کل
+    emergency_subgroup: {
+      reviewed: emergReviewed,
+      under: emergUnder,
+      under_triage_pct: pct(emergUnder, emergReviewed),   // معیار پروتکل: صفر مورد در گروه اورژانس
+    },
+    urgency_confusion: confusion,
     sheets_with_missed_finding: answered.filter((r) => filled(r[missed])).length,
     sheets_with_wrong_or_dangerous_sentence: answered.filter((r) => filled(r[wrong])).length,
   };

@@ -18,7 +18,7 @@ import { REF, ALL, CATS, statusOf, isPediatricMonths, LOCAL_STATES, SECTIONS, se
 // ============================================================
 
 export default function EntryGrid({
-  vals, setVal, prevVals, setPrevVal, sex, months, pregnant = false, compareMode,
+  vals, setVal, prevVals, setPrevVal, sex, months, pregnant = false, gestWeeks = null, compareMode,
   search, setSearch, activeCat, errs, onPreview, previewOpen,
   urine = {}, setUrine,
 }) {
@@ -40,8 +40,8 @@ export default function EntryGrid({
     const v = toNumber(raw);
     const [mn, mx] = m.hard;
     const bad = raw !== "" && (isNaN(v) || v < mn || v > mx);
-    const st = raw !== "" && !isNaN(v) && !bad ? statusOf(k, v, sex, months, { pregnant }) : null;
-    const r = m.range(sex, months, { pregnant });
+    const st = raw !== "" && !isNaN(v) && !bad ? statusOf(k, v, sex, months, { pregnant, gestWeeks }) : null;
+    const r = m.range(sex, months, { pregnant, gestWeeks });
     const S = st ? LOCAL_STATES[st] : null;
     return (
       <div key={k} className={`cell${bad ? " is-bad" : ""}`}>

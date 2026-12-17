@@ -59,7 +59,9 @@ export default function Tafsir() {
   const sex = profile?.sex ?? "";
   const age = profile?.ageValue != null ? String(profile.ageValue) : "";
   const ageUnit = profile?.ageUnit || "year";
-  const pregnant = !!patientFromProfile(profile).pregnant;
+  const patientMeta = patientFromProfile(profile);
+  const pregnant = !!patientMeta.pregnant;
+  const gestWeeks = typeof patientMeta.gestWeeks === "number" ? patientMeta.gestWeeks : null;
   const conditions = profile?.conditions ?? [];
   const [vals, setVals] = useState({});
   const [urine, setUrineVals] = useState({});
@@ -72,6 +74,7 @@ export default function Tafsir() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState(null);
   const [aiError, setAiError] = useState("");
+  const [aiAlert, setAiAlert] = useState(null);
   const [mismatchError, setMismatchError] = useState(false);
   const [ioError, setIoError] = useState("");   // خطای واردات/خروجی JSON
   const [images, setImages] = useState([]);      // [{id, dataUrl, sizeKB, origKB}]
@@ -119,6 +122,9 @@ export default function Tafsir() {
           if (!mountedRef.current || e.name === "AbortError") return;
           if (e.code === "auth_required") { window.location.assign("/app"); return; }
           setAiError(e.message);
+          setAiAlert(e.has_critical || e.urgency === "soon"
+            ? { hasCritical: e.has_critical === true, urgency: e.urgency ?? null, criticalBanner: e.critical_banner ?? null }
+            : null);
         })
         .finally(() => { if (mountedRef.current) { setAiLoading(false); setAiProgress(null); } });
       return;
@@ -201,7 +207,7 @@ export default function Tafsir() {
         errs.push({ key: k, label: REF[k].label, value: v, min: mn, max: mx });
         return;
       }
-      const status = statusOf(k, v, sex, months, { pregnant });
+      const status = statusOf(k, v, sex, months, { pregnant, gestWeeks });
       if (status === "crit") criticalCount++;
       rows.push({ k, v, status });
     });
@@ -209,13 +215,13 @@ export default function Tafsir() {
   // months (از age+ageUnit) را مستقیم وابسته می‌کنیم: هم درست است هم warning
   //    exhaustive-deps را رفع می‌کند. «۵ سال → ۵ ماه» محدوده‌ها را عوض می‌کند و
   //    باید جدول را دوباره بسازد.
-  }, [vals, sex, months, pregnant]);
+  }, [vals, sex, months, pregnant, gestWeeks]);
 
   // ساخت متن نتایج برای فرستادن به AI
   function buildTestText() {
     return [
       ...rows.map((r) => {
-        const m = REF[r.k]; const ref = m.range(sex, months, { pregnant });
+        const m = REF[r.k]; const ref = m.range(sex, months, { pregnant, gestWeeks });
         return `${m.label}: ${r.v} ${m.unit} (محدوده طبیعی: ${ref.low}-${ref.high})`;
       }),
       ...urineRows.map((f) => `ادرار — ${f.label}: ${urine[f.k]} ${f.unit ?? ""}`.trim()),
@@ -268,7 +274,7 @@ export default function Tafsir() {
 
   // فراخوانی سرور برای تفسیر
   async function runAI(ignoreMismatch = false) {
-    setAiError(""); setMismatchError(false); setAiResult(null); setLastAt(null);
+    setAiError(""); setAiAlert(null); setMismatchError(false); setAiResult(null); setLastAt(null);
     if (!profileReady) { setAiError(profileErr || "پروفایل هنوز بارگذاری نشده است."); return; }
     // specs/011: هر حالت فقط ورودیِ خودش را می‌فرستد — عکس یا PDF در حالتِ فایل، اعداد در حالتِ دستی.
     if (usePhotos && images.length === 0) {
@@ -337,6 +343,9 @@ export default function Tafsir() {
             ? "اتصال به اینترنت برقرار نشد. اتصال خود را بررسی کنید."
             : e.message
         );
+        setAiAlert(e?.has_critical || e?.urgency === "soon"
+          ? { hasCritical: e.has_critical === true, urgency: e.urgency ?? null, criticalBanner: e.critical_banner ?? null }
+          : null);
       }
     } finally {
       abortRef.current = null;
@@ -549,7 +558,7 @@ export default function Tafsir() {
             <EntryGrid
               vals={vals} setVal={setVal}
               prevVals={prevVals} setPrevVal={setPrevVal}
-              sex={sex} months={months} pregnant={sex === "female" && pregnant} compareMode={compareMode}
+              sex={sex} months={months} pregnant={sex === "female" && pregnant} gestWeeks={sex === "female" && pregnant ? gestWeeks : null} compareMode={compareMode}
               search={search} setSearch={setSearch}
               activeCat={activeCat}
               urine={urine} setUrine={setUrine}
@@ -565,7 +574,7 @@ export default function Tafsir() {
             {show && rows.length > 0 && !aiResult && (
               <LocalPreview
                 rows={rows} vals={vals} prevVals={prevVals}
-                sex={sex} months={months} pregnant={sex === "female" && pregnant} compareMode={compareMode}
+                sex={sex} months={months} pregnant={sex === "female" && pregnant} gestWeeks={sex === "female" && pregnant ? gestWeeks : null} compareMode={compareMode}
                 criticalCount={criticalCount}
                 expanded={expanded} setExpanded={setExpanded}
                 onExport={onExport} onImport={onImport} ioError={ioError}
@@ -590,10 +599,10 @@ export default function Tafsir() {
           onClearResumed={() => { clearResult(); setResumed(null); }}
           onDismissPayment={() => { clearJob(); clearResult(); setAiResult(null); setResumed(null); }}
           aiLoading={aiLoading} aiProgress={aiProgress}
-          aiError={aiError} aiResult={aiResult}
+          aiError={aiError} aiAlert={aiAlert} aiResult={aiResult}
           mismatchError={mismatchError}
           onIgnoreMismatch={() => runAI(true)}
-          onCancelMismatch={() => { setAiError(""); setMismatchError(false); }}
+          onCancelMismatch={() => { setAiError(""); setAiAlert(null); setMismatchError(false); }}
           typedCount={0}
           canRun={profileReady && (usePhotos ? images.length > 0 : rows.length + urineRows.length > 0)}
           runAI={() => runAI(false)}

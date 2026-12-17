@@ -92,7 +92,7 @@ import {
   initDb, closeDb, createJobRecord, updateJobResult, getUserJobs, getJobById,
   getLatestCompletedJob, getRecentCompletedJobs, saveContactMessage, purgeOldJobs,
   createPaymentRecord, createPaymentRecordIfAbsent, getPaymentByAuthority, markPaymentVerifying, settlePaymentRecord, listStuckPayments, markPaymentFailed,
-  getUserCredits, addUserCredits, deductUserCredit, getUserPlan, countRecentJobs, getFreeCredits
+  getUserCredits, addUserCredits, deductUserCredit, deductCreditAndSaveJob, getUserPlan, countRecentJobs, getFreeCredits
 } from "./database.js";
 import { notifyNewContactMessage } from "./notifier.js";
 import { getZarinpalConfig, requestPayment, verifyPayment, listUnverified } from "./zarinpal.js";
@@ -1790,6 +1790,7 @@ const analyzeHandler = async (req, res) => {
     if (!engineCandidate && (!LEGACY_ALLOWED || USE_GRAPH || recognizedAtFallback)) {
       console.warn("⚠️ موتور برگه را نشناخت و مسیرِ قدیم بسته است — نتیجهٔ «تفسیر نشد» بی‌فراخوانیِ مدل");
       const out = buildUninterpretedResult(unmappedAtFallback, { listShown: extractedTests.length > 0, recognized: recognizedAtFallback, readNegative: readNegativeAtFallback });
+      out._uninterpreted = true;   // کلاینت موبایل این پاسخ معتبر را «ناقص» تلقی نکند (P240)
       req._uninterpreted = true;   // «تفسیر نشد» پول و اعتبار نمی‌گیرد (P129؛ گارانتیِ صفحهٔ اصلی)
       if (recognizedAtFallback) ocrWarnings.push(recognizedAtFallback);
       if (extractedTests.length) out.extracted_tests = extractedTests;
@@ -2402,9 +2403,9 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
         || paymentExempt(req.user)    // PAYMENT_EXEMPT_PHONES (تست روی production)
         || req._uninterpreted === true;
 
-      // اگر کاربر وارد شده و اعتبار از پیش خریداری‌شده دارد
+      // اگر کاربر وارد شده و اعتبار از پیش خریداری‌شده دارد: کسر اعتبار و ذخیرهٔ نتیجه در یک تراکنشِ واحد (P240).
       const hasCredit = (!skipPayment && userId && !req.user.anonymous)
-        ? await deductUserCredit(userId, { free: freeQuotaApplies(req.user) })
+        ? await deductCreditAndSaveJob(userId, { free: freeQuotaApplies(req.user), jobId, resultJson: body })
         : false;
 
       if (skipPayment || hasCredit) {
@@ -2412,10 +2413,19 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
           const owner = ownerOf(req);
           if (owner) Promise.resolve(recordAnalysis({ owner, jobId, result: body })).catch(() => {});
         }
-        finishJob(jobId, captured.code, body); 
-        updateJobResult(jobId, 'completed', body).catch(err => console.error("DB updateJobResult error:", err));
-        return shim; 
+        finishJob(jobId, captured.code, body);
+        if (!hasCredit) {
+          updateJobResult(jobId, 'completed', body).catch(err => console.error("DB updateJobResult error:", err));
+        }
+        return shim;
       }
+
+      // P128 / P240: فوریت پشتِ پرداخت یا خطای درگاه نمی‌ماند؛ فقط سطحِ هشدار می‌رود، نه متن و یافته‌ها.
+      const urgencyMeta = {
+        has_critical: body.has_critical === true,
+        urgency: body._engine?.urgency ?? null,
+        critical_banner: body._engine?.critical_banner ?? null,
+      };
 
       // بیمار فاقد اعتبار است — صدور پیش‌فاکتور پرداخت زرین‌پال پس از تایید کامل خوانا بودن برگه
       try {
@@ -2453,10 +2463,9 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
             testNames: tests.slice(0, 10).map((t) => t.name || t.key),
             pendingResult: body,
             historyOwner: ownerOf(req),   // ثبت در تاریخچه بعد از پرداخت، با مالکِ همین درخواست (عضوِ خانواده هم)
-            // P128: فوریت پشتِ پرداخت نمی‌ماند؛ فقط سطحِ هشدار می‌رود، نه متن و یافته‌ها.
-            hasCritical: body.has_critical === true,
-            urgency: body._engine?.urgency ?? null,
-            criticalBanner: body._engine?.critical_banner ?? null,
+            hasCritical: urgencyMeta.has_critical,
+            urgency: urgencyMeta.urgency,
+            criticalBanner: urgencyMeta.critical_banner,
           });
           return shim;
         }
@@ -2464,8 +2473,12 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
         console.error("ZarinPal creation error in shim:", err);
       }
 
-      // درگاه در دسترس نیست: نتیجه رایگان تحویل نمی‌شود. (تا فعال‌شدنِ درگاه: REQUIRE_PAYMENT=false)
-      const unavailable = { error: "درگاه پرداخت موقتاً در دسترس نیست. چند دقیقهٔ دیگر دوباره تلاش کنید." };
+      // درگاه در دسترس نیست: نتیجه رایگان تحویل نمی‌شود، اما هشدار فوریت/اورژانس همچنان به بیمار می‌رسد (P240).
+      const unavailable = {
+        error: "درگاه پرداخت موقتاً در دسترس نیست. چند دقیقهٔ دیگر دوباره تلاش کنید.",
+        code: "PAYMENT_UNAVAILABLE",
+        ...urgencyMeta,
+      };
       finishJob(jobId, 503, unavailable);
       updateJobResult(jobId, 'failed', unavailable).catch(err => console.error("DB updateJobResult error:", err));
       return shim; 
@@ -2602,17 +2615,29 @@ async function settlePayment(payment, verifyRes) {
   const memJob = payment.job_id ? getJob(payment.job_id) : null;
   const canUnlock = !!(memJob && payment.authority && memJob.paymentInfo?.authority === payment.authority);
   // تحلیلِ بازشده یکی از نوبت‌های همین پلن است و هرگز از اعتبار کم نشده؛ کارِ ازدست‌رفته (ری‌استارت) نوبتش را نگه می‌دارد.
-  // ⚠️ ابتدا در دیتابیس commit می‌شود تا شکستِ تراکنش هرگز نتیجهٔ در-حافظه را بی‌پرداخت باز نکند.
+  // ⚠️ پرداخت، اعتبار و ذخیرهٔ نتیجه در یک تراکنشِ دیتابیس commit می‌شوند (P240) تا شکستِ نوشتن یا سقوط، کار را بی‌نتیجه نگذارد.
+  const unlockedPayload = canUnlock && memJob?.pendingResult
+    ? {
+        ...memJob.pendingResult,
+        _payment: {
+          paid: true,
+          refId: verifyRes.refId || null,
+          cardPan: verifyRes.cardPan || null,
+          planId: memJob.paymentInfo?.planId,
+        },
+      }
+    : null;
   const { firstTime } = await settlePaymentRecord(
     payment.authority,
     { refId: verifyRes.refId, cardPan: verifyRes.cardPan, cardHash: verifyRes.cardHash },
     payment.user_id ? { userId: payment.user_id, credits: Math.max(plan.credits - (canUnlock ? 1 : 0), 0), planId: plan.id } : null,
+    unlockedPayload ? { jobId: payment.job_id, resultJson: unlockedPayload } : null,
   );
   const unlockedResult = canUnlock
     ? unlockPaidJob(payment.job_id, { authority: payment.authority, refId: verifyRes.refId, cardPan: verifyRes.cardPan })
     : null;
   if (unlockedResult) {
-    updateJobResult(payment.job_id, 'completed', unlockedResult).catch(() => {});
+    if (!unlockedPayload) updateJobResult(payment.job_id, 'completed', unlockedResult).catch(() => {});
     const owner = firstTime && getJob(payment.job_id)?.paymentInfo?.historyOwner;
     if (owner) Promise.resolve(recordAnalysis({ owner, jobId: payment.job_id, result: unlockedResult })).catch(() => {});
   }

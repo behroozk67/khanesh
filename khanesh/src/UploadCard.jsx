@@ -3,6 +3,7 @@ import ResultView from "./ResultView.jsx";
 import ResultErrorBoundary from "./ResultErrorBoundary.jsx";
 import ExtractedTests from "./ExtractedTests.jsx";
 import PaymentCard from "./PaymentCard.jsx";
+import { EMERGENCY_BANNER } from "./resultModel.js";
 import { asText, asList } from "./safeText.js";
 import { toFaDigits } from "./digits.js";
 import { progressText, etaText, clearJob } from "./analyzeJob.js";
@@ -30,7 +31,7 @@ function busyText(p) {
 export default function UploadCard({
   images, imgBusy, imgProgress = null, onFile, removeImage, moveImage,
   resumed, onResume, onClearResumed, onDismissPayment,
-  aiLoading, aiProgress, aiError, aiResult,
+  aiLoading, aiProgress, aiError, aiAlert = null, aiResult,
   mismatchError, onIgnoreMismatch, onCancelMismatch,
   typedCount = 0, runAI, onCancel, resultRef,
   mode = "photo", canRun = true,
@@ -273,6 +274,21 @@ export default function UploadCard({
           <button type="button" className="btn btn--ghost btn--sm" onClick={onCancel}>
             لغو
           </button>
+        </div>
+      )}
+
+      {/* P240: اگر حین خطای درگاه پرداخت، برگه یافتهٔ فوری/اورژانسی داشته، هشدار فوریت بالای پیام خطای پرداخت نشان داده می‌شود. */}
+      {aiAlert?.hasCritical && (
+        <div className={aiAlert.criticalBanner && aiAlert.criticalBanner.tone !== "emergency" ? "crit-banner crit-banner--today" : "crit-banner"} role="alert">
+          <p className="crit-title">{(aiAlert.criticalBanner || EMERGENCY_BANNER).title}</p>
+          <p className="crit-body">{(aiAlert.criticalBanner || EMERGENCY_BANNER).body}</p>
+          <p className="crit-body">این هشدار به وضعیت درگاه پرداخت وابسته نیست؛ همین حالا به آن عمل کنید.</p>
+        </div>
+      )}
+      {!aiAlert?.hasCritical && aiAlert?.urgency === "soon" && (
+        <div className="crit-banner crit-banner--today" role="alert">
+          <p className="crit-title">ظرفِ ۲۴ تا ۴۸ ساعت با پزشک</p>
+          <p className="crit-body">در این برگه یافته‌ای هست که نباید منتظرِ برطرف‌شدن مشکل پرداخت بماند؛ این توصیه به پرداخت وابسته نیست.</p>
         </div>
       )}
 

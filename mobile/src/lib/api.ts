@@ -52,9 +52,19 @@ export type PaymentRequired = {
 
 export class ApiError extends Error {
   code?: string;
-  constructor(message: string, code?: string) {
+  has_critical?: boolean;
+  urgency?: string | null;
+  critical_banner?: { title: string; body: string } | null;
+  constructor(
+    message: string,
+    code?: string,
+    alert?: { has_critical?: boolean; urgency?: string | null; critical_banner?: { title: string; body: string } | null },
+  ) {
     super(message);
     this.code = code;
+    if (alert?.has_critical === true) this.has_critical = true;
+    if (alert?.urgency) this.urgency = alert.urgency;
+    if (alert?.critical_banner) this.critical_banner = alert.critical_banner;
   }
 }
 
@@ -220,7 +230,11 @@ export async function pollJob(
 
     await AsyncStorage.removeItem(KEY_JOB);
     if (data.status === "error" || (data.status_code && data.status_code >= 400)) {
-      throw new ApiError(data.result?.error || "تحلیل با خطا مواجه شد.", data.result?.code);
+      throw new ApiError(data.result?.error || "تحلیل با خطا مواجه شد.", data.result?.code, {
+        has_critical: data.result?.has_critical === true || data.has_critical === true,
+        urgency: data.result?.urgency ?? data.urgency ?? null,
+        critical_banner: data.result?.critical_banner ?? data.critical_banner ?? null,
+      });
     }
     return data.result as AnalyzeResult;
   }

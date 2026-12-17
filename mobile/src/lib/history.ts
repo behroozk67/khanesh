@@ -25,8 +25,8 @@ export function hashStr(s: string): string {
 export function sheetSig(result: HistoryRecord["result"]): string {
   const ex = Array.isArray(result.extracted_tests) && result.extracted_tests.length ? result.extracted_tests : result._engine?.tests ?? [];
   return hashStr(
-    (ex as { name?: string; key?: string; value?: unknown }[])
-      .map((t) => `${t.name ?? t.key}:${t.value}`)
+    (ex as { test?: string; name?: string; key?: string; value?: unknown }[])
+      .map((t) => `${t.test ?? t.name ?? t.key ?? ""}:${t.value}`)
       .sort()
       .join("|"),
   );
@@ -35,9 +35,36 @@ export function sheetSig(result: HistoryRecord["result"]): string {
 export const recordDate = (r: HistoryRecord) => r.sampleDate ?? r.at;
 const time = (r: HistoryRecord) => Date.parse(recordDate(r)) || 0;
 
-/** Adds or replaces (same sample date or same signature = same sheet). Returns the new list, oldest first. */
+function testKeysOf(r: HistoryRecord): Set<string> {
+  const keys = new Set<string>();
+  for (const t of r.result._engine?.tests ?? []) if (t.key) keys.add(t.key);
+  if (!keys.size && Array.isArray(r.result.extracted_tests)) {
+    for (const t of r.result.extracted_tests as { test?: string; name?: string; key?: string }[]) {
+      const k = t.test ?? t.name ?? t.key;
+      if (k) keys.add(String(k).toLowerCase());
+    }
+  }
+  return keys;
+}
+
+function sameSheet(a: HistoryRecord, b: HistoryRecord): boolean {
+  if (a.id === b.id) return true;
+  // Same values on two explicitly different sample dates are two separate lab visits, not duplicates.
+  if (a.sampleDate && b.sampleDate && a.sampleDate !== b.sampleDate) return false;
+  if (a.sig === b.sig) return true;
+  if (a.sampleDate && b.sampleDate && a.sampleDate === b.sampleDate) {
+    const ka = testKeysOf(a);
+    const kb = testKeysOf(b);
+    // Keep two distinct panels from the same date (e.g. CBC + TSH uploaded separately); merge OCR re-scans of overlapping tests.
+    if (ka.size > 0 && kb.size > 0) return [...ka].some((k) => kb.has(k));
+    return true;
+  }
+  return false;
+}
+
+/** Adds or replaces (same job id, same sheet signature on compatible date, or overlapping panel on same sample date). Returns the new list, oldest first. */
 export function upsert(list: HistoryRecord[], rec: HistoryRecord): HistoryRecord[] {
-  const same = (r: HistoryRecord) => r.sig === rec.sig || (!!rec.sampleDate && r.sampleDate === rec.sampleDate);
+  const same = (r: HistoryRecord) => sameSheet(r, rec);
   const old = list.find(same);
   const next = [...list.filter((r) => !same(r)), old ? { ...rec, id: old.id, at: old.at } : rec];
   return next.sort((a, b) => time(a) - time(b)).slice(-MAX_RECORDS);
@@ -117,7 +144,7 @@ export function overview(list: HistoryRecord[], now = Date.now()): Overview | nu
     abnormal,
     noVerdict,
     total: tests.length,
-    daysSince: Math.max(0, Math.floor((now - Date.parse(last.at)) / (24 * 3600 * 1000))),
+    daysSince: Math.max(0, Math.floor((now - time(last)) / (24 * 3600 * 1000))),
   };
 }
 
