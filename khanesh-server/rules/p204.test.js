@@ -24,10 +24,17 @@ test('P204-1: eGFRِ ۵۸ گفته می‌شود، از «تفسیرنشده» �
   assert.match(run([CR, EGFR('<15')]).find('egfr_printed_low').must_say, /کمتر از 15 است/);
 });
 
-test('P204-1: eGFRِ ۶۰ به بالا، کودک و بارداری بی‌یافته؛ ردیف مثلِ قبل «تفسیرنشده»', () => {
-  for (const [value, patient] of [['72'], ['> 60'], ['58', { sex: 'پسر', age: '9' }], ['58', { sex: 'زن', age: '30', pregnant: true }]]) {
+test('P204-1: eGFRِ ۶۰ به بالا در بزرگسال یادداشتِ طبیعی می‌گیرد (P241)؛ کودک و بارداری همچنان «تفسیرنشده»', () => {
+  for (const value of ['72', '> 60']) {
+    const { e, find } = run([CR, EGFR(value)]);
+    assert.equal(find('egfr_printed_low'), undefined, value);
+    assert.ok(find('egfr_printed_normal'), value);
+    assert.deepEqual(e.unmapped, []);
+  }
+  for (const [value, patient] of [['58', { sex: 'پسر', age: '9' }], ['58', { sex: 'زن', age: '30', pregnant: true }]]) {
     const { e, find } = run([CR, EGFR(value)], patient);
     assert.equal(find('egfr_printed_low'), undefined, value);
+    assert.equal(find('egfr_printed_normal'), undefined, value);
     assert.deepEqual(e.unmapped, ['eGFR']);
   }
 });

@@ -359,7 +359,7 @@ const AI_RE = {
   CGA: /^(cga|chromogranina|chromogranin|serumchromogranina)$/,
   PSA_TOTAL: /^(psa|totalpsa|psatotal|tpsa|prostatespecificantigen|psatotalserum|psaserum|پیاسای|پیاسایتوتال|پیاسایتام)$/,
   PSA_FREE: /^(freepsa|psafree|fpsa|freeprostatespecificantigen)$/,
-  PSA_RATIO: /^(freepsaratio|freepsapercent|freetotalpsa|freetotalpsaratio|psafreetotal|fpsatpsa|psaratio|ratiofreetotalpsa|freepsatotalpsa|percentfreepsa|pfreepsa)$/,
+  PSA_RATIO: /^(freepsaratio|freepsapercent|freetotalpsa|freetotalpsaratio|psafreetotal|fpsatpsa|fpsapsa|freepsapsa|psaratio|ratiofreetotalpsa|freepsatotalpsa|percentfreepsa|pfreepsa)$/,
   CALPROTECTIN: /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|calprotectinfecal|calprotectinstool|fcalprotectin)$/,
 };
 export const AI_KEYS = Object.keys(AI_RE);

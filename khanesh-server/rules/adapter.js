@@ -93,7 +93,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   wbc: "WBC", whitebloodcell: "WBC", wb: "WBC",
   rbc: "RBC", redbloodcell: "RBC",
   hb: "HGB", hgb: "HGB", hemoglobin: "HGB", haemoglobin: "HGB", هموگلوبین: "HGB",
-  hct: "HCT", hematocrit: "HCT", haematocrit: "HCT", pcv: "HCT", هماتوکریت: "HCT",
+  hct: "HCT", hematocrit: "HCT", haematocrit: "HCT", hematocrite: "HCT", haematocrite: "HCT", pcv: "HCT", هماتوکریت: "HCT",
   mcv: "MCV", mch: "MCH", mchc: "MCHC",
   plt: "PLT", platelet: "PLT", platlate: "PLT", plateletcount: "PLT", پلاکت: "PLT",
   retic: "RETIC", reticulocyte: "RETIC",
@@ -1128,7 +1128,7 @@ const PRINTED_FIRST_BOTH_KEYS = new Set(["INSULIN", "C_PEPTIDE",
 // ۲) سنجه‌هایی که «تخفیفِ» بازهٔ چاپ‌شده هرگز به آن‌ها نمی‌رسد (خطرِ بالا: پتاسیم، سدیم، قند، تروپونین، انعقاد، CBC).
 const P166_KEYS = new Set(["HGB", "HCT", "PLT", "CREAT"]);
 const PRINTED_RELAX_EXEMPT = new Set([
-  "K", "NA", "CA", "MG", "PHOS", "GLU_F", "GLU_RANDOM", "TROPONIN_I", "TROPONIN_T", "INR", "PT", "PTT", "D_DIMER",
+  "K", "NA", "CA", "MG", "PHOS", "GLU_F", "GLU_RANDOM", "HBA1C", "LDL", "TROPONIN_I", "TROPONIN_T", "INR", "PT", "PTT", "D_DIMER",
   "WBC", "LACTATE", "PH",   // P168 (= P166 تأییدشده): HGB/HCT/PLT/CREAT از فهرست بیرون آمدند؛ نگهبان‌هایشان در حلقهٔ تخفیف است "DIGOXIN", "LITHIUM", "AMMONIA", "BILI_T",
   // URIC: تصمیمِ مستندِ Y24 (review1020) — اسید اوریک روی «سقفِ بازهٔ آزمایشگاه» خودِ قاعده با متنِ
   //   «سقفِ بازهٔ آزمایشگاه» می‌آید و بازهٔ چاپی را نقل می‌کند؛ تخفیفِ عمومی آن یافته را کامل حذف می‌کرد.
@@ -1276,7 +1276,7 @@ const ABG_MARKERS = new Set([
 //   نبودنش در این فهرست یعنی هر دو ردیف هویتِ یکسان می‌گرفتند و mergePages هشدارِ
 //   «Hemoglobin در صفحهٔ ۲ و ۲ با مقادیرِ متفاوت (6.4 و Negative)» می‌ساخت (N25).
 const AMBIGUOUS_URINE_KEYS = new Set([
-  "ph", "wbc", "rbc", "glucose", "hgb", "hb", "hemoglobin", "protein", "bilirubin", "blood", "ketone", "ob",
+  "ph", "wbc", "rbc", "glucose", "hgb", "hb", "hemoglobin", "protein", "proteins", "bilirubin", "blood", "ketone", "ketones", "ob",
 ]);
 
 // ═══ سرتیترِ بخشِ برگه (بازبینی ۲۰۲۶-۱۰-۱۳، N25، پیشنهادِ کاربر) ═══
@@ -1375,11 +1375,12 @@ const isDipstickStrongKey = (name, k) =>
 // کلیدِ مبهمِ صفحه ⇒ نامِ ادراری‌ای که خواننده‌ها با آن جست‌وجو می‌کنند (urinePositive(e, /urine\s*blood/)، …).
 const DIPSTICK_AMBIG_NAME = {
   blood: "Urine Blood", hb: "Urine Blood", hgb: "Urine Blood",
-  protein: "Urine Protein", glucose: "Urine Glucose", bilirubin: "Urine Bilirubin", ketone: "Urine Ketone",
+  protein: "Urine Protein", proteins: "Urine Protein", glucose: "Urine Glucose", bilirubin: "Urine Bilirubin", ketone: "Urine Ketone", ketones: "Urine Ketone",
   sugar: "Urine Glucose",   // P183-R: «Sugar: 1+» روی صفحهٔ ادرار بی‌خواننده بود؛ فقط با مقدارِ نواری (عدد همان مسیرِ عادی)
 };
 // فهرستِ بستهٔ مقدارِ نوار (N6): کلِ مقدار، نه زیررشته. «small/moderate/large» مقیاسِ نوارِ خون است.
-const DIPSTICK_VALUE_RE = /^(neg|negative|منفی|nil|trace|رگه|\+\s*\/\s*-|±|[1-4]\s*\+|\+\s*[1-4]|\+{1,4}|pos|positive|مثبت|small|moderate|large)$/i;
+// P241 (کد 9c3d5f55): پرانتز دور درجهٔ مثبت («(+++)» برای Blood/Hb) روی برگه‌های ایرانی رایج است.
+const DIPSTICK_VALUE_RE = /^(?:neg|negative|منفی|nil|trace|رگه|pos|positive|مثبت|small|moderate|large|\(?\s*(?:\+\s*\/\s*-|±|[1-4]\s*\+|\+\s*[1-4]|\+{1,4})\s*\)?)$/i;
 const isPlainNumber = (v) => /^\s*[\d۰-۹٠-٩]+(?:[.,٫][\d۰-۹٠-٩]+)?\s*$/.test(String(v ?? ""));
 /**
  * پسوندِ هویتِ ادغام برای mergePages (N25): «Glucose 106» (بیوشیمی) و «Glucose Negative» (ادرار) روی یک صفحه دو ردیف‌اند،
@@ -1563,6 +1564,13 @@ function egfrBelow60(rows) {
   if (!read.length || read.some((r) => ABOVE_RAW.test(r.raw) || r.value > 60 || (r.value === 60 && !BELOW_RAW.test(r.raw)))) return null;
   const top = read.reduce((a, b) => (b.value > a.value ? b : a));
   return { value: top.value, below: BELOW_RAW.test(top.raw) };
+}
+// P241 (کدهای 7335bc15 و 9c3d5f55): eGFRِ ۶۰ به بالا روی برگهٔ بزرگسالِ غیرباردار و غیردیالیزی، به‌جای هشدارِ «تفسیرنشده»، یادداشتِ طبیعی می‌گیرد.
+function egfrNormal60(rows) {
+  const read = rows.map((t) => ({ raw: String(t.value ?? "").trim(), value: toNum(t.value) })).filter((r) => r.value != null);
+  if (!read.length || read.some((r) => BELOW_RAW.test(r.raw) || r.value < 60)) return null;
+  const top = read.reduce((a, b) => (b.value > a.value ? b : a));
+  return { value: top.value, raw: top.raw, above: ABOVE_RAW.test(top.raw) };
 }
 function toNum(v) {
   if (v == null) return null;
@@ -2086,6 +2094,9 @@ export function ocrToEngineInput(ocr) {
     // P218: سرتیترِ «C.B.C.» و گروهِ خونی ردیفِ قابلِ تفسیر نیستند؛ در «تفسیر نشدند» به بیمار نشان داده نمی‌شوند.
     //   مقدارشان در فهرستِ «خوانده‌شده» (extracted_tests، مستقیم از OCR) می‌ماند.
     if (NON_INTERPRETED_ROW_RE.test(String(t.name ?? "").trim())) continue;
+    // P241 (کد 9c3d5f55): ردیفِ برچسبِ نوعِ نمونه («Specimen: Urine Culture») تستِ آزمایشگاهی نیست (مایعاتِ بدن قبلاً در specimenEv دیده شده‌اند).
+    if (/^(specimen|specimentype|sampletype|نوعنمونه)$/.test(key)
+        && /^(urine(\s*(culture|analysis|sample))?|serum|plasma|whole\s*blood|blood|stool|feces|faeces|ادرار|کشت\s*ادرار|سرم|پلاسما|خون|مدفوع)$/i.test(String(t.value ?? "").trim())) continue;
     // ═══ P111: فیلدِ Comment/Note — متنِ آزمایشگاه، نه ردیفِ آزمایش ═══
     //   قاعدهٔ lab_comment_note عینِ آن را در گزارش نقل می‌کند (بی‌ترجمه، بی‌حکم).
     //   ⚠️ اگر متن واژگانِ لامِ خون دارد («Blasts»، «Toxic granulation»، «Pelger»…)، مالکش خوانندهٔ لام است
@@ -2548,7 +2559,7 @@ export function ocrToEngineInput(ocr) {
       // specs/006 (بازبینیِ پزشکی B3/B4): «Bilirubin» روی صفحهٔ ادرار فقط با فهرستِ بستهٔ نوار خوانده می‌شود. عدد
       // («0.8 mg/dL» — اغلب بیلی‌روبینِ سرمی که آشکارساز صفحه را از دست داده) یا «+/-» مبهم است ⇒ «تفسیر نشدند».
       if (key === "bilirubin" && urineBiliValueState(t.value) === "unknown") { unmapped.push(t.name); continue; }
-      qual[/urine|ادرار/i.test(t.name) ? t.name : `Urine ${t.name}`] = String(t.value);
+      qual[DIPSTICK_AMBIG_NAME[key] ?? (/urine|ادرار/i.test(t.name) ? t.name : `Urine ${t.name}`)] = String(t.value);
       continue;
     }
 
@@ -3297,7 +3308,9 @@ function absPrintedRange(printed, key = "") {
   if (!p) return null;
   // درصد هرگز مقیاس نمی‌خورد؛ ۱۰³/µL فقط وقتی هر دو کران زیرِ ۱۰۰ باشند.
   const scale = /_PCT$/.test(key) ? 1 : (p[1] < 100 ? 1000 : 1);
-  return [p[0] * scale, p[1] * scale];
+  // P241 (کد 2a599e27): بازوفیل و ائوزینوفیلِ صفر در CBC کاملاً طبیعی‌اند؛ کفِ ۰٫۰۱ یا ۰٫۰۳ دستگاه نباید بازوفیل ۰ را «پایین» کند.
+  const lo = /^(BASO|EOS)_(ABS|PCT)$/.test(key) ? 0 : p[0] * scale;
+  return [lo, p[1] * scale];
 }
 
 /** P114: بازهٔ چاپ‌شدهٔ یک ردیف → [lo, hi] در واحدِ موتور؛ یک‌طرفهٔ «< 530» با کفِ ۰.
@@ -4024,14 +4037,23 @@ export function runEngine(ocr, opts = {}) {
   //   ⚠️ سنجه‌های پرخطر (PRINTED_RELAX_EXEMPT) و شدتِ moderate+ هرگز تخفیف نمی‌گیرند.
   const relaxed = [];
   for (const g of graded) {
-    if (!g.abnormal || PRINTED_RELAX_EXEMPT.has(g.test)) continue;
+    // P241 (کد 31098cca، تصمیمِ کاربر): وقتی کلسیمِ اندازه‌گیری‌شده خودش طبیعی بوده و فقط تصحیحِ آلبومین آن را خفیف بالای سقفِ موتور (۱۰٫۲) برده،
+    //   اگر عددِ اصلاح‌شده داخلِ بازهٔ چاپ‌شدهٔ خودِ برگه باشد (مثلاً ۱۰٫۳ در برابر ۸٫۴–۱۰٫۵)، هیپرکلسمی کاذب نزند.
+    const caBaseBand = g.test === "CA" ? getRef("CA", sex, age ?? 40) : null;
+    const caCorrMildHigh = g.test === "CA" && !!derived.ca_correction_applied && g.dir === "high"
+      && derived.ca_measured != null && caBaseBand != null && derived.ca_measured <= caBaseBand[1];
+    if (!g.abnormal || (PRINTED_RELAX_EXEMPT.has(g.test) && !caCorrMildHigh)) continue;
     // P179: بازهٔ چاپیِ غیربارداری (0.4–4.5) سقفِ ۴٫۰ِ بارداری را پس نمی‌گیرد؛ بازهٔ سه‌ماهه‌ایِ برگه (نامِ بارداری/سه‌ماهه در متن) می‌گیرد.
     if (g.test === "TSH" && pregnantF && !/trimester|pregnan|بارداری|سه\s*‌?ماه/i.test(String(printedRefsAll?.TSH ?? ""))) continue;
     if (g.level && g.level !== "mild") continue;
     if (g.ctcaeGrade != null && g.ctcaeGrade > 1) continue;
     const raw = printedRefsAll?.[g.test];
     if (!raw) continue;
-    const pr = parseReference(raw, sex, age);
+    // P241 (کد bb38d291): ردیفی که واحدش تبدیل شده (مثل T3 ‏ng/mL → ng/dL، ضریب ۱۰۰) باید بازهٔ چاپ‌شده‌اش هم با همان ضریب مقیاس شود
+    //   و عددِ خامِ برگه (g.value / f) با بازهٔ خامِ برگه (raw) مقایسه شود.
+    const f = convFactor.get(g.test) ?? 1;
+    const pr0 = parseReference(raw, sex, age);
+    const pr = pr0 ? { lo: pr0.lo == null ? null : pr0.lo * f, hi: pr0.hi == null ? null : pr0.hi * f } : null;
     const band = getRef(g.test, sex, age ?? 40, { pregnant: pregnantF, gestWeeks: gestWeeksF });
     if (!pr || !band) continue;
     const near = (a, b) => !(a > 0 && b > 0) || (a / b <= 1.5 && b / a <= 1.5);
@@ -4052,9 +4074,11 @@ export function runEngine(ocr, opts = {}) {
       // P239 (کد 8905d4e8): RDW-SDِ پایین آسیب‌شناختی نیست؛ در نوزادان بازهٔ چاپیِ دستگاه (35–56 fL)
       //   هم‌مقیاسِ fL است (pr.hi نزدیکِ 75)، ولی نسبتِ کفِ 55/35=1.57 از 1.5 رد می‌شد و هشدارِ کاذب می‌ساخت.
       const rdwSdLow = g.test === "RDW_SD" && g.dir === "low" && pr.hi != null && near(pr.hi, band[1]);
-      if (pr.lo != null && !ironFemaleLow && !rdwSdLow && !near(pr.lo, band[0])) continue;
+      // P241 (کد bb38d291): کیت‌های T3 در ایران اغلب کفِ ۰٫۵–۰٫۶ ng/mL (= ۵۰–۶۰ ng/dL) چاپ می‌کنند که با کفِ ۸۰ موتور نسبتِ ۱٫۶ دارد.
+      const t3Low = g.test === "T3" && g.dir === "low" && pr.hi != null && near(pr.hi, band[1]);
+      if (pr.lo != null && !ironFemaleLow && !rdwSdLow && !t3Low && !near(pr.lo, band[0])) continue;
     }
-    if (printedVerdict(raw, g.value, sex, age) !== "within") continue;
+    if (printedVerdict(raw, f === 1 ? g.value : g.value / f, sex, age) !== "within") continue;
     Object.assign(g, {
       abnormal: false, dir: null, patient: null, tag: "normal",
       fa: "در محدودهٔ چاپ‌شدهٔ برگه", printedNormal: true, printedRange: String(raw),
@@ -4076,9 +4100,10 @@ export function runEngine(ocr, opts = {}) {
   if (homaIr && unmapped.includes(homaIr.name)) unmapped.splice(unmapped.indexOf(homaIr.name), 1);
   // P204: eGFRِ چاپ‌شده کلید ندارد. وجودش روی برگه جلوی نقلِ eGFRِ حساب‌شده را می‌گیرد؛ زیرِ ۶۰ (بزرگسالِ غیرباردار و غیردیالیزی) یافته می‌سازد.
   const egfrRows = (ocr?.tests ?? []).filter((t) => EGFR_NAME.test(t?.name ?? "") && unmapped.includes(t.name));
-  const egfrPrinted = graded.length && !pregnant && (age == null || age >= 18) && !conditions.includes("dialysis")
-    ? egfrBelow60(egfrRows) : null;
-  if (egfrPrinted) for (const t of egfrRows) if (unmapped.includes(t.name)) unmapped.splice(unmapped.indexOf(t.name), 1);
+  const egfrEligible = graded.length && !pregnant && (age == null || age >= 18) && !conditions.includes("dialysis");
+  const egfrPrinted = egfrEligible ? egfrBelow60(egfrRows) : null;
+  const egfrNormal = egfrEligible && !egfrPrinted ? egfrNormal60(egfrRows) : null;
+  if (egfrPrinted || egfrNormal) for (const t of egfrRows) if (unmapped.includes(t.name)) unmapped.splice(unmapped.indexOf(t.name), 1);
   // P205
   const nonHdlRow = (ocr?.tests ?? []).find((t) => NON_HDL_NAME.test(t?.name ?? "") && !/ratio|\//i.test(t.name) && toNum(t.value) != null);
   const ldlRows = (ocr?.tests ?? []).filter((t) => keyForName(t?.name ?? "") === "LDL");
@@ -4089,6 +4114,7 @@ export function runEngine(ocr, opts = {}) {
     ...(ldlDirect ? { ldlDirect: true } : {}),
     ...(egfrRows.length ? { egfrOnSheet: true } : {}),
     ...(egfrPrinted ? { egfrPrinted } : {}),
+    ...(egfrNormal ? { egfrNormal } : {}),
     ...(homaIr ? { homaIr } : {}),
     ...(prior ? { prior } : {}),
     ...(pv?.notEarlier ? { priorNotEarlier: true } : {}),

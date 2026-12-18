@@ -672,7 +672,12 @@ function psaBuild(e) {
   const items = PSA_IDS.filter((id) => present(st[id]));
   const tot = st.PSA_TOTAL, fr = st.PSA_FREE, rt = st.PSA_RATIO;
   const num = (a) => (a.assay && !a.cmp && typeof a.value === "number" ? a.value : null);
-  const printedPct = num(rt);
+  const printedRatioRaw = num(rt);
+  // P241 (کدهای 7335bc15 و 9c3d5f55): «Free PSA/PSA: 0.5 Ratio» نسبتِ ۰ تا ۱ است (۵۰٪)، نه ۰٫۵٪!
+  const printedPct = printedRatioRaw == null ? null
+    : (printedRatioRaw > 0 && printedRatioRaw <= 1 && (/ratio|نسبت/i.test(String(rt.unit ?? "")) || !/%|٪/.test(String(rt.unit ?? "")))
+      ? printedRatioRaw * 100
+      : printedRatioRaw);
   let pct = printedPct;
   const sameUnit = (a, b) => String(a.unit ?? "").toLowerCase().replace(/\s/g, "") === String(b.unit ?? "").toLowerCase().replace(/\s/g, "");
   if (pct == null && num(tot) > 0 && num(fr) != null && sameUnit(tot, fr)) pct = (num(fr) / num(tot)) * 100;
@@ -687,7 +692,8 @@ function psaBuild(e) {
           : ageBandSegment(tot.reference, e.age) ? "سنِ شما در بیش از یک بازهٔ سنیِ چاپ‌شده می‌افتد و این بازه‌ها حکمِ یکسانی نمی‌دهند"
           : "سنِ شما در هیچ‌کدام از بازه‌های سنیِ چاپ‌شده نیست"}، پس از همین برگه بالا یا پایین بودنش را نمی‌توان گفت — برگه را به پزشک نشان دهید.`
       : id === "PSA_FREE" && fr.state === "noref" && pct != null ? `${faName(id)} روی برگهٔ شما ${fr.shown}${fr.unit ? ` ${fr.unit}` : ""} است؛ این عدد به‌تنهایی بازه ندارد و از راهِ درصدش نسبت به PSA کل خوانده می‌شود.`
-      : lineOf(st[id], id));
+      : id === "PSA_RATIO" && rt.state === "noref" && pct != null ? ""
+      : lineOf(st[id], id)).filter(Boolean);
   const totV = num(tot);
   let band = null;
   if (pct != null && totV != null && totV >= 4 && totV <= 10) {
@@ -711,8 +717,11 @@ function psaBuild(e) {
   // specs/020 (P132، FR-007): PSA روی جنسِ زن — *افزون بر* حکم؛ فوریت و سرتیتر دست نمی‌خورند. جنس همان e.sex (پروفایل مقدم، mergePatient).
   if (e.sex === "F" && items.length) parts.push("PSA آزمایشِ مخصوصِ پروستات است و جنسِ ثبت‌شده برای این برگه زن است؛ اگر این برگه مالِ شخصِ دیگری نیست، جنسِ پروفایل را بررسی کنید و برگه را به پزشک نشان دهید.");
   const ex = explainsOf(e, st);
+  const normalPsa = tot.state === "within" && !above && !psaVeryHigh && !(band && band.high) && e.sex !== "F";
   return {
     pattern: "psa_result", urgency, action: ACTION[urgency],
+    // P241 (کد 7335bc15): PSAِ داخلِ بازهٔ چاپ‌شده یافتهٔ غیرطبیعی نیست و نباید در شمارش «N موردِ جزئی» خلاصه بیاید.
+    ...(normalPsa ? { normal_result: true } : {}),
     // P195 (S09): «نتیجهٔ PSA شما» جملهٔ بی‌فعل بود و مدل آن را وسطِ پاراگراف می‌گذاشت.
     headline: above ? "PSA شما بالاتر از محدودهٔ چاپ‌شده است"
       : band?.high ? "PSA کلِ شما بین ۴ و ۱۰ است و درصدِ Free PSA پایین است"

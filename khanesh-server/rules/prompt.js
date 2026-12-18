@@ -795,7 +795,8 @@ export function engineSummary(engineOut, patterns) {
   const normal = graded.filter((g) => !g.abnormal).length;
   if (graded.length < 5 || normal < 2 * (graded.length - normal)) return null;
   const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
-  const action = (patterns.findings ?? []).filter((f) => !f.minor && !f.supplementary).length;
+  // P241 (کد 7335bc15): یافته‌های اطمینان‌بخشِ داخلِ بازه (مثل psa_result طبیعی با normal_result: true) موردِ غیرطبیعی نیستند.
+  const action = (patterns.findings ?? []).filter((f) => !f.minor && !f.supplementary && !f.normal_result).length;
   const minorNotes = (patterns.findings ?? []).filter((f) => f.minor && !f.table_only).length;
   // P235 (201e1f83): وقتی همهٔ ردیف‌های سنجیده‌شده در محدوده‌اند («۲۷ از ۲۷»)، گفتنِ «بیشترِ نتایج (۲۷ از ۲۷)» نادرست است؛
   //   و اگر نکتهٔ مرزی/تکمیلی (مثل B12ِ مرزی) هست، در جمع‌بندی نام برده می‌شود تا با متنِ ادامه تناقض نسازد.

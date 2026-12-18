@@ -352,7 +352,7 @@ export const RULES_NEPHROLOGY = [
             "مقدار پروتئین در حد «رگه» (خیلی کم) است. این اغلب اهمیت زیادی ندارد و می‌تواند به‌خاطر کم‌آبی، تب، ورزش، یا غلیظ بودن نمونه باشد. " +
             "معمولاً با یک نمونه‌ی صبحگاهی تکرار می‌شود.",
           action: "نوبت عادی. اگر تکرار شد یا علامت دارید، با پزشک مطرح کنید.",
-          suggest: ["تکرار آزمایش با نمونه‌ی اول صبح"],
+          suggest: ["تکرار آزمایش ادرار با نمونهٔ اول صبح"],
           warnings: pregList(pregWarn),
         };
       }
@@ -826,6 +826,27 @@ const RULES_NEPHROLOGY_B = [
         action: lt45
           ? "این هفته با پزشک وقت بگیرید و بخواهید آزمایشِ کلیه تکرار شود." + (value <= 30 && (below || value < 30) ? ` ${EGFR_LT30_REFER_FA}` : "")
           : "با پزشک مطرح کنید.",
+        suggest: [],
+        warnings: [],
+      };
+    },
+  },
+  {
+    // P241 (کدهای 7335bc15 و 9c3d5f55): eGFRِ چاپ‌شدهٔ ۶۰ به بالا روی برگهٔ بزرگسالِ غیرباردار و غیردیالیزی، به‌جای هشدارِ «تفسیرنشده»، یادداشتِ طبیعی می‌گیرد.
+    id: "egfr_printed_normal",
+    match: (e) => !!e.egfrNormal && !e.egfrPrinted,
+    build: (e) => {
+      const { value, raw, above } = e.egfrNormal;
+      const shown = above ? raw : String(value);
+      return {
+        pattern: "egfr_printed_normal",
+        urgency: "routine",
+        info: true,
+        minor_line: `eGFR چاپ‌شده روی برگه ${shown} است (۶۰ به بالا): کاهشِ توانِ تصفیهٔ کلیه را نشان نمی‌دهد`,
+        headline: "eGFR چاپ‌شده روی برگه در محدودهٔ ۶۰ به بالاست",
+        must_say: `eGFR چاپ‌شده روی برگه ${shown} است که ۶۰ به بالاست و به‌تنهایی کاهشِ توانِ تصفیهٔ کلیه را نشان نمی‌دهد.`,
+        sources: ["KDIGO_CKD"],
+        action: "نوبت عادی با پزشک.",
         suggest: [],
         warnings: [],
       };

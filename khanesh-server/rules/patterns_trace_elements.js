@@ -8,7 +8,7 @@
 // مقداری که تفسیر شد در explains می‌آید تا از خطِ «تفسیر نشدند» بیرون برود (unexplainedNoRef).
 import { hasInflammation } from "./patterns_utils.js";
 // همان نرمال‌سازِ units.js (M126): «میلی گرم در دسی لیتر»، «(mg/dL)»، «mgdl» → mg/dl.
-import { normUnit } from "./units.js";
+import { normUnit, parseReference } from "./units.js";
 
 // P49-الف: سرولوپلاسمین < ۲۰ mg/dL ⇒ ارزیابیِ ویلسون؛ مسِ ادرارِ ۲۴ساعته > ۱۰۰ µg ⇒ شاهدِ پشتیبان.
 const CERULO_LOW_MGDL = 20;
@@ -132,7 +132,13 @@ export const RULES_TRACE_ELEMENTS = [
       //   مرزهای IZiNCG از NHANES II است و داده‌های بزرگسالانِ ایران ناهمگن‌اند (بازهٔ مرجعِ مردان ۹٫۶–۳۱٫۶ µmol/L در ۲۶۳۲ نفر).
       //   بازه هم‌واحدِ عددِ چاپ‌شده است ⇒ عددِ خام با بازهٔ خام (N12: بازه با واحدِ چاپ‌شده سفر می‌کند).
       const pr = String(entry.printed_range ?? "").match(/^\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*$/);
-      const printed = c && pr && Number(pr[2]) > Number(pr[1]) ? { lo: Number(pr[1]), hi: Number(pr[2]), raw: `${pr[1]}–${pr[2]}` } : null;
+      // P241 (کد bb38d291): بازهٔ چندخطیِ سن/جنسیت روی برگه (مثل «Newborn:49.5-99.7\nWomen:70.0-114\nmen:72.6-127») با parseReference خوانده شود.
+      const prMulti = !pr && entry.printed_range ? parseReference(entry.printed_range, e.sex ?? null, e.age ?? null) : null;
+      const printed = c && pr && Number(pr[2]) > Number(pr[1])
+        ? { lo: Number(pr[1]), hi: Number(pr[2]), raw: `${pr[1]}–${pr[2]}` }
+        : (c && prMulti && prMulti.lo != null && prMulti.hi != null && prMulti.hi > prMulti.lo
+          ? { lo: prMulti.lo, hi: prMulti.hi, raw: `${prMulti.lo}–${prMulti.hi}` }
+          : null);
       // بی‌بازه: زمان و ناشتایی معلوم نیست ⇒ مرزِ صبحِ غیرناشتا (کودک ۶۵، زن ۶۶، مرد ۷۰).
       let state, text;
       if (printed) {
