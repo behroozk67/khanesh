@@ -6,10 +6,11 @@ import { LabMateLogo } from "./LabMateLogo.jsx";
 import { FAQ_ITEMS } from "./landingFaqData.jsx";
 import { createPortal } from "react-dom";
 import { FaqModal } from "./LandingFaq.jsx";
-import HowArt from "./howArt.jsx";
 import { useSeoHead } from "./useSeoHead.js";
 import { SEO_PAGE_META } from "./seoMeta.js";
 import LandingPricing from "./LandingPricing.jsx";
+import { bidi } from "./bidi.jsx";
+import { deptById, formatFaDate, toFaCount } from "./articleDepartments.js";
 import "./site.css";
 
 // ============================================================
@@ -253,7 +254,7 @@ export default function Landing() {
   return (
     <div className="site" dir="rtl">
       <Hero />
-      <HowItWorks />
+      <LatestLabArticles />
       <FeaturedGuides />
       <BloodTestFactors />
       <ReviewBasis />
@@ -273,10 +274,10 @@ export default function Landing() {
 // فقط کامپوننت بماند (هشدارِ fast-refresh در oxlint).
 const NAV_LINKS = [
   { to: "/tests", label: "راهنمای آزمایش‌ها" },
+  { to: "/articles", label: "تازه‌های آزمایشگاه" },
   { to: "/methodology", label: "روش‌شناسی" },
   { href: "/#resources", label: "منابع" },
   { to: "/contact", label: "تماس" },
-  { href: "/#basis", label: "استانداردها" },
 ];
 
 // سرصفحه: نشان در ابتدای ردیف، بعد لینک‌ها، بعد جست‌وجو، و دکمه در انتها.
@@ -447,8 +448,8 @@ const HERO_ALT = "میکروسکوپ و رکِ لولهٔ آزمایش روی م
 // پایینِ همان بخش در دسترس است.
 const HERO_LINKS = [
   { to: "/tests", label: "راهنمای آزمایش‌ها" },
+  { to: "/articles", label: "تازه‌های آزمایشگاه" },
   { href: "#pricing", label: "تعرفه‌ها" },
-  { href: "#basis", label: "منابع بالینی" },
   { href: "#faq-section", label: "پرسش‌های متداول" },
 ];
 
@@ -456,6 +457,7 @@ const HERO_LINKS = [
 // ⚠️ فقط به صفحه‌هایی لینک می‌دهد که وجود دارند؛ چیزی از طرحِ مرجع (وبلاگ، فرصت‌های شغلی…) نیامده.
 const MENU_MAIN = [
   { to: "/tests", label: "راهنمای آزمایش‌ها" },
+  { to: "/articles", label: "تازه‌های آزمایشگاه" },
   { href: "#pricing", label: "تعرفه‌ها" },
   { href: "#basis", label: "منابع بالینی" },
   { href: "#faq-section", label: "پرسش‌های متداول" },
@@ -660,55 +662,73 @@ function Hero() {
   );
 }
 
-// چهار گامِ کار: تصویرِ تزئینی (howArt.jsx) + عنوان و توضیح زیرِ آن.
-function HowItWorks() {
-  const steps = [
-    {
-      art: "tubes",
-      t: "ثبت نتیجه‌ها",
-      d: "از برگه عکس بگیرید (حداکثر پنج عکس) یا مقدارها را خودتان تایپ کنید.",
-    },
-    {
-      art: "testtube",
-      t: "سنجش با منابع معتبر",
-      d: "هر مقدار با محدودهٔ مرجع مناسب سن و جنس شما سنجیده می‌شود و منبع هر یافته کنار آن نوشته می‌شود.",
-    },
-    {
-      art: "steth",
-      t: "توضیح روشن",
-      d: "مقدارها در کنار یکدیگر بررسی می‌شوند. برای نمونه، هموگلوبین پایین همراه با فریتین پایین معنای دیگری دارد تا هموگلوبین پایین به‌تنهایی.",
-    },
-    {
-      art: "app",
-      t: "گام بعدی",
-      d: "مشخص می‌شود کدام آزمایش را باید تکرار کنید و چه نکته‌هایی را به پزشک بگویید. اگر مقداری نگران‌کننده باشد، پیش از همه می‌آید.",
-    },
-  ];
+// پیش‌نمایش مختصر و مینیمال تازه‌های دنیای آزمایشگاه (جایگزین بخش ۴مرحله‌ای پیشین)
+// دسکتاپ: حداکثر ۳ مقاله، موبایل: حداکثر ۲ مقاله (.la-card:nth-child(n+3) در site.css)
+function LatestLabArticles() {
+  const [items, setItems] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/articles?limit=3")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && Array.isArray(d?.articles)) setItems(d.articles.slice(0, 3));
+      })
+      .catch(() => {})
+      .finally(() => { if (alive) setLoaded(true); });
+    return () => { alive = false; };
+  }, []);
+
   return (
-    <section className="site-wrap site-sec" id="how">
-      <div className="hw-head">
-        <h2 className="site-h2">از برگهٔ آزمایش تا توضیحی روشن</h2>
-        <p>کار با یک عکس از برگه آغاز می‌شود.</p>
+    <section className="site-wrap site-sec" id="lab-articles" aria-labelledby="la-heading">
+      <div className="la-head">
+        <div>
+          <h2 className="site-h2" id="la-heading">تازه‌های دنیای آزمایشگاه</h2>
+          <p className="la-sub">تازه‌های تشخیص، پژوهش‌های علمی و فناوری‌های آزمایشگاهی</p>
+        </div>
+        <Link to="/articles" className="la-more">مشاهدهٔ همهٔ مقالات ←</Link>
       </div>
 
-      <div className="hw-grid">
-        {steps.map((s) => (
-          <article className="hw-card" key={s.t}>
-            <div className="hw-media">
-              <HowArt kind={s.art} />
-            </div>
-            <h3>{s.t}</h3>
-            <p>{s.d}</p>
-          </article>
-        ))}
-      </div>
-
-      <div className="hw-cta">
-        <Link to="/app" className="btn btn--primary btn--pill btn--lg">تحلیل نتایج من</Link>
-        <a href={APP_MYKET_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill btn--lg">دانلود اپ آزمایاراپ از مایکت</a>
-        <a href={APP_BAZAAR_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--pill btn--lg">دانلود از کافه‌بازار (با نام آزماتفسیر)</a>
-        <a href={IOS_WEB_URL} className="btn btn--secondary btn--pill btn--lg">اپ آزمایاراپ برای آیفون (نسخهٔ وب)</a>
-      </div>
+      {items.length > 0 ? (
+        <div className="la-grid">
+          {items.map((a) => {
+            const dept = deptById(a.department);
+            const img = a.cover_thumb || a.cover_image;
+            const dateTxt = formatFaDate(a.published_at) || `${toFaCount(a.read_minutes)} دقیقه مطالعه`;
+            return (
+              <Link
+                key={a.id}
+                to={`/articles/${encodeURIComponent(a.slug)}`}
+                className="la-card"
+              >
+                {img && (
+                  <div className="la-thumb">
+                    <img
+                      src={img}
+                      alt={a.cover_alt || a.title}
+                      width="480"
+                      height="270"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                )}
+                <div className="la-body">
+                  <span className="la-dept">{dept?.shortTitle || a.department}</span>
+                  <h3 className="la-title">{bidi(a.title)}</h3>
+                  <span className="la-meta">{dateTxt}</span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      ) : loaded ? (
+        <div className="la-empty">
+          <span>مروری بر تازه‌ترین پژوهش‌ها، تغییرات گایدلاین‌ها و فناوری‌های نوین علوم آزمایشگاهی.</span>
+          <Link to="/articles" className="la-more">ورود به بخش مقالات ←</Link>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -877,6 +897,8 @@ export function Footer() {
         </p>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center', margin: '0.75rem 0', fontSize: '0.9rem' }}>
           <Link to="/tests" style={{ color: 'inherit' }}>فهرست آزمایش‌ها</Link>
+          <span style={{ opacity: 0.5 }}>•</span>
+          <Link to="/articles" style={{ color: 'inherit' }}>تازه‌های آزمایشگاه</Link>
           <span style={{ opacity: 0.5 }}>•</span>
           <Link to="/reference-ranges" style={{ color: 'inherit' }}>محدوده مرجع</Link>
           <span style={{ opacity: 0.5 }}>•</span>

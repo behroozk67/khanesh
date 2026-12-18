@@ -11,6 +11,7 @@ import { EXTRA_TESTS } from "../src/content/extraTests.js";
 import { CATEGORY_PAGES } from "../src/guideContent.js";
 import { jalaliToIso } from "../src/jalali.js";
 import { REVIEWER } from "../src/reviewer.js";
+import { ARTICLE_DEPARTMENTS } from "../src/articleDepartments.js";
 
 const ORIGIN = process.env.SITE_ORIGIN || "https://azmayarapp.ir";
 const appDir = dirname(fileURLToPath(new URL("../package.json", import.meta.url)));
@@ -37,6 +38,8 @@ function gitDate(relPath) {
 const GENERAL_FILES = {
   "/": "src/Landing.jsx",
   "/tests": "src/Tests.jsx",
+  "/articles": "src/ArticlesPage.jsx",
+  "/articles/editorial-policy": "src/EditorialPolicyPage.jsx",
   "/reference-ranges": "src/ReferenceRanges.jsx",
   "/units-guide": "src/UnitsGuide.jsx",
   "/how-to-capture": "src/HowToCapture.jsx",
@@ -49,6 +52,9 @@ const GENERAL_FILES = {
 };
 
 function lastmodFor(p) {
+  if (p.startsWith("/articles/category/")) {
+    return gitDate("src/ArticleCategoryPage.jsx");
+  }
   if (GENERAL_FILES[p]) return gitDate(GENERAL_FILES[p]);
   if (p.startsWith("/tests/")) {
     const catId = p.slice("/tests/".length);
@@ -66,6 +72,7 @@ function lastmodFor(p) {
 }
 
 const paths = Object.keys(GENERAL_FILES);
+for (const d of ARTICLE_DEPARTMENTS) paths.push(`/articles/category/${d.id}`);
 for (const g of GUIDES) paths.push(catPath(g.id));
 const keys = new Set();
 for (const g of GUIDES) for (const i of g.items) keys.add(i.k || i.slug);

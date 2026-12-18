@@ -2,15 +2,26 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://azmayarapp.ir/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://azmayarapp.ir/tests</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/editorial-policy</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://azmayarapp.ir/reference-ranges</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://azmayarapp.ir/units-guide</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://azmayarapp.ir/how-to-capture</loc><lastmod>2026-11-11</lastmod></url>
-  <url><loc>https://azmayarapp.ir/methodology</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/methodology</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://azmayarapp.ir/about</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://azmayarapp.ir/online-lab-interpretation</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://azmayarapp.ir/contact</loc><lastmod>2026-11-11</lastmod></url>
   <url><loc>https://azmayarapp.ir/terms</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://azmayarapp.ir/privacy</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/category/technology</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/category/hematology</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/category/biochemistry</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/category/endocrinology</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/category/immunology</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/category/microbiology</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/category/urinalysis</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/category/molecular</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://azmayarapp.ir/articles/category/quality</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://azmayarapp.ir/tests/allergy</loc><lastmod>2026-07-29</lastmod></url>
   <url><loc>https://azmayarapp.ir/tests/wellness</loc><lastmod>2026-07-29</lastmod></url>
   <url><loc>https://azmayarapp.ir/tests/inflammation</loc><lastmod>2026-07-29</lastmod></url>

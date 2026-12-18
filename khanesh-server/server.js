@@ -88,6 +88,7 @@ import { createJob, reportPage, finishJob, getJobFor, jobView, jobCount, getJob 
 import authRouter, { requireAuth, optionalUser, authBootReport, AUTH_REQUIRED, otpSenderStatus } from "./auth.js";
 import profileRouter, { withMember } from "./profile.js";
 import historyRouter, { recordAnalysis, ownerOf } from "./historyRoutes.js";
+import { createArticlesRouter, mountArticleSeoRoutes } from "./articlesRoutes.js";
 import {
   initDb, closeDb, createJobRecord, updateJobResult, getUserJobs, getJobById,
   getLatestCompletedJob, getRecentCompletedJobs, saveContactMessage, purgeOldJobs,
@@ -454,11 +455,13 @@ app.use((req, res, next) => {
 // ⚠️ bigJson نباید از سقف Nginx (50M) تنگ‌تر باشد.
 const bigJson = express.json({ limit: "60mb" });
 const smallJson = express.json({ limit: "256kb" });
-const BIG_BODY_PATHS = new Set(["/api/analyze", "/api/analyze/start", "/api/labmat/analyze"]);
+const BIG_BODY_PATHS = new Set(["/api/analyze", "/api/analyze/start", "/api/labmat/analyze", "/api/articles/admin/upload"]);
 app.use((req, res, next) => (BIG_BODY_PATHS.has(req.path) ? next() : smallJson(req, res, next)));
 app.use("/api/auth", authRouter);
 app.use("/api/profile", profileRouter);   // specs/011 — 409 «local_only» وقتی احراز هویت خاموش است
 app.use("/api/history", historyRouter);   // P120 — تاریخچه و مقایسهٔ نوبت‌های آزمایش
+app.use("/api/articles", createArticlesRouter({ requireAllowedOrigin }));
+mountArticleSeoRoutes(app);
 
 const AVALAI_API_KEY = process.env.AVALAI_API_KEY;
 const AVALAI_BASE_URL = "https://api.avalai.ir/v1";

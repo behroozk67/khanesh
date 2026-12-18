@@ -51,6 +51,11 @@ const TermsPage = lazy(() => import("./TermsPage"));
 const PrivacyPage = lazy(() => import("./PrivacyPage"));
 const PaymentVerifyPage = lazy(() => import("./PaymentVerifyPage.jsx"));
 const PaymentSimulatedPage = lazy(() => import("./PaymentSimulatedPage.jsx"));
+const ArticlesPage = lazy(() => import("./ArticlesPage.jsx"));
+const ArticleCategoryPage = lazy(() => import("./ArticleCategoryPage.jsx"));
+const EditorialPolicyPage = lazy(() => import("./EditorialPolicyPage.jsx"));
+const ArticleDetailPage = lazy(() => import("./ArticleDetailPage.jsx"));
+const AdminArticlesPage = lazy(() => import("./AdminArticlesPage.jsx"));
 
 // با هر تغییرِ مسیر، صفحه از بالا شروع شود.
 // ⚠️ بدونِ این، کلیک روی نوارِ بالا (مثلاً «تماس با ما») صفحهٔ تازه را در همان
@@ -123,6 +128,11 @@ export default function App() {
           <Route path="/payment/simulated" element={<><PrivateHead title="درگاه آزمایشی پرداخت" /><PaymentSimulatedPage /></>} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/articles" element={<ArticlesPage />} />
+          <Route path="/articles/editorial-policy" element={<EditorialPolicyPage />} />
+          <Route path="/articles/category/:dept" element={<ArticleCategoryPage />} />
+          <Route path="/articles/:slug" element={<ArticleDetailPage />} />
+          <Route path="/admin/articles" element={<AdminArticlesPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

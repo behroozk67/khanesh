@@ -2,6 +2,7 @@ import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
 import path from 'path';
 import { createHash } from 'node:crypto';
+import { normFaSearch } from './articleDepartments.js';
 
 // ⚠️ اتصال *تنبل* است و عمداً در سطحِ ماژول باز نمی‌شود.
 //    باز کردنش هنگامِ import یعنی هر چیزی که این فایل را import کند — از جمله
@@ -226,6 +227,67 @@ export async function initDb() {
   const lcols = await db.all('PRAGMA table_info(free_grant_ledger)');
   if (!lcols.some((x) => x.name === 'granted_at')) await db.exec('ALTER TABLE free_grant_ledger ADD COLUMN granted_at TEXT');
   await db.exec('CREATE INDEX IF NOT EXISTS idx_free_ledger_granted ON free_grant_ledger(granted_at)');
+
+  // تازه‌های دنیای آزمایشگاه (/articles و پنل مدیریت /admin/articles)
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS articles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT UNIQUE NOT NULL,
+      department TEXT NOT NULL,
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      body TEXT NOT NULL,
+      lab_impact TEXT DEFAULT '',
+      specialist_note TEXT DEFAULT '',
+      source_name TEXT DEFAULT '',
+      source_year TEXT DEFAULT '',
+      source_url TEXT DEFAULT '',
+      doi TEXT DEFAULT '',
+      cover_image TEXT DEFAULT '',
+      cover_alt TEXT DEFAULT '',
+      related_tests TEXT DEFAULT '[]',
+      featured INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'published',
+      author_name TEXT DEFAULT '',
+      read_minutes INTEGER NOT NULL DEFAULT 3,
+      published_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_articles_status_pub ON articles(status, published_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_articles_dept ON articles(department, status, published_at DESC);
+  `);
+
+  // مهاجرت ایمن و افزایشیِ ستون‌های توسعه‌یافتهٔ مدل دادهٔ مقالات (بخش ۱۰ تا ۱۳)
+  const acols = await db.all('PRAGMA table_info(articles)');
+  const hasAcol = (n) => acols.some((c) => c.name === n);
+  const articleMigrations = [
+    ["subcategory", "TEXT DEFAULT ''"],
+    ["content_type", "TEXT NOT NULL DEFAULT 'research-update'"],
+    ["audience_level", "TEXT NOT NULL DEFAULT 'public'"],
+    ["tags", "TEXT DEFAULT '[]'"],
+    ["key_points", "TEXT DEFAULT '[]'"],
+    ["limitations", "TEXT DEFAULT ''"],
+    ["evidence_grade", "TEXT DEFAULT ''"],
+    ["conclusion", "TEXT DEFAULT ''"],
+    ["guideline_data", "TEXT DEFAULT ''"],
+    ["equipment_data", "TEXT DEFAULT ''"],
+    ["sources", "TEXT DEFAULT '[]'"],
+    ["pmid", "TEXT DEFAULT ''"],
+    ["reviewer_name", "TEXT DEFAULT ''"],
+    ["related_articles", "TEXT DEFAULT '[]'"],
+    ["seo_title", "TEXT DEFAULT ''"],
+    ["meta_description", "TEXT DEFAULT ''"],
+    ["source_published_at", "TEXT DEFAULT ''"],
+    ["scheduled_at", "TEXT DEFAULT ''"],
+    ["cover_thumb", "TEXT DEFAULT ''"],
+  ];
+  for (const [col, def] of articleMigrations) {
+    if (!hasAcol(col)) {
+      await db.exec(`ALTER TABLE articles ADD COLUMN ${col} ${def}`);
+    }
+  }
+  await db.exec(`CREATE INDEX IF NOT EXISTS idx_articles_type ON articles(content_type, status, published_at DESC)`);
 
   await grantExistingUsersV2(db);
   console.log("✅ Database initialized");
@@ -933,6 +995,406 @@ export async function getUserPlan(userId) {
   if (!userId) return null;
   const db = await dbConn();
   return db.get(`SELECT credits, active_plan FROM users WHERE id = ?`, [userId]);
+}
+
+// ── تازه‌های دنیای آزمایشگاه (مقالات و فناوری) ───────────────────────────
+function safeJsonParse(raw, fallback) {
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function hydrateArticle(row, { includeBody = true } = {}) {
+  if (!row) return null;
+  const relatedTests = safeJsonParse(row.related_tests, []);
+  const tags = safeJsonParse(row.tags, []);
+  const keyPoints = safeJsonParse(row.key_points, []);
+  const relatedArticles = safeJsonParse(row.related_articles, []);
+  let sources = safeJsonParse(row.sources, []);
+  if (!Array.isArray(sources)) sources = [];
+  if (!sources.length && (row.source_name || row.source_url || row.doi || row.pmid)) {
+    sources = [{
+      title: row.source_name || '',
+      organization: row.source_name || '',
+      year: row.source_year || '',
+      publishedDate: row.source_published_at || '',
+      doi: row.doi || '',
+      pmid: row.pmid || '',
+      url: row.source_url || '',
+    }];
+  }
+  const guidelineData = safeJsonParse(row.guideline_data, null);
+  const equipmentData = safeJsonParse(row.equipment_data, null);
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    department: row.department,
+    subcategory: row.subcategory || '',
+    content_type: row.content_type || 'research-update',
+    audience_level: row.audience_level || 'public',
+    tags: Array.isArray(tags) ? tags.filter((x) => typeof x === 'string' && x.trim()) : [],
+    title: row.title,
+    summary: row.summary,
+    key_points: Array.isArray(keyPoints) ? keyPoints.filter((x) => typeof x === 'string' && x.trim()) : [],
+    ...(includeBody ? { body: row.body } : {}),
+    lab_impact: includeBody ? (row.lab_impact || '') : '',
+    specialist_note: includeBody ? (row.specialist_note || '') : '',
+    limitations: includeBody ? (row.limitations || '') : '',
+    evidence_grade: row.evidence_grade || '',
+    conclusion: includeBody ? (row.conclusion || '') : '',
+    guideline_data: guidelineData && typeof guidelineData === 'object' ? guidelineData : null,
+    equipment_data: equipmentData && typeof equipmentData === 'object' ? equipmentData : null,
+    sources,
+    source_name: row.source_name || sources[0]?.organization || sources[0]?.title || '',
+    source_year: row.source_year || sources[0]?.year || '',
+    source_url: row.source_url || sources[0]?.url || '',
+    source_published_at: row.source_published_at || sources[0]?.publishedDate || '',
+    doi: row.doi || sources[0]?.doi || '',
+    pmid: row.pmid || sources[0]?.pmid || '',
+    cover_image: row.cover_image || '',
+    cover_thumb: row.cover_thumb || row.cover_image || '',
+    cover_alt: row.cover_alt || '',
+    related_tests: Array.isArray(relatedTests) ? relatedTests.filter((x) => typeof x === 'string' && x.trim()) : [],
+    related_articles: Array.isArray(relatedArticles) ? relatedArticles.filter((x) => typeof x === 'string' && x.trim()) : [],
+    seo_title: row.seo_title || '',
+    meta_description: row.meta_description || '',
+    featured: Boolean(row.featured),
+    status: row.status || 'published',
+    author_name: row.author_name || '',
+    reviewer_name: row.reviewer_name || '',
+    read_minutes: Number(row.read_minutes) || 3,
+    published_at: row.published_at,
+    scheduled_at: row.scheduled_at || '',
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+/** شرط انتشار عمومی: published یا scheduled که زمانش رسیده است. */
+function publicStatusClause(params) {
+  const nowIso = new Date().toISOString();
+  params.push(nowIso);
+  return `(status = 'published' OR (status = 'scheduled' AND scheduled_at != '' AND datetime(scheduled_at) <= datetime(?)))`;
+}
+
+export async function listArticles({
+  department,
+  subcategory,
+  contentType,
+  audienceLevel,
+  tag,
+  testKey,
+  query,
+  dateRange,
+  sort = 'newest',
+  status = 'published',
+  featuredOnly = false,
+  includeBody = false,
+  limit = 50,
+  offset = 0,
+} = {}) {
+  const db = await dbConn();
+  const where = [];
+  const params = [];
+
+  if (status === 'published') {
+    where.push(publicStatusClause(params));
+  } else if (status && status !== 'all') {
+    where.push('status = ?');
+    params.push(status);
+  }
+  if (department && department !== 'all') {
+    where.push('department = ?');
+    params.push(department);
+  }
+  if (subcategory && subcategory !== 'all') {
+    where.push('subcategory = ?');
+    params.push(subcategory);
+  }
+  if (contentType && contentType !== 'all') {
+    where.push('content_type = ?');
+    params.push(contentType);
+  }
+  if (audienceLevel && audienceLevel !== 'all') {
+    where.push('audience_level = ?');
+    params.push(audienceLevel);
+  }
+  if (featuredOnly) {
+    where.push('featured = 1');
+  }
+  if (testKey) {
+    where.push('related_tests LIKE ?');
+    params.push(`%"${String(testKey).replace(/"/g, '')}"%`);
+  }
+  if (tag && String(tag).trim()) {
+    where.push('tags LIKE ?');
+    params.push(`%"${String(tag).trim().replace(/"/g, '')}"%`);
+  }
+  if (dateRange && /^(\d+)d$/.test(String(dateRange))) {
+    const days = Number(String(dateRange).slice(0, -1));
+    if (days > 0 && days <= 3650) {
+      const sinceIso = new Date(Date.now() - days * 86400000).toISOString();
+      where.push('datetime(published_at) >= datetime(?)');
+      params.push(sinceIso);
+    }
+  }
+
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const orderSql = sort === 'oldest'
+    ? 'ORDER BY datetime(published_at) ASC, id ASC'
+    : 'ORDER BY datetime(published_at) DESC, id DESC';
+
+  const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  const normQ = normFaSearch(query || '');
+
+  // اگر جست‌وجوی متنی فارسی/عربی/اعداد هست، تطبیق دقیق با normFaSearch انجام می‌شود (مقاوم به ی/ي، ک/ك، نیم‌فاصله و ارقام)
+  if (normQ) {
+    const words = normQ.split(' ').filter(Boolean);
+    const allRows = await db.all(`SELECT * FROM articles ${whereSql} ${orderSql}`, params);
+    const matched = allRows.filter((row) => {
+      const hay = normFaSearch([
+        row.title,
+        row.summary,
+        row.body,
+        row.tags,
+        row.related_tests,
+        row.source_name,
+        row.sources,
+        row.doi,
+        row.pmid,
+        row.guideline_data,
+        row.equipment_data,
+      ].join(' '));
+      return words.every((w) => hay.includes(w));
+    });
+    const slice = matched.slice(safeOffset, safeOffset + safeLimit);
+    return {
+      total: matched.length,
+      articles: slice.map((r) => hydrateArticle(r, { includeBody })),
+    };
+  }
+
+  const countRow = await db.get(`SELECT COUNT(*) AS cnt FROM articles ${whereSql}`, params);
+  const rows = await db.all(
+    `SELECT * FROM articles ${whereSql} ${orderSql} LIMIT ? OFFSET ?`,
+    [...params, safeLimit, safeOffset]
+  );
+
+  return {
+    total: Number(countRow?.cnt || 0),
+    articles: rows.map((r) => hydrateArticle(r, { includeBody })),
+  };
+}
+
+export async function getArticleDepartmentCounts({ status = 'published' } = {}) {
+  const db = await dbConn();
+  const params = [];
+  let whereSql = '';
+  if (status === 'published') {
+    whereSql = `WHERE ${publicStatusClause(params)}`;
+  } else if (status && status !== 'all') {
+    whereSql = 'WHERE status = ?';
+    params.push(status);
+  }
+  const rows = await db.all(
+    `SELECT department, COUNT(*) AS cnt FROM articles ${whereSql} GROUP BY department`,
+    params
+  );
+  const map = {};
+  for (const r of rows) map[r.department] = Number(r.cnt || 0);
+  return map;
+}
+
+export async function getArticleBySlug(slug, { includeDraft = false } = {}) {
+  if (!slug) return null;
+  const db = await dbConn();
+  if (includeDraft) {
+    const row = await db.get(`SELECT * FROM articles WHERE slug = ? LIMIT 1`, [String(slug)]);
+    return hydrateArticle(row, { includeBody: true });
+  }
+  const params = [String(slug)];
+  const clause = publicStatusClause(params);
+  const row = await db.get(`SELECT * FROM articles WHERE slug = ? AND ${clause} LIMIT 1`, params);
+  return hydrateArticle(row, { includeBody: true });
+}
+
+export async function getArticleById(id) {
+  if (!id) return null;
+  const db = await dbConn();
+  const row = await db.get(`SELECT * FROM articles WHERE id = ? LIMIT 1`, [Number(id)]);
+  return hydrateArticle(row, { includeBody: true });
+}
+
+export async function ensureUniqueArticleSlug(baseSlug, excludeId = null) {
+  const db = await dbConn();
+  let candidate = baseSlug;
+  for (let i = 0; i < 50; i += 1) {
+    const existing = excludeId
+      ? await db.get(`SELECT id FROM articles WHERE slug = ? AND id != ? LIMIT 1`, [candidate, Number(excludeId)])
+      : await db.get(`SELECT id FROM articles WHERE slug = ? LIMIT 1`, [candidate]);
+    if (!existing) return candidate;
+    candidate = `${baseSlug}-${i + 2}`;
+  }
+  return `${baseSlug}-${Date.now().toString(36)}`;
+}
+
+export async function createArticle(data) {
+  const db = await dbConn();
+  return withWriteLock(async () => {
+    const uniqueSlug = await ensureUniqueArticleSlug(data.slug);
+    const nowIso = new Date().toISOString();
+    const publishedAt = data.published_at || data.scheduled_at || nowIso;
+    const sourcesArr = Array.isArray(data.sources) ? data.sources : [];
+    const primarySrc = sourcesArr[0] || {};
+    const res = await db.run(
+      `INSERT INTO articles (
+        slug, department, subcategory, content_type, audience_level, tags,
+        title, summary, key_points, body, lab_impact, specialist_note,
+        limitations, evidence_grade, conclusion, guideline_data, equipment_data,
+        sources, source_name, source_year, source_url, source_published_at,
+        doi, pmid, cover_image, cover_thumb, cover_alt, related_tests, related_articles,
+        seo_title, meta_description, featured, status, author_name, reviewer_name,
+        read_minutes, published_at, scheduled_at, created_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?
+      )`,
+      [
+        uniqueSlug,
+        data.department,
+        data.subcategory || '',
+        data.content_type || 'general-education',
+        data.audience_level || 'public',
+        JSON.stringify(data.tags || []),
+        data.title,
+        data.summary,
+        JSON.stringify(data.key_points || []),
+        data.body,
+        data.lab_impact || '',
+        data.specialist_note || '',
+        data.limitations || '',
+        data.evidence_grade || '',
+        data.conclusion || '',
+        data.guideline_data ? JSON.stringify(data.guideline_data) : '',
+        data.equipment_data ? JSON.stringify(data.equipment_data) : '',
+        JSON.stringify(sourcesArr),
+        data.source_name || primarySrc.organization || primarySrc.title || '',
+        data.source_year || primarySrc.year || '',
+        data.source_url || primarySrc.url || '',
+        data.source_published_at || primarySrc.publishedDate || '',
+        data.doi || primarySrc.doi || '',
+        data.pmid || primarySrc.pmid || '',
+        data.cover_image || '',
+        data.cover_thumb || data.cover_image || '',
+        data.cover_alt || '',
+        JSON.stringify(data.related_tests || []),
+        JSON.stringify(data.related_articles || []),
+        data.seo_title || '',
+        data.meta_description || '',
+        data.featured ? 1 : 0,
+        data.status || 'published',
+        data.author_name || '',
+        data.reviewer_name || '',
+        Number(data.read_minutes) || 3,
+        publishedAt,
+        data.scheduled_at || '',
+        nowIso,
+        nowIso,
+      ]
+    );
+    return getArticleById(res.lastID);
+  });
+}
+
+export async function updateArticle(id, data) {
+  const db = await dbConn();
+  return withWriteLock(async () => {
+    const existing = await getArticleById(id);
+    if (!existing) return null;
+    const nextSlug = data.slug && data.slug !== existing.slug
+      ? await ensureUniqueArticleSlug(data.slug, id)
+      : existing.slug;
+    const nowIso = new Date().toISOString();
+    const nextSources = data.sources !== undefined ? data.sources : existing.sources;
+    const primarySrc = (Array.isArray(nextSources) && nextSources[0]) || {};
+    const nextGuideline = data.guideline_data !== undefined ? data.guideline_data : existing.guideline_data;
+    const nextEquipment = data.equipment_data !== undefined ? data.equipment_data : existing.equipment_data;
+    const publishedAt = data.published_at || existing.published_at || nowIso;
+
+    await db.run(
+      `UPDATE articles SET
+        slug = ?, department = ?, subcategory = ?, content_type = ?, audience_level = ?, tags = ?,
+        title = ?, summary = ?, key_points = ?, body = ?, lab_impact = ?, specialist_note = ?,
+        limitations = ?, evidence_grade = ?, conclusion = ?, guideline_data = ?, equipment_data = ?,
+        sources = ?, source_name = ?, source_year = ?, source_url = ?, source_published_at = ?,
+        doi = ?, pmid = ?, cover_image = ?, cover_thumb = ?, cover_alt = ?, related_tests = ?, related_articles = ?,
+        seo_title = ?, meta_description = ?, featured = ?, status = ?, author_name = ?, reviewer_name = ?,
+        read_minutes = ?, published_at = ?, scheduled_at = ?, updated_at = ?
+      WHERE id = ?`,
+      [
+        nextSlug,
+        data.department ?? existing.department,
+        data.subcategory ?? existing.subcategory,
+        data.content_type ?? existing.content_type,
+        data.audience_level ?? existing.audience_level,
+        JSON.stringify(data.tags ?? existing.tags ?? []),
+        data.title ?? existing.title,
+        data.summary ?? existing.summary,
+        JSON.stringify(data.key_points ?? existing.key_points ?? []),
+        data.body ?? existing.body,
+        data.lab_impact ?? existing.lab_impact,
+        data.specialist_note ?? existing.specialist_note,
+        data.limitations ?? existing.limitations,
+        data.evidence_grade ?? existing.evidence_grade,
+        data.conclusion ?? existing.conclusion,
+        nextGuideline ? JSON.stringify(nextGuideline) : '',
+        nextEquipment ? JSON.stringify(nextEquipment) : '',
+        JSON.stringify(nextSources || []),
+        data.source_name ?? primarySrc.organization ?? existing.source_name,
+        data.source_year ?? primarySrc.year ?? existing.source_year,
+        data.source_url ?? primarySrc.url ?? existing.source_url,
+        data.source_published_at ?? primarySrc.publishedDate ?? existing.source_published_at,
+        data.doi ?? primarySrc.doi ?? existing.doi,
+        data.pmid ?? primarySrc.pmid ?? existing.pmid,
+        data.cover_image ?? existing.cover_image,
+        data.cover_thumb ?? (data.cover_image !== undefined ? data.cover_image : existing.cover_thumb),
+        data.cover_alt ?? existing.cover_alt,
+        JSON.stringify(data.related_tests ?? existing.related_tests ?? []),
+        JSON.stringify(data.related_articles ?? existing.related_articles ?? []),
+        data.seo_title ?? existing.seo_title,
+        data.meta_description ?? existing.meta_description,
+        (data.featured ?? existing.featured) ? 1 : 0,
+        data.status ?? existing.status,
+        data.author_name ?? existing.author_name,
+        data.reviewer_name ?? existing.reviewer_name,
+        Number(data.read_minutes ?? existing.read_minutes) || 3,
+        publishedAt,
+        data.scheduled_at ?? existing.scheduled_at,
+        nowIso,
+        Number(id),
+      ]
+    );
+    return getArticleById(id);
+  });
+}
+
+export async function deleteArticle(id) {
+  const db = await dbConn();
+  return withWriteLock(async () => {
+    const r = await db.run(`DELETE FROM articles WHERE id = ?`, [Number(id)]);
+    return r.changes === 1;
+  });
 }
 
 // ⚠️ قبلاً خودِ promise را default export می‌کرد، که یعنی هر import اتصال را

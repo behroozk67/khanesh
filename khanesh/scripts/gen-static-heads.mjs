@@ -16,6 +16,7 @@ import { jalaliToIso } from "../src/jalali.js";
 import { REVIEWER, REVIEW_SCOPE_FA, REVIEWER_JSONLD } from "../src/reviewer.js";
 import { OI, OI_PATH } from "../src/onlineInterpretationContent.js";
 import { SEO_PAGE_META, CANONICAL_TEST_ALIASES, buildCategorySeoTitle, buildTestSeoTitle, buildTestSeoDesc, cleanSeoDesc, buildTestJsonLd } from "../src/seoMeta.js";
+import { ARTICLE_DEPARTMENTS, DEPARTMENT_MAP } from "../src/articleDepartments.js";
 
 const BRAND_FA = "آزمایار اپ";
 const ORIGIN = process.env.SITE_ORIGIN || "https://azmayarapp.ir";
@@ -52,6 +53,7 @@ const navHtml = `
   <nav style="display:flex;gap:1rem;align-items:center;font-size:0.95rem;flex-wrap:wrap">
     <a href="/online-lab-interpretation" style="color:#0369a1;font-weight:600;text-decoration:none">تفسیر آنلاین با عکس</a>
     <a href="/tests" style="color:#475569;text-decoration:none">فهرست آزمایش‌ها</a>
+    <a href="/articles" style="color:#475569;text-decoration:none">تازه‌های آزمایشگاه</a>
     <a href="/reference-ranges" style="color:#475569;text-decoration:none">محدوده مرجع</a>
     <a href="/units-guide" style="color:#475569;text-decoration:none">واحدهای سنجش</a>
     <a href="/how-to-capture" style="color:#475569;text-decoration:none">راهنمای عکس گرفتن</a>
@@ -80,6 +82,7 @@ const footerHtml = `
     </div>
     <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
       <a href="/tests" style="color:#64748b;text-decoration:none">آزمایش‌ها</a>
+      <a href="/articles" style="color:#64748b;text-decoration:none">تازه‌های آزمایشگاه</a>
       <a href="/reference-ranges" style="color:#64748b;text-decoration:none">مقادیر مرجع</a>
       <a href="/units-guide" style="color:#64748b;text-decoration:none">واحدهای آزمایشگاهی</a>
       <a href="/how-to-capture" style="color:#64748b;text-decoration:none">کیفیت عکس برگه</a>
@@ -453,7 +456,23 @@ function renderStaticArticle(title, description, points = []) {
 }
 
 // استخراجِ تمام آدرس‌ها دقیقاً منطبق با sitemap.xml
-const paths = ["/", "/tests", "/reference-ranges", "/units-guide", "/how-to-capture", "/methodology", "/about", OI_PATH, "/contact", "/terms", "/privacy", "/pricing"];
+const paths = [
+  "/",
+  "/tests",
+  "/articles",
+  "/articles/editorial-policy",
+  ...ARTICLE_DEPARTMENTS.map((d) => `/articles/category/${d.id}`),
+  "/reference-ranges",
+  "/units-guide",
+  "/how-to-capture",
+  "/methodology",
+  "/about",
+  OI_PATH,
+  "/contact",
+  "/terms",
+  "/privacy",
+  "/pricing",
+];
 for (const g of GUIDES) paths.push(catPath(g.id));
 const keys = new Set();
 for (const g of GUIDES) for (const i of g.items) keys.add(i.k || i.slug);
@@ -546,6 +565,63 @@ for (const p of uniquePaths) {
       url: `${ORIGIN}/tests`,
       description,
       inLanguage: "fa-IR",
+    };
+  } else if (p === "/articles") {
+    title = `${SEO_PAGE_META["/articles"].title} — ${BRAND_FA}`;
+    description = SEO_PAGE_META["/articles"].description;
+    bodyHtml = renderStaticArticle(
+      "تازه‌های دنیای آزمایشگاه",
+      description,
+      ARTICLE_DEPARTMENTS.map((d) => ({ t: d.title, d: d.description }))
+    );
+    jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: `تازه‌های دنیای آزمایشگاه — ${BRAND_FA}`,
+      url: `${ORIGIN}/articles`,
+      description,
+      inLanguage: "fa-IR",
+    };
+  } else if (p === "/articles/editorial-policy") {
+    title = `سیاست تحریریه و اعتبار علمی — ${BRAND_FA}`;
+    description = "اصول انتخاب منابع علمی، ارزیابی پژوهش‌ها، تفاوت دستورالعمل رسمی و پژوهش مقدماتی و شیوه بازبینی و اصلاح مطالب در آزمایار اپ.";
+    bodyHtml = renderStaticArticle("سیاست تحریریه و اعتبار علمی", description, [
+      { t: "منابع معتبر علمی", d: "اولویت با مراجع رسمی شامل CDC، FDA، NIH، PubMed، CLSI، ADLM، ASM، IDSA، CAP، ECDC، ESCMID، EUCAST، IFCC و EFLM و مجلات داوری‌شده است." },
+      { t: "تفکیک بازبینی موتور قواعد", d: "بازبینی پزشکی ثبت‌شده در روش‌شناسی صرفاً مربوط به قواعد موتور تفسیر است و به مطالب آموزشی تعمیم داده نمی‌شود." },
+      { t: "گزارش خطا و اصلاح", d: "کاربران و متخصصان می‌توانند هرگونه خطای علمی یا ابهام را از طریق صفحهٔ تماس با ما برای بررسی و اصلاح ارسال کنند." },
+    ]);
+    jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: title,
+      url: `${ORIGIN}/articles/editorial-policy`,
+      description,
+      inLanguage: "fa-IR",
+    };
+  } else if (p.startsWith("/articles/category/")) {
+    const deptId = p.slice("/articles/category/".length);
+    const dept = DEPARTMENT_MAP.get(deptId);
+    const deptTitle = dept?.title || deptId;
+    title = `${deptTitle} — تازه‌های دنیای آزمایشگاه ${BRAND_FA}`;
+    description = cleanDesc(`${dept?.description || ""}. تازه‌ترین مقالات و دستورالعمل‌های بخش ${deptTitle} در ${BRAND_FA}.`);
+    bodyHtml = renderStaticArticle(
+      deptTitle,
+      dept?.description || "",
+      (dept?.subcategories || []).map((s) => ({ t: s.title, d: s.en }))
+    );
+    jsonLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        { "@type": "CollectionPage", name: deptTitle, url: `${ORIGIN}${p}`, description, inLanguage: "fa-IR" },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: BRAND_FA, item: `${ORIGIN}/` },
+            { "@type": "ListItem", position: 2, name: "تازه‌های آزمایشگاه", item: `${ORIGIN}/articles` },
+            { "@type": "ListItem", position: 3, name: deptTitle, item: `${ORIGIN}${p}` },
+          ],
+        },
+      ],
     };
   } else if (p === "/reference-ranges") {
     title = `${SEO_PAGE_META["/reference-ranges"].title} — ${BRAND_FA}`;

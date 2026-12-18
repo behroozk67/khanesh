@@ -1,9 +1,11 @@
 User-agent: *
 Allow: /
 Disallow: /app
+Disallow: /admin
 Disallow: /signin
 Disallow: /profile
 Disallow: /api/
 Disallow: /downloads/
 
 Sitemap: https://azmayarapp.ir/sitemap.xml
+Sitemap: https://azmayarapp.ir/sitemap-articles.xml
