@@ -144,9 +144,13 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   img: "IMG_ABS", imgabs: "IMG_ABS", immaturegranulocytes: "IMG_ABS", imgpct: "IMG_PCT",
   plcc: "P_LCC", plcr: "P_LCR",
   neutrophilsabs: "NEUT_ABS", neutrophilabs: "NEUT_ABS", absneutrophil: "NEUT_ABS", absneutrophils: "NEUT_ABS",
-  absoluteneutrophil: "NEUT_ABS",
+  absoluteneutrophil: "NEUT_ABS", absneut: "NEUT_ABS", absneu: "NEUT_ABS",
   lymphocytesabs: "LYMPH_ABS", lymphocyteabs: "LYMPH_ABS", abslymphocyte: "LYMPH_ABS", abslymphocytes: "LYMPH_ABS",
   absolutelymphocytecount: "LYMPH_ABS", absolutelymphocytes: "LYMPH_ABS", lymphocytesabsolute: "LYMPH_ABS",
+  abslymph: "LYMPH_ABS", abslym: "LYMPH_ABS",
+  absmono: "MONO_ABS", absmon: "MONO_ABS", absolutemonocytes: "MONO_ABS", monocytesabs: "MONO_ABS",
+  abseos: "EOS_ABS", abseosi: "EOS_ABS", absoluteeosinophils: "EOS_ABS", eosinophilsabs: "EOS_ABS",
+  absbaso: "BASO_ABS", absbas: "BASO_ABS", absolutebasophils: "BASO_ABS", basophilsabs: "BASO_ABS",
   lymph: "LYMPH_PCT", lym: "LYMPH_PCT", lymphocyte: "LYMPH_PCT", lymphocytes: "LYMPH_PCT",
   mono: "MONO_PCT", mon: "MONO_PCT", monocyte: "MONO_PCT", monocytes: "MONO_PCT",
   eos: "EOS_PCT", eosinophil: "EOS_PCT", eosinophils: "EOS_PCT",
@@ -172,7 +176,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   "na+": "NA", sodiumna: "NA", serumsodium: "NA", sodiumserum: "NA", سدیم: "NA", سدیمسرم: "NA",
   wbccount: "WBC", totalwbc: "WBC", pltcount: "PLT", bloodglucose: "GLU_RANDOM",
   creatinineserum: "CREAT", screatinine: "CREAT", ureaserum: "UREA", bloodurea: "UREA", neutrophilcount: "NEUT_ABS",
-  fbs: "GLU_F", fastingbloodsugar: "GLU_F", fastingbloodglucose: "GLU_F",
+  fbs: "GLU_F", fpg: "GLU_F", fpgfbs: "GLU_F", fastingbloodsugar: "GLU_F", fastingbloodglucose: "GLU_F",
   fastingplasmaglucose: "GLU_F", glucosefasting: "GLU_F", قندخونناشتا: "GLU_F",
   // گلوکز/قند بدون قید → ناشتا فرض می‌شود (شایع‌ترین حالت در برگه‌های روتین)
   glucose: "GLU_F", قند: "GLU_F", قندخون: "GLU_F", گلوکز: "GLU_F", plasmaglucose: "GLU_F",
@@ -429,10 +433,12 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
 
   // ⚠️ این‌ها قبلاً unmapped می‌شدند و بی‌صدا ناپدید — همه نشانگر بحرانی‌اند
   lactate: "LACTATE", lacticacid: "LACTATE",
-  procalcitonin: "PCT_SEPSIS",
+  procalcitonin: "PCT_SEPSIS", procalcitoninpct: "PCT_SEPSIS", پروکلسیتونین: "PCT_SEPSIS",
+  plateletcrit: "PLT_CRIT", plateletcritpct: "PLT_CRIT", pctplateletcrit: "PLT_CRIT", پلاکتکریت: "PLT_CRIT",
   // ⚠️ مخفف برهنهٔ «pct» اینجا نیست — با پلاکت‌کریت (شاخص پلاکتیِ CBC، برگه‌های Sysmex) تصادم دارد.
   //    گیت‌شده روی واحد است: pctKey() پایین‌تر.
   crpquant: "CRP_Q", hscrp: "CRP_Q", crpquantitative: "CRP_Q", crpquantitive: "CRP_Q", crpq: "CRP_Q", quantitativecrp: "CRP_Q", quantitivecrp: "CRP_Q", qcrp: "CRP_Q",
+  crptiter: "CRP_Q", crptitre: "CRP_Q", rftiter: "RF", rftitre: "RF",
   ammonia: "NH3", nh3: "NH3",
   hco3: "HCO3", bicarbonate: "HCO3", co2: "HCO3",
   totalco2: "HCO3", tco2: "HCO3",   // P173 (specs/028): همان سابقهٔ «CO2»
@@ -975,14 +981,27 @@ function unitGatedKey(key, unit) {
   return k && TRACE_CONC_UNIT.test(normUnit(unit)) ? k : undefined;
 }
 
-// «PCT» دو تست کاملاً متفاوت است: پلاکت‌کریت (٪، کنار PLT/MPV در CBC) و پروکلسی‌تونین
-// (ng/mL، نشانگر بحرانیِ سپسیس). نگاشتِ اشتباه در هر دو جهت خطرناک است — پلاکت‌کریتِ ۰.۲۸۷٪
-// خوانده‌شده به‌عنوانِ پروکلسی‌تونین یعنی بیمار جوابِ «تستِ سپسیس منفی» برای تستی می‌گیرد که
-// اصلاً انجام نشده (N2/N25). واحدِ درصد قطعی است؛ ng/mL و مشابه‌ها هم قطعی‌اند؛ فقط نبودِ واحد
-// به نیتِ اصلیِ نگاشتِ برهنه (نشانگرِ بحرانی هرگز بی‌صدا گم نشود) برمی‌گردد.
-const PCT_PLATELETCRIT_UNIT = /^%$/;
-function pctKey(unit) {
-  return PCT_PLATELETCRIT_UNIT.test(normUnit(unit)) ? "PLT_CRIT" : "PCT_SEPSIS";
+// «PCT» دو تست کاملاً متفاوت است: پلاکت‌کریت (٪ یا mL/L، کنار PLT/MPV در CBC) و پروکلسی‌تونین
+// (ng/mL، نشانگر بحرانیِ سپسیس). نگاشتِ اشتباه در هر دو جهت خطرناک است — پلاکت‌کریتِ ۴.۳۲ mL/L
+// خوانده‌شده به‌عنوانِ پروکلسی‌تونین (job 1bb6561a) اورژانسِ کاذبِ سپسیس می‌ساخت (N2/N25).
+// تفکیکِ چندلایه (P242):
+//   ۱) واحدِ صریحِ پروکلسی‌تونین (ng/mL، µg/L، pg/mL، ng/L) ⇒ قطعی PCT_SEPSIS (حتی در صفحهٔ مشترکِ CBC).
+//   ۲) واحدِ صریحِ پلاکت‌کریت (٪، mL/L، L/L، cL/L، mL/dL، ratio/fraction) ⇒ قطعی PLT_CRIT.
+//   ۳) صفحهٔ دارای شاخص‌های پلاکتی/CBC (MPV/PDW/P-LCC/P-LCR/RDW یا PLT+CBC) بی‌واحدِ پروکلسی‌تونین ⇒ PLT_CRIT.
+//   ۴) بازهٔ مرجعِ دوطرفه با کفِ مثبت (مثلاً 2.10–2.82 یا 0.15–0.40) ⇒ PLT_CRIT (پروکلسی‌تونین هرگز کفِ مثبت ندارد).
+//   ۵) واحدِ غیرخالیِ ناشناخته (غلطِ OCR مثل m1/L یا واحدِ غیرمرتبط) ⇒ null (unmapped، هرگز اورژانسِ کاذب نه).
+//   ۶) «PCT» برهنهٔ کاملاً بی‌واحد، بیرون از CBC و بدونِ بازهٔ کف‌مثبت ⇒ PCT_SEPSIS (حفظِ ایمنیِ N2، تست M196b).
+const PCT_SEPSIS_UNIT = /^(ng\/ml|[µμu]g\/l|mcg\/l|pg\/ml|ng\/l)$/;
+const PCT_PLATELETCRIT_UNIT = /^(%|٪|percent|m?l\/l|cl\/l|ml\/dl|ml\/100ml|ratio|fraction|10\^-?[23])$/;
+function pctKey(row, onPlateletPage = false) {
+  const u = normUnit(row?.unit);
+  if (u && PCT_SEPSIS_UNIT.test(u)) return "PCT_SEPSIS";
+  if (u && PCT_PLATELETCRIT_UNIT.test(u)) return "PLT_CRIT";
+  if (onPlateletPage) return "PLT_CRIT";
+  const pr = row?.reference ? parseReference(row.reference) : null;
+  if (pr && pr.lo != null && pr.lo > 0) return "PLT_CRIT";
+  if (u) return null;
+  return "PCT_SEPSIS";
 }
 
 // P107 (L10، N2): تستِ بارداریِ ادرار با املاهای رایجِ برگه unmapped بود و «Positive» هیچ یافته‌ای نمی‌گرفت.
@@ -1974,6 +1993,26 @@ export function ocrToEngineInput(ocr) {
       (norm(t.name) === "a2" && /%/.test(String(t.unit || ""))))) electroPages.add(t._page ?? 0);
   }
 
+  // P242 (job 1bb6561a): صفحاتِ دارای شاخص‌های پلاکتی یا پنلِ CBC — برای تفکیکِ ایمنِ PCT (پلاکت‌کریت در برابر پروکلسی‌تونین).
+  const PLATELET_INDEX_PAGE_MARKERS = new Set(["MPV", "PDW", "P_LCC", "P_LCR", "RDW_CV", "RDW_SD"]);
+  const CBC_CORE_MARKERS = new Set(["WBC", "RBC", "HGB", "HCT", "MCV", "MCH", "MCHC", "PLT"]);
+  const plateletIndexPages = new Set();
+  {
+    const cbcCountByPage = new Map();
+    const pltOnPage = new Set();
+    for (const t of ocr?.tests || []) {
+      if (!t?.name) continue;
+      const pg = t._page ?? 0;
+      const mk = mapKey(norm(t.name));
+      if (PLATELET_INDEX_PAGE_MARKERS.has(mk)) plateletIndexPages.add(pg);
+      if (mk === "PLT") pltOnPage.add(pg);
+      if (CBC_CORE_MARKERS.has(mk)) cbcCountByPage.set(pg, (cbcCountByPage.get(pg) || 0) + 1);
+    }
+    for (const pg of pltOnPage) {
+      if ((cbcCountByPage.get(pg) || 0) >= 3) plateletIndexPages.add(pg);
+    }
+  }
+
   // specs/013 (گذرِ ۱): برگه شاهدِ غربالگری دارد؟ (نامِ قوی، واحدِ MoM، ردیفِ خطر) — پرچمِ بارداریِ پروفایل شاهد نیست (پرسش ۳).
   const prenatalSheet = isPrenatalSheet(ocr?.tests || [], norm);
   // specs/014 (R1): شاهدِ ۲۴ساعت و ردیفِ «Fluid Type» در سطحِ برگه.
@@ -2004,12 +2043,14 @@ export function ocrToEngineInput(ocr) {
       const trop = /troponin|ctn[it]|hs.?ctn|^tn[it]$|cardiactroponin|تروپونین/.test(key);   // همان regexِ شاخهٔ تروپونینِ پایین
       let k0 = trop ? "TROPONIN_I" : mapKey(key);
       if (k0?.endsWith("_PCT") && String(t.name).includes("#")) k0 = k0.replace("_PCT", "_ABS");
-      const sm = k0 && String(t.value ?? "").match(/^\s*([<>≤≥]?\s*[\d۰-۹٠-٩][\d۰-۹٠-٩.,٫]*)\s*([^\d\s۰-۹٠-٩].*?)\s*$/);
-      if (sm && (recognizedUnit(k0, sm[2]) || (getUnit(k0) && normUnit(sm[2]) === normUnit(getUnit(k0))) ||
-                 (trop && /^(ng|µg|ug|μg|pg)\/(l|ml)$/i.test(sm[2].replace(/\s+/g, ""))) ||
-                 // P223: Lp(a) بازهٔ موتور ندارد؛ «78 mg/dL» در ستونِ نتیجه واحدش را گم می‌کرد و حدِ خطر سنجیده نمی‌شد.
-                 (k0 === "LPA" && /^(mg\/dl|nmol\/l)$/i.test(sm[2].replace(/\s+/g, ""))) ||
-                 (k0.endsWith("_ABS") && /(10\^?3|10\*3|10³)\/(µl|ul|μl)|\/(µl|ul|μl)|cells/i.test(sm[2])))) {
+      const sm = (k0 || key === "pct") && String(t.value ?? "").match(/^\s*([<>≤≥]?\s*[\d۰-۹٠-٩][\d۰-۹٠-٩.,٫]*)\s*([^\d\s۰-۹٠-٩].*?)\s*$/);
+      if (sm && ((k0 && (recognizedUnit(k0, sm[2]) || (getUnit(k0) && normUnit(sm[2]) === normUnit(getUnit(k0))) ||
+                  (trop && /^(ng|µg|ug|μg|pg)\/(l|ml)$/i.test(sm[2].replace(/\s+/g, ""))) ||
+                  // P223: Lp(a) بازهٔ موتور ندارد؛ «78 mg/dL» در ستونِ نتیجه واحدش را گم می‌کرد و حدِ خطر سنجیده نمی‌شد.
+                  (k0 === "LPA" && /^(mg\/dl|nmol\/l)$/i.test(sm[2].replace(/\s+/g, ""))) ||
+                  (k0.endsWith("_ABS") && /(10\^?3|10\*3|10³)\/(µl|ul|μl)|\/(µl|ul|μl)|cells/i.test(sm[2])))) ||
+                 // P242: واحدِ چسبیده به عدد در ردیفِ PCT (مثلاً «4.32 mL/L» یا «0.28 %» یا «3.2 ng/mL»)
+                 ((key === "pct" || k0 === "PCT_SEPSIS") && (PCT_SEPSIS_UNIT.test(normUnit(sm[2])) || PCT_PLATELETCRIT_UNIT.test(normUnit(sm[2])))))) {
         t = { ...t, value: sm[1], unit: sm[2] };
       }
     }
@@ -2741,9 +2782,16 @@ export function ocrToEngineInput(ocr) {
     }
     if (!engineKey) engineKey = unitGatedKey(key, t.unit);
     if (!engineKey) engineKey = reninKey(key, t.unit);
-    if (!engineKey && key === "pct") engineKey = pctKey(t.unit);
+    if (!engineKey && key === "pct") engineKey = pctKey(t, plateletIndexPages.has(t._page ?? 0));
     if (!engineKey) engineKey = ptInrKey(key, t.value);
     if (!engineKey) engineKey = urineHcgKey(key, t.value);
+    // P242: گاردِ نهاییِ واحد برای PCT_SEPSIS (حتی با نامِ کامل Procalcitonin) — واحدِ غیرمرتبط هرگز اورژانسِ کاذب نمی‌سازد.
+    if (engineKey === "PCT_SEPSIS") {
+      const pu = normUnit(t.unit);
+      if (pu && !PCT_SEPSIS_UNIT.test(pu)) {
+        engineKey = PCT_PLATELETCRIT_UNIT.test(pu) ? "PLT_CRIT" : null;
+      }
+    }
     // P165 (G8، N3): واحدِ «در روز» هرگز غلظتِ خون نیست. «Sodium 40 mEq/d» (سدیمِ ادرارِ ۲۴ساعته) سدیمِ خونِ ۴۰ و اورژانس خوانده می‌شد.
     if (engineKey && PER_DAY_NEVER_SERUM.has(engineKey) && UNIT_24H.test(String(t.unit ?? ""))) engineKey = null;
     if (!engineKey) {

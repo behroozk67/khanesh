@@ -1984,15 +1984,23 @@ a.site-test:hover { border-color: var(--brand); box-shadow: var(--sh-xs); }
 }
 .la-card:hover { border-color: var(--brand); }
 .la-thumb {
+  width: 100%;
+  max-width: 100%;
   aspect-ratio: 16 / 9;
-  background: var(--track-warm);
+  background: var(--card);
   overflow: hidden;
   border-bottom: 1px solid var(--line-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .la-thumb img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
   display: block;
 }
 .la-body {

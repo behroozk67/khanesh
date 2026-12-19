@@ -549,7 +549,15 @@ export default function AdminArticlesPage() {
                 </h2>
                 {form.cover_image && (
                   <figure className="art-detail-cover">
-                    <img src={form.cover_image} alt={form.cover_alt || form.title} />
+                    <div className="art-detail-cover-media">
+                      <img
+                        src={form.cover_image}
+                        alt={form.cover_alt || form.title}
+                        width="800"
+                        height="450"
+                        decoding="async"
+                      />
+                    </div>
                     {form.cover_alt && <figcaption>{form.cover_alt}</figcaption>}
                   </figure>
                 )}

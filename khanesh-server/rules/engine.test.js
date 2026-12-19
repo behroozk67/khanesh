@@ -9024,7 +9024,8 @@ test("M180b: یادداشتِ MCHC جای اسفروسیتوز، بحران و �
   // P148 (عمدی، fdiff148 روی e550656): پنلِ سوم (زنِ ۳۰ ساله، فریتین ۵) فقط microcytic_ida_likely — جملهٔ قاعدگی، action، suggest بی FOBT.
   //   P148 منابع (fdiff148d روی c1abaf3): همان پنل — sources + BSG_IDA_2021 و suggest + «آنتی‌بادی tTG-IgA (سلیاک)».
   // P212 عمدی: فقط پنل‌های فقرِ آهن (یکی‌کردنِ هشدار و تکرار)؛ اثبات با برگرداندنِ همان hunkها.
-  const EXPECTED = ["af9c7d7a7847315f","af9c7d7a7847315f","f5dada696d99feb3","dc7c4e1e1b6de999","1f07ceaf3545185d","533579b1749fa223","dd3f16a57359abb0","727f4df6818b6624" /* P187-R عمدی: همان جمله؛ با جملهٔ پیشین f3608850252d5293 */,"fbe81c2ef0ab5c79","069dca6b516e1253","1327339dfe505b04","af9c7d7a7847315f"];
+  // P242 (عمدی، job db2e602b): اندیس ۲ بدون لام خون است؛ جملهٔ MCHC دیگر نمی‌گوید «در لام هم گزارش می‌شود». قبلی f5dada696d99feb3.
+  const EXPECTED = ["af9c7d7a7847315f","af9c7d7a7847315f","090ea7234d05709a","dc7c4e1e1b6de999","1f07ceaf3545185d","533579b1749fa223","dd3f16a57359abb0","727f4df6818b6624" /* P187-R عمدی: همان جمله؛ با جملهٔ پیشین f3608850252d5293 */,"fbe81c2ef0ab5c79","069dca6b516e1253","1327339dfe505b04","af9c7d7a7847315f"];
   // ⚠️ اندیسِ ۸ (PLT 90، Hb/WBCِ طبیعی) عمداً عوض شد — بندِ ۴ LIS (۲۰۲۶-۱۰-۰۶، N20): thrombocytopenia کنارِ isolated_thrombocytopenia
   //   کنار رفت؛ isolated عدد/بازه (به‌جای «به زیر ۱۰۰ هزار») و «تکرار CBC» گرفت. فوریت همان this_week (proof4.mjs، کپیِ pre4).
   assert.deepEqual(P.map(snap), EXPECTED);
@@ -10208,6 +10209,151 @@ test("M196b: «Procalcitonin» با نام کامل، یا «pct» با واحد
   const abbrevNoUnit = runEngine({ tests: [{ name: "PCT", value: "3.2" }] });
   assert.equal(abbrevNoUnit.graded.find((g) => g.test === "PCT_SEPSIS")?.value, 3.2,
     "بی‌واحد باید همچنان پروکلسی‌تونین بماند تا نشانگرِ بحرانی بی‌صدا ناپدید نشود");
+});
+
+test("M196c: «PCT» با واحدِ حجمی، چسبیده به عدد، بی‌واحد روی CBC، بازهٔ کف‌مثبت یا واحدِ خراب OCR هرگز اورژانسِ کاذبِ سپسیس نمی‌سازد (job 1bb6561a)", () => {
+  // ۱) واحد mL/L (دقیقاً برگهٔ واقعی 1bb6561a)
+  const e = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "PLT", value: "426", unit: "10^3/uL", reference: "150-450" },
+    { name: "MPV", value: "10.1", unit: "fL", reference: "6.5-12.0" },
+    { name: "PDW", value: "16.2", reference: "15.0-17.0" },
+    { name: "PCT", value: "4.32", unit: "mL/L", reference: "2.10 - 2.82" },
+  ] });
+  assert.ok(!e.graded.some((g) => g.test === "PCT_SEPSIS"), "PCT با mL/L نباید پروکلسی‌تونین شود");
+  assert.equal(e.ungraded.PLT_CRIT?.reason, "platelet_index");
+  const p = runPatterns(e);
+  assert.ok(!p.findings.some((f) => f.pattern === "sepsis_markers"), "الگوی سپسیس نباید فعال شود");
+  assert.notEqual(p.overall_urgency, "emergency");
+
+  // ۲) واحد چسبیده به عدد (ستون واحد خالی)
+  const eGlued = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "PCT", value: "4.32 mL/L" },
+  ] });
+  assert.equal(eGlued.ungraded.PLT_CRIT?.reason, "platelet_index");
+  assert.ok(!eGlued.graded.some((g) => g.test === "PCT_SEPSIS"));
+
+  // ۳) کاملاً بی‌واحد روی صفحهٔ CBC کنار MPV/PLT
+  const eCbcUnitless = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "WBC", value: "7.9", unit: "10^3/uL" },
+    { name: "PLT", value: "426", unit: "10^3/uL" },
+    { name: "MPV", value: "10.1", unit: "fL" },
+    { name: "PCT", value: "4.32" },
+  ] });
+  assert.equal(eCbcUnitless.ungraded.PLT_CRIT?.reason, "platelet_index");
+  assert.notEqual(runPatterns(eCbcUnitless).overall_urgency, "emergency");
+
+  // ۴) کاملاً بی‌واحد (حتی بی‌CBC) با بازهٔ دوطرفهٔ کف‌مثبت (2.10 - 2.82)
+  const ePosLoRef = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "PCT", value: "4.32", reference: "2.10 - 2.82" },
+  ] });
+  assert.equal(ePosLoRef.ungraded.PLT_CRIT?.reason, "platelet_index");
+  assert.ok(!ePosLoRef.graded.some((g) => g.test === "PCT_SEPSIS"));
+
+  // ۵) واحدِ خراب OCR یا غیرمرتبط (مثلاً m1/L یا U/L) ⇒ بیرون از CBC به unmapped می‌رود، هرگز اورژانس کاذب نه
+  const eBadUnit = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "PCT", value: "4.32", unit: "m1/L" },
+  ] });
+  assert.ok(!eBadUnit.graded.some((g) => g.test === "PCT_SEPSIS"));
+  assert.ok(eBadUnit.unmapped.includes("PCT"));
+
+  // ۶) L/L و نام کامل Plateletcrit
+  const eLL = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "PCT", value: "0.004", unit: "L/L" },
+  ] });
+  assert.equal(eLL.ungraded.PLT_CRIT?.reason, "platelet_index");
+  const eFullPltCrit = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "Plateletcrit", value: "4.32" },
+  ] });
+  assert.equal(eFullPltCrit.ungraded.PLT_CRIT?.reason, "platelet_index");
+
+  // ۷) تضمین حفظ اورژانس واقعی: PCT با ng/mL یا µg/L (یا نام کامل Procalcitonin) حتی روی صفحهٔ مشترک CBC همچنان اورژانس است
+  const eRealOnCbc = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "PLT", value: "250", unit: "10^3/uL" },
+    { name: "MPV", value: "9.5", unit: "fL" },
+    { name: "PCT", value: "4.5", unit: "ng/mL", reference: "< 0.5" },
+  ] });
+  assert.equal(eRealOnCbc.graded.find((g) => g.test === "PCT_SEPSIS")?.value, 4.5);
+  assert.equal(runPatterns(eRealOnCbc).overall_urgency, "emergency");
+
+  const eRealUgL = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "PLT", value: "250", unit: "10^3/uL" },
+    { name: "MPV", value: "9.5", unit: "fL" },
+    { name: "PCT", value: "4.5", unit: "µg/L" },
+  ] });
+  assert.equal(eRealUgL.graded.find((g) => g.test === "PCT_SEPSIS")?.value, 4.5);
+  assert.equal(runPatterns(eRealUgL).overall_urgency, "emergency");
+
+  const eRealFullName = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "PLT", value: "250", unit: "10^3/uL" },
+    { name: "MPV", value: "9.5", unit: "fL" },
+    { name: "Procalcitonin", value: "4.5" },
+  ] });
+  assert.equal(eRealFullName.graded.find((g) => g.test === "PCT_SEPSIS")?.value, 4.5);
+  assert.equal(runPatterns(eRealFullName).overall_urgency, "emergency");
+});
+
+test("M196d: نام‌های رایج برگه (Abs. neut/lymph/mono/eos/baso، FPG(FBS)، CRP titer، RF titer) شناخته می‌شوند (job db2e602b)", () => {
+  const e = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "Abs. neut", value: "4.90", unit: "x10*3/uL", reference: "1.7-7.0" },
+    { name: "Abs. lymph", value: "2.58", unit: "x10*3/uL", reference: "1.0-4.8" },
+    { name: "Abs. mono", value: "0.34", unit: "x10*3/uL", reference: "0.06-1.1" },
+    { name: "Abs. eos", value: "0.09", unit: "x10*3/uL", reference: "0.02-0.45" },
+    { name: "Abs. baso", value: "0.02", unit: "x10*3/uL", reference: "0-0.09" },
+    { name: "FPG(FBS)(*1)", value: "89", unit: "mg/dL", reference: "70-99" },
+    { name: "CRP titer", value: "0.79", unit: "mg/dL", reference: "0-0.51" },
+    { name: "RF titer", value: "7.53", unit: "IU/mL", reference: "Up to 14.00" },
+  ] });
+  for (const k of ["NEUT_ABS", "LYMPH_ABS", "MONO_ABS", "EOS_ABS", "BASO_ABS", "GLU_F", "CRP_Q", "RF"]) {
+    assert.ok(e.graded.some((g) => g.test === k), `${k} باید درجه‌بندی شود`);
+  }
+  assert.equal(e.graded.find((g) => g.test === "CRP_Q")?.value, 7.9, "CRP mg/dL باید به mg/L تبدیل شود");
+  assert.equal(e.unmapped.length, 0);
+});
+
+test("M196e: بدون لام خون، MCHC پایین به لام استناد نمی‌کند؛ با Hypochromia در لام استناد می‌کند (job db2e602b)", () => {
+  const baseTests = [
+    { name: "RBC", value: "5.76", unit: "10^6/uL", reference: "4.1-5.5" },
+    { name: "Hb", value: "12.9", unit: "g/dL", reference: "12.0-16.0" },
+    { name: "MCV", value: "71.6", unit: "fL", reference: "80-100" },
+    { name: "MCH", value: "22.4", unit: "pg", reference: "26-33" },
+    { name: "MCHC", value: "31.3", unit: "%", reference: "31.5-35" },
+  ];
+  const pNoSmear = runPatterns(runEngine({ patient: { age: 35, sex: "F" }, tests: baseTests }));
+  const fNo = pNoSmear.findings.find((f) => f.pattern === "thal_trait_likely");
+  assert.ok(fNo && !fNo.must_say.includes("در لام هم گزارش شده"), "بدون لام نباید بگوید در لام هم گزارش شده");
+
+  const pWithSmear = runPatterns(runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    ...baseTests, { name: "Hypochromia", value: "1+" },
+  ] }));
+  const fYes = pWithSmear.findings.find((f) => f.pattern === "thal_trait_likely");
+  assert.ok(fYes && fYes.must_say.includes("در لام هم گزارش شده"), "با هیپوکرومی در لام باید به لام اشاره کند");
+});
+
+test("M196f: ویتامین B12 مرزی not_normal دارد و در فهرست طبیعی‌ها نمی‌آید (job db2e602b)", () => {
+  const e = runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "Vitamin B12", value: "173.8", unit: "pg/mL", reference: "160-800" },
+  ] });
+  const p = runPatterns(e);
+  const f = p.findings.find((x) => x.pattern === "borderline_b12_deficiency");
+  assert.ok(f?.not_normal?.includes("B12"), "B12 مرزی باید not_normal داشته باشد");
+});
+
+test("M196g: شیستوسیت 1+ (بی‌درصد) عبارت «زیر ۱٪» را از خود اضافه نمی‌کند؛ 0.5% می‌گوید (job 1bb6561a)", () => {
+  const pPlus = runPatterns(runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "Hb", value: "12.9", unit: "g/dL" },
+    { name: "PLT", value: "426", unit: "10^3/uL" },
+    { name: "Schistocytes", value: "1+" },
+  ] }));
+  const fPlus = pPlus.findings.find((x) => x.pattern === "schistocytes_screen");
+  assert.ok(fPlus && !fPlus.must_say.includes("زیر ۱٪"), "برای 1+ نباید «زیر ۱٪» اضافه شود");
+
+  const pPct = runPatterns(runEngine({ patient: { age: 35, sex: "F" }, tests: [
+    { name: "Hb", value: "12.9", unit: "g/dL" },
+    { name: "PLT", value: "426", unit: "10^3/uL" },
+    { name: "Schistocytes", value: "0.5%" },
+  ] }));
+  const fPct = pPct.findings.find((x) => x.pattern === "schistocytes_screen");
+  assert.ok(fPct && fPct.must_say.includes("زیر ۱٪"), "برای 0.5% باید «زیر ۱٪» بیاید");
 });
 
 test("M197: هموگلوبینِ داخلِ بازهٔ موتور ولی بالای آستانهٔ WHO (P53 پرسش ۵) — برگهٔ واقعیِ job 656ed637", () => {

@@ -179,16 +179,18 @@ export default function ArticleDetailPage() {
               </div>
             </header>
 
-            {/* تصویر کاور با نسبت ثابت */}
+            {/* تصویر کاور با نسبت استاندارد ۱۶:۹ و بدون برش */}
             {article.cover_image && (
               <figure className="art-detail-cover">
-                <img
-                  src={article.cover_image}
-                  alt={article.cover_alt || article.title}
-                  width="800"
-                  height="450"
-                  decoding="async"
-                />
+                <div className="art-detail-cover-media">
+                  <img
+                    src={article.cover_image}
+                    alt={article.cover_alt || article.title}
+                    width="800"
+                    height="450"
+                    decoding="async"
+                  />
+                </div>
                 {article.cover_alt && <figcaption>{bidi(article.cover_alt)}</figcaption>}
               </figure>
             )}

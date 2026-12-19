@@ -112,6 +112,17 @@ function mmaClause(e, borderline) {
   };
 }
 
+const THYROID_HYPER_PRO = {
+  cautions: [
+    "TSH در بیماریِ حادِ غیرتیروئیدی، دورهٔ بهبود و با داروها (کورتیکواستروئید، دوپامین، آمیودارون) تغییرِ گذرا می‌کند.",
+    "مکملِ بیوتین برخی سنجش‌های تیروئید را مخدوش می‌کند؛ قطعِ آن پیش از تکرار.",
+    "در بارداری بازه‌های مرجعِ تیروئید با سه‌ماهه فرق می‌کند و پرکاریِ گذرای ناشی از hCG باید از گریوز تفکیک شود.",
+  ],
+  differential: ["بیماریِ گریوز", "گواترِ چندندولیِ سمی یا آدنومِ سمی", "تیروئیدیتِ گذرا (تحت‌حاد یا پس از زایمان)", "مصرفِ بیش‌ازحدِ هورمونِ تیروئید یا ید"],
+  workup: ["آنتی‌بادیِ گیرندهٔ TSH (TRAb) در صورتِ نبودن روی برگه", "اسکنِ تیروئید یا سونوگرافیِ داپلر برای افتراقِ گریوز از تیروئیدیت", "شمارشِ خون و آنزیم‌های کبد پیش از شروعِ داروی ضدتیروئید"],
+  sources: ["ATA_HYPER_2016", "MERCK_PRO"],
+};
+
 export const RULES_ENDOCRINE_RHEUM = [
 
   // ── فاکتور روماتوئید مثبت ──
@@ -252,6 +263,7 @@ export const RULES_ENDOCRINE_RHEUM = [
           action: overtThyrotoxicosis(e) ? hyperAction(e) : "این هفته با پزشک مطرح کنید.",
           suggest: ["TSH", "FT4", "بررسی توسط پزشک"],
           warnings: hyperPregnancyWarning(e),
+          pro: THYROID_HYPER_PRO,
         };
       }
 
@@ -492,6 +504,7 @@ export const RULES_ENDOCRINE_RHEUM = [
               ]
             : [],
           key_number: tsh.value,
+          pro: THYROID_HYPER_PRO,
         };
       }
 
@@ -812,6 +825,7 @@ export const RULES_ENDOCRINE_NEW = [
           pattern: "borderline_b12_deficiency",
           urgency: "routine",
           info: true,
+          not_normal: ["B12"],
           headline: "سطح مرزی ویتامین B12",
           must_say: `سطح B12 شما ${b12} است که در ناحیهٔ مرزی (۱۵۰ تا ۳۹۹) قرار دارد؛ گاهی بافت‌ها در این سطح کمبود دارند، ولی بی‌علامت و بی‌کم‌خونی معمولاً اقدامی لازم نیست. اگر گزگز یا بی‌حسیِ دست و پا، خستگیِ بی‌دلیل یا زخمِ زبان دارید، پزشک ممکن است آزمایشِ MMA و فولات را بخواهد.`,
           minor_line: `ویتامین B12 ${b12}: مرزی؛ فقط اگر گزگز یا بی‌حسیِ دست و پا یا خستگیِ بی‌دلیل دارید پیگیری شود`,
@@ -824,6 +838,7 @@ export const RULES_ENDOCRINE_NEW = [
       return {
         pattern: "borderline_b12_deficiency",
         urgency: "routine",
+        not_normal: ["B12"],
         headline: "سطح مرزی ویتامین B12",
         must_say: `سطح B12 شما ${b12} است که در محدوده مرزی (۱۵۰ تا ۳۹۹) قرار دارد.` + (mcv != null && mcv > 95 ? ` با توجه به بزرگ بودن گلبول‌های قرمز (MCV=${mcv})، احتمال کمبود بافتی این ویتامین بالا است.` : " ممکن است بافت‌های بدن دچار کمبود باشند حتی اگر عدد در محدوده طبیعی آزمایشگاه باشد.") + mm.text,
         ...(mm.explains.length ? { explains: mm.explains } : {}),

@@ -125,9 +125,13 @@ const microRdwClause = (e, mcvSmall) => {
     ? ` RDW-CV شما ${rdw.value} (حد طبیعی ${rdw.range}) بالاتر از حد است، یعنی اندازهٔ گلبول‌ها یکدست نیست. کنارِ گلبولِ کوچک، RDWِ بالا بیشتر به کمبودِ آهن می‌خورد و RDWِ طبیعی بیشتر به صفتِ تالاسمی؛ ولی این فقط سرنخ است و با فریتین و در صورتِ نیاز الکتروفورزِ هموگلوبین روشن می‌شود.`
     : "";
 };
-const microMchcClause = (mchc) => !mchc?.abnormal ? ""
+const hasSmearHypo = (e) => {
+  if (rbcMorphOf(e, "hypochromia")?.state === "present") return true;
+  return Object.entries(e?.smear ?? {}).some(([k, v]) => /hypochrom/i.test(k) && v && !/^(neg|none|absent|0|-)/i.test(String(v)));
+};
+const microMchcClause = (mchc, smearHypo = false) => !mchc?.abnormal ? ""
   : mchc.dir === "low"
-    ? ` MCHC شما ${mchc.value} (حد طبیعی ${mchc.range}) هم پایین است؛ MCHC یعنی غلظتِ هموگلوبین داخلِ هر گلبول، و پایین‌بودنش همان کم‌رنگیِ گلبول است که در لام هم گزارش شده.`
+    ? ` MCHC شما ${mchc.value} (حد طبیعی ${mchc.range}) هم پایین است؛ MCHC یعنی غلظتِ هموگلوبین داخلِ هر گلبول، و پایین‌بودنش نشانهٔ کم‌رنگیِ گلبول است${smearHypo ? " که در لام هم گزارش شده" : ""}.`
     : ` MCHC شما ${mchc.value} بالاتر از بازهٔ ${mchc.range} است؛ این عدد از Hb ÷ Hct می‌آید و بالا بودنش بیشتر به خطای نمونه یا اسفروسیتوز مربوط است، نه به این الگو.`;
 const carrierWarnings = (e) => (["trait", "very_high"].includes(hba2State(e))
   ? [pastChildbearing(e) ? HBA2_CARRIER_WARNING_OLDER : HBA2_CARRIER_WARNING]
@@ -1390,7 +1394,7 @@ export const RULES_HEMATOLOGY = [
           (mi != null ? ` (شاخص Mentzer = ${mi})` : "") +
           // P107 (L8): MCHِ پایین بخشِ همین الگوست ولی به «توضیحِ آماده نداریم» می‌رفت. هر جهت جمله دارد (M156).
           microMchClause(e.graded.find((g) => g.test === "MCH")) +
-          microMchcClause(e.graded.find((g) => g.test === "MCHC")) +
+          microMchcClause(e.graded.find((g) => g.test === "MCHC"), hasSmearHypo(e)) +
           (fc ? ` ${fc.text}.` + (["low", "masked"].includes(fc.state) ? " کمبودِ آهن و این ویژگیِ ارثی می‌توانند هم‌زمان باشند." : "") : "") +
           hba2Clause(e, { owner: true }),
         // P110-ب: درخواستِ الکتروفورز با معیارِ کشوری (thalScreenTier)، هشدارِ آهن با فریتین — منتزر هیچ‌کدام را تعیین نمی‌کند.
@@ -1467,7 +1471,7 @@ export const RULES_HEMATOLOGY = [
             : `اندازهٔ متوسط گلبول‌ها (MCV) ${t.MCV} است که کوچک‌تر از حد طبیعی${mcv?.range ? ` (${mcv.range})` : ""} است. `) +
           // ۲۰۲۶-۱۰-۱۶ (P108): منتزرِ ≥ ۱۳ حالا از thal_trait_no_anemia به این‌جا می‌آید و MCHِ پایین به «توضیح داده نشدند» می‌افتاد (N18).
           hbSentence + microMchClause(mchG).trimStart() + (mchG?.abnormal ? " " : "") +
-          microMchcClause(e.graded.find((g) => g.test === "MCHC")).trimStart()
+          microMchcClause(e.graded.find((g) => g.test === "MCHC"), hasSmearHypo(e)).trimStart()
         : (t.MCV != null
             ? `اندازهٔ متوسط گلبول‌ها (MCV) ${t.MCV} در محدوده است، ولی MCH شما ${mchG.value} (حد طبیعی ${mchG.range}) کمتر از ۲۷ است، یعنی هر گلبول هموگلوبینِ کمتری دارد. `
             : `MCH شما ${mchG.value} (حد طبیعی ${mchG.range}) کمتر از ۲۷ است، یعنی هر گلبول هموگلوبینِ کمتری دارد؛ اندازهٔ گلبول‌ها (MCV) روی این برگه نمره نگرفته است. `) +
@@ -2154,7 +2158,7 @@ export const RULES_HEMATOLOGY = [
             (sameDrop.length ? `. ${sameDrop.join(" و ")} شما هم پایین است — همان افتِ گلبولِ قرمز است، نه یک مشکلِ جدا` : "") +
             // 🔴 بازبینیِ دور ۲ (R2-B3، N12): جهت از dir، نه از abnormal — MCHِ بالا کوچکی را «تأیید» نمی‌کند.
             (mch?.abnormal && mch.dir === "low" ? ` (MCH هم ${mch.value} است که همین کوچکی را تأیید می‌کند)` : "") +
-            (mchc?.abnormal && mchc.dir === "low" ? `. MCHC شما ${mchc.value} است (حد طبیعی ${mchc.range}) — MCHC یعنی غلظتِ هموگلوبین داخلِ گلبول، و پایین بودنش همان کم‌رنگیِ گلبول است که در لام هم گزارش می‌شود` : "") +
+            (mchc?.abnormal && mchc.dir === "low" ? `. MCHC شما ${mchc.value} است (حد طبیعی ${mchc.range}) — MCHC یعنی غلظتِ هموگلوبین داخلِ گلبول، و پایین بودنش نشانهٔ کم‌رنگیِ گلبول است${hasSmearHypo(e) ? " که در لام هم گزارش شده" : ""}` : "") +
             (mch?.abnormal && mch.dir === "high" ? `. MCH شما ${mch.value} است که بالاتر از حد طبیعی (${mch.range}) است و با کوچکیِ گلبول‌ها هم‌خوان نیست؛ پزشک باید آن را در کنارِ بقیهٔ نتایج بسنجد` : "") +
             (hct?.abnormal && hct.dir === "high" ? `. هماتوکریت شما ${hct.value} است که بالاتر از حد طبیعی (${hct.range}) است و با هموگلوبینِ پایین هم‌خوان نیست؛ پزشک باید آن را در کنارِ بقیهٔ نتایج بسنجد` : "") +
             (rbcHigh ? `. تعداد گلبول قرمز شما ${rbc.value} است که بالاتر از حد طبیعی (${rbc.range}) است؛ پزشک این را در کنارِ بقیهٔ نتایج می‌سنجد` : "") +
