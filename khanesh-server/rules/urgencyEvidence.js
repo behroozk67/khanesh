@@ -6,17 +6,26 @@ import { normUnit, recognizedUnit } from "./units.js";
 import { getUnit } from "./refs.js";
 import { faName } from "./names.js";
 
-const tracked=new Set("K NA GLU_F HGB CA PLT WBC MG CREAT TROPONIN_I BILI_T AMYLASE ALT AST NEUT_ABS PHOS CK PCT_SEPSIS".split(" "));
-const alternate=new Set(["TROPONIN_I","BILI_T","PHOS"]);
+// Every marker that can produce an emergency grade, not only the original 18.
+const tracked=new Set("K NA GLU_F GLU_RANDOM GLU_2H HGB HCT CA PLT WBC MG CREAT UREA UREA_N LYMPH_ABS TROPONIN_I BILI_T AMYLASE ALT AST NEUT_ABS PHOS CK LACTATE NH3 HCO3 INR PT FIB DDIMER PCT_SEPSIS".split(" "));
+const alternate=new Set(["TROPONIN_I","BILI_T","PHOS","GLU_RANDOM","GLU_2H"]);
 const urgent=p=>p.has_critical || p.overall_urgency==="emergency";
-const counts=new Set(["WBC","PLT","NEUT_ABS"]);
+const counts=new Set(["WBC","PLT","NEUT_ABS","LYMPH_ABS"]);
 
 function supported(k,u){
-  if(!u)return false;
+  // INR is dimensionless; an empty unit is its normal form, not missing evidence.
+  if(!u)return k==="INR";
   if(recognizedUnit(k,u)||u===normUnit(getUnit(k)))return true;
   if(k==="K"||k==="NA")return /^(mmol|meq)\/l$/.test(u);
   if(counts.has(k))return /^(?:(?:x|×)?10(?:\^?3|³)|k|cells?)?\/[uµμ]l$|^(?:x|×)?10(?:\^?9|⁹)\/l$/.test(u);
   if(k==="PCT_SEPSIS")return /^(ng\/ml|[µμu]g\/l|mcg\/l|pg\/ml|ng\/l)$/.test(u);
+  if(k==="HCT")return /^(l\/l|fraction)$/.test(u);
+  if(k==="LACTATE")return /^mg\/dl$/.test(u);
+  if(k==="FIB")return /^g\/l$/.test(u);
+  if(k==="HCO3")return /^(m?eq|mmol)\/l$/.test(u);
+  if(k==="PT")return /^(s|sec|secs|second|seconds)$/.test(u);
+  if(k==="INR")return /^ratio$/.test(u);
+  if(k==="DDIMER")return /^(ng\/ml|[µμu]g\/l|[µμu]g\/ml|mg\/l)(?:feu|ddu)?$/.test(u);
   return /^(AMYLASE|AST|ALT|CK)$/.test(k)&&/^i?u\/l$/.test(u);
 }
 function identity(row){

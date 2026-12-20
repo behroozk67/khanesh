@@ -16,7 +16,11 @@ const examples = [
   ["Triglycerides",2200,"mg/dL"],["Amylase",1600,"U/L"],["Lipase",1900,"U/L"],
   ["D-dimer",5500,"ng/mL"],["ALT",3000,"U/L"],["AST",3000,"U/L"],
   ["Neutrophils",0.2,"10^3/uL"],["Phosphorus",0.5,"mg/dL"],["CK",13000,"U/L"],
-  ["CRP",200,"mg/L"],["PT",70,"sec"],["INR",9,""],["pH",7.1,""]
+  ["CRP",200,"mg/L"],["PT",70,"sec"],["INR",12,""],["pH",7.1,""],
+  ["HCO3",8,"mEq/L"],["Lactate",10,"mmol/L"],["Ammonia",300,"µmol/L"],
+  ["Hematocrit",15,"%"],["Lymphocytes Abs",100,"/µL"],["Urea",300,"mg/dL"],
+  ["BUN",300,"mg/dL"],["Blood Sugar",20,"mg/dL"],["2hpp",20,"mg/dL"],
+  ["Fibrinogen",100,"mg/dL"]
 ];
 
 export function probe(tests) {

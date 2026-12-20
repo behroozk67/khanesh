@@ -75,6 +75,11 @@ export function reviewJob({ id, status, updated_at, result_json }) {
   if (guessedUnits.length) flag("unit_not_printed", guessedUnits.map((u) => `${u.name}: ${u.raw}→${u.value} ${u.to} (${u.basis})`));
   if (e && !(e.tests?.length)) flag("no_graded_tests");
   if (e?.urgency === "emergency" || e?.urgency === "soon") flag(`urgency_${e.urgency}`);
+  // Emergency kept, but one row must be confirmed against the paper first.
+  // This is not a technical failure; it is the intentional middle state.
+  if (r?.requires_immediate_review || (r?.verification_items?.length ?? 0) > 0) {
+    flag("verification_required", (r?.verification_items ?? []).map((v) => `${faName(v.test)}: ${(v.fields ?? []).join("/")}`));
+  }
 
   return {
     ref, at: updated_at, status,

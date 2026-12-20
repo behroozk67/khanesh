@@ -7,6 +7,8 @@ test("Keep urgent information and mention non-lab material without deriving a di
   assert.equal(out.supplemental_notes.length,3);
   assert.match(out.interpretation,/پیوست/);
   assert.match(out.interpretation,/هیدرونفروز/);
+  assert.match(out.interpretation,/بعضی صفحه‌ها/);
+  assert.doesNotMatch(out.interpretation,/همهٔ صفحه‌ها قابل خواندن نبودند/);
   assert.match(out.summary,/^فوری/);
   assert.equal(out.urgency,"emergency");
 });

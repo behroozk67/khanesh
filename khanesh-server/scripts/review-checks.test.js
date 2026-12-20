@@ -68,3 +68,17 @@ test("RV4 — ناسازگاریِ برگه/پروفایل پرچمِ جدای p
   assert.deepEqual(codes.ocr_warnings, ["صفحه تار بود"]);
   assert.ok(!("patient_mismatch_asked" in codes));
 });
+
+test("RV5 — VERIFY_REPORT and kept-but-unverified emergencies are not technical failures", () => {
+  const asked = reviewJob({ id: "v", status: "error", updated_at: "x", result_json: JSON.stringify({ code: "VERIFY_REPORT", error: "نام و واحد PCT را تأیید کنید" }) });
+  assert.equal(asked.flags[0].code, "report_verification_asked");
+  const kept = reviewJob(row({
+    summary: "a", interpretation: "b", requires_immediate_review: true,
+    verification_items: [{ test: "K", fields: ["unit"] }],
+    _engine: { tests: [{}], urgency: "emergency" },
+  }));
+  const codes = Object.fromEntries(kept.flags.map((f) => [f.code, f.detail]));
+  assert.ok("urgency_emergency" in codes);
+  assert.deepEqual(codes.verification_required, ["پتاسیم: unit"]);
+  assert.ok(!("failed" in codes));
+});

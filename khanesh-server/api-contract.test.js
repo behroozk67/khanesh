@@ -2133,3 +2133,41 @@ test("Independent emergency remains when uncertain potassium is withheld",async(
   assert.match(body.interpretation,/سدیم/);
   assert.doesNotMatch(body.interpretation,/پتاسیم خون شما 7\.8/);
 });
+
+test("New emergency markers with missing or unrelated units require verification",async()=>{
+  for(const row of [
+    {name:"HCO3",value:"8"},{name:"Lactate",value:"10",unit:"ml/12 hrs"},
+    {name:"Ammonia",value:"300",unit:"???"},{name:"Hematocrit",value:"15"},
+    {name:"Lymphocytes Abs",value:"100"},{name:"Urea",value:"300",unit:"???"},
+    {name:"BUN",value:"300"},{name:"Blood Sugar",value:"20"},{name:"2hpp",value:"20"}
+  ]){
+    const {status,body}=await analyzePhotoSays("x",[row]);
+    assert.equal(status,422,row.name);
+    assert.equal(body.code,"VERIFY_REPORT",row.name);
+    assert.equal(body.requires_immediate_review,true,row.name);
+    assert.equal(body.interpretation,undefined,row.name);
+    assert.doesNotMatch(JSON.stringify(body),/emergency|عفونت شدید/,row.name);
+  }
+});
+
+test("DIC with an unverified contributing unit is gated before interpretation",async()=>{
+  const {status,body}=await analyzePhotoSays("x",[
+    {name:"Platelet",value:"50",unit:"10^3/uL"},
+    {name:"PT",value:"25",unit:"sec"},
+    {name:"D-dimer",value:"9000",unit:"ml/12 hrs"}
+  ]);
+  assert.equal(status,422);
+  assert.equal(body.code,"VERIFY_REPORT");
+  assert.match(body.error,/D-dimer/);
+  assert.equal(body.interpretation,undefined);
+});
+
+test("Independent emergency survives when a newly tracked marker is withheld",async()=>{
+  const {status,body}=await analyzePhotoSays("x",[
+    {name:"HCO3",value:"8",unit:"???"},
+    {name:"Potassium",value:"7.8",unit:"mmol/L"}
+  ]);
+  assert.equal(status,200);
+  assert.equal(body._engine.urgency,"emergency");
+  assert.equal(body.verification_items[0].test,"HCO3");
+});

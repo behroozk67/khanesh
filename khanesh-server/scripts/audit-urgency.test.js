@@ -55,7 +55,7 @@ test("Ambiguous PCT cannot mask an independent emergency in either order",()=>{
 test("No exceptions: every uncertain emergency probe goes to verification",()=>{
   const data=audit();
   const cases=data.filter(d=>d.control.status==="emergency");
-  assert.equal(cases.length,18);
+  assert.equal(cases.length,28);
   for(const {row,variants,signals} of data){
     assert.deepEqual(signals,[],row.name);
     if(!cases.some(c=>c.row.name===row.name))continue;
@@ -82,4 +82,51 @@ test("Unrelated unitless ALT does not inherit potassium urgency",()=>{
   assert.equal(mixed.status,"emergency");
   assert.equal(mixed.immediateReview,false);
   assert.ok(mixed.graded.includes("ALT"));
+});
+
+test("Equivalent units for the expanded emergency markers keep the same classification",()=>{
+  for(const [name,x,u,y,v] of [
+    ["Hematocrit",15,"%",0.15,"L/L"],
+    ["Lactate",10,"mmol/L",90,"mg/dL"],
+    ["Urea",300,"mg/dL",100,"mmol/L"],
+    ["2hpp",20,"mg/dL",1.1,"mmol/L"],
+    ["Blood Sugar",20,"mg/dL",1.1,"mmol/L"],
+    ["D-dimer",9000,"ng/mL",9,"µg/mL FEU"],
+    ["Fibrinogen",100,"mg/dL",1,"g/L"],
+    ["PT",40,"sec",40,"s"],
+    ["INR",12,"",12,"ratio"],
+    ["Lymphocytes Abs",100,"/µL",0.1,"K/µL"],
+    ["HCO3",8,"mEq/L",8,"mmol/L"]
+  ]){
+    const a=probe([row(name,x,u)]), b=probe([row(name,y,v)]);
+    assert.equal(b.verification,false,name);
+    assert.equal(b.status,a.status,name);
+  }
+});
+
+test("INR has no unit by design; an unrelated unit still needs verification",()=>{
+  const ok=probe([row("INR",12,"")]);
+  assert.equal(ok.status,"emergency");
+  assert.equal(ok.verification,false);
+  const bad=probe([row("INR",12,"ml/12 hrs")]);
+  assert.equal(bad.status,"verify");
+  assert.equal(bad.verification,true);
+});
+
+test("DIC with a suspect contributing unit is verified instead of silently downgraded",()=>{
+  const v=probe([
+    row("Platelet",50,"10^3/uL"),
+    row("PT",25,"sec"),
+    row("D-dimer",9000,"ml/12 hrs")
+  ]);
+  assert.equal(v.status,"verify");
+  assert.equal(v.verification,true);
+});
+
+test("Suspect new emergency markers are withheld while an independent emergency stays",()=>{
+  const v=probe([row("HCO3",8,"???"),row("Potassium",7.8,"mmol/L")]);
+  assert.equal(v.status,"emergency");
+  assert.ok(v.verification);
+  assert.ok(v.graded.includes("K"));
+  assert.ok(!v.graded.includes("HCO3"));
 });

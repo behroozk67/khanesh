@@ -24,7 +24,7 @@ const MAX_PIPS = 18;
 
 function SystemCard({ group, ctx }) {
   const cat = CATEGORIES[group.key] ?? CATEGORIES.other;
-  const { inRange, out, noRange, total } = countRows(group.rows);
+  const { inRange, out, noRange, context, total } = countRows(group.rows);
   const worst = worstState(group.rows, ctx);
   const pips = group.rows.slice(0, MAX_PIPS);
 
@@ -42,6 +42,11 @@ function SystemCard({ group, ctx }) {
           {noRange > 0 && (
             <span className="mini-chip st-norange">
               <span aria-hidden="true">◇</span> {toFaDigits(noRange)} بدون محدوده مرجع
+            </span>
+          )}
+          {context > 0 && (
+            <span className="mini-chip st-norange">
+              <span aria-hidden="true">≠</span> {toFaDigits(context)} اختلاف با بازهٔ آزمایشگاه
             </span>
           )}
           {out > 0 && (
@@ -73,10 +78,11 @@ export default function Scorecard({ groups, ctx, urgency, hasNumbers }) {
   const all = groups.flatMap((g) => g.rows);
   if (!all.length) return null;
 
-  const { inRange, out, noRange, total } = countRows(all);
+  const { inRange, out, noRange, context, total } = countRows(all);
   const worst = worstState(all, ctx);
   // specs/019: ردیفِ بی‌حکم (بدون محدودهٔ مرجع) «داخل محدوده» نیست؛ جمله‌ی «همه داخل محدوده بودند» دربارهٔ آن‌ها دروغ می‌شد (N4).
   const noRangeNote = noRange > 0 ? ` ${toFaDigits(noRange)} مورد هم محدودهٔ مرجعِ قابل‌استفاده ندارد و دربارهٔ آن حکمی نمی‌دهیم.` : "";
+  const contextNote = context > 0 ? ` ${toFaDigits(context)} مورد هم با بازهٔ چاپ‌شدهٔ آزمایشگاه اختلاف دارد؛ دلیلش در بخشِ مقایسهٔ بازه‌ها آمده است.` : "";
   const urg = URGENCY[urgency] ?? URGENCY.none;
   // کمانِ حلقه = نسبتِ همان شمارش. وقتی هیچ‌چیز بیرون نیست حلقه کامل و
   // سبز است، ولی هیچ «آفرین»ی کنارش نوشته نمی‌شود.
@@ -89,7 +95,7 @@ export default function Scorecard({ groups, ctx, urgency, hasNumbers }) {
       <div className="score-hero">
         <div
           className="ring"
-          data-tone={out === 0 && noRange === 0 ? "normal" : worst.key}
+          data-tone={out === 0 && noRange === 0 && context === 0 ? "normal" : worst.key}
           style={{ "--ring-pct": ringPct }}
         >
           <span className="ring-hole">
@@ -100,11 +106,11 @@ export default function Scorecard({ groups, ctx, urgency, hasNumbers }) {
 
         <div className="score-lines">
           <p className="score-headline">
-            {out === 0 && noRange === 0
+            {out === 0 && noRange === 0 && context === 0
               ? `${toFaDigits(total)} آزمایش خوانده شد؛ همه داخل محدودهٔ مرجع بودند.`
               : out === 0
-                ? `${toFaDigits(total)} آزمایش خوانده شد؛ ${toFaDigits(inRange)} مورد داخل محدودهٔ مرجع بود.${noRangeNote}`
-                : `از ${toFaDigits(total)} آزمایش، ${toFaDigits(out)} مورد خارج از محدودهٔ مرجع و ${toFaDigits(inRange)} مورد داخل آن بود.${noRangeNote}`}
+                ? `${toFaDigits(total)} آزمایش خوانده شد؛ ${toFaDigits(inRange)} مورد داخل محدودهٔ مرجع بود.${noRangeNote}${contextNote}`
+                : `از ${toFaDigits(total)} آزمایش، ${toFaDigits(out)} مورد خارج از محدودهٔ مرجع و ${toFaDigits(inRange)} مورد داخل آن بود.${noRangeNote}${contextNote}`}
           </p>
 
           <p className="score-urgency">

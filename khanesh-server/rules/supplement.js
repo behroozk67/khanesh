@@ -17,7 +17,7 @@ export function supplement(out,ocr,pages){
   else if(/سونوگرافی|ultrasound|sonography/i.test(source))
     notes.add("بخش سونوگرافی در این تفسیر بررسی نشده است. گزارش اصلی را به پزشک نشان دهید.");
   if(pages?.failed?.length || pages?.empty?.length)
-    notes.add("همهٔ صفحه‌ها قابل خواندن نبودند. از هر صفحهٔ ناقص، عکس کامل و واضح بدون بازتاب نور بفرستید.");
+    notes.add("بعضی صفحه‌ها به‌طور کامل خوانده نشدند. از هر صفحهٔ ناقص، عکس کامل و واضح بدون بازتاب نور بفرستید.");
   for(const t of rows){
     const name=String(t.name??"").toLowerCase().replace(/[\s()._-]/g,"");
     if(/^(serum)?proteinelectrophoresis$/.test(name)&&/attach|پیوست/i.test(t.value))
