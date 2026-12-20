@@ -75,3 +75,14 @@ test("Disagreement survives missing-unit routing",()=>{
   assert.match(reviewNotice(e),/چند مقدار/);
   assert.equal(reviewNotice(run([["LDL",68],["LDL",68]])),"");
 });
+test("Low-confidence abnormal with reversed bounds requires confirmation but does not mask urgency",()=>{
+  const mg={name:"Magnesium",value:"2.3",unit:"mg/dL",reference:"6 - 2.5",confidence:"low"};
+  const result=(...tests)=>runEngine({patient:{age:35,sex:"F"},tests});
+  const e=result(mg);
+  assert.match(reviewNotice(e),/منیزیم/);
+  assert.ok(requiresReview(e,runPatterns(e)));
+  assert.equal(reviewNotice(result({...mg,reference:"1.7-2.2"})),"");
+  const urgent=result(mg,{name:"Potassium",value:"7.8",unit:"mmol/L"});
+  assert.equal(runPatterns(urgent).overall_urgency,"emergency");
+  assert.ok(!requiresReview(urgent,runPatterns(urgent)));
+});

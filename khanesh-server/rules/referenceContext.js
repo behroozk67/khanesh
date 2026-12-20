@@ -74,6 +74,9 @@ export function explain(out,e){
 // Do not suppress another urgent finding while asking for source verification.
 export function reviewNotice(e){
   const messages=[];
+  for(const k of e.suspectIntervals??[]){
+    messages.push("عدد "+faName(k)+" با اطمینان پایین خوانده شده و بازهٔ روی برگه نامعتبر به نظر می‌رسد. عدد، واحد و دو حد بازه را با اصل برگه یا آزمایشگاه بررسی کنید.");
+  }
   for(const k of e.verification??[]){
     messages.push(k==="PCT" ? "نام و واحد PCT مشخص نیست. ممکن است منظور پلاکت‌کریت یا پروکلسی‌تونین باشد. برای رد احتمال یک نتیجهٔ مهم، همین حالا نام کامل و واحد را با آزمایشگاه یا پزشک بررسی کنید." :
       "واحد "+faName(k)+" با نوع آزمایش سازگار نیست. پیش از تفسیر، عدد و واحد را با آزمایشگاه بررسی کنید.");

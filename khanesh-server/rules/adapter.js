@@ -4185,11 +4185,20 @@ export function runEngine(ocr, opts = {}) {
   const ldlRows = (ocr?.tests ?? []).filter((t) => keyForName(t?.name ?? "") === "LDL");
   // همهٔ ردیف‌های LDL باید Direct باشند: کنارِ محاسبه‌ای، عددِ سنجیده‌شده ممکن است همان محاسبه‌ای باشد.
   const ldlDirect = ldlRows.length > 0 && ldlRows.every((t) => /direct|مستقیم/i.test(t.name));
+  // Retain the numeric grade for urgent triage. Block routine publication
+  // when both the reading and the printed interval are unreliable.
+  const suspectIntervals = graded.filter(g=>{
+    if (!g.abnormal || !lowConfidence.has(g.test)) return false;
+    const raw = String(referenceRows[g.test]?.reference ?? "").replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).replace(/٫/g,".");
+    const pair = raw.match(/^\s*(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\s*$/);
+    return pair && Number(pair[1]) >= Number(pair[2]);
+  }).map(g=>g.test);
   const referenceContext = references(graded, referenceRows, {
     age, sex, pregnant, sexConflict: sheetSex && sex && sheetSex !== sex,
     knownDiabetes: conditions.includes("dm2") || conditions.includes("dm1"),
   });
   return {
+    ...(suspectIntervals.length ? { suspectIntervals } : {}),
     ...(verification.length ? { verification } : {}),
     ...(unitlessConflicts.length ? { unitlessConflicts } : {}),
     ...(Object.keys(referenceContext).length ? { referenceContext } : {}),
