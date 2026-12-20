@@ -2,6 +2,7 @@
 import { faName } from "./names.js";
 import { normUnit } from "./units.js";
 import { getRef } from "./refs.js";
+import { protein24mg } from "./patterns_specimen.js";
 
 const units = {
   GLU_F:"mg/dl", HBA1C:"%", HDL:"mg/dl", LDL:"mg/dl", CHOL:"mg/dl", TG:"mg/dl",
@@ -74,11 +75,17 @@ export function explain(out,e){
 // Do not suppress another urgent finding while asking for source verification.
 export function reviewNotice(e){
   const messages=[];
+  for(const row of e.specimen?.u24??[]){
+    if(row.id==="U24_PROT" && protein24mg(row)==null){
+      messages.push("مقدار یا واحد پروتئین ادرار ۲۴ساعته نیازمند تأیید است؛ از روی این ردیف نمی‌توان میزان دفع را تعیین کرد. چون ممکن است نتیجه مهم باشد، اصل برگه را با پزشک یا آزمایشگاه بررسی کنید.");
+    }
+  }
   for(const k of e.suspectIntervals??[]){
     messages.push("عدد "+faName(k)+" با اطمینان پایین خوانده شده و بازهٔ روی برگه نامعتبر به نظر می‌رسد. عدد، واحد و دو حد بازه را با اصل برگه یا آزمایشگاه بررسی کنید.");
   }
   for(const k of e.verification??[]){
     messages.push(k==="PCT" ? "PCT نیازمند تأیید نام و واحد آزمایش است. این مخفف می‌تواند به پلاکت‌کریت یا پروکلسی‌تونین اشاره کند. از روی عدد به‌تنهایی نمی‌توان نوع آزمایش را تعیین کرد. چون ممکن است نتیجه مهم باشد، همین حالا نام کامل و واحد را با آزمایشگاه یا پزشک بررسی کنید." :
+      k==="PRL" ? "واحد چاپ‌شدهٔ پرولاکتین با مقیاس بازهٔ مرجع سازگار نیست. ممکن است ng/mL یا mIU/L باشد؛ برای جلوگیری از تفسیر اشتباه، عدد و واحد و بازه را با آزمایشگاه بررسی کنید." :
       "واحد "+faName(k)+" با نوع آزمایش سازگار نیست. پیش از تفسیر، عدد و واحد را با آزمایشگاه بررسی کنید.");
   }
   const conflicts=new Set([...(e.unitlessConflicts??[]),...(e.valueConflicts??[]).map(c=>c.key)]);

@@ -7,19 +7,14 @@ import assert from "node:assert/strict";
 import { runEngine } from "./adapter.js";
 import { runPatterns } from "./patterns.js";
 
-test("P238-1 (228edae7): پرولاکتینِ ۳۱۵ با واحدِ اشتباهِ ng/mL و بازهٔ چاپیِ mIU/L (۳۳–۴۱۳) طبیعی تفسیر می‌شود و هشدارِ هیپوفیز نمی‌دهد", () => {
+test("P238-1: suspicious printed PRL unit must be confirmed, never silently converted", () => {
   const e = runEngine({
     patient: { sex: "F", age: 39 },
-    tests: [
-      { name: "Prolactin", value: "315.0", unit: "ng/mL", reference: "Men: 31-433 Woman 118-555 Women (Not pregnant): 33-413" },
-    ],
+    tests: [{name:"Prolactin",value:"315.0",unit:"ng/mL",reference:"Men: 31-433 Woman 118-555 Women (Not pregnant): 33-413"}]
   });
-  const prl = e.graded.find((g) => g.test === "PRL");
-  assert.ok(prl, "PRL باید درجه‌بندی شود");
-  assert.equal(prl.abnormal, false, "315 mIU/L ≈ 14.9 ng/mL باید طبیعی باشد");
-  assert.ok(prl.value > 10 && prl.value < 20, `مقدار تبدیل‌شده باید حدود 14.9 باشد، بود: ${prl.value}`);
-  const p = runPatterns(e);
-  assert.equal(p.findings.find((f) => f.rule_id === "hyperprolactinemia"), undefined);
+  assert.ok(e.verification.includes("PRL"));
+  assert.ok(!e.graded.some(g=>g.test==="PRL"));
+  assert.ok(!runPatterns(e).findings.some(f=>f.rule_id==="hyperprolactinemia"));
 });
 
 test("P238-2 (228edae7): AMH 0.25 بی‌واحد با بازهٔ چاپیِ برگه به‌عنوان ذخیرهٔ تخمدانِ پایین تفسیر می‌شود (بدون شکستنِ M108e)", () => {
