@@ -2353,6 +2353,8 @@ export const RULES_BIOCHEM = [
       const ck = e.graded.find((g) => g.test === "CK");
       const ast = e.graded.find((g) => g.test === "AST");
       const alt = e.graded.find((g) => g.test === "ALT");
+      const alp = e.graded.find((g) => g.test === "ALP");
+      const alpHigh = !!(alp?.abnormal && alp.dir === "high");
 
       // CK بالا + AST بالا + ALT نرمال → عضله، نه کبد
       if (ck?.abnormal && ck.dir === "high" && ast?.abnormal && !alt?.abnormal) {
@@ -2403,7 +2405,7 @@ export const RULES_BIOCHEM = [
       const kind =
         R == null ? "unspecified"
         : R >= 5 ? "hepatocellular"
-        : R <= 2 ? "cholestatic"
+        : R <= 2 && alpHigh ? "cholestatic"
         : "mixed";
       const maxG = Math.max(levelGrade(alt), levelGrade(ast));
 

@@ -229,7 +229,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   cl: "CL", chloride: "CL",
   // specs/024 (P141): کلرید عرق آزمایشِ دیگری است (نه کلرِ سرم، N25)؛ هر املا «عرق/sweat» دارد. رسانانیِ عرق عمداً نگاشت نمی‌شود.
   sweatchloride: "SWEAT_CL", sweatcl: "SWEAT_CL", chloridesweat: "SWEAT_CL", sweatchlorideconcentration: "SWEAT_CL", کلریدعرق: "SWEAT_CL", کلرعرق: "SWEAT_CL",
-  ca: "CA", calcium: "CA", کلسیم: "CA",
+  ca: "CA", calcium: "CA", calciumtotal: "CA", totalcalcium: "CA", کلسیم: "CA",
   mg: "MG", magnesium: "MG",
   phos: "PHOS", phosphorus: "PHOS", p: "PHOS",
   // ۲۰۲۶-۱۰-۰۵، خروجیِ LIS یک بیمارستان (۹۰ درخواست): «Serum Ca/Mg/p» نگاشت نمی‌شد، در حالی که «Serum Na/K/Iron» می‌شد —
@@ -437,7 +437,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   plateletcrit: "PLT_CRIT", plateletcritpct: "PLT_CRIT", pctplateletcrit: "PLT_CRIT", پلاکتکریت: "PLT_CRIT",
   // ⚠️ مخفف برهنهٔ «pct» اینجا نیست — با پلاکت‌کریت (شاخص پلاکتیِ CBC، برگه‌های Sysmex) تصادم دارد.
   //    گیت‌شده روی واحد است: pctKey() پایین‌تر.
-  crpquant: "CRP_Q", hscrp: "CRP_Q", crpquantitative: "CRP_Q", crpquantitive: "CRP_Q", crpq: "CRP_Q", quantitativecrp: "CRP_Q", quantitivecrp: "CRP_Q", qcrp: "CRP_Q",
+  crpquant: "CRP_Q", hscrp: "CRP_Q", crpquantitative: "CRP_Q", crpquantitive: "CRP_Q", crpquantitave: "CRP_Q", crpq: "CRP_Q", quantitativecrp: "CRP_Q", quantitivecrp: "CRP_Q", qcrp: "CRP_Q",
   crptiter: "CRP_Q", crptitre: "CRP_Q", rftiter: "RF", rftitre: "RF",
   ammonia: "NH3", nh3: "NH3",
   hco3: "HCO3", bicarbonate: "HCO3", co2: "HCO3",
@@ -501,7 +501,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   rfquantitative: "RF", rfquant: "RF", rhfactor: "RF",
   فاکتورروماتوئید: "RF", فاکتورروماتیسمی: "RF", رومافاکتور: "RF", آرافاکتور: "RF",
 
-  crplatex: "CRP_Q", creactiveprotein: "CRP_Q", crpqualitative: "CRP_Q",
+  crplatex: "CRP_Q", creactiveprotein: "CRP_Q", crpqualitative: "CRP_Q", crpqualitive: "CRP_Q",
 
   // ═══ نشانگرهای قلبی‌عروقیِ هنری فصل ۱۹ — تا امروز هیچ‌کدام کلید نداشتند ═══
   // یعنی برگه‌ای که BNP یا هموسیستئین رویش چاپ شده بود، آن ردیف را به
@@ -1949,7 +1949,8 @@ export function ocrToEngineInput(ocr) {
     //   ⚠️ اگر محدودهٔ چاپ‌شدهٔ همان ردیف با آن واحد نمی‌خواند (H1)، واحد باور نمی‌شود ⇒ سنجیده نمی‌شود (unit_unknown_values).
     if (row.unit && EXTRA_PRINTED_UNITS[key]?.some(([re]) => re.test(String(row.unit).toLowerCase().replace(/\s+/g, "")))) {
       if (!extraUnitContradicted(key, row.unit, row.reference, sexHint, ageHint)) return row;
-      unitUnknown[key] = { value: v, reference: row.reference ?? null };
+      const printedUnit = printedUnitText(row.unit);
+      unitUnknown[key] = { value: v, reference: row.reference ?? null, ...(printedUnit ? { printedUnit } : {}) };
       return null;
     }
     const rec = recognizedUnit(key, row.unit);
@@ -3798,8 +3799,9 @@ export function runEngine(ocr, opts = {}) {
         ...evaluate(key, value, 0, hi, isCancerPatient) });
       continue;
     }
-    // P113: مرجعِ چاپ‌شدهٔ برگه برای شمارشِ مطلقِ افتراقی (واحدِ ۱۰³/µL ⇒ ×۱۰۰۰) بر بازهٔ داخلی مقدم است.
-    const absRef = /(_ABS|_PCT)$/.test(key) ? absPrintedRange(absRefs?.[key], key) : null;
+    // P113: مرجعِ چاپ‌شدهٔ برگه برای شمارشِ مطلقِ افتراقی (واحدِ ۱۰³/µL ⇒ ×۱۰۰۰) بر بازهٔ داخلی مقدم است — فقط سن ≥ ۶ سال؛
+    //   روی برگهٔ شیرخوار و کودکِ خردسال اغلب بازهٔ بزرگسال چاپ می‌شود و بازهٔ اطفال (refs_ped.js، مثلِ لنفوسیتِ ۴۰۰۰–۱۰۰۰۰) نباید جایگزین شود.
+    const absRef = /(_ABS|_PCT)$/.test(key) && !(age != null && age < 6) ? absPrintedRange(absRefs?.[key], key) : null;
     // P114 (برگهٔ مرد ۵۵ ساله): سقفِ LDH کیت‌به‌کیت از ۲۴۰ تا ۵۳۰ فرق می‌کند. «LDH 275» با برگهٔ «< 530»
     //   پیش‌تر «بالاتر از حد طبیعی» و یافتهٔ همولیز می‌شد.
     //   ⚠️ فقط بزرگسال: در کودک، قاعدهٔ P96 عمداً درجه‌بندی را با بازهٔ موتور نگه می‌دارد و سقفِ چاپ‌شده را
