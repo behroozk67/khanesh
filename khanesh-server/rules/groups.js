@@ -116,7 +116,7 @@ const RULE_GROUP_LISTS = {
   urine: T(`uti_pattern bacteriuria_no_inflammation urine_esterase_without_cells proteinuria_pattern hematuria_pattern
     glycosuria_pattern ketonuria_pattern persistent_microhematuria urine_culture_result urine_nitrite_alone urine_pyuria_alone
     urine_crystals urine_specific_gravity urine_bilirubin_urobilinogen urine_renal_tubular_cells urine_squamous_contamination
-    pregnancy_proteinuria_24h urine_cast_rbc urine_cast_wbc urine_cast_tubular urine_cast_waxy_broad urine_cast_fatty
+    adult_proteinuria_24h pregnancy_proteinuria_24h urine_cast_rbc urine_cast_wbc urine_cast_tubular urine_cast_waxy_broad urine_cast_fatty
     urine_cast_granular urine_cast_hyaline`),
   stool: T(`stool_melena stool_clay_colored stool_fresh_blood stool_parasite_found stool_mucus_present stool_undigested_food
     stool_loose_consistency gi_stool_result`),

@@ -2075,12 +2075,19 @@ export function ocrToEngineInput(ocr) {
       if (sc?.id === "U24_CA") key = "urinecalcium24h";
       else if (sc) {
         const item = { id: sc.id, name: t.name, raw: String(t.value ?? "").trim(), unit: String(t.unit ?? "").trim() || null, claimed_by: sc.claimed_by };
+        if (sc.id === "U24_PROT") {
+          if (t.confidence === "low") item.confidence = "low";
+          if (t.reference) item.reference = String(t.reference);
+        }
         if (sc.fluid !== undefined) item.fluid = sc.fluid;
         const list = sc.id.startsWith("FL_") ? specimen.fluid : specimen.u24;
         const prev = list.find((x) => x.id === item.id && (x.fluid?.type ?? null) === (item.fluid?.type ?? null));
         // R7: دو مقدارِ ناهم‌خوان برای یک هویت ⇒ اولی می‌ماند، دومی «تفسیر نشدند» (قاعدهٔ هموستاز).
         if (!prev) list.push(item);
-        else if (prev.raw !== item.raw) unmapped.push(t.name);
+        else if (prev.raw !== item.raw || (sc.id==="U24_PROT" && prev.unit!==item.unit)) {
+          if(sc.id==="U24_PROT")prev.conflict=true;
+          unmapped.push(t.name);
+        }
         continue;
       }
     }
@@ -2914,15 +2921,21 @@ export function ocrToEngineInput(ocr) {
     t = resolveRowUnit(engineKey, t, v);
     if (!t) continue;
 
-    // پرولاکتین با محدودهٔ چاپ‌شدهٔ بالای ۶۰ (مثل ۱۰۲–۴۹۶ یا ۳۳–۴۱۳) mIU/L است، نه ng/mL: حدِ بالای ng/mL هیچ‌وقت نزدیکِ ۶۰ نیست.
-    //   P238 (کد 228edae7): حتی اگر OCR یا برگه کنارِ بازهٔ ۳۳–۴۱۳ واحدِ اشتباهِ «ng/mL» چاپ کرده باشد (یا بازه چندباندی باشد مثل
-    //   «Men: 31-433 Woman 118-555 Women (Not pregnant): 33-413» که parseReference آن را نمی‌شکند)، تضادِ بیش از ۱۰ برابری
-    //   با بازهٔ چاپ‌شده نشان می‌دهد عدد mIU/L است و نباید با سقفِ ۲۵ ng/mL هشدارِ هیپوفیز بگیرد.
+    // P238: a large printed PRL reference interval may suggest mIU/L, but does not
+    // establish it when an explicit mass unit is printed (pregnancy/assay/OCR context).
+    // Preserve uncertainty rather than silently rescaling a printed ng/mL result.
     if (engineKey === "PRL" && t.reference && (!String(t.unit ?? "").trim() || /^(ng\/ml|[µμu]g\/l)$/i.test(normUnit(t.unit)))) {
       const pr = parseReference(t.reference, inferSex(ocr));
       const refHighs = [...String(t.reference).matchAll(/\d+(?:\.\d+)?\s*[-–—]\s*(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])).filter(Number.isFinite);
       const isMiuRef = (pr?.hi >= 60) || (refHighs.length > 0 && refHighs.every((h) => h >= 60));
-      if (isMiuRef) t = { ...t, unit: "mIU/L", _basis: "reference" };
+      if(isMiuRef && String(t.unit??"").trim() && !t._basis){
+        // A printed mass unit and a likely activity-scale interval conflict.
+        // Neither scale is confirmed by the reference interval alone.
+        verification.add("PRL");
+        unmapped.push(t.name);
+        continue;
+      }
+      if(isMiuRef) t = { ...t, unit: "mIU/L", _basis: "reference" };
     }
     // مدتِ پرهیزِ منی بر حسب «روز» سنجیده می‌شود؛ «72 hours» (= ۳ روز) «۷۲ روز» خوانده می‌شد.
     if (engineKey === "SEMEN_ABSTINENCE" && /^(h|hr|hrs|hour|hours|ساعت)$/i.test(String(t.unit ?? "").trim())) v = v / 24;

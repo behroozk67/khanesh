@@ -161,13 +161,20 @@ function qty(item, conv) {
 }
 const DAY = ["/24h", "/24hr", "/24hrs", "/24hour", "/24hours", "/day", "/d"];
 const conv24 = (base, k) => DAY.map((d) => [base + d, k]);
+export function protein24mg(row) {
+  if (!row || row.confidence === "low" || row.conflict) return null;
+  const col = normUnit(row.unit), tail = normUnit(num(row.raw)?.tail);
+  if (col && tail && col !== tail) return null;
+  return qty(row, [...conv24("mg",1), ...conv24("g",1000)]);
+}
+
 
 // ── U24-P2: پروتئینِ ۲۴ساعتهٔ بارداری — فقط وقتی بارداری اعلام شده؛ ≥ ۳۰۰ mg/24h معیارِ پروتئینوری (ACOG 2013)
 const PREG_PROT_MG = 300;
 function pregProt(e) {
   if (e.pregnant !== true) return null;
   const row = (e.specimen?.u24 ?? []).find((r) => r.id === "U24_PROT");
-  const mg = row && qty(row, [...conv24("mg", 1), ...conv24("g", 1000)]);
+  const mg = protein24mg(row);
   if (mg == null || mg < PREG_PROT_MG) return null;
   const feats = [];
   const plt = gv(e, "PLT"); if (plt && plt.value < 100) feats.push(`پلاکت ${plt.value}`);
@@ -295,4 +302,27 @@ const sweatChloride = {
   },
 };
 
-export const RULES_SPECIMEN = [csfLow, pleuralLow, pregProteinuria, ascitesRunyon, sweatChloride];
+// KDIGO 2021 Glomerular Diseases, Figure 4: adult nephrotic-range
+// protein excretion >= 3.5 g/24h. This alone does not establish a syndrome.
+const adultProteinuria = {
+  id:"adult_proteinuria_24h",
+  match:e=> e.age>=18 && e.pregnant!==true && (e.specimen?.u24??[]).some(r=>r.id==="U24_PROT"),
+  build:e=>{
+    const row=e.specimen.u24.find(r=>r.id==="U24_PROT");
+    const mg=protein24mg(row);
+    // Only claim the high-excretion finding when the specimen, one numeric
+    // result and compatible explicit units are established.
+    if(mg==null || mg<3500)return null;
+    return {
+      pattern:"adult_proteinuria_24h",
+      urgency:"soon",
+      key_number:row.raw,
+      explains:["U24_PROT:"],
+      headline:"دفع قابل توجه پروتئین در ادرار ۲۴ساعته",
+      must_say:`پروتئین ادرار ۲۴ساعته روی برگه ${shown(row)} است. در بزرگسالان، دفع ۳٫۵ گرم در شبانه‌روز یا بیشتر در محدودهٔ دفع زیاد پروتئین (نفروتیک) قرار می‌گیرد. این عدد به‌تنهایی تشخیص سندرم نفروتیک نیست. ارزیابی پزشک، وضعیت عملکرد کلیه، آلبومین خون و صحت جمع‌آوری نمونه اهمیت دارند.`,
+      action:"در اسرع وقت این نتیجه را به پزشک نشان دهید. اگر کاهش شدید ادرار، تنگی نفس یا تورم شدید دارید، فوراً ارزیابی پزشکی بگیرید.",
+      suggest:[],warnings:[]
+    };
+  }
+};
+export const RULES_SPECIMEN = [csfLow, pleuralLow, pregProteinuria, adultProteinuria, ascitesRunyon, sweatChloride];
