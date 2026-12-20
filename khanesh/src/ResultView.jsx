@@ -537,6 +537,22 @@ export default function ResultView({ result, asText, asList }) {
         </section>
       )}
 
+      {hasEngine && asList(eng?.tests).some(row => row?.referenceContext) && (
+        <details className="card prov" dir="rtl">
+          <summary>مقایسهٔ بازهٔ آزمایشگاه با معیار تفسیر</summary>
+          {asList(eng.tests).filter(row => row?.referenceContext).map((row, index) => {
+            const c = row.referenceContext;
+            return (
+              <section key={index} className="prose-block">
+                <h3>{asText(row.name)} · <bdi dir="ltr">{asText(String(row.value))} {asText(c.unit)}</bdi></h3>
+                <div>بازهٔ چاپی آزمایشگاه <bdi dir="ltr">{asText(c.lab)}</bdi></div>
+                <div>بازهٔ مرجع موتور <bdi dir="ltr">{asText(c.engine)}</bdi></div>
+                {c.decision && <div>بازهٔ پیش‌دیابت در غربالگری بزرگسالان {asText(c.decision)}</div>}
+              </section>
+            );
+          })}
+        </details>
+      )}
       {/* ۱. کارنامه — فقط روی مسیرِ موتور. بدون _engine داده‌ای برای شمردن نیست
              و ادعای «قاعده‌های ثابت» هم آنجا درست نیست. */}
       {hasEngine && (

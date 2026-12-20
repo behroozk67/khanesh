@@ -117,7 +117,7 @@ const PANEL_NORMAL = {
 const PANEL_CRITICAL = {
   patient: { age: 40, sex: "M" },
   tests: [
-    { name: "Potassium", value: 7.1 },
+    { name: "Potassium", value: 7.1, unit: "mmol/L" },
     { name: "Creatinine", value: 1.0, unit: "mg/dL" },
     { name: "Sodium", value: 140 },
   ],
@@ -1776,7 +1776,7 @@ test("T65b: شکلِ قدیمیِ پاسخ (فقط interpretation) هم همان
 
 test("T65c: اورژانس + کم‌خونی — ترتیبِ گروه‌ها ثابت می‌ماند ولی هیچ نکتهٔ ایمنی نمی‌افتد و has_critical/فوریت از موتور می‌آید", async () => {
   const panel = { patient: { age: 40, sex: "M" }, tests: [
-    { name: "Potassium", value: 7.1 }, { name: "Hemoglobin", value: 9.8, unit: "g/dL" }, { name: "MCV", value: 68 }, { name: "Ferritin", value: 6 },
+    { name: "Potassium", value: 7.1, unit: "mmol/L" }, { name: "Hemoglobin", value: 9.8, unit: "g/dL" }, { name: "MCV", value: 68 }, { name: "Ferritin", value: 6 },
   ] };
   const { patterns } = engineVerdict(panel);
   const { status, body } = await analyze(panel, { ...modelSays(), sections: [] });
@@ -1957,12 +1957,24 @@ test("T216b: P216 — خواندنِ درست: جمع‌بندی از موتور
   assert.ok(body.general_recommendations.includes("اگر نمونه در روزهای قاعدگی گرفته شده، این را به پزشک بگویید؛ CA 125 در قاعدگی هم می‌تواند بالا برود."), body.general_recommendations.join(" | "));
 });
 
-test("T216c: P216 — تنها ردیفِ غیرطبیعی نشناخته است (پتاسیمِ ۶٫۸ با نامِ غلط) ⇒ جمع‌بندیِ «طبیعی» نمی‌ماند؛ ردیفِ داخلِ بازه یا بی‌بازه ادعایی نمی‌سازد", async () => {
+test("Potasium S numeric row is now recognized and preserves the high potassium alert", async () => {
+  const {body} = await analyzePhotoSays("x", [{ name: "Potasium S", value: "6.8", unit: "mmol/L", reference: "3.5 - 5.1" }]);
+  assert.ok(body._engine.tests.some(x => x.key === "K" && x.abnormal));
+  assert.equal(body._engine.urgency, "emergency");
+});
+
+test("Conflicting LDL values require verification before interpretation", async () => {
+  const {status,body} = await analyzePhotoSays("x", ["68","156"].map(value=>({name:"LDL",value,unit:"mg/dL"})));
+  assert.equal(status,422);
+  assert.equal(body.code,"VERIFY_REPORT");
+});
+
+test("T216c: P216 — تنها ردیفِ غیرطبیعی نشناخته است (شاخص ناشناخته با مقدار ۶٫۸) ⇒ جمع‌بندیِ «طبیعی» نمی‌ماند؛ ردیفِ داخلِ بازه یا بی‌بازه ادعایی نمی‌سازد", async () => {
   const hb = { name: "Hemoglobin", value: "13.1", unit: "g/dL", reference: "12 - 16" };
-  const hi = (await analyzePhotoSays("x", [hb, { name: "Potasium S", value: "6.8", unit: "mmol/L", reference: "3.5 - 5.1" }])).body;
-  assert.match(hi.summary, /^ردیفِ «Potasium S» \(6\.8 mmol\/L، محدودهٔ چاپ‌شده 3\.5 - 5\.1\) بیرون از محدودهٔ چاپ‌شدهٔ خودش است/);
+  const hi = (await analyzePhotoSays("x", [hb, { name: "UnknownMarkerXYZ", value: "6.8", unit: "mmol/L", reference: "3.5 - 5.1" }])).body;
+  assert.match(hi.summary, /^ردیفِ «UnknownMarkerXYZ» \(6\.8 mmol\/L، محدودهٔ چاپ‌شده 3\.5 - 5\.1\) بیرون از محدودهٔ چاپ‌شدهٔ خودش است/);
   assert.doesNotMatch(hi.summary, /طبیعی/);
-  for (const row of [{ name: "Potasium S", value: "4.2", unit: "mmol/L", reference: "3.5 - 5.1" }, { name: "Potasium S", value: "6.8", unit: "mmol/L", reference: "" }, { name: "Potasium S", value: "6,8", unit: "mmol/L", reference: "3.5 - 5.1" }]) {
+  for (const row of [{ name: "UnknownMarkerXYZ", value: "4.2", unit: "mmol/L", reference: "3.5 - 5.1" }, { name: "UnknownMarkerXYZ", value: "6.8", unit: "mmol/L", reference: "" }, { name: "UnknownMarkerXYZ", value: "6,8", unit: "mmol/L", reference: "3.5 - 5.1" }]) {
     const b = (await analyzePhotoSays("x", [hb, row])).body;
     assert.doesNotMatch(b.summary, /بیرون از محدودهٔ چاپ‌شده/, JSON.stringify(row));
     assert.ok(!b.ocr_warnings.some((w) => /بیرون از محدودهٔ چاپ‌شده/.test(w)), JSON.stringify(row));
@@ -2057,4 +2069,105 @@ test("OCR3: عکسِ گزارشِ کولونوسکوپی ⇒ ۴۲۲ با NOT_LAB
   assert.equal(b.status, 422);
   assert.equal(b.body.code, undefined);
   assert.match(b.body.error, /واضح‌تری/);
+});
+
+test("Duplicate image is read once and conflicting LDL ends before the payment screen",async()=>{
+  const patient={sex:"زن",age:"39"};
+  llmPayload={...modelSays(),patient,tests:["68","156"].map(value=>({name:"LDL",value,unit:"mg/dL"}))};
+  llmRawContent=null;
+  const img="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const res=await realFetch(baseUrl+"/api/analyze/start",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({patient,imageDataUrls:[img,img],requirePayment:true})});
+  assert.equal(res.status,202);
+  const job=await res.json();
+  assert.equal(job.pages_total,1);
+  for(let i=0;i<100;i++){
+    const view=await (await realFetch(baseUrl+"/api/analyze/job/"+job.job_id)).json();
+    if(view.status!=="running"){
+      assert.equal(view.status_code,422);
+      assert.equal(view.result?.code,"VERIFY_REPORT");
+      assert.equal(view.payment_url,undefined);
+      return;
+    }
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  assert.fail("job timeout");
+});
+
+test("PCT 4.32 without a unit asks for verification and never publishes an emergency",async()=>{
+  const {status,body}=await analyzePhotoSays("x",[{name:"PCT",value:"4.32"}]);
+  assert.equal(status,422);
+  assert.equal(body.code,"VERIFY_REPORT");
+  assert.deepEqual(body.verification_required,{test:"PCT",fields:["name","unit"]});
+  assert.match(body.error,/تأیید نام و واحد/);
+  assert.match(body.error,/ممکن است نتیجه مهم باشد/);
+  assert.doesNotMatch(JSON.stringify(body),/emergency|عفونت شدید|رسیدگی فوری/);
+  assert.equal(body.interpretation,undefined);
+});
+
+test("Uncertain emergency never reaches a definitive summary or a model rewrite",async()=>{
+  for(const row of [
+    {name:"Potassium",value:"7.8"},{name:"Sodium",value:"115",unit:"ml/12 hrs"},
+    {name:"Troponin I",value:"2"},{name:"Bilirubin Total",value:"22",unit:"???"},
+    {name:"Phosphorus",value:"0.5"},{name:"Potassium",value:"7.8",unit:"mmol/L",confidence:"low"}
+  ]){
+    const {status,body}=await analyzePhotoSays("x",[row]);
+    assert.equal(status,422,row.name);
+    assert.equal(body.code,"VERIFY_REPORT");
+    assert.equal(body.requires_immediate_review,true);
+    assert.match(body.error,/همین حالا/);
+    assert.equal(body.interpretation,undefined);
+  }
+  const manual=await analyze({patient:{age:40,sex:"F"},tests:[{name:"Potassium",value:7.1}]});
+  assert.equal(manual.status,422);
+  assert.equal(manual.body.verification_required.test,"K");
+});
+test("Independent emergency remains when uncertain potassium is withheld",async()=>{
+  const {status,body}=await analyzePhotoSays("x",[
+    {name:"Potassium",value:"7.8",unit:"???"},
+    {name:"Sodium",value:"115",unit:"mmol/L"}
+  ]);
+  assert.equal(status,200);
+  assert.equal(body._engine.urgency,"emergency");
+  assert.equal(body.verification_items[0].test,"K");
+  assert.match(body.interpretation,/سدیم/);
+  assert.doesNotMatch(body.interpretation,/پتاسیم خون شما 7\.8/);
+});
+
+test("New emergency markers with missing or unrelated units require verification",async()=>{
+  for(const row of [
+    {name:"HCO3",value:"8"},{name:"Lactate",value:"10",unit:"ml/12 hrs"},
+    {name:"Ammonia",value:"300",unit:"???"},{name:"Hematocrit",value:"15"},
+    {name:"Lymphocytes Abs",value:"100"},{name:"Urea",value:"300",unit:"???"},
+    {name:"BUN",value:"300"},{name:"Blood Sugar",value:"20"},{name:"2hpp",value:"20"}
+  ]){
+    const {status,body}=await analyzePhotoSays("x",[row]);
+    assert.equal(status,422,row.name);
+    assert.equal(body.code,"VERIFY_REPORT",row.name);
+    assert.equal(body.requires_immediate_review,true,row.name);
+    assert.equal(body.interpretation,undefined,row.name);
+    assert.doesNotMatch(JSON.stringify(body),/emergency|عفونت شدید/,row.name);
+  }
+});
+
+test("DIC with an unverified contributing unit is gated before interpretation",async()=>{
+  const {status,body}=await analyzePhotoSays("x",[
+    {name:"Platelet",value:"50",unit:"10^3/uL"},
+    {name:"PT",value:"25",unit:"sec"},
+    {name:"D-dimer",value:"9000",unit:"ml/12 hrs"}
+  ]);
+  assert.equal(status,422);
+  assert.equal(body.code,"VERIFY_REPORT");
+  assert.match(body.error,/D-dimer/);
+  assert.equal(body.interpretation,undefined);
+});
+
+test("Independent emergency survives when a newly tracked marker is withheld",async()=>{
+  const {status,body}=await analyzePhotoSays("x",[
+    {name:"HCO3",value:"8",unit:"???"},
+    {name:"Potassium",value:"7.8",unit:"mmol/L"}
+  ]);
+  assert.equal(status,200);
+  assert.equal(body._engine.urgency,"emergency");
+  assert.equal(body.verification_items[0].test,"HCO3");
 });

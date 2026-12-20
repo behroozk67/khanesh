@@ -471,20 +471,20 @@ export const RULES_ENDOCRINE_RHEUM = [
           // P148: جملهٔ پایه و هشدارِ تب/گلودرد از ATA 2016 (توصیه‌های ۱۵ و ۱۶).
           sources: referEndo || overtThyrotoxicosis(e) ? ["ATA_HYPER_2016"] : undefined,
           ...(known ? { applied_conditions: ["hypothyroid"] } : {}),
-          headline: known ? "TSH شما پایین‌تر از حد طبیعی است" : "غده تیروئید شما پرکارتر از حد معمول است",
+          headline: known || ft4Missing ? "TSH شما پایین‌تر از حد طبیعی است" : "غده تیروئید شما پرکارتر از حد معمول است",
           must_say: known ? knownHypoLowText(tsh, ft4, overt, ft4Missing, missingFa) :
             `TSH شما ${tsh.value} است (${tshRangeFa(tsh)} ${tsh.range})` +
             (overt && ft4 != null ? ` و هورمون تیروئید FT4 بالاست (${ft4.value}؛ حد طبیعی ${ft4.range})` : "") +
             // P148 (برگهٔ گریوز): FT3ِ ۱۱٫۲ درجه‌بندی می‌شد و هیچ‌جای متن نبود (N52).
             (overt && ft3?.abnormal && ft3.dir === "high" ? `، FT3 هم بالاست (${ft3.value}؛ حد طبیعی ${ft3.range})` : "") +
-            ". TSH پایین یعنی هورمون تیروئید بیش از نیاز بدن ساخته می‌شود؛ پرکاری تیروئید می‌تواند باعث تپش قلب، لاغری، لرزش، تعریق، گرمایی‌شدن و بی‌قراری شود. " +
-            (gestationalThyroidFa(e, tpoHigh, overt || referEndo) ?? GRAVES_COMMON_FA) +
+            ". TSH پایین به‌تنهایی برای تشخیص پرکاری تیروئید کافی نیست. پرکاری تیروئید می‌تواند باعث تپش قلب، لاغری، لرزش، تعریق، گرمایی‌شدن و بی‌قراری شود. " +
+            (gestationalThyroidFa(e, tpoHigh, overt || referEndo) ?? (ft4Missing ? "" : GRAVES_COMMON_FA)) +
             // P148: TPOِ ۴۲۰ در شاخهٔ پرکاری هیچ‌جا گفته نمی‌شد (فقط شاخه‌های کم‌کاری)؛ و چون قاعده کلید را می‌خواند تور هم نجاتش نمی‌داد (N18).
             (tpoHigh ? `آنتی‌بادی TPO هم بالاست (${tpo.value}؛ حد طبیعی ${tpo.range})؛ این آنتی‌بادی در بیماری گریوز هم شایع است و نشان می‌دهد علت خودایمنی است. ` : "") +
             // P229 ردیفِ ۵۱ (تأییدِ کاربر ۲۰۲۶-۱۲-۰۵): در شاخهٔ بارداری «پرکاریِ واضح» علت را پیش‌داوری می‌کرد؛ اثرِ hCG هم نام برده می‌شود.
             (overt && gestationalThyroidFa(e, tpoHigh, true) ? "چون هورمون تیروئید (FT4) هم بالاست، هورمونِ تیروئید واقعاً بالاست؛ این‌که علتش هورمونِ بارداری است یا گریوز را پزشک تعیین می‌کند." + atdBaselineSentence(e)
               : overt ? "چون هورمون تیروئید (FT4) هم بالاست، این یک پرکاری واضح است." + atdBaselineSentence(e)
-              : ft4Missing ? `${missingFa("FT4")}؛ بدونِ این هورمونِ تیروئید نمی‌توان گفت این پرکاری خفیف است یا واضح، پس قدمِ بعد اندازه‌گیریِ FT4 است.`
+              : ft4Missing ? `${missingFa("FT4")}؛ برای بررسی علت پایین بودن TSH، اندازه‌گیری FT4 و ارزیابی پزشک لازم است.`
               // P144 (US2، C4): TSH < TSH_SUPPRESSED با FT4ِ طبیعی «خفیف» نیست؛ فوریت همان routine.
               : Number(tsh.value) < TSH_SUPPRESSED
                 ? "FT4 هنوز طبیعی است، پس این پرکاریِ «تحت‌بالینی» است؛ ولی TSHِ کمتر از ۰٫۱ یعنی کاملاً سرکوب شده و این دیگر نوعِ خفیف نیست. برای تأیید معمولاً تکرار می‌شود و پزشک باید آن را بررسی کند."

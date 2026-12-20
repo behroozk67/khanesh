@@ -174,9 +174,12 @@ export function countRows(rows) {
   const list = Array.isArray(rows) ? rows : [];
   const out = list.filter((r) => r.abnormal).length;
   const near = list.filter((r) => !r.abnormal && r.abnormal !== null && r.nearLimit).length;
+  // «بدون محدوده» و «اختلاف با بازهٔ چاپ‌شدهٔ آزمایشگاه» دو چیزند: دومیِ حکمِ موتور را دارد و فقط
+  // اختلافِ منبع را نشان می‌دهد؛ نباید «درباره‌اش حکمی نمی‌دهیم» شمرده شود.
+  const context = list.filter((r) => r.abnormal === null && r.verdict === "context").length;
   // بی‌حکم (abnormal:null) نه «در محدوده» شمرده می‌شود نه «خارج» (specs/019).
-  const noRange = list.filter((r) => r.abnormal === null).length;
-  return { inRange: list.length - out - noRange, out, near, noRange, total: list.length };
+  const noRange = list.filter((r) => r.abnormal === null && r.verdict !== "context").length;
+  return { inRange: list.length - out - noRange - context, out, near, noRange, context, total: list.length };
 }
 
 /** بدترین حالتِ موجود در یک مجموعه ردیف — برای رنگِ حلقه و کارتِ دستگاه بدن */

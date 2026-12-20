@@ -792,7 +792,7 @@ export function engineSummary(engineOut, patterns) {
   const graded = sexConflict
     ? (engineOut?.graded ?? []).filter((g) => g.test !== "TESTO")
     : (engineOut?.graded ?? []);
-  const normal = graded.filter((g) => !g.abnormal).length;
+  const normal = graded.filter((g) => !g.abnormal && (engineOut.referenceContext?.[g.test]?.labState ?? "within") === "within").length;
   if (graded.length < 5 || normal < 2 * (graded.length - normal)) return null;
   const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
   // P241 (کد 7335bc15): یافته‌های اطمینان‌بخشِ داخلِ بازه (مثل psa_result طبیعی با normal_result: true) موردِ غیرطبیعی نیستند.
@@ -988,6 +988,11 @@ export function buildUninterpretedResult(unmapped = [], { listShown = false, rec
 
 export function buildNormalResult(engineOut) {
   const r = buildNormalResultAdult(engineOut);
+  if (Object.values(engineOut.referenceContext ?? {}).some(c => c.labState !== "within")) {
+    r.summary = "بعضی نتایج بیرون از محدودهٔ چاپ‌شدهٔ آزمایشگاه قرار دارند.";
+    r.interpretation = "این مقادیر در محدودهٔ مرجع موتور قرار گرفته‌اند. تفاوت بازه‌ها را با پزشک بررسی کنید." +
+      (engineOut.unmapped?.length || engineOut.noRef?.length ? " بعضی ردیف‌ها نیز تفسیر نشدند." : "");
+  }
   return isNeonate(engineOut?.age) ? neonatalResultVoice(r) : r;
 }
 

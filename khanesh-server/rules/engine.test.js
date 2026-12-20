@@ -10199,7 +10199,7 @@ test("M196: «PCT» با واحدِ ٪ پلاکت‌کریت است نه پرو�
   assert.equal(faName("PLT_CRIT"), "پلاکت‌کریت (PCT)");
 });
 
-test("M196b: «Procalcitonin» با نام کامل، یا «pct» با واحدِ ng/mL یا بی‌واحد، همچنان پروکلسی‌تونین است — نشانگرِ بحرانی گم نمی‌شود (N2)", () => {
+test("M196b: «Procalcitonin» با نام کامل، یا «pct» با واحدِ ng/mL شناخته می‌شود و PCT مبهم نیاز به تأیید دارد — نشانگرِ بحرانی گم نمی‌شود (N2)", () => {
   const byName = runEngine({ tests: [{ name: "Procalcitonin", value: "3.2", unit: "ng/mL" }] });
   assert.equal(byName.graded.find((g) => g.test === "PCT_SEPSIS")?.value, 3.2);
 
@@ -10207,8 +10207,8 @@ test("M196b: «Procalcitonin» با نام کامل، یا «pct» با واحد
   assert.equal(abbrevWithUnit.graded.find((g) => g.test === "PCT_SEPSIS")?.value, 3.2);
 
   const abbrevNoUnit = runEngine({ tests: [{ name: "PCT", value: "3.2" }] });
-  assert.equal(abbrevNoUnit.graded.find((g) => g.test === "PCT_SEPSIS")?.value, 3.2,
-    "بی‌واحد باید همچنان پروکلسی‌تونین بماند تا نشانگرِ بحرانی بی‌صدا ناپدید نشود");
+  assert.deepEqual(abbrevNoUnit.verification, ["PCT"]);
+  assert.ok(!abbrevNoUnit.graded.some(g => g.test === "PCT_SEPSIS"));
 });
 
 test("M196c: «PCT» با واحدِ حجمی، چسبیده به عدد، بی‌واحد روی CBC، بازهٔ کف‌مثبت یا واحدِ خراب OCR هرگز اورژانسِ کاذبِ سپسیس نمی‌سازد (job 1bb6561a)", () => {

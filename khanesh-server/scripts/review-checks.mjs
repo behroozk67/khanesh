@@ -44,7 +44,7 @@ export function reviewJob({ id, status, updated_at, result_json }) {
   try { r = JSON.parse(result_json ?? "null"); } catch { /* خراب */ }
   if (status !== "completed") {
     // پرسشِ «سن/جنسیتِ برگه با پروفایل فرق دارد؛ ادامه؟» (server.js، 422) خطا نیست؛ کاربر انتخاب می‌کند.
-    const code = r?.code === "PATIENT_MISMATCH" ? "patient_mismatch_asked" : r?.code === "NOT_LAB_SHEET" ? "not_lab_sheet" : "failed";
+    const code = r?.code === "VERIFY_REPORT" ? "report_verification_asked" : r?.code === "PATIENT_MISMATCH" ? "patient_mismatch_asked" : r?.code === "NOT_LAB_SHEET" ? "not_lab_sheet" : "failed";
     return { ref, at: updated_at, status, flags: [{ code, detail: scrub(r?.error ?? "بدون پیام").slice(0, 200) }] };
   }
   const e = r?._engine;
@@ -75,6 +75,11 @@ export function reviewJob({ id, status, updated_at, result_json }) {
   if (guessedUnits.length) flag("unit_not_printed", guessedUnits.map((u) => `${u.name}: ${u.raw}→${u.value} ${u.to} (${u.basis})`));
   if (e && !(e.tests?.length)) flag("no_graded_tests");
   if (e?.urgency === "emergency" || e?.urgency === "soon") flag(`urgency_${e.urgency}`);
+  // Emergency kept, but one row must be confirmed against the paper first.
+  // This is not a technical failure; it is the intentional middle state.
+  if (r?.requires_immediate_review || (r?.verification_items?.length ?? 0) > 0) {
+    flag("verification_required", (r?.verification_items ?? []).map((v) => `${faName(v.test)}: ${(v.fields ?? []).join("/")}`));
+  }
 
   return {
     ref, at: updated_at, status,

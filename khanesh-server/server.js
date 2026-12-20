@@ -75,6 +75,9 @@ function auditAnalysis(rec) {
 import { faName } from "./rules/names.js";
 import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
 import { tumorMarkerRows, thyroidAbRows, autoAbRows } from "./rules/tumor_markers.js";
+import { checkUrgency } from "./rules/urgencyEvidence.js";
+import { supplement } from "./rules/supplement.js";
+import { explain, referenceRow, reviewNotice, requiresReview } from "./rules/referenceContext.js";
 import { notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, tableRangeOverride, crpQualRow, neonatalGlucoseRange } from "./rules/printed.js";
 import { sourceList } from "./rules/guidelines.js";
 import rateLimit from "express-rate-limit";
@@ -383,6 +386,7 @@ function serializeGraded(engineOut, patternOut) {
     nearLimit: !!g.nearLimit,
     source: g.source ?? null,
     ...tableRangeOverride(engineOut, g),   // P187
+    ...referenceRow(engineOut, g),
     ...neonatalGlucoseRange(engineOut, g),   // P198-۱: نه ۷۰–۱۴۰ِ بزرگسال برای نوزاد (بعد از P187 تا بازهٔ چاپیِ هم‌خوان هم آن را نپوشاند)
     ...((fa) => (fa ? { fa } : {}))(pctMismatchFa(engineOut, g)),
     // P185: بی‌حکم (N46) — verdict لازم است، وگرنه سایت از عدد و بازه دوباره «طبیعی» می‌سازد.
@@ -1291,6 +1295,7 @@ const analyzeHandler = async (req, res) => {
     }
 
     const hasText = testResults && testResults.trim();
+    images = [...new Set(images)];
     const hasImage = images.length > 0;
 
     if (!hasText && !hasImage) {
@@ -1344,7 +1349,7 @@ const analyzeHandler = async (req, res) => {
           });
         }
         return res.status(502).json({
-          error: "هیچ‌کدام از عکس‌ها خوانده نشد. لطفاً عکس واضح‌تری بگیرید یا مقادیر را دستی وارد کنید.",
+          error: "هیچ‌کدام از عکس‌ها خوانده نشد. از هر صفحه جداگانه در نور یکنواخت و بدون بازتاب، عکس واضح‌تری بگیرید یا مقادیر را دستی وارد کنید.",
           failed_pages: merged.failedPages,
         });
       }
@@ -1405,7 +1410,7 @@ const analyzeHandler = async (req, res) => {
       }
       if (!text) {
         return res.status(422).json({
-          error: "هیچ مقدار خوانایی در عکس‌ها پیدا نشد. لطفاً عکس واضح‌تری بگیرید یا مقادیر را دستی وارد کنید.",
+          error: "هیچ مقدار خوانایی در عکس‌ها پیدا نشد. از هر صفحه جداگانه در نور یکنواخت و بدون بازتاب، عکس واضح‌تری بگیرید یا مقادیر را دستی وارد کنید.",
           ocr_warnings: warnings,
           failed_pages: merged.failedPages,
         });
@@ -1417,10 +1422,12 @@ const analyzeHandler = async (req, res) => {
       extractedTests = ocrToExtractedTests(mergedOcr);
 
       // صفحهٔ ناموفق نباید بی‌صدا رد شود — کاربر باید بداند تفسیر ناقص است
+      const empty = pages.filter(p=>p.ok && !p.ocr?.tests?.some(t=>t?.name && String(t.value??"").trim())).map(p=>p.page);
+      if (empty.length) ocrWarnings.push("در صفحهٔ "+empty.join(" و ")+" مقدار قابل تفسیر پیدا نشد.");
       if (merged.failedPages.length) {
         ocrWarnings.push(
           `صفحه ${merged.failedPages.join(" و ")} خوانده نشد. ` +
-          `تفسیر فقط بر اساس ${merged.okCount} صفحه‌ای است که خوانده شد.`
+          `تفسیر فقط بر اساس ${merged.okCount-empty.length} صفحه‌ای است که خوانده شد.`
         );
       }
 
@@ -1431,7 +1438,7 @@ const analyzeHandler = async (req, res) => {
         );
       }
 
-      pageInfo = { total: images.length, read: merged.okCount, failed: merged.failedPages };
+      pageInfo = { total: images.length, read: merged.okCount-empty.length, failed: merged.failedPages, ...(empty.length ? {empty} : {}) };
       console.log(`OCR تمام: ${merged.okCount}/${images.length} صفحه، ${merged.tests.length} تست`);
 
       finalText = hasText ? `${testResults}\n\n--- خوانده‌شده از عکس ---\n${text}` : text;
@@ -1484,6 +1491,8 @@ const analyzeHandler = async (req, res) => {
             ...(t?.reference ? { reference: String(t.reference) } : {}),
             // همان شاهدِ سرتیترِ عکس (adapter.sectionKind): ردیفِ ادرارِ فرم «Glucose» ادرار است، ردیفِ عددی سرم.
             section: urine ? "Urinalysis" : qual || stoolObs || stoolBare ? "Stool" : null,
+            ...(t.confidence==="low" ? {confidence:"low"} : {}),
+            specimen: [t.specimen,t.sampleType,t.sample_type,t.section].filter(x=>typeof x==="string").join(" "),
           };
         })
         .filter((t) => t.name && (t.urine || typeof t.value === "string" ? t.value !== "" : Number.isFinite(t.value)))
@@ -1550,11 +1559,53 @@ const analyzeHandler = async (req, res) => {
     let routedByQual = false;   // specs/011: برگه فقط به‌خاطرِ ردیف‌های کیفیِ صاحب‌دار در مسیرِ موتور ماند
     if (lastMergedOcr) {
       // P108-ج: نوبتِ قبلیِ کاربرِ واردشده (فقط /start، فقط کاربرِ غیرناشناس) برای پایداریِ ALT/AST.
-      engineCandidate = runEngine({
+      const engineInput = {
         ...lastMergedOcr,
         ...(req.priorLabs ? { prior: req.priorLabs } : {}),
         ...(req.priorHistory ? { priorHistory: req.priorHistory } : {}),
-      }, { diagnostics: true });
+      };
+      engineCandidate = runEngine(engineInput,{diagnostics:true});
+      const guard = checkUrgency(engineInput,engineCandidate,runPatterns(engineCandidate));
+      if (guard?.error) {
+        tr.finish({path:"verify_report"});
+        return res.status(422).json(guard.error);
+      }
+      if (guard?.clean) {
+        // Keep independently confirmed emergencies. Do not send the uncertain
+        // raw panel back through a generative or graph path.
+        const clean=guard.clean, safety=runPatterns(clean);
+        const out=buildEngineFallbackResult(clean,safety);
+        explain(out,clean);
+        out._engine=engineDebug(clean,safety);
+        out.has_critical=safety.has_critical;
+        out.critical_verbatim=collectProtected(safety);
+        out.verification_items=guard.flagged;
+        out.requires_immediate_review=true;
+        const note=[guard.message,reviewNotice(clean)].filter(Boolean).join(" ");
+        out.summary=[out.summary,note].filter(Boolean).join(" ");
+        out.interpretation=[out.interpretation,note].filter(Boolean).join("\n\n");
+        out.ocr_warnings=[...ocrWarnings,note];
+        if(pageInfo)out.pages=pageInfo;
+        if(extractedTests.length)out.extracted_tests=extractedTests;
+        out._trace_id=tr.id;
+        supplement(out,lastMergedOcr,pageInfo);
+        tr.stage("response",{body:out,llm_called:false});
+        tr.finish({path:"verified_emergency"});
+        return res.json(out);
+      }
+      const notice = reviewNotice(engineCandidate);
+      if (notice) {
+        const safety = runPatterns(engineCandidate);
+        if (requiresReview(engineCandidate, safety)) {
+          tr.finish({ path: "verify_report" });
+          return res.status(422).json({
+            code: "VERIFY_REPORT", error: notice,
+            ...(engineCandidate.verification?.includes("PCT")
+              ? { verification_required: { test: "PCT", fields: ["name", "unit"] } } : {}),
+          });
+        }
+        ocrWarnings.push(notice);
+      }
       // job c138671c (D10): برای نوزاد، فهرستِ «برای مطالعهٔ بیشتر» فقط صفحه‌های عمومیِ شمارشِ خونِ بزرگسال بود.
       //   صفحهٔ نوزادیِ MedlinePlus (وجودش ۲۰۲۶-۰۹-۲۸ بررسی شد) اضافه می‌شود — همان فهرست، نه منبعِ نتیجه‌گیری.
       if (isNeonate(engineCandidate.age) && !medlineSources.includes(NEWBORN_MEDLINE_URL)) {
@@ -1767,10 +1818,12 @@ const analyzeHandler = async (req, res) => {
         //    یعنی پرتکرارترین مسیرِ اپ (پنلِ کاملاً طبیعی) تنها مسیری بود
         //    که رابط کاربری هیچ داده‌ای برای رندرِ ردیف‌ها نداشت. همان
         //    drift‌ای که کامنتِ engineDebug ادعای جلوگیری‌اش را می‌کرد.
+        explain(out, engineOut);
         out._engine = engineDebug(engineOut, patternOut);
         // این مسیر اصلاً به مدل نمی‌رسد — ردِ آن هم باید همین را نشان بدهد،
         // وگرنه «مدل صدا زده نشد» با «مدل چیزی برنگرداند» اشتباه می‌شود.
         out._trace_id = tr.id;
+        supplement(out, lastMergedOcr, pageInfo);
         tr.stage("response", { body: out, llm_called: false });
         tr.finish({ path: "normal_result" });
         return res.json(out);
@@ -1800,6 +1853,7 @@ const analyzeHandler = async (req, res) => {
       if (ocrWarnings.length) out.ocr_warnings = ocrWarnings;
       if (pageInfo) out.pages = pageInfo;
       out._trace_id = tr.id;
+      supplement(out, lastMergedOcr, pageInfo);
       tr.stage("response", { body: out, llm_called: false });
       tr.finish({ path: "uninterpreted" });
       return res.json(out);
@@ -1943,6 +1997,7 @@ const analyzeHandler = async (req, res) => {
 
     // خروجی موتور — برای دیباگ و شفافیت
     if (engineOut && patternOut) {
+      explain(parsed, engineOut);
       parsed._engine = engineDebug(engineOut, patternOut);
       // فوریت را موتور تعیین می‌کند، نه مدل
       parsed.has_critical = patternOut.has_critical;
@@ -1954,6 +2009,7 @@ const analyzeHandler = async (req, res) => {
     //    جداگانه صدا زده شده‌اند، نه یک فراخوانِ واحد. مکان‌یاب با دیدنِ
     //    path === "graph" از انتسابِ غلط به «بازنویسیِ مدل» خودداری می‌کند.
     parsed._trace_id = tr.id;
+    supplement(parsed, lastMergedOcr, pageInfo);
     tr.stage("response", { body: parsed, llm_called: true, graph: true });
     tr.finish({ path: "graph" });
     return res.json(parsed);
@@ -2036,9 +2092,11 @@ const analyzeHandler = async (req, res) => {
         if (pageInfo) fb.pages = pageInfo;
         if (medlineSources.length) fb.sources = medlineSources;
         fb.parseErrorRecovered = true;
+        explain(fb, engineOut);
         fb._engine = engineDebug(engineOut, patternOut);
         fb.critical_verbatim = collectProtected(patternOut);
         fb._trace_id = tr.id;
+        supplement(fb, lastMergedOcr, pageInfo);
         tr.stage("response", { body: fb, llm_called: true, parse_failed: true });
         tr.finish({ path: "engine_fallback" });
         return res.status(200).json(fb);
@@ -2296,12 +2354,14 @@ const numbered = patternOut.findings.filter(
 
     // خروجی موتور — برای دیباگ و شفافیت
     if (patternOut) {
+      explain(parsed, engineOut);
       parsed._engine = engineDebug(engineOut, patternOut);
       // فوریت را موتور تعیین می‌کند، نه مدل
       parsed.has_critical = patternOut.has_critical;
     }
 
     parsed._trace_id = tr.id;
+    supplement(parsed, lastMergedOcr, pageInfo);
     tr.stage("response", { body: parsed, llm_called: true });
     tr.finish({ path: engineCandidate ? "engine" : "legacy" });
     res.json(parsed);
@@ -2371,6 +2431,7 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
     ? req.body.imageDataUrls
     : (typeof req.body?.imageDataUrl === "string" ? [req.body.imageDataUrl] : []);
 
+  if (imgs.length <= MAX_IMAGES) imgs.splice(0, imgs.length, ...new Set(imgs));
   const jobId = createJob({ pagesTotal: imgs.length, userId: req.user?.userId ?? null });
   
   // -- ثبت در دیتابیس --
@@ -2828,6 +2889,18 @@ app.get("/api/payment/callback", (req, res) => {
 //    عبور نمی‌کند (N13). گیتِ `USE_GRAPH` تا امروز فقط داخلِ `analyzeHandler`
 //    بود، پس این در — بی‌احراز هویت — همان مسیری را باز می‌گذاشت که کلِ
 //    تصمیمِ «پیش‌فرض خاموش» برای بستنش گرفته شده بود.
+function graphReview(input,e,p){
+  const guard=checkUrgency(input,e,p);
+  if(guard?.error)return {status:422,body:guard.error};
+  if(requiresReview(e,p))return {status:422,body:{code:"VERIFY_REPORT",error:reviewNotice(e)}};
+  if(!guard?.clean&&!reviewNotice(e))return null;
+  const clean=guard?.clean??e;
+  const data=buildEngineFallbackResult(clean,runPatterns(clean));
+  const note=[guard?.message,reviewNotice(clean)].filter(Boolean).join(" ");
+  data.summary=[data.summary,note].filter(Boolean).join(" ");
+  data.interpretation=[data.interpretation,note].filter(Boolean).join("\n\n");
+  return {status:200,body:{success:true,data,loops:0}};
+}
 app.post("/api/labmat/analyze", requireAllowedOrigin, requireAuth, analyzeLimiter, bigJson, dailyUserLimiter, async (req, res) => {
   if (!USE_GRAPH) {
     return res.status(503).json({
@@ -2846,6 +2919,8 @@ app.post("/api/labmat/analyze", requireAllowedOrigin, requireAuth, analyzeLimite
     console.log("[LabMat API] Starting 10-Agent Graph...");
     const engineOutput = runEngine(rawData);
     const patternOutput = runPatterns(engineOutput);
+    const review=graphReview(rawData,engineOutput,patternOutput);
+    if(review)return res.status(review.status).json(review.body);
     const safeEngineOut = { ...engineOutput };
     delete safeEngineOut.note;
     delete safeEngineOut.patient;
@@ -2878,6 +2953,8 @@ app.post("/api/labmat/analyze", requireAllowedOrigin, requireAuth, analyzeLimite
 
       const engineOut = runEngine({ patient, tests }, { diagnostics: true });
       const patternsOut = runPatterns(engineOut);
+      const review=graphReview({patient,tests},engineOut,patternsOut);
+      if(review)return res.status(review.status).json(review.body);
       // متنِ قطعیِ خودِ موتور — بدونِ LLM، پس مرزِ موتور دست‌نخورده می‌ماند.
       const interpretation = buildEngineFallbackResult(engineOut, patternsOut);
 

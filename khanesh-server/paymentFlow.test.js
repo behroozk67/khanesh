@@ -272,7 +272,7 @@ test("خریدِ پلن پایین‌تر پلن بالاتر را پایین ن
 test("پیش‌فاکتورِ برگهٔ اورژانسی هشدار دارد و جزئیات را لو نمی‌دهد", async () => {
   await withServer({}, async ({ tokenFor, call }) => {
     const u = await tokenFor("09120000001");
-    const critical = { patient: PANEL.patient, testResults: "K 7.5", tests: [{ name: "Potassium", value: 7.5 }, { name: "Hemoglobin", value: 15, unit: "g/dL" }] };
+    const critical = { patient: PANEL.patient, testResults: "K 7.5 mmol/L", tests: [{ name: "Potassium", value: 7.5, unit: "mmol/L" }, { name: "Hemoglobin", value: 15, unit: "g/dL" }] };
     const job = await runJob(call, u, critical);
     assert.equal(job.status, "awaiting_payment");
     assert.equal(job.has_critical, true);
@@ -286,7 +286,7 @@ test("پیش‌فاکتورِ برگهٔ اورژانسی هشدار دارد و
 test("P240: در شکستِ صدور پیش‌فاکتور زرین‌پال (۵۰۳)، هشدارِ اورژانس همچنان به بیمار می‌رسد ولی متنِ کامل قفل می‌ماند", async () => {
   await withServer({ FAKE_ZARINPAL_FAIL: "1" }, async ({ tokenFor, call }) => {
     const u = await tokenFor("09120000001");
-    const critical = { patient: PANEL.patient, testResults: "K 7.5", tests: [{ name: "Potassium", value: 7.5 }, { name: "Hemoglobin", value: 15, unit: "g/dL" }] };
+    const critical = { patient: PANEL.patient, testResults: "K 7.5 mmol/L", tests: [{ name: "Potassium", value: 7.5, unit: "mmol/L" }, { name: "Hemoglobin", value: 15, unit: "g/dL" }] };
     const job = await runJob(call, u, critical);
     assert.equal(job.status, "error");
     assert.equal(job.status_code, 503);
@@ -631,5 +631,22 @@ test("کلیدِ عمومیِ مایکت از env به اپ می‌رسد", asyn
     const r = await call("GET", "/api/payment/myket/key");
     assert.equal(r.status, 200);
     assert.equal(r.body.key, "PUBKEY");
+  });
+});
+
+test("Unverified urgent reading is shown before payment even during gateway outage",async()=>{
+  await withServer({FAKE_ZARINPAL_FAIL:"1"},async({tokenFor,call})=>{
+    const u=await tokenFor("09120000001");
+    const panel={patient:PANEL.patient,testResults:"K 7.5",tests:[
+      {name:"Potassium",value:7.5},{name:"Hemoglobin",value:15,unit:"g/dL"}
+    ]};
+    const job=await runJob(call,u,panel);
+    assert.equal(job.status,"error");
+    assert.equal(job.status_code,422);
+    assert.equal(job.result?.code,"VERIFY_REPORT");
+    assert.equal(job.result?.requires_immediate_review,true);
+    assert.match(job.result.error,/همین حالا/);
+    assert.equal(job.result.interpretation,undefined);
+    assert.equal(job.payment_url,undefined);
   });
 });
