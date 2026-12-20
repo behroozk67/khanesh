@@ -1946,7 +1946,13 @@ export function ocrToEngineInput(ocr) {
   //    خروجی: ردیفی با واحدِ متعارفِ سیستمِ انتخاب‌شده (تا شاخه‌های پایین همان تبدیلِ همیشگی را
   //    بکنند)، یا null یعنی «نامعلوم».
   const BRANCH_KEYS = new Set(["TROPONIN_I", "CRP_Q", "TESTO", "T3"]);
+  const unitlessSeen = new Map();
+  const unitlessConflicts = new Set();
   const resolveRowUnit = (key, row, v) => {
+    if (!normUnit(row.unit) && Number.isFinite(v) && ["GLU_F","LDL","HDL","TG","CHOL"].includes(key)) {
+      if (unitlessSeen.has(key) && unitlessSeen.get(key) !== v) unitlessConflicts.add(key);
+      unitlessSeen.set(key,v);
+    }
     if (!UNIT_PROFILE[key]) return row;
     // P107 (L11): واحدِ چاپ‌شدهٔ دوم (mEq/L کلسیم، mmol/L اسید اوریک/هموگلوبین) شناخته‌شده است؛ تبدیل پایین‌تر (toConventional).
     //   ⚠️ اگر محدودهٔ چاپ‌شدهٔ همان ردیف با آن واحد نمی‌خواند (H1)، واحد باور نمی‌شود ⇒ سنجیده نمی‌شود (unit_unknown_values).
@@ -3251,7 +3257,7 @@ export function ocrToEngineInput(ocr) {
     ckmbUnitless,
     printedRefs,
     printedRefsAll,
-    referenceRows, verification: [...verification],
+    referenceRows, verification: [...verification], unitlessConflicts: [...unitlessConflicts],
     lowConfidence,
     absRefs,
     derivedAbs,
@@ -3449,7 +3455,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -4185,6 +4191,7 @@ export function runEngine(ocr, opts = {}) {
   });
   return {
     ...(verification.length ? { verification } : {}),
+    ...(unitlessConflicts.length ? { unitlessConflicts } : {}),
     ...(Object.keys(referenceContext).length ? { referenceContext } : {}),
     ...(nonHdlRow ? { nonHdlPrinted: { name: nonHdlRow.name, value: toNum(nonHdlRow.value) } } : {}),
     ...(ldlDirect ? { ldlDirect: true } : {}),

@@ -69,3 +69,9 @@ test("No redundant glucose suggestion for child",()=>{
  const f=runPatterns(e).findings.find(f=>f.pattern==="lipid_profile"||f.rule_id==="lipid_profile");
  assert.ok(f && !f.suggest.includes("قند خون"));
 });
+test("Disagreement survives missing-unit routing",()=>{
+  const e=run([["LDL",156],["LDL",68]]);
+  assert.ok(requiresReview(e,runPatterns(e)));
+  assert.match(reviewNotice(e),/چند مقدار/);
+  assert.equal(reviewNotice(run([["LDL",68],["LDL",68]])),"");
+});

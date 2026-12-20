@@ -321,7 +321,11 @@ test("S08: freeze — خروجیِ قاعدهٔ thyroid روی ۱۲ پنلِ ب�
   //   داروی ضدتیروئید (ATA 2016 توصیهٔ ۱۶). ۱۱ پنلِ دیگر بایت‌به‌بایت یکسان.
   // P208 (عمدی): فقط پنل‌های ۶ و ۹ (TSHِ بالا، FT4ِ نه‌پایین، TPOِ مثبت، زنِ ۴۰) و فقط جملهٔ قصدِ بارداری؛ با حذفِ آن جمله خروجی بایت‌به‌بایتِ HEAD 595da63 است.
   // P209 (عمدی، برابرِ HEAD e8e3f81): فقط پنل‌های پرکاریِ آشکار/FT3 — هشدارِ بارداری و دستورِ «برای پرکاریِ تیروئید».
-  assert.equal(hash, "c10cf31a226a5d44e81eaae103ef860af2fc1d316feb4472546e547f124d3dfe", "متنِ قاعدهٔ thyroid روی پنل‌های قدیمی عوض شد");
+  // Low TSH alone must not be presented as established hyperthyroidism.
+  const pending = out.flat().find(f => f.p === "thyroid_hyper_ft4_unmeasured");
+  assert.match(pending.h, /TSH/);
+  assert.doesNotMatch(pending.m, /TSH پایین یعنی هورمون|این پرکاری خفیف است یا واضح/);
+  assert.equal(hash, "2285cd75df77984f1c940d11149ff7c742114d54e8bf4a3010abb904413ef88c", "متنِ قاعدهٔ thyroid روی پنل‌های قدیمی عوض شد");
 });
 
 // ---------- S09 (M309): قراردادِ شمارش C3 — هر آزمایش در دقیقاً یک یافته ----------

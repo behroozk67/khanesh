@@ -1957,12 +1957,24 @@ test("T216b: P216 — خواندنِ درست: جمع‌بندی از موتور
   assert.ok(body.general_recommendations.includes("اگر نمونه در روزهای قاعدگی گرفته شده، این را به پزشک بگویید؛ CA 125 در قاعدگی هم می‌تواند بالا برود."), body.general_recommendations.join(" | "));
 });
 
-test("T216c: P216 — تنها ردیفِ غیرطبیعی نشناخته است (پتاسیمِ ۶٫۸ با نامِ غلط) ⇒ جمع‌بندیِ «طبیعی» نمی‌ماند؛ ردیفِ داخلِ بازه یا بی‌بازه ادعایی نمی‌سازد", async () => {
+test("Potasium S numeric row is now recognized and preserves the high potassium alert", async () => {
+  const {body} = await analyzePhotoSays("x", [{ name: "Potasium S", value: "6.8", unit: "mmol/L", reference: "3.5 - 5.1" }]);
+  assert.ok(body._engine.tests.some(x => x.key === "K" && x.abnormal));
+  assert.equal(body._engine.urgency, "emergency");
+});
+
+test("Conflicting LDL values require verification before interpretation", async () => {
+  const {status,body} = await analyzePhotoSays("x", ["68","156"].map(value=>({name:"LDL",value,unit:"mg/dL"})));
+  assert.equal(status,422);
+  assert.equal(body.code,"VERIFY_REPORT");
+});
+
+test("T216c: P216 — تنها ردیفِ غیرطبیعی نشناخته است (شاخص ناشناخته با مقدار ۶٫۸) ⇒ جمع‌بندیِ «طبیعی» نمی‌ماند؛ ردیفِ داخلِ بازه یا بی‌بازه ادعایی نمی‌سازد", async () => {
   const hb = { name: "Hemoglobin", value: "13.1", unit: "g/dL", reference: "12 - 16" };
-  const hi = (await analyzePhotoSays("x", [hb, { name: "Potasium S", value: "6.8", unit: "mmol/L", reference: "3.5 - 5.1" }])).body;
-  assert.match(hi.summary, /^ردیفِ «Potasium S» \(6\.8 mmol\/L، محدودهٔ چاپ‌شده 3\.5 - 5\.1\) بیرون از محدودهٔ چاپ‌شدهٔ خودش است/);
+  const hi = (await analyzePhotoSays("x", [hb, { name: "UnknownMarkerXYZ", value: "6.8", unit: "mmol/L", reference: "3.5 - 5.1" }])).body;
+  assert.match(hi.summary, /^ردیفِ «UnknownMarkerXYZ» \(6\.8 mmol\/L، محدودهٔ چاپ‌شده 3\.5 - 5\.1\) بیرون از محدودهٔ چاپ‌شدهٔ خودش است/);
   assert.doesNotMatch(hi.summary, /طبیعی/);
-  for (const row of [{ name: "Potasium S", value: "4.2", unit: "mmol/L", reference: "3.5 - 5.1" }, { name: "Potasium S", value: "6.8", unit: "mmol/L", reference: "" }, { name: "Potasium S", value: "6,8", unit: "mmol/L", reference: "3.5 - 5.1" }]) {
+  for (const row of [{ name: "UnknownMarkerXYZ", value: "4.2", unit: "mmol/L", reference: "3.5 - 5.1" }, { name: "UnknownMarkerXYZ", value: "6.8", unit: "mmol/L", reference: "" }, { name: "UnknownMarkerXYZ", value: "6,8", unit: "mmol/L", reference: "3.5 - 5.1" }]) {
     const b = (await analyzePhotoSays("x", [hb, row])).body;
     assert.doesNotMatch(b.summary, /بیرون از محدودهٔ چاپ‌شده/, JSON.stringify(row));
     assert.ok(!b.ocr_warnings.some((w) => /بیرون از محدودهٔ چاپ‌شده/.test(w)), JSON.stringify(row));

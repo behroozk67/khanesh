@@ -131,8 +131,8 @@ export const INPATIENT_FACTORS = {
   CK: { high: "تزریقِ عضلانی، ضربه و بعضی داروها (مثلاً استاتین‌ها)" },
   TSH: { any: THYROID }, FT3: { low: THYROID }, T3: { low: THYROID },
 };
-const INPATIENT_MARK = "طبق اطلاعات ثبت‌شده، در بیمارستان بستری هستید";
-const INPATIENT_MARK_CHILD = "طبق اطلاعات ثبت‌شده، فرزندتان در بیمارستان بستری است";
+const INPATIENT_MARK = "طبق اطلاعات ثبت‌شده، چون در بیمارستان بستری هستید";
+const INPATIENT_MARK_CHILD = "طبق اطلاعات ثبت‌شده، چون فرزندتان در بیمارستان بستری است";
 
 /** owns(f, key): یافته f آن آزمایش را می‌خواند *و* در متنش نامش را آورده (patterns.js: RULE_READS + textNamesTest). */
 export function applyInpatientContext(findings, engineOut, owns) {

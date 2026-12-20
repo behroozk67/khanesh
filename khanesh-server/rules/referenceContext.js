@@ -77,8 +77,9 @@ export function reviewNotice(e){
     messages.push(k==="PCT" ? "نام و واحد PCT مشخص نیست. ممکن است منظور پلاکت‌کریت یا پروکلسی‌تونین باشد. برای رد احتمال یک نتیجهٔ مهم، همین حالا نام کامل و واحد را با آزمایشگاه یا پزشک بررسی کنید." :
       "واحد "+faName(k)+" با نوع آزمایش سازگار نیست. پیش از تفسیر، عدد و واحد را با آزمایشگاه بررسی کنید.");
   }
-  for(const c of e.valueConflicts??[]){
-    messages.push("برای "+faName(c.key)+" چند مقدار متفاوت وجود دارد. تاریخ و مشخصات برگه‌ها را بررسی و هر نوبت را جداگانه ارسال کنید.");
+  const conflicts=new Set([...(e.unitlessConflicts??[]),...(e.valueConflicts??[]).map(c=>c.key)]);
+  for(const key of conflicts){
+    messages.push("برای "+faName(key)+" چند مقدار متفاوت وجود دارد. تاریخ و مشخصات برگه‌ها را بررسی و هر نوبت را جداگانه ارسال کنید.");
   }
   return messages.join(" ");
 }
