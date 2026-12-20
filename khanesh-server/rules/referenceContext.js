@@ -76,6 +76,10 @@ export function explain(out,e){
 export function reviewNotice(e){
   const messages=[];
   for(const row of e.specimen?.u24??[]){
+    // A plain result with no unit is already reported as uninterpreted by
+    // specimenLine. Do not reject the rest of that report (API T54/T56).
+    if (!row.unit && !row.conflict && row.confidence !== "low" &&
+        /^[0-9۰-۹٠-٩]+(?:[.٫][0-9۰-۹٠-٩]+)?$/.test(row.raw)) continue;
     if(row.id==="U24_PROT" && protein24mg(row)==null){
       messages.push("مقدار یا واحد پروتئین ادرار ۲۴ساعته نیازمند تأیید است؛ از روی این ردیف نمی‌توان میزان دفع را تعیین کرد. چون ممکن است نتیجه مهم باشد، اصل برگه را با پزشک یا آزمایشگاه بررسی کنید.");
     }
