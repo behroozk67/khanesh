@@ -42,21 +42,37 @@ export function checkUrgency(input,engine,patterns){
   const rows=input.tests??[];
   const active=new Set(engine.graded.filter(g=>g.abnormal).map(g=>g.test));
   for(const [key,v] of Object.entries(engine.ungraded??{}))if(v.reason==="unit_unknown")active.add(key);
-  const flagged=[], exclude=new Set(), tried=new Set();
+  const groups=new Map();
   for(const row of rows){
     if(!row?.name)continue;
     const k=identity(row);
     if(!tracked.has(k)||!active.has(k))continue;
     const fields=reasons(row,k);
     if(!fields.length)continue;
-    if(!urgent(patterns)){
-      if(!alternate.has(k)||!fields.includes("unit")||tried.has(k))continue;
-      tried.add(k);
-      const trial=runEngine({...input,tests:[{...row,unit:getUnit(k)}]});
-      if(!urgent(runPatterns(trial)))continue;
+    if(!groups.has(k))groups.set(k,{tests:[],fields:new Set()});
+    const group=groups.get(k);
+    group.tests.push(row);
+    for(const field of fields)group.fields.add(field);
+  }
+  if(!groups.size)return null;
+  // Bound extra evaluations by the number of supported markers, not the
+  // number of pages. Never transfer one marker's urgency to another.
+  const flagged=[], exclude=new Set();
+  const assess=tests=>runPatterns(runEngine({...input,tests}));
+  const alarms=p=>p.findings.filter(f=>f.urgency==="emergency").map(f=>f.pattern);
+  for(const [k,{tests,fields}] of groups){
+    let implicated=urgent(patterns)&&(tests.length===rows.length||urgent(assess(tests)));
+    if(!implicated && alternate.has(k)&&fields.has("unit")){
+      implicated=urgent(assess(tests.map(t=>({...t,unit:getUnit(k)}))));
     }
-    flagged.push({test:k,fields});
-    exclude.add(row);
+    if(!implicated && urgent(patterns)){
+      const omit=new Set(tests);
+      const other=assess(rows.filter(r=>!omit.has(r)));
+      implicated=!urgent(other)||alarms(patterns).some(id=>!alarms(other).includes(id));
+    }
+    if(!implicated)continue;
+    flagged.push({test:k,fields:[...fields]});
+    for(const row of tests)exclude.add(row);
   }
   if(!flagged.length)return null;
   const names=[...new Set(flagged.map(x=>faName(x.test)))].join("، ");

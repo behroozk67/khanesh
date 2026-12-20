@@ -77,3 +77,9 @@ test("Specimen conflict and uncertain OCR cannot erase an independent emergency"
     assert.ok(v.verification);
   }
 });
+test("Unrelated unitless ALT does not inherit potassium urgency",()=>{
+  const mixed=probe([row("Potassium",7.8,"mmol/L"),row("ALT",45)]);
+  assert.equal(mixed.status,"emergency");
+  assert.equal(mixed.immediateReview,false);
+  assert.ok(mixed.graded.includes("ALT"));
+});
