@@ -991,7 +991,7 @@ function unitGatedKey(key, unit) {
 //   ۳) صفحهٔ دارای شاخص‌های پلاکتی/CBC (MPV/PDW/P-LCC/P-LCR/RDW یا PLT+CBC) بی‌واحدِ پروکلسی‌تونین ⇒ PLT_CRIT.
 //   ۴) بازهٔ مرجعِ دوطرفه با کفِ مثبت (مثلاً 2.10–2.82 یا 0.15–0.40) ⇒ PLT_CRIT (پروکلسی‌تونین هرگز کفِ مثبت ندارد).
 //   ۵) واحدِ غیرخالیِ ناشناخته (غلطِ OCR مثل m1/L یا واحدِ غیرمرتبط) ⇒ null (unmapped، هرگز اورژانسِ کاذب نه).
-//   ۶) PCT بی‌واحد و بدون قرینه در نگهبان نهایی برای تأیید علامت می‌خورد.
+//   ۶) PCT بدون قرینهٔ معتبر با واحد غایب یا نامعتبر نیاز به تأیید دارد.
 const PCT_SEPSIS_UNIT = /^(ng\/ml|[µμu]g\/l|mcg\/l|pg\/ml|ng\/l)$/;
 const PCT_PLATELETCRIT_UNIT = /^(%|٪|percent|m?l\/l|cl\/l|ml\/dl|ml\/100ml|ratio|fraction|10\^-?[23])$/;
 function pctKey(row, onPlateletPage = false) {
@@ -1001,8 +1001,7 @@ function pctKey(row, onPlateletPage = false) {
   if (onPlateletPage) return "PLT_CRIT";
   const pr = row?.reference ? parseReference(row.reference) : null;
   if (pr && pr.lo != null && pr.lo > 0) return "PLT_CRIT";
-  if (u) return null;
-  return "PCT_SEPSIS";
+  return null; // Ambiguous PCT must never enter procalcitonin grading.
 }
 
 // P107 (L10، N2): تستِ بارداریِ ادرار با املاهای رایجِ برگه unmapped بود و «Positive» هیچ یافته‌ای نمی‌گرفت.
@@ -2793,15 +2792,17 @@ export function ocrToEngineInput(ocr) {
     }
     if (!engineKey) engineKey = unitGatedKey(key, t.unit);
     if (!engineKey) engineKey = reninKey(key, t.unit);
-    if (!engineKey && key === "pct") engineKey = pctKey(t, plateletIndexPages.has(t._page ?? 0));
+    if (key === "pct") {
+      engineKey = pctKey(t, plateletIndexPages.has(t._page ?? 0));
+      if (!engineKey) {
+        verification.add("PCT");
+        unmapped.push(t.name);
+        continue;
+      }
+    }
     if (!engineKey) engineKey = ptInrKey(key, t.value);
     if (!engineKey) engineKey = urineHcgKey(key, t.value);
     // P242: گاردِ نهاییِ واحد برای PCT_SEPSIS (حتی با نامِ کامل Procalcitonin) — واحدِ غیرمرتبط هرگز اورژانسِ کاذب نمی‌سازد.
-    if (engineKey === "PCT_SEPSIS" && key === "pct" && !normUnit(t.unit)) {
-      verification.add("PCT");
-      unmapped.push(t.name);
-      continue;
-    }
     if (engineKey === "PCT_SEPSIS") {
       const pu = normUnit(t.unit);
       if (pu && !PCT_SEPSIS_UNIT.test(pu)) {

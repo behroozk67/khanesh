@@ -86,3 +86,22 @@ test("Low-confidence abnormal with reversed bounds requires confirmation but doe
   assert.equal(runPatterns(urgent).overall_urgency,"emergency");
   assert.ok(!requiresReview(urgent,runPatterns(urgent)));
 });
+
+test("1bb6561a: ambiguous PCT has no sepsis grade or emergency",()=>{
+  for(const unit of [undefined,""," ","m1/L","unknown"]){
+    const e=runEngine({tests:[{name:"PCT",value:"4.32",unit}]});
+    const p=runPatterns(e);
+    assert.deepEqual(e.verification,["PCT"]);
+    assert.ok(!e.graded.some(g=>g.test==="PCT_SEPSIS"));
+    assert.ok(!p.has_critical);
+    assert.notEqual(p.overall_urgency,"emergency");
+    assert.ok(requiresReview(e,p));
+    assert.match(reviewNotice(e),/تأیید نام و واحد/);
+  }
+  const plt=run([["PCT",4.32,"mL/L"]]);
+  assert.equal(plt.ungraded.PLT_CRIT?.reason,"platelet_index");
+  assert.equal(reviewNotice(plt),"");
+  const pct=run([["PCT",4.32,"ng/mL"]]);
+  assert.equal(runPatterns(pct).overall_urgency,"emergency");
+  assert.equal(reviewNotice(pct),"");
+});

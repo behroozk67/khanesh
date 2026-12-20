@@ -2093,3 +2093,14 @@ test("Duplicate image is read once and conflicting LDL ends before the payment s
   }
   assert.fail("job timeout");
 });
+
+test("PCT 4.32 without a unit asks for verification and never publishes an emergency",async()=>{
+  const {status,body}=await analyzePhotoSays("x",[{name:"PCT",value:"4.32"}]);
+  assert.equal(status,422);
+  assert.equal(body.code,"VERIFY_REPORT");
+  assert.deepEqual(body.verification_required,{test:"PCT",fields:["name","unit"]});
+  assert.match(body.error,/تأیید نام و واحد/);
+  assert.match(body.error,/ممکن است نتیجه مهم باشد/);
+  assert.doesNotMatch(JSON.stringify(body),/emergency|عفونت شدید|رسیدگی فوری/);
+  assert.equal(body.interpretation,undefined);
+});

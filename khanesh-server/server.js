@@ -1566,7 +1566,11 @@ const analyzeHandler = async (req, res) => {
         const safety = runPatterns(engineCandidate);
         if (requiresReview(engineCandidate, safety)) {
           tr.finish({ path: "verify_report" });
-          return res.status(422).json({ code: "VERIFY_REPORT", error: notice });
+          return res.status(422).json({
+            code: "VERIFY_REPORT", error: notice,
+            ...(engineCandidate.verification?.includes("PCT")
+              ? { verification_required: { test: "PCT", fields: ["name", "unit"] } } : {}),
+          });
         }
         ocrWarnings.push(notice);
       }
