@@ -75,6 +75,7 @@ function auditAnalysis(rec) {
 import { faName } from "./rules/names.js";
 import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
 import { tumorMarkerRows, thyroidAbRows, autoAbRows } from "./rules/tumor_markers.js";
+import { explain, referenceRow, reviewNotice, requiresReview } from "./rules/referenceContext.js";
 import { notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, tableRangeOverride, crpQualRow, neonatalGlucoseRange } from "./rules/printed.js";
 import { sourceList } from "./rules/guidelines.js";
 import rateLimit from "express-rate-limit";
@@ -383,6 +384,7 @@ function serializeGraded(engineOut, patternOut) {
     nearLimit: !!g.nearLimit,
     source: g.source ?? null,
     ...tableRangeOverride(engineOut, g),   // P187
+    ...referenceRow(engineOut, g),
     ...neonatalGlucoseRange(engineOut, g),   // P198-۱: نه ۷۰–۱۴۰ِ بزرگسال برای نوزاد (بعد از P187 تا بازهٔ چاپیِ هم‌خوان هم آن را نپوشاند)
     ...((fa) => (fa ? { fa } : {}))(pctMismatchFa(engineOut, g)),
     // P185: بی‌حکم (N46) — verdict لازم است، وگرنه سایت از عدد و بازه دوباره «طبیعی» می‌سازد.
@@ -1555,6 +1557,15 @@ const analyzeHandler = async (req, res) => {
         ...(req.priorLabs ? { prior: req.priorLabs } : {}),
         ...(req.priorHistory ? { priorHistory: req.priorHistory } : {}),
       }, { diagnostics: true });
+      const notice = reviewNotice(engineCandidate);
+      if (notice) {
+        const safety = runPatterns(engineCandidate);
+        if (requiresReview(engineCandidate, safety)) {
+          tr.finish({ path: "verify_report" });
+          return res.status(422).json({ code: "VERIFY_REPORT", error: notice });
+        }
+        ocrWarnings.push(notice);
+      }
       // job c138671c (D10): برای نوزاد، فهرستِ «برای مطالعهٔ بیشتر» فقط صفحه‌های عمومیِ شمارشِ خونِ بزرگسال بود.
       //   صفحهٔ نوزادیِ MedlinePlus (وجودش ۲۰۲۶-۰۹-۲۸ بررسی شد) اضافه می‌شود — همان فهرست، نه منبعِ نتیجه‌گیری.
       if (isNeonate(engineCandidate.age) && !medlineSources.includes(NEWBORN_MEDLINE_URL)) {
@@ -1767,6 +1778,7 @@ const analyzeHandler = async (req, res) => {
         //    یعنی پرتکرارترین مسیرِ اپ (پنلِ کاملاً طبیعی) تنها مسیری بود
         //    که رابط کاربری هیچ داده‌ای برای رندرِ ردیف‌ها نداشت. همان
         //    drift‌ای که کامنتِ engineDebug ادعای جلوگیری‌اش را می‌کرد.
+        explain(out, engineOut);
         out._engine = engineDebug(engineOut, patternOut);
         // این مسیر اصلاً به مدل نمی‌رسد — ردِ آن هم باید همین را نشان بدهد،
         // وگرنه «مدل صدا زده نشد» با «مدل چیزی برنگرداند» اشتباه می‌شود.
@@ -1943,6 +1955,7 @@ const analyzeHandler = async (req, res) => {
 
     // خروجی موتور — برای دیباگ و شفافیت
     if (engineOut && patternOut) {
+      explain(parsed, engineOut);
       parsed._engine = engineDebug(engineOut, patternOut);
       // فوریت را موتور تعیین می‌کند، نه مدل
       parsed.has_critical = patternOut.has_critical;
@@ -2036,6 +2049,7 @@ const analyzeHandler = async (req, res) => {
         if (pageInfo) fb.pages = pageInfo;
         if (medlineSources.length) fb.sources = medlineSources;
         fb.parseErrorRecovered = true;
+        explain(fb, engineOut);
         fb._engine = engineDebug(engineOut, patternOut);
         fb.critical_verbatim = collectProtected(patternOut);
         fb._trace_id = tr.id;
@@ -2296,6 +2310,7 @@ const numbered = patternOut.findings.filter(
 
     // خروجی موتور — برای دیباگ و شفافیت
     if (patternOut) {
+      explain(parsed, engineOut);
       parsed._engine = engineDebug(engineOut, patternOut);
       // فوریت را موتور تعیین می‌کند، نه مدل
       parsed.has_critical = patternOut.has_critical;

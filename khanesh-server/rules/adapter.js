@@ -20,6 +20,7 @@ import { toConventional, UNIT_PROFILE, recognizedUnit, decideUnit, verdictsAcros
 // فقط برای سنجیدنِ «هر خوانشِ ممکن»ِ عددِ بی‌واحد با خودِ موتور (specs/003، B3). patterns.js هیچ‌چیز از
 // adapter.js نمی‌خواند، پس چرخهٔ import نیست.
 import { runPatterns } from "./patterns.js";
+import { references } from "./referenceContext.js";
 import { conditionIds } from "./conditions.js";
 import { faName } from "./names.js";
 import { computePhenoAge } from "./pheno_age.js";
@@ -225,7 +226,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   creatinine: "CREAT", cr: "CREAT", کراتینین: "CREAT",
   creatinin: "CREAT", creatnine: "CREAT", cretinine: "CREAT", serumcreatinine: "CREAT",
   na: "NA", serumna: "NA", sodium: "NA",
-  k: "K", serumk: "K", potassium: "K",
+  k: "K", serumk: "K", potasium: "K", potassium: "K",
   cl: "CL", chloride: "CL",
   // specs/024 (P141): کلرید عرق آزمایشِ دیگری است (نه کلرِ سرم، N25)؛ هر املا «عرق/sweat» دارد. رسانانیِ عرق عمداً نگاشت نمی‌شود.
   sweatchloride: "SWEAT_CL", sweatcl: "SWEAT_CL", chloridesweat: "SWEAT_CL", sweatchlorideconcentration: "SWEAT_CL", کلریدعرق: "SWEAT_CL", کلرعرق: "SWEAT_CL",
@@ -990,7 +991,7 @@ function unitGatedKey(key, unit) {
 //   ۳) صفحهٔ دارای شاخص‌های پلاکتی/CBC (MPV/PDW/P-LCC/P-LCR/RDW یا PLT+CBC) بی‌واحدِ پروکلسی‌تونین ⇒ PLT_CRIT.
 //   ۴) بازهٔ مرجعِ دوطرفه با کفِ مثبت (مثلاً 2.10–2.82 یا 0.15–0.40) ⇒ PLT_CRIT (پروکلسی‌تونین هرگز کفِ مثبت ندارد).
 //   ۵) واحدِ غیرخالیِ ناشناخته (غلطِ OCR مثل m1/L یا واحدِ غیرمرتبط) ⇒ null (unmapped، هرگز اورژانسِ کاذب نه).
-//   ۶) «PCT» برهنهٔ کاملاً بی‌واحد، بیرون از CBC و بدونِ بازهٔ کف‌مثبت ⇒ PCT_SEPSIS (حفظِ ایمنیِ N2، تست M196b).
+//   ۶) PCT بی‌واحد و بدون قرینه در نگهبان نهایی برای تأیید علامت می‌خورد.
 const PCT_SEPSIS_UNIT = /^(ng\/ml|[µμu]g\/l|mcg\/l|pg\/ml|ng\/l)$/;
 const PCT_PLATELETCRIT_UNIT = /^(%|٪|percent|m?l\/l|cl\/l|ml\/dl|ml\/100ml|ratio|fraction|10\^-?[23])$/;
 function pctKey(row, onPlateletPage = false) {
@@ -1927,6 +1928,8 @@ export function ocrToEngineInput(ocr) {
   //   monocytopenia ساخته می‌شد — تشخیصِ کاذب روی عددِ نرمال. مرجعِ خودِ آزمایشگاه بر بازهٔ عمومی مقدم است.
   const absRefs = {};
   // ۲۰۲۶-۱۰-۰۷: بازهٔ چاپ‌شدهٔ هر ردیف (کلید → رشتهٔ خام) — فقط برای نمایش کنارِ بازهٔ موتور (printedRangesFor)؛ هیچ درجه‌بندی‌ای از آن نمی‌آید.
+  const referenceRows = Object.create(null);
+  const verification = new Set();
   const printedRefsAll = {};
   // P235 (f452da18): کلیدهایی که OCR آن‌ها را با اطمینانِ کم خوانده — تا در متنِ یافته یادآوریِ تطبیق با برگه بیاید.
   const lowConfidence = new Set();
@@ -2035,6 +2038,7 @@ export function ocrToEngineInput(ocr) {
       if (tw === "conflict") { unmapped.push(t.name); continue; }
       if (tw === "urine" && !String(t.unit ?? "").trim()) t = { ...t, unit: "/hpf" };
     }
+    const originalRow = t;
     let key = norm(t.name);
     // بازبینیِ متامورفیک ۲۰۲۶-۱۰-۰۵ (N3): واحدِ چسبیده به عدد در خانهٔ نتیجه («21 mg/dL»، ستونِ واحد خالی) دور ریخته می‌شد و
     //   ردیف «واحدِ نامعلوم» می‌گرفت — قندِ ۲۱ از اورژانس به soon، تروپونینِ ۲٫۴ از اورژانس به this_week. فقط وقتی دنباله *همان*
@@ -2787,6 +2791,11 @@ export function ocrToEngineInput(ocr) {
     if (!engineKey) engineKey = ptInrKey(key, t.value);
     if (!engineKey) engineKey = urineHcgKey(key, t.value);
     // P242: گاردِ نهاییِ واحد برای PCT_SEPSIS (حتی با نامِ کامل Procalcitonin) — واحدِ غیرمرتبط هرگز اورژانسِ کاذب نمی‌سازد.
+    if (engineKey === "PCT_SEPSIS" && key === "pct" && !normUnit(t.unit)) {
+      verification.add("PCT");
+      unmapped.push(t.name);
+      continue;
+    }
     if (engineKey === "PCT_SEPSIS") {
       const pu = normUnit(t.unit);
       if (pu && !PCT_SEPSIS_UNIT.test(pu)) {
@@ -2799,6 +2808,16 @@ export function ocrToEngineInput(ocr) {
       unmapped.push(t.name);
       continue;
     }
+    const uCheck = normUnit(originalRow.unit);
+    if ((engineKey === "RBC" && /(?:10(?:\^?3|³)|10[*]3|^k)\/(?:u|µ|μ)l$/i.test(uCheck)) ||
+        (engineKey === "RDW_CV" && /(?:ml|hrs?|min|sec|day)/i.test(uCheck)) ||
+        (engineKey === "FERRITIN" && /^(?:mg|g)\/dl$/.test(uCheck))) {
+      verification.add(engineKey);
+      unmapped.push(t.name);
+      continue;
+    }
+    // Only single, unconverted rows may supply a printed comparator.
+    referenceRows[engineKey] = engineKey in referenceRows ? null : originalRow;
     rowNames[engineKey] ??= t.name;
     if (ambiguousThousands(t.value)) ambigComma.add(engineKey);
     if (QUAL_NO_READER.has(engineKey)) {
@@ -3232,6 +3251,7 @@ export function ocrToEngineInput(ocr) {
     ckmbUnitless,
     printedRefs,
     printedRefsAll,
+    referenceRows, verification: [...verification],
     lowConfidence,
     absRefs,
     derivedAbs,
@@ -3429,7 +3449,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -4159,7 +4179,13 @@ export function runEngine(ocr, opts = {}) {
   const ldlRows = (ocr?.tests ?? []).filter((t) => keyForName(t?.name ?? "") === "LDL");
   // همهٔ ردیف‌های LDL باید Direct باشند: کنارِ محاسبه‌ای، عددِ سنجیده‌شده ممکن است همان محاسبه‌ای باشد.
   const ldlDirect = ldlRows.length > 0 && ldlRows.every((t) => /direct|مستقیم/i.test(t.name));
+  const referenceContext = references(graded, referenceRows, {
+    age, sex, pregnant, sexConflict: sheetSex && sex && sheetSex !== sex,
+    knownDiabetes: conditions.includes("dm2") || conditions.includes("dm1"),
+  });
   return {
+    ...(verification.length ? { verification } : {}),
+    ...(Object.keys(referenceContext).length ? { referenceContext } : {}),
     ...(nonHdlRow ? { nonHdlPrinted: { name: nonHdlRow.name, value: toNum(nonHdlRow.value) } } : {}),
     ...(ldlDirect ? { ldlDirect: true } : {}),
     ...(egfrRows.length ? { egfrOnSheet: true } : {}),

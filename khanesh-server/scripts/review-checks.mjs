@@ -44,7 +44,7 @@ export function reviewJob({ id, status, updated_at, result_json }) {
   try { r = JSON.parse(result_json ?? "null"); } catch { /* خراب */ }
   if (status !== "completed") {
     // پرسشِ «سن/جنسیتِ برگه با پروفایل فرق دارد؛ ادامه؟» (server.js، 422) خطا نیست؛ کاربر انتخاب می‌کند.
-    const code = r?.code === "PATIENT_MISMATCH" ? "patient_mismatch_asked" : r?.code === "NOT_LAB_SHEET" ? "not_lab_sheet" : "failed";
+    const code = r?.code === "VERIFY_REPORT" ? "report_verification_asked" : r?.code === "PATIENT_MISMATCH" ? "patient_mismatch_asked" : r?.code === "NOT_LAB_SHEET" ? "not_lab_sheet" : "failed";
     return { ref, at: updated_at, status, flags: [{ code, detail: scrub(r?.error ?? "بدون پیام").slice(0, 200) }] };
   }
   const e = r?._engine;

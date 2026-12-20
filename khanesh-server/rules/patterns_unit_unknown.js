@@ -96,6 +96,12 @@ export const RULES_UNIT_UNKNOWN = [
       const urgency = top === "none" ? "routine" : top;
       // P110-ج (برگهٔ واقعی ۲۰۲۶-۱۰-۱۶، تصمیمِ کاربر): واحدی که نگاشت نشد ولی بازهٔ چاپ‌شدهٔ همان ردیف هم‌واحدِ عدد است و عدد داخلِ آن
       //   است («T3 1.2 mmol/L» کنارِ «0.52 - 2.1») ⇒ با همان بازه «طبیعی» قضاوت می‌شود، یک خطِ بی‌اقدام؛ نه یافتهٔ «واحد خوانده نشد».
+      if (rows.length === 1 && rows[0][0] === "T4" && rows[0][1].printedUnit && rows[0][1].position === "within" && rows[0][1].basis === "printed_range" && !rows[0][1].neonatal) {
+        const u = rows[0][1];
+        return { pattern: "unit_unknown_values", urgency, headline: "واحد T4 تام نیاز به بررسی دارد",
+          must_say: `T4 تام ${fmt(u.value)} با واحد چاپ‌شدهٔ «${u.printedUnit}» و بازهٔ ${rangeText(u.printed)} گزارش شده است. تا تأیید واحد و بازه با آزمایشگاه نمی‌توان دربارهٔ طبیعی بودن آن قضاوت کرد.`,
+          always_show: true, action: ACTION.routine, suggest: [], warnings: [] };
+      }
       if (rows.every(([, u]) => u.basis === "printed_range" && u.position === "within" && !u.neonatal)) {
         const line = rows.map(([k, u]) => `${faName(k)} ${fmt(u.value)}: داخلِ بازهٔ مرجعِ چاپ‌شدهٔ آزمایشگاه (${rangeText(u.printed)}) است` +
           (u.printedUnit ? `؛ واحدِ چاپ‌شده («${u.printedUnit}») برای این آزمایش شناخته‌شده نیست` : "؛ واحدش روی برگه چاپ نشده")).join("؛ ");
