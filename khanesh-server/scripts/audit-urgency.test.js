@@ -52,20 +52,28 @@ test("Ambiguous PCT cannot mask an independent emergency in either order",()=>{
   }
 });
 
-// Observed open issues, not approved behavior. Remove entries when resolved.
-// A new assay or a switch from one failure mode to another fails CI.
-test("No additional unverified emergency or silent downgrade beyond the audit baseline",()=>{
-  const retained=new Set(["Potassium","Sodium","FBS","Hemoglobin","Calcium","Platelet","WBC",
-    "Magnesium","Creatinine","Amylase","ALT","AST","Neutrophils","CK"]);
-  const dropped=new Set(["Troponin I","Bilirubin Total","Phosphorus"]);
-  for(const {row:{name},control,signals} of audit()){
-    const known=retained.has(name)||dropped.has(name)||name==="PCT";
-    if(known) assert.equal(control.status,"emergency",name+" control changed");
-    for(const signal of signals){
-      const [variant,type]=signal.split(":");
-      const allowed=variant==="lowConfidence" ? known&&type==="check_warning"
-        : type==="check_warning" ? retained.has(name) : dropped.has(name);
-      assert.ok(allowed,name+" "+signal);
+test("No exceptions: every uncertain emergency probe goes to verification",()=>{
+  const data=audit();
+  const cases=data.filter(d=>d.control.status==="emergency");
+  assert.equal(cases.length,18);
+  for(const {row,variants,signals} of data){
+    assert.deepEqual(signals,[],row.name);
+    if(!cases.some(c=>c.row.name===row.name))continue;
+    for(const [kind,v] of Object.entries(variants)){
+      assert.equal(v.status,"verify",row.name+" "+kind);
+      assert.ok(v.verification);
+      if(row.name!=="PCT"||kind==="lowConfidence")assert.ok(v.immediateReview);
     }
+  }
+});
+test("Specimen conflict and uncertain OCR cannot erase an independent emergency",()=>{
+  const wrong={...row("Potassium",7.8,"mmol/L"),specimen:"Urine"};
+  assert.equal(probe([wrong]).status,"verify");
+  for(const suspect of [wrong,row("Potassium",7.8,"ml/12 hrs"),{...row("Potassium",7.8,"mmol/L"),confidence:"low"}]){
+    const v=probe([suspect,row("Sodium",115,"mmol/L")]);
+    assert.equal(v.status,"emergency");
+    assert.ok(v.graded.includes("NA"));
+    assert.ok(!v.graded.includes("K"));
+    assert.ok(v.verification);
   }
 });

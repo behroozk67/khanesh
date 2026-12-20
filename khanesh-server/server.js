@@ -75,6 +75,7 @@ function auditAnalysis(rec) {
 import { faName } from "./rules/names.js";
 import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
 import { tumorMarkerRows, thyroidAbRows, autoAbRows } from "./rules/tumor_markers.js";
+import { checkUrgency } from "./rules/urgencyEvidence.js";
 import { supplement } from "./rules/supplement.js";
 import { explain, referenceRow, reviewNotice, requiresReview } from "./rules/referenceContext.js";
 import { notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, tableRangeOverride, crpQualRow, neonatalGlucoseRange } from "./rules/printed.js";
@@ -1490,6 +1491,8 @@ const analyzeHandler = async (req, res) => {
             ...(t?.reference ? { reference: String(t.reference) } : {}),
             // همان شاهدِ سرتیترِ عکس (adapter.sectionKind): ردیفِ ادرارِ فرم «Glucose» ادرار است، ردیفِ عددی سرم.
             section: urine ? "Urinalysis" : qual || stoolObs || stoolBare ? "Stool" : null,
+            ...(t.confidence==="low" ? {confidence:"low"} : {}),
+            specimen: [t.specimen,t.sampleType,t.sample_type,t.section].filter(x=>typeof x==="string").join(" "),
           };
         })
         .filter((t) => t.name && (t.urine || typeof t.value === "string" ? t.value !== "" : Number.isFinite(t.value)))
@@ -1556,11 +1559,40 @@ const analyzeHandler = async (req, res) => {
     let routedByQual = false;   // specs/011: برگه فقط به‌خاطرِ ردیف‌های کیفیِ صاحب‌دار در مسیرِ موتور ماند
     if (lastMergedOcr) {
       // P108-ج: نوبتِ قبلیِ کاربرِ واردشده (فقط /start، فقط کاربرِ غیرناشناس) برای پایداریِ ALT/AST.
-      engineCandidate = runEngine({
+      const engineInput = {
         ...lastMergedOcr,
         ...(req.priorLabs ? { prior: req.priorLabs } : {}),
         ...(req.priorHistory ? { priorHistory: req.priorHistory } : {}),
-      }, { diagnostics: true });
+      };
+      engineCandidate = runEngine(engineInput,{diagnostics:true});
+      const guard = checkUrgency(engineInput,engineCandidate,runPatterns(engineCandidate));
+      if (guard?.error) {
+        tr.finish({path:"verify_report"});
+        return res.status(422).json(guard.error);
+      }
+      if (guard?.clean) {
+        // Keep independently confirmed emergencies. Do not send the uncertain
+        // raw panel back through a generative or graph path.
+        const clean=guard.clean, safety=runPatterns(clean);
+        const out=buildEngineFallbackResult(clean,safety);
+        explain(out,clean);
+        out._engine=engineDebug(clean,safety);
+        out.has_critical=safety.has_critical;
+        out.critical_verbatim=collectProtected(safety);
+        out.verification_items=guard.flagged;
+        out.requires_immediate_review=true;
+        const note=[guard.message,reviewNotice(clean)].filter(Boolean).join(" ");
+        out.summary=[out.summary,note].filter(Boolean).join(" ");
+        out.interpretation=[out.interpretation,note].filter(Boolean).join("\n\n");
+        out.ocr_warnings=[...ocrWarnings,note];
+        if(pageInfo)out.pages=pageInfo;
+        if(extractedTests.length)out.extracted_tests=extractedTests;
+        out._trace_id=tr.id;
+        supplement(out,lastMergedOcr,pageInfo);
+        tr.stage("response",{body:out,llm_called:false});
+        tr.finish({path:"verified_emergency"});
+        return res.json(out);
+      }
       const notice = reviewNotice(engineCandidate);
       if (notice) {
         const safety = runPatterns(engineCandidate);
@@ -2857,6 +2889,18 @@ app.get("/api/payment/callback", (req, res) => {
 //    عبور نمی‌کند (N13). گیتِ `USE_GRAPH` تا امروز فقط داخلِ `analyzeHandler`
 //    بود، پس این در — بی‌احراز هویت — همان مسیری را باز می‌گذاشت که کلِ
 //    تصمیمِ «پیش‌فرض خاموش» برای بستنش گرفته شده بود.
+function graphReview(input,e,p){
+  const guard=checkUrgency(input,e,p);
+  if(guard?.error)return {status:422,body:guard.error};
+  if(requiresReview(e,p))return {status:422,body:{code:"VERIFY_REPORT",error:reviewNotice(e)}};
+  if(!guard?.clean&&!reviewNotice(e))return null;
+  const clean=guard?.clean??e;
+  const data=buildEngineFallbackResult(clean,runPatterns(clean));
+  const note=[guard?.message,reviewNotice(clean)].filter(Boolean).join(" ");
+  data.summary=[data.summary,note].filter(Boolean).join(" ");
+  data.interpretation=[data.interpretation,note].filter(Boolean).join("\n\n");
+  return {status:200,body:{success:true,data,loops:0}};
+}
 app.post("/api/labmat/analyze", requireAllowedOrigin, requireAuth, analyzeLimiter, bigJson, dailyUserLimiter, async (req, res) => {
   if (!USE_GRAPH) {
     return res.status(503).json({
@@ -2875,6 +2919,8 @@ app.post("/api/labmat/analyze", requireAllowedOrigin, requireAuth, analyzeLimite
     console.log("[LabMat API] Starting 10-Agent Graph...");
     const engineOutput = runEngine(rawData);
     const patternOutput = runPatterns(engineOutput);
+    const review=graphReview(rawData,engineOutput,patternOutput);
+    if(review)return res.status(review.status).json(review.body);
     const safeEngineOut = { ...engineOutput };
     delete safeEngineOut.note;
     delete safeEngineOut.patient;
@@ -2907,6 +2953,8 @@ app.post("/api/labmat/analyze", requireAllowedOrigin, requireAuth, analyzeLimite
 
       const engineOut = runEngine({ patient, tests }, { diagnostics: true });
       const patternsOut = runPatterns(engineOut);
+      const review=graphReview({patient,tests},engineOut,patternsOut);
+      if(review)return res.status(review.status).json(review.body);
       // متنِ قطعیِ خودِ موتور — بدونِ LLM، پس مرزِ موتور دست‌نخورده می‌ماند.
       const interpretation = buildEngineFallbackResult(engineOut, patternsOut);
 

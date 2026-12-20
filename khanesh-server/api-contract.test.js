@@ -117,7 +117,7 @@ const PANEL_NORMAL = {
 const PANEL_CRITICAL = {
   patient: { age: 40, sex: "M" },
   tests: [
-    { name: "Potassium", value: 7.1 },
+    { name: "Potassium", value: 7.1, unit: "mmol/L" },
     { name: "Creatinine", value: 1.0, unit: "mg/dL" },
     { name: "Sodium", value: 140 },
   ],
@@ -1776,7 +1776,7 @@ test("T65b: شکلِ قدیمیِ پاسخ (فقط interpretation) هم همان
 
 test("T65c: اورژانس + کم‌خونی — ترتیبِ گروه‌ها ثابت می‌ماند ولی هیچ نکتهٔ ایمنی نمی‌افتد و has_critical/فوریت از موتور می‌آید", async () => {
   const panel = { patient: { age: 40, sex: "M" }, tests: [
-    { name: "Potassium", value: 7.1 }, { name: "Hemoglobin", value: 9.8, unit: "g/dL" }, { name: "MCV", value: 68 }, { name: "Ferritin", value: 6 },
+    { name: "Potassium", value: 7.1, unit: "mmol/L" }, { name: "Hemoglobin", value: 9.8, unit: "g/dL" }, { name: "MCV", value: 68 }, { name: "Ferritin", value: 6 },
   ] };
   const { patterns } = engineVerdict(panel);
   const { status, body } = await analyze(panel, { ...modelSays(), sections: [] });
@@ -2103,4 +2103,33 @@ test("PCT 4.32 without a unit asks for verification and never publishes an emerg
   assert.match(body.error,/ممکن است نتیجه مهم باشد/);
   assert.doesNotMatch(JSON.stringify(body),/emergency|عفونت شدید|رسیدگی فوری/);
   assert.equal(body.interpretation,undefined);
+});
+
+test("Uncertain emergency never reaches a definitive summary or a model rewrite",async()=>{
+  for(const row of [
+    {name:"Potassium",value:"7.8"},{name:"Sodium",value:"115",unit:"ml/12 hrs"},
+    {name:"Troponin I",value:"2"},{name:"Bilirubin Total",value:"22",unit:"???"},
+    {name:"Phosphorus",value:"0.5"},{name:"Potassium",value:"7.8",unit:"mmol/L",confidence:"low"}
+  ]){
+    const {status,body}=await analyzePhotoSays("x",[row]);
+    assert.equal(status,422,row.name);
+    assert.equal(body.code,"VERIFY_REPORT");
+    assert.equal(body.requires_immediate_review,true);
+    assert.match(body.error,/همین حالا/);
+    assert.equal(body.interpretation,undefined);
+  }
+  const manual=await analyze({patient:{age:40,sex:"F"},tests:[{name:"Potassium",value:7.1}]});
+  assert.equal(manual.status,422);
+  assert.equal(manual.body.verification_required.test,"K");
+});
+test("Independent emergency remains when uncertain potassium is withheld",async()=>{
+  const {status,body}=await analyzePhotoSays("x",[
+    {name:"Potassium",value:"7.8",unit:"???"},
+    {name:"Sodium",value:"115",unit:"mmol/L"}
+  ]);
+  assert.equal(status,200);
+  assert.equal(body._engine.urgency,"emergency");
+  assert.equal(body.verification_items[0].test,"K");
+  assert.match(body.interpretation,/سدیم/);
+  assert.doesNotMatch(body.interpretation,/پتاسیم خون شما 7\.8/);
 });

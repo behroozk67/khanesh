@@ -1,0 +1,71 @@
+// Publication guard. Engine grades remain available internally. A hypothetical
+// unit is used only to detect a potential downgrade, never to report a result.
+import { keyForName, runEngine, sectionKind } from "./adapter.js";
+import { runPatterns } from "./patterns.js";
+import { normUnit, recognizedUnit } from "./units.js";
+import { getUnit } from "./refs.js";
+import { faName } from "./names.js";
+
+const tracked=new Set("K NA GLU_F HGB CA PLT WBC MG CREAT TROPONIN_I BILI_T AMYLASE ALT AST NEUT_ABS PHOS CK PCT_SEPSIS".split(" "));
+const alternate=new Set(["TROPONIN_I","BILI_T","PHOS"]);
+const urgent=p=>p.has_critical || p.overall_urgency==="emergency";
+const counts=new Set(["WBC","PLT","NEUT_ABS"]);
+
+function supported(k,u){
+  if(!u)return false;
+  if(recognizedUnit(k,u)||u===normUnit(getUnit(k)))return true;
+  if(k==="K"||k==="NA")return /^(mmol|meq)\/l$/.test(u);
+  if(counts.has(k))return /^(?:(?:x|×)?10(?:\^?3|³)|k|cells?)?\/[uµμ]l$|^(?:x|×)?10(?:\^?9|⁹)\/l$/.test(u);
+  if(k==="PCT_SEPSIS")return /^(ng\/ml|[µμu]g\/l|mcg\/l|pg\/ml|ng\/l)$/.test(u);
+  return /^(AMYLASE|AST|ALT|CK)$/.test(k)&&/^i?u\/l$/.test(u);
+}
+function identity(row){
+  const name=String(row.name??"").trim();
+  const k=keyForName(name);
+  if(k==="NEUT_PCT" && !/[%٪]/.test(name+String(row.unit??"")))return "NEUT_ABS";
+  if(/^p\.?c\.?t\.?$/i.test(name))return "PCT_SEPSIS";
+  if(!k&&/troponin|ctni|ctnt|تروپونین/i.test(name))return "TROPONIN_I";
+  return k;
+}
+function reasons(row,k){
+  const fields=[];
+  const attached=String(row.value??"").match(/^\s*[<>≤≥]?\s*[\d۰-۹٠-٩.,٫]+\s*([^\d\s۰-۹٠-٩.,٫].*)$/);
+  const u=normUnit(row.unit)||normUnit(attached?.[1]);
+  if(!supported(k,u))fields.push("unit");
+  if(row.confidence==="low")fields.push("value");
+  const context=[row.section,row.specimen,row.sampleType,row.sample_type].filter(Boolean).join(" ");
+  if(["urine","stool"].includes(sectionKind(context))||/\b(urine|csf|stool|semen|pleural|ascitic)\b|ادرار|مدفوع|مایع نخاعی/i.test(context))fields.push("specimen");
+  return fields;
+}
+
+export function checkUrgency(input,engine,patterns){
+  const rows=input.tests??[];
+  const active=new Set(engine.graded.filter(g=>g.abnormal).map(g=>g.test));
+  for(const [key,v] of Object.entries(engine.ungraded??{}))if(v.reason==="unit_unknown")active.add(key);
+  const flagged=[], exclude=new Set(), tried=new Set();
+  for(const row of rows){
+    if(!row?.name)continue;
+    const k=identity(row);
+    if(!tracked.has(k)||!active.has(k))continue;
+    const fields=reasons(row,k);
+    if(!fields.length)continue;
+    if(!urgent(patterns)){
+      if(!alternate.has(k)||!fields.includes("unit")||tried.has(k))continue;
+      tried.add(k);
+      const trial=runEngine({...input,tests:[{...row,unit:getUnit(k)}]});
+      if(!urgent(runPatterns(trial)))continue;
+    }
+    flagged.push({test:k,fields});
+    exclude.add(row);
+  }
+  if(!flagged.length)return null;
+  const names=[...new Set(flagged.map(x=>faName(x.test)))].join("، ");
+  const message="برای "+names+"، عدد، واحد یا نوع نمونه نیاز به تأیید دارد. ممکن است نتیجه مهم و نیازمند رسیدگی فوری باشد. همین حالا با پزشک یا اورژانس تماس بگیرید و اصل برگه را برای بررسی همراه داشته باشید. منتظر ارسال دوبارهٔ عکس نمانید.";
+  const remaining=rows.filter(r=>!exclude.has(r));
+  if(remaining.length){
+    const clean=runEngine({...input,tests:remaining},{diagnostics:true});
+    if(urgent(runPatterns(clean)))return {clean,message,flagged,remaining};
+  }
+  return {error:{code:"VERIFY_REPORT",error:message,verification_required:flagged[0],
+    verification_items:flagged,requires_immediate_review:true}};
+}

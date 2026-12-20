@@ -5,6 +5,7 @@
 import { runEngine } from "../rules/adapter.js";
 import { runPatterns } from "../rules/patterns.js";
 import { requiresReview, reviewNotice } from "../rules/referenceContext.js";
+import { checkUrgency } from "../rules/urgencyEvidence.js";
 import { pathToFileURL } from "node:url";
 
 const examples = [
@@ -19,17 +20,23 @@ const examples = [
 ];
 
 export function probe(tests) {
-  const e=runEngine({patient:{age:38,sex:"F"},tests});
-  const p=runPatterns(e);
-  const blocked=requiresReview(e,p);
+  const input={patient:{age:38,sex:"F"},tests};
+  const raw=runEngine(input);
+  const initial=runPatterns(raw);
+  const gate=checkUrgency(input,raw,initial);
+  const e=gate?.clean??raw;
+  const p=gate?.clean?runPatterns(e):initial;
+  const blocked=!!gate?.error||requiresReview(e,p);
   return {
     status: blocked ? "verify" : p.overall_urgency,
-    critical: !!p.has_critical,
-    verification: !!reviewNotice(e),
+    rawUrgency:initial.overall_urgency,
+    immediateReview:!!gate,
+    critical: !blocked && !!p.has_critical,
+    verification: !!gate||!!reviewNotice(e),
     graded: e.graded.map(g=>g.test),
     lowConfidence: e.lowConfidence??[],
     rules: p.findings.map(f=>f.pattern),
-    text: p.findings.map(f=>f.must_say).filter(Boolean)
+    text: blocked?[gate?.error.error??reviewNotice(e)]:p.findings.map(f=>f.must_say).filter(Boolean)
   };
 }
 
