@@ -75,6 +75,7 @@ function auditAnalysis(rec) {
 import { faName } from "./rules/names.js";
 import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
 import { tumorMarkerRows, thyroidAbRows, autoAbRows } from "./rules/tumor_markers.js";
+import { supplement } from "./rules/supplement.js";
 import { explain, referenceRow, reviewNotice, requiresReview } from "./rules/referenceContext.js";
 import { notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, tableRangeOverride, crpQualRow, neonatalGlucoseRange } from "./rules/printed.js";
 import { sourceList } from "./rules/guidelines.js";
@@ -1293,6 +1294,7 @@ const analyzeHandler = async (req, res) => {
     }
 
     const hasText = testResults && testResults.trim();
+    images = [...new Set(images)];
     const hasImage = images.length > 0;
 
     if (!hasText && !hasImage) {
@@ -1346,7 +1348,7 @@ const analyzeHandler = async (req, res) => {
           });
         }
         return res.status(502).json({
-          error: "هیچ‌کدام از عکس‌ها خوانده نشد. لطفاً عکس واضح‌تری بگیرید یا مقادیر را دستی وارد کنید.",
+          error: "هیچ‌کدام از عکس‌ها خوانده نشد. از هر صفحه جداگانه در نور یکنواخت و بدون بازتاب، عکس واضح‌تری بگیرید یا مقادیر را دستی وارد کنید.",
           failed_pages: merged.failedPages,
         });
       }
@@ -1407,7 +1409,7 @@ const analyzeHandler = async (req, res) => {
       }
       if (!text) {
         return res.status(422).json({
-          error: "هیچ مقدار خوانایی در عکس‌ها پیدا نشد. لطفاً عکس واضح‌تری بگیرید یا مقادیر را دستی وارد کنید.",
+          error: "هیچ مقدار خوانایی در عکس‌ها پیدا نشد. از هر صفحه جداگانه در نور یکنواخت و بدون بازتاب، عکس واضح‌تری بگیرید یا مقادیر را دستی وارد کنید.",
           ocr_warnings: warnings,
           failed_pages: merged.failedPages,
         });
@@ -1419,10 +1421,12 @@ const analyzeHandler = async (req, res) => {
       extractedTests = ocrToExtractedTests(mergedOcr);
 
       // صفحهٔ ناموفق نباید بی‌صدا رد شود — کاربر باید بداند تفسیر ناقص است
+      const empty = pages.filter(p=>p.ok && !p.ocr?.tests?.some(t=>t?.name && String(t.value??"").trim())).map(p=>p.page);
+      if (empty.length) ocrWarnings.push("در صفحهٔ "+empty.join(" و ")+" مقدار قابل تفسیر پیدا نشد.");
       if (merged.failedPages.length) {
         ocrWarnings.push(
           `صفحه ${merged.failedPages.join(" و ")} خوانده نشد. ` +
-          `تفسیر فقط بر اساس ${merged.okCount} صفحه‌ای است که خوانده شد.`
+          `تفسیر فقط بر اساس ${merged.okCount-empty.length} صفحه‌ای است که خوانده شد.`
         );
       }
 
@@ -1433,7 +1437,7 @@ const analyzeHandler = async (req, res) => {
         );
       }
 
-      pageInfo = { total: images.length, read: merged.okCount, failed: merged.failedPages };
+      pageInfo = { total: images.length, read: merged.okCount-empty.length, failed: merged.failedPages, ...(empty.length ? {empty} : {}) };
       console.log(`OCR تمام: ${merged.okCount}/${images.length} صفحه، ${merged.tests.length} تست`);
 
       finalText = hasText ? `${testResults}\n\n--- خوانده‌شده از عکس ---\n${text}` : text;
@@ -1783,6 +1787,7 @@ const analyzeHandler = async (req, res) => {
         // این مسیر اصلاً به مدل نمی‌رسد — ردِ آن هم باید همین را نشان بدهد،
         // وگرنه «مدل صدا زده نشد» با «مدل چیزی برنگرداند» اشتباه می‌شود.
         out._trace_id = tr.id;
+        supplement(out, lastMergedOcr, pageInfo);
         tr.stage("response", { body: out, llm_called: false });
         tr.finish({ path: "normal_result" });
         return res.json(out);
@@ -1812,6 +1817,7 @@ const analyzeHandler = async (req, res) => {
       if (ocrWarnings.length) out.ocr_warnings = ocrWarnings;
       if (pageInfo) out.pages = pageInfo;
       out._trace_id = tr.id;
+      supplement(out, lastMergedOcr, pageInfo);
       tr.stage("response", { body: out, llm_called: false });
       tr.finish({ path: "uninterpreted" });
       return res.json(out);
@@ -1967,6 +1973,7 @@ const analyzeHandler = async (req, res) => {
     //    جداگانه صدا زده شده‌اند، نه یک فراخوانِ واحد. مکان‌یاب با دیدنِ
     //    path === "graph" از انتسابِ غلط به «بازنویسیِ مدل» خودداری می‌کند.
     parsed._trace_id = tr.id;
+    supplement(parsed, lastMergedOcr, pageInfo);
     tr.stage("response", { body: parsed, llm_called: true, graph: true });
     tr.finish({ path: "graph" });
     return res.json(parsed);
@@ -2053,6 +2060,7 @@ const analyzeHandler = async (req, res) => {
         fb._engine = engineDebug(engineOut, patternOut);
         fb.critical_verbatim = collectProtected(patternOut);
         fb._trace_id = tr.id;
+        supplement(fb, lastMergedOcr, pageInfo);
         tr.stage("response", { body: fb, llm_called: true, parse_failed: true });
         tr.finish({ path: "engine_fallback" });
         return res.status(200).json(fb);
@@ -2317,6 +2325,7 @@ const numbered = patternOut.findings.filter(
     }
 
     parsed._trace_id = tr.id;
+    supplement(parsed, lastMergedOcr, pageInfo);
     tr.stage("response", { body: parsed, llm_called: true });
     tr.finish({ path: engineCandidate ? "engine" : "legacy" });
     res.json(parsed);
@@ -2386,6 +2395,7 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
     ? req.body.imageDataUrls
     : (typeof req.body?.imageDataUrl === "string" ? [req.body.imageDataUrl] : []);
 
+  if (imgs.length <= MAX_IMAGES) imgs.splice(0, imgs.length, ...new Set(imgs));
   const jobId = createJob({ pagesTotal: imgs.length, userId: req.user?.userId ?? null });
   
   // -- ثبت در دیتابیس --

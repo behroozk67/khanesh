@@ -2070,3 +2070,26 @@ test("OCR3: عکسِ گزارشِ کولونوسکوپی ⇒ ۴۲۲ با NOT_LAB
   assert.equal(b.body.code, undefined);
   assert.match(b.body.error, /واضح‌تری/);
 });
+
+test("Duplicate image is read once and conflicting LDL ends before the payment screen",async()=>{
+  const patient={sex:"زن",age:"39"};
+  llmPayload={...modelSays(),patient,tests:["68","156"].map(value=>({name:"LDL",value,unit:"mg/dL"}))};
+  llmRawContent=null;
+  const img="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const res=await realFetch(baseUrl+"/api/analyze/start",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({patient,imageDataUrls:[img,img],requirePayment:true})});
+  assert.equal(res.status,202);
+  const job=await res.json();
+  assert.equal(job.pages_total,1);
+  for(let i=0;i<100;i++){
+    const view=await (await realFetch(baseUrl+"/api/analyze/job/"+job.job_id)).json();
+    if(view.status!=="running"){
+      assert.equal(view.status_code,422);
+      assert.equal(view.result?.code,"VERIFY_REPORT");
+      assert.equal(view.payment_url,undefined);
+      return;
+    }
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  assert.fail("job timeout");
+});

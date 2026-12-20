@@ -8,9 +8,10 @@ const units = {
   RDW_CV:"%", MCH:"pg", MCHC:"g/dl", MCV:"fl", HCT:"%", HGB:"g/dl",
   CREAT:"mg/dl", BILI_T:"mg/dl", BILI_D:"mg/dl", FERRITIN:"ng/ml",
   CRP_Q:"mg/l", ALT:"u/l", AST:"u/l", GGT:"u/l", MPV:"fl", RDW_SD:"fl",
+  ALP:"u/l", CK:"u/l", ALB:"g/dl", URIC:"mg/dl", B12:"pg/ml", T3:"ng/dl", FT3:"pg/ml", FT4:"ng/dl",
   MG:"mg/dl", AMYLASE:"u/l", IRON:"mcg/dl", ZINC:"mcg/dl"
 };
-function bounds(raw,sex) {
+export function bounds(raw,sex) {
   let s=String(raw??"").trim().replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).replace(/٫/g,".");
   const label=s.match(/^(male|female|men|women|مرد|زن)\s*:\s*(.*)$/i);
   if(label){
@@ -24,7 +25,7 @@ function bounds(raw,sex) {
   const op=one[1].toLowerCase().replace("up to","≤").replace("<=","≤").replace(">=","≥");
   return {[/[<≤]/.test(op)?"hi":"lo"]:+one[2],op,label:op+one[2]};
 }
-const state=(x,b)=>x<b.lo||(x===b.lo&&b.op===">")?"low":x>b.hi||(x===b.hi&&b.op==="<")?"high":"within";
+export const state=(x,b)=>x<b.lo||(x===b.lo&&b.op===">")?"low":x>b.hi||(x===b.hi&&b.op==="<")?"high":"within";
 const position={low:"پایین‌تر از",high:"بالاتر از",within:"داخل"};
 export function references(graded,rows,ctx){
   const result={};
