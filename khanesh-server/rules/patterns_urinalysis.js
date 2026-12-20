@@ -14,11 +14,11 @@
 // ⚠️ آستانه‌ها (وزنِ مخصوص ۱.۰۰۵/۱.۰۳۰، سلولِ کلیه > ۲، سنگفرشی ≥ ۱۵) و رده‌بندیِ کریستال‌ها در
 //    MEDICAL_RULES.md، P51، در انتظارِ بازبین‌اند.
 import { crystalAxis, CRYSTAL_FA, sgState, urineGrade, urineBiliState, urobilState, epithelialState,
-  castAxis, biliEmergencyOwns, urineCultureContaminated } from "./patterns_utils.js";
+  castAxis, biliEmergencyOwns, urineCultureContaminated, isGlomerulonephritis, urineCellState } from "./patterns_utils.js";
 import { creatClause } from "./patterns_urine_casts.js";
 import { RULES_BIOCHEM } from "./patterns_biochem.js";
 import { RULES_HEMATOLOGY } from "./patterns_hematology.js";
-import { bacteriuriaFires, utiFires, esteraseWithoutCellsFires, hematuriaFires, urineBloodOnSheet, urineRbcSeen } from "./patterns_nephrology.js";
+import { bacteriuriaFires, utiFires, esteraseWithoutCellsFires, hematuriaFires, urineBloodOnSheet, urineRbcSeen, onDialysis, WBC_RE, URINE_WBC_UPPER_HPF } from "./patterns_nephrology.js";
 
 /** فوریت و جملهٔ اقدام از یک تصمیم (N20)؛ کپیِ محلی، مثلِ patterns_urine_casts. */
 function actionFor(urgency, { week, routine }) {
@@ -123,6 +123,10 @@ export const RULES_URINALYSIS = [
       if (ax.label === "stone") {
         const urgency = "routine";
         const hematuria = hematuriaFires(e);
+        const pyuria = urineCellState(e, WBC_RE, URINE_WBC_UPPER_HPF) === "high";
+        const kidneyImpaired = onDialysis(e) || isGlomerulonephritis(e)
+          || (e.indices?.egfr != null && e.indices.egfr < 60)
+          || e.graded?.some((g) => g.test === "CREAT" && g.abnormal && g.dir === "high");
         return {
           pattern: "urine_crystals_stone",
           urgency,
@@ -132,7 +136,9 @@ export const RULES_URINALYSIS = [
             (hematuria && urineRbcSeen(e)
               ?" این کریستال به‌تنهایی به معنای سنگِ کلیه نیست؛ ولی کنارِ خونی که در همین ادرار دیده شده، پزشک احتمالِ سنگ را هم در نظر می‌گیرد."
               : " این کریستال به‌تنهایی به معنای سنگِ کلیه نیست؛ ولی اگر سابقهٔ سنگ یا دردِ پهلو دارید، یا در آزمایش‌های تکراری هم دیده شود، ارزشِ بررسی دارد.") +
-            (ax.types.some((t) => t === "uric_acid" || t === "calcium_oxalate") ? STONE_FLUIDS : "") +
+            (ax.types.some((t) => t === "uric_acid" || t === "calcium_oxalate")
+              ? (kidneyImpaired ? " با توجه به درگیریِ کلیه در همین برگه، مقدارِ مایعاتِ مناسب را پزشک تعیین می‌کند." : STONE_FLUIDS)
+              : "") +
             others,
           // P221 (S32): کنارِ الگوی عفونت، دستورِ آن («اگر سوزش ادرار، تب یا درد پهلو دارید، زودتر مراجعه کنید») همین شرط را دارد ⇒
           //   جملهٔ شرطیِ دوم نه. کشتِ آلودهٔ همین برگه «تکرار آزمایش و کشت ادرار با نمونهٔ تازه» را می‌خواهد ⇒ تکرارِ جدای آزمایشِ ادرار نه.
@@ -140,11 +146,11 @@ export const RULES_URINALYSIS = [
           //   «تکرار آزمایش ادرار» را می‌خواهد ⇒ تکرارِ دوم نه.
           action: actionFor(urgency, {
             week: "این هفته با پزشک مطرح کنید.",
-            routine: utiFires(e) ? "در نوبتِ عادی با پزشک مطرح کنید."
+            routine: utiFires(e) || pyuria ? "در نوبتِ عادی با پزشک مطرح کنید."
               : urineBloodOnSheet(e) ? "در نوبتِ عادی با پزشک مطرح کنید؛ اگر دردِ پهلو دارید، زودتر مراجعه کنید."
               : "در نوبتِ عادی با پزشک مطرح کنید؛ اگر دردِ پهلو یا خون در ادرار دارید، زودتر مراجعه کنید.",
           }),
-          suggest: urineCultureContaminated(e) || hematuria ? [] : [REPEAT_UA],
+          suggest: urineCultureContaminated(e) || hematuria || pyuria ? [] : [REPEAT_UA],
         };
       }
       const urgency = "routine";

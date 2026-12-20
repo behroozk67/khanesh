@@ -155,6 +155,11 @@ const GUIDES_RAW = [
     t: "سلامت عمومی",
     d: "آزمایش‌هایی که در یک چکاپ دوره‌ای روی برگه می‌آیند. شمارش کامل خون (CBC) پرتکرارترینشان است و بیشترِ عددهای این بخش در فرمِ ورودِ دستی پشتیبانی می‌شوند.",
     items: pick(
+      // CBC پرارزش‌ترین صفحهٔ سایت است و بی‌این‌جا در فهرستِ هیچ دسته‌ای نبود؛
+      // «خانه»اش از اولین فهرستی که در آن آمده بود پیدا می‌شد و به «نشانگرهای
+      // سرطان» می‌افتاد — برچسب و متای صفحه هم از همان آیتم می‌آمد. این سطر
+      // هم خانه را درست می‌کند و هم از صفحهٔ «سلامت عمومی» به آن لینک می‌دهد.
+      c("شمارش کامل خون (CBC)", "پرتکرارترین آزمایشِ چکاپ؛ هموگلوبین، اندیس‌های گلبولی (MCV و MCH) و پلاکت‌ها را با هم می‌سنجد.", "wellness", "cbc"),
       f("wbc"), f("rbc"), f("hb"), f("hct"), f("mcv"), f("mch"), f("mchc"), f("plt"), f("rdw"),
       f("fbs"), f("cr"), f("bun"), f("urea"), f("uric"),
       f("na"), f("k"), f("ca"), f("mg"), f("phos"),
@@ -627,9 +632,14 @@ export const formTests = () => [...COVERED];
 export const extraBySlug = (slug) => {
   const hit = (g) => g && g.items.find((i) => i.slug === slug);
   const primary = PRIMARY_CAT_EXTRA[slug] && guideById(PRIMARY_CAT_EXTRA[slug]);
-  if (hit(primary)) return { item: hit(primary), cat: primary };
-  const g = GUIDES.find((x) => x.items.some((i) => i.slug === slug));
-  return g ? { item: hit(g), cat: g } : null;
+  // ⚠️ جدولِ خانه مقدم است، حتی اگر آن آیتم در فهرستِ همان دسته نیامده باشد.
+  //    قبلاً «فهرست‌شدن» شرط بود: CBC در جدول خانه‌اش «سلامت عمومی» اعلام شده
+  //    بود ولی در فهرستِ آن دسته نبود، پس به اولین فهرستی که در آن آمده بود
+  //    («نشانگرهای سرطان») می‌افتاد و متای صفحه هم از همان آیتم می‌آمد. نبودنِ
+  //    آیتم در فهرست، یعنی صفحهٔ دسته به آن لینک نمی‌دهد؛ نه اینکه خانه‌اش عوض شود.
+  const item = hit(primary) || GUIDES.map(hit).find(Boolean);
+  if (!item) return null;
+  return { item, cat: primary || GUIDES.find((g) => g.items.includes(item)) };
 };
 
 // دو نگهبانِ توسعه، هر دو از جنسِ همان اشتباهی که COVERAGE_GAP می‌گیرد:

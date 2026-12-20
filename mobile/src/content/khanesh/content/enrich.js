@@ -349,6 +349,397 @@ export const ENRICH = {
     seoTitle: "میکرواری کروموزومی چیست؟ کاربرد، محدودیت و تفسیر نتیجه",
     seoDesc: "میکرواری کروموزومی حذف و اضافه‌های کوچک را در کلِ ژنوم با دقتی بسیار بیشتر از کاریوتایپ می‌یابد. کاربردِ آن در تأخیرِ تکاملی، اوتیسم و تشخیصِ پیش از تولد و معنای نتیجهٔ نامعلوم.",
   },
+
+  // ---------- خوشهٔ آهن و کم‌خونی (۲۰۲۶-۱۲-۰۹) ----------
+  // تنها یافتهٔ کدسطحِ گزارشِ بیرونی همین بود: صفحهٔ فریتین و CBC به آزمایش‌های
+  // هم‌خوشهٔ خودشان لینک نمی‌دادند و بلوکِ «مرتبط»شان فهرستِ تصادفیِ دسته بود
+  // (کلسیم و منیزیم برای فریتین؛ نشانگرهای تومور برای CBC). این‌ها همان عددهایی
+  // هستند که موتور هنگامِ تفسیر با هم می‌خواند: Hb + MCV/MCH + فریتین + آهن/TIBC/TSAT.
+  // عددی در این بندها نوشته نشده؛ فقط پیوندِ داخلی.
+  cbc: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["hb", "hct", "mcv", "mch", "rdw", "plt", "wbc", "ferritin"],
+  },
+  ferritin: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cbc", "hb", "mcv", "iron", "tibc", "tsat", "crp", "anemia-workup"],
+  },
+  hb: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cbc", "hct", "mcv", "mch", "rdw", "ferritin", "anemia-workup"],
+  },
+  mcv: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["mch", "mchc", "hb", "ferritin", "b12", "folate"],
+  },
+  mch: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["mcv", "mchc", "hb", "ferritin"],
+  },
+  iron: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ferritin", "tibc", "tsat", "cbc", "hb", "anemia-workup"],
+  },
+  tibc: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["iron", "ferritin", "tsat", "cbc", "hb"],
+  },
+  tsat: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["iron", "tibc", "ferritin", "cbc", "anemia-workup"],
+  },
+  "iron-panel": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ferritin", "iron", "tibc", "tsat", "cbc", "hb", "mcv"],
+  },
+  "anemia-workup": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cbc", "hb", "mcv", "mch", "ferritin", "iron", "b12", "folate"],
+  },
+
+  // ---------- خوشهٔ دیابت و قند خون (۲۰۲۶-۱۲-۰۹) ----------
+  fbs: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["hba1c", "ogtt", "insulin", "acr", "tg", "diabetes-panel", "bmp"],
+  },
+  hba1c: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["fbs", "ogtt", "insulin", "acr", "egfr", "diabetes-panel", "cbc"],
+  },
+  insulin: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["fbs", "hba1c", "ogtt", "tg", "hdl", "diabetes-panel"],
+  },
+  "diabetes-panel": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["fbs", "hba1c", "ogtt", "insulin", "acr", "egfr"],
+  },
+
+  // ---------- خوشهٔ چربی خون و قلب (۲۰۲۶-۱۲-۰۹) ----------
+  chol: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ldl", "hdl", "tg", "vldl", "apob", "apoa1", "lipid-panel"],
+  },
+  ldl: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["chol", "hdl", "tg", "apob", "lp-a", "hs-crp", "lipid-panel"],
+  },
+  hdl: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["chol", "ldl", "tg", "apoa1", "vldl", "lipid-panel"],
+  },
+  tg: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["chol", "hdl", "ldl", "vldl", "fbs", "hba1c", "lipid-panel"],
+  },
+  vldl: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["tg", "chol", "ldl", "hdl", "apob", "lipid-panel"],
+  },
+  apob: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ldl", "apoa1", "chol", "lp-a", "hs-crp", "lipid-panel"],
+  },
+  apoa1: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["hdl", "apob", "chol", "tg", "lipid-panel"],
+  },
+  "lipid-panel": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["chol", "ldl", "hdl", "tg", "vldl", "apob", "apoa1"],
+  },
+  troponin: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ck-mb", "ck", "myoglobin", "nt-probnp-bnp", "hs-crp", "d-dimer"],
+  },
+  ck: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ck-mb", "troponin", "myoglobin", "ldh", "ast", "k"],
+  },
+  myoglobin: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["troponin", "ck-mb", "ck", "cr", "k"],
+  },
+  "hs-crp": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ldl", "apob", "lp-a", "crp", "nt-probnp-bnp", "homocysteine"],
+  },
+
+  // ---------- خوشهٔ تیروئید (۲۰۲۶-۱۲-۰۹) ----------
+  tsh: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ft4", "t4", "t3_ngdl", "ft3", "anti-tpo", "anti-tg", "thyroid-panel", "prolactin"],
+  },
+  ft4: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["tsh", "t4", "t3_ngdl", "ft3", "anti-tpo", "thyroid-panel"],
+  },
+  t4: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["tsh", "ft4", "t3_ngdl", "ft3", "thyroid-panel"],
+  },
+  ft3: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["tsh", "ft4", "t3_ngdl", "reverse-t3", "trab-tsi", "thyroid-panel"],
+  },
+  "anti-tpo": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["tsh", "ft4", "anti-tg", "trab-tsi", "thyroid-panel"],
+  },
+  "anti-tg": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["anti-tpo", "thyroglobulin", "tsh", "ft4", "thyroid-panel"],
+  },
+  "thyroid-panel": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["tsh", "ft4", "t4", "t3_ngdl", "ft3", "anti-tpo", "anti-tg"],
+  },
+
+  // ---------- خوشهٔ کبد و مجاری صفراوی (۲۰۲۶-۱۲-۰۹) ----------
+  alt: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ast", "alp", "ggt", "bili", "albumin", "pt", "hbsag", "liver-panel"],
+  },
+  ast: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["alt", "alp", "ggt", "bili", "ck", "ldh", "hbsag", "liver-panel"],
+  },
+  alp: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ggt", "alt", "ast", "bili", "ca", "phos", "vitd", "liver-panel"],
+  },
+  bili: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["alt", "ast", "alp", "ggt", "albumin", "ldh", "liver-panel"],
+  },
+  albumin: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["total-protein", "alt", "bili", "pt", "ca", "24h-urine-protein", "serum-protein-electrophoresis"],
+  },
+  "total-protein": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["albumin", "serum-protein-electrophoresis", "serum-protein-electrophoresis-immunofixation", "alt", "cr"],
+  },
+  "liver-panel": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["alt", "ast", "alp", "ggt", "bili", "albumin", "pt"],
+  },
+  amylase: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["lipase", "alt", "ast", "ggt", "bili", "tg"],
+  },
+  ldh: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ast", "bili", "ck", "ck-mb", "cbc", "hb", "alp"],
+  },
+
+  // ---------- خوشهٔ کلیه، ادرار و الکترولیت (۲۰۲۶-۱۲-۰۹) ----------
+  cr: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["egfr", "bun", "urea", "acr", "24h-urine-protein", "u-a", "k", "renal-panel"],
+  },
+  bun: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cr", "urea", "egfr", "na", "k", "renal-panel", "bmp"],
+  },
+  urea: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cr", "bun", "egfr", "u-a", "renal-panel"],
+  },
+  uric: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cr", "egfr", "u-a", "tg", "fbs", "esr"],
+  },
+  "u-a": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["acr", "24h-urine-protein", "cr", "egfr", "urine-culture", "trichomonas"],
+  },
+  na: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["k", "chloride", "bicarbonate-co2", "cr", "bun", "serum-osmolality", "bmp"],
+  },
+  k: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["na", "mg", "cr", "egfr", "chloride", "bicarbonate-co2", "bmp"],
+  },
+  "renal-panel": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cr", "egfr", "bun", "urea", "na", "k", "acr", "24h-urine-protein"],
+  },
+  bmp: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cmp", "fbs", "cr", "bun", "egfr", "na", "k", "ca"],
+  },
+  cmp: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["bmp", "alt", "ast", "alp", "albumin", "cr", "egfr", "fbs"],
+  },
+
+  // ---------- خوشهٔ شمارش خون و انعقاد (۲۰۲۶-۱۲-۰۹) ----------
+  wbc: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cbc", "wbc-differential", "crp", "esr", "procalcitonin", "plt"],
+  },
+  rbc: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cbc", "hb", "hct", "mcv", "rdw", "ferritin", "jak2"],
+  },
+  hct: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cbc", "hb", "rbc", "mcv", "rdw", "jak2"],
+  },
+  mchc: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["mcv", "mch", "hb", "rdw", "cbc", "ferritin"],
+  },
+  rdw: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["mcv", "hb", "cbc", "ferritin", "b12", "folate"],
+  },
+  plt: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cbc", "pt", "ptt", "inr", "d-dimer", "jak2"],
+  },
+  inr: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["pt", "ptt", "plt", "fibrinogen", "d-dimer", "alt"],
+  },
+  "d-dimer": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["pt", "ptt", "inr", "fibrinogen", "plt", "troponin"],
+  },
+  jak2: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cbc", "rbc", "hct", "hb", "plt", "wbc"],
+  },
+
+  // ---------- خوشهٔ ویتامین‌ها، استخوان و التهاب (۲۰۲۶-۱۲-۰۹) ----------
+  vitd: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ca", "phos", "pth", "alp", "mg", "b12"],
+  },
+  b12: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["folate", "vitamin-b1-b6", "cbc", "mcv", "homocysteine", "methylmalonic-acid-mma"],
+  },
+  folate: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["b12", "vitamin-b1-b6", "cbc", "mcv", "homocysteine", "anemia-workup"],
+  },
+  ca: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["albumin", "phos", "vitd", "pth", "mg", "alp"],
+  },
+  mg: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ca", "k", "phos", "vitd", "cr"],
+  },
+  phos: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ca", "vitd", "pth", "mg", "cr", "alp"],
+  },
+  esr: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["crp", "cbc", "rf", "ana", "hla-b27", "complement-c3-c4", "serum-protein-electrophoresis", "fecal-calprotectin"],
+  },
+  crp: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["esr", "wbc", "procalcitonin", "ferritin", "hs-crp", "hla-b27", "fecal-calprotectin"],
+  },
+  ana: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["anti-dsdna", "complement-c3-c4", "esr", "crp", "rf", "cryoglobulin"],
+  },
+  rf: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["anti-ccp", "esr", "crp", "ana", "hla-b27", "cryoglobulin"],
+  },
+  cryoglobulin: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["rf", "complement-c3-c4", "hcv-ab", "serum-protein-electrophoresis", "ana"],
+  },
+
+  // ---------- پیوند به صفحه‌های نمایه‌نشدهٔ آلرژی، هورمون، عفونی و گوارش (۲۰۲۶-۱۲-۰۹) ----------
+  "eosinophil-cationic-protein": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["total-ige", "eosinophil", "specific-ige", "cbc"],
+  },
+  "total-ige": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["specific-ige", "eosinophil", "eosinophil-cationic-protein", "allergy-panel"],
+  },
+  eosinophil: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["cbc", "wbc-differential", "total-ige", "eosinophil-cationic-protein"],
+  },
+  "chromogranin-a": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["5-hiaa", "serotonin", "gastrin", "calcitonin"],
+  },
+  serotonin: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["5-hiaa", "chromogranin-a", "catecholamines"],
+  },
+  "stool-exam": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["fecal-occult-blood-fit", "fecal-calprotectin", "stool-culture", "h-pylori"],
+  },
+  prolactin: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["tsh", "fsh", "lh", "estradiol-estrogens", "amh", "beta-hcg"],
+  },
+  fsh: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["lh", "estradiol-estrogens", "prolactin", "amh", "tsh"],
+  },
+  lh: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["fsh", "prolactin", "testosterone", "estradiol-estrogens", "dhea-s"],
+  },
+  androstenedione: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["dhea-s", "testosterone", "17-hydroxyprogesterone", "shbg", "lh"],
+  },
+  "dhea-s": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["testosterone", "androstenedione", "17-hydroxyprogesterone", "cortisol", "shbg"],
+  },
+  testosterone: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["shbg", "lh", "fsh", "dhea-s", "androstenedione", "prolactin"],
+  },
+  hbsag: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["anti-hbs", "anti-hbc", "hepatitis-b-immunity", "alt", "ast", "hcv-ab"],
+  },
+  "anti-hbs": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["hbsag", "anti-hbc", "hepatitis-b-immunity"],
+  },
+  "anti-hbc": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["hbsag", "anti-hbs", "hepatitis-b-immunity", "alt"],
+  },
+  "quantiferon-tb": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["ppd", "crp", "esr", "wbc"],
+  },
+  ppd: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["quantiferon-tb", "esr", "crp"],
+  },
+  trichomonas: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["chlamydia-pcr", "gonorrhea", "mycoplasma-ureaplasma", "u-a"],
+  },
+  "chlamydia-pcr": {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["gonorrhea", "trichomonas", "mycoplasma-ureaplasma", "hiv-ab"],
+  },
+  gonorrhea: {
+    updated: "۱۸ آذر ۱۴۰۵",
+    related: ["chlamydia-pcr", "trichomonas", "vdrl-rpr", "hiv-ab"],
+  },
 };
 
 // ادغامِ بی‌بازنویسی: فیلدِ متنیِ موجود دست نمی‌خورد؛ به فهرستِ موجود (when، measures) فقط بند افزوده می‌شود.
