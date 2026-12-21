@@ -17,6 +17,7 @@ import { getPedRef } from "./refs_ped.js";
 import { toConventional, UNIT_PROFILE, recognizedUnit, decideUnit, verdictsAcrossSystems, BRANCH_FACTORS,
          parseReference, printedVerdict, readingsAcrossSystems, printedRangeFits, possibleConv, normUnit,
          HEMOSTASIS_KEYS, hemostasisUnit, SURVIVAL_LIMITS, EXTRA_PRINTED_UNITS, extraUnitContradicted } from "./units.js";
+import { unitAllowed, isUnitGuardCandidate, isUnitGuardTarget, isEmergencyTrackedKey, looksLikeUnitToken } from "./unitGuard.js";
 // فقط برای سنجیدنِ «هر خوانشِ ممکن»ِ عددِ بی‌واحد با خودِ موتور (specs/003، B3). patterns.js هیچ‌چیز از
 // adapter.js نمی‌خواند، پس چرخهٔ import نیست.
 import { runPatterns } from "./patterns.js";
@@ -1933,6 +1934,7 @@ export function ocrToEngineInput(ocr) {
   // ۲۰۲۶-۱۰-۰۷: بازهٔ چاپ‌شدهٔ هر ردیف (کلید → رشتهٔ خام) — فقط برای نمایش کنارِ بازهٔ موتور (printedRangesFor)؛ هیچ درجه‌بندی‌ای از آن نمی‌آید.
   const referenceRows = Object.create(null);
   const verification = new Set();
+  const verificationSoft = new Set();
   const printedRefsAll = {};
   // P235 (f452da18): کلیدهایی که OCR آن‌ها را با اطمینانِ کم خوانده — تا در متنِ یافته یادآوریِ تطبیق با برگه بیاید.
   const lowConfidence = new Set();
@@ -1955,6 +1957,21 @@ export function ocrToEngineInput(ocr) {
     if (!normUnit(row.unit) && Number.isFinite(v) && ["GLU_F","LDL","HDL","TG","CHOL"].includes(key)) {
       if (unitlessSeen.has(key) && unitlessSeen.get(key) !== v) unitlessConflicts.add(key);
       unitlessSeen.set(key,v);
+    }
+    // A printed unit that is present but not compatible with this analyte is
+    // an explicit conflict. Never infer/convert it from the range or the
+    // number. Keep the original row, ask for confirmation, and let the rest
+    // of the sheet continue. Missing units keep their existing inference path.
+    if (row.unit && isUnitGuardCandidate(key) && unitAllowed(key, row.unit) === false) {
+      verification.add(key);
+      // Emergency-capable markers still need a graded shadow value for
+      // checkUrgency(); the publication gate withholds them from the patient
+      // output (or keeps an independent emergency and drops only this row).
+      if (!isEmergencyTrackedKey(key)) {
+        verificationSoft.add(key);
+        unmapped.push(row.name);
+        return null;
+      }
     }
     if (!UNIT_PROFILE[key]) return row;
     // P107 (L11): واحدِ چاپ‌شدهٔ دوم (mEq/L کلسیم، mmol/L اسید اوریک/هموگلوبین) شناخته‌شده است؛ تبدیل پایین‌تر (toConventional).
@@ -2047,27 +2064,38 @@ export function ocrToEngineInput(ocr) {
       if (tw === "conflict") { unmapped.push(t.name); continue; }
       if (tw === "urine" && !String(t.unit ?? "").trim()) t = { ...t, unit: "/hpf" };
     }
-    const originalRow = t;
     let key = norm(t.name);
     // بازبینیِ متامورفیک ۲۰۲۶-۱۰-۰۵ (N3): واحدِ چسبیده به عدد در خانهٔ نتیجه («21 mg/dL»، ستونِ واحد خالی) دور ریخته می‌شد و
     //   ردیف «واحدِ نامعلوم» می‌گرفت — قندِ ۲۱ از اورژانس به soon، تروپونینِ ۲٫۴ از اورژانس به this_week. فقط وقتی دنباله *همان*
     //   واحدی است که این کلید می‌شناسد (recognizedUnit یا واحدِ خودِ موتور) جدا می‌شود؛ هر متنِ دیگری دست نمی‌خورد (حدس نمی‌زنیم).
     //   پیش از همهٔ شاخه‌ها، چون تروپونین/CRP شاخهٔ ویژهٔ خود را پیش از نگاشتِ عمومی دارند.
+    //   P243: unitGuard now also separates a *unit-like* token that is incompatible
+    //   with the key (FSH ng/mL, PDW mcg/L, ...). It is not converted: the merged
+    //   guard below turns it into verification and keeps the raw row for the sheet.
     if (!String(t.unit ?? "").trim()) {
       const trop = /troponin|ctn[it]|hs.?ctn|^tn[it]$|cardiactroponin|تروپونین/.test(key);   // همان regexِ شاخهٔ تروپونینِ پایین
       let k0 = trop ? "TROPONIN_I" : mapKey(key);
       if (k0?.endsWith("_PCT") && String(t.name).includes("#")) k0 = k0.replace("_PCT", "_ABS");
-      const sm = (k0 || key === "pct") && String(t.value ?? "").match(/^\s*([<>≤≥]?\s*[\d۰-۹٠-٩][\d۰-۹٠-٩.,٫]*)\s*([^\d\s۰-۹٠-٩].*?)\s*$/);
+      const sm = (k0 || key === "pct") && String(t.value ?? "").match(/^\s*([<>≤≥]?\s*[\d۰-۹٠-٩][\d۰-۹٠-٩.,٫]*)\s+(.+?)\s*$/);
+      const attached = sm?.[2] ?? "";
+      const guardedUnit = k0 && isUnitGuardTarget(k0) &&
+        (unitAllowed(k0, attached) === true || looksLikeUnitToken(attached));
       if (sm && ((k0 && (recognizedUnit(k0, sm[2]) || (getUnit(k0) && normUnit(sm[2]) === normUnit(getUnit(k0))) ||
                   (trop && /^(ng|µg|ug|μg|pg)\/(l|ml)$/i.test(sm[2].replace(/\s+/g, ""))) ||
                   // P223: Lp(a) بازهٔ موتور ندارد؛ «78 mg/dL» در ستونِ نتیجه واحدش را گم می‌کرد و حدِ خطر سنجیده نمی‌شد.
                   (k0 === "LPA" && /^(mg\/dl|nmol\/l)$/i.test(sm[2].replace(/\s+/g, ""))) ||
                   (k0.endsWith("_ABS") && /(10\^?3|10\*3|10³)\/(µl|ul|μl)|\/(µl|ul|μl)|cells/i.test(sm[2])))) ||
                  // P242: واحدِ چسبیده به عدد در ردیفِ PCT (مثلاً «4.32 mL/L» یا «0.28 %» یا «3.2 ng/mL»)
-                 ((key === "pct" || k0 === "PCT_SEPSIS") && (PCT_SEPSIS_UNIT.test(normUnit(sm[2])) || PCT_PLATELETCRIT_UNIT.test(normUnit(sm[2])))))) {
+                 ((key === "pct" || k0 === "PCT_SEPSIS") && (PCT_SEPSIS_UNIT.test(normUnit(sm[2])) || PCT_PLATELETCRIT_UNIT.test(normUnit(sm[2])))) ||
+                 guardedUnit)) {
         t = { ...t, value: sm[1], unit: sm[2] };
       }
     }
+    // Preserve the parsed printed value/unit for reference-context and the
+    // unit guard. The old position (before attached-unit parsing) left
+    // referenceRows with an empty unit for almost every OCR row, so RBC and
+    // the other context rows silently disappeared.
+    const originalRow = t;
     // ═══ specs/014 (R2، N25): ادرارِ ۲۴ساعته / مایعِ بدن — پیش از prenatal و پیش از NAME_MAP/resolveAlias ═══
     //   «Fluid LDH» هرگز به کلیدِ LDHِ سرم نمی‌رسد؛ «Urine Protein»ِ کنارِ حجمِ ۲۴ساعته به نوارِ ادرار (qual) نمی‌رسد.
     //   ردیفی که mapKey امروز می‌شناسد ادعا نمی‌شود (R3: «24h urine calcium» همان U_CA می‌ماند).
@@ -2807,6 +2835,16 @@ export function ocrToEngineInput(ocr) {
       engineKey = pctKey(t, plateletIndexPages.has(t._page ?? 0));
       if (!engineKey) {
         verification.add("PCT");
+        // A low value inside a positive printed range (0.17–0.35) on a
+        // platelet/CBC page is most likely plateletcrit, not procalcitonin.
+        // It still needs confirmation, but it must not block the rest of the
+        // sheet. A high/unranged PCT remains a blocking ambiguity.
+        const pctRange = t.reference ? parseReference(t.reference) : null;
+        const pctValue = toNum(t.value);
+        if (plateletIndexPages.has(t._page ?? 0) && pctRange?.lo > 0 && pctRange?.hi > pctRange.lo &&
+            pctValue != null && pctValue >= pctRange.lo && pctValue <= pctRange.hi) {
+          verificationSoft.add("PCT");
+        }
         unmapped.push(t.name);
         continue;
       }
@@ -2823,15 +2861,6 @@ export function ocrToEngineInput(ocr) {
     // P165 (G8، N3): واحدِ «در روز» هرگز غلظتِ خون نیست. «Sodium 40 mEq/d» (سدیمِ ادرارِ ۲۴ساعته) سدیمِ خونِ ۴۰ و اورژانس خوانده می‌شد.
     if (engineKey && PER_DAY_NEVER_SERUM.has(engineKey) && UNIT_24H.test(String(t.unit ?? ""))) engineKey = null;
     if (!engineKey) {
-      unmapped.push(t.name);
-      continue;
-    }
-    const uCheck = normUnit(originalRow.unit);
-    if ((["LH","FSH","PDW","P_LCR","RDW_CV"].includes(engineKey) && /^(?:ng\/ml|(?:mcg|[µμu]g)\/l)$/.test(uCheck)) ||
-        (engineKey === "RBC" && /(?:10(?:\^?3|³)|10[*]3|^k)\/(?:u|µ|μ)l$/i.test(uCheck)) ||
-        (engineKey === "RDW_CV" && /(?:ml|hrs?|min|sec|day)/i.test(uCheck)) ||
-        (engineKey === "FERRITIN" && /^(?:mg|g)\/dl$/.test(uCheck))) {
-      verification.add(engineKey);
       unmapped.push(t.name);
       continue;
     }
@@ -3276,7 +3305,7 @@ export function ocrToEngineInput(ocr) {
     ckmbUnitless,
     printedRefs,
     printedRefsAll,
-    referenceRows, verification: [...verification], unitlessConflicts: [...unitlessConflicts],
+    referenceRows, verification: [...verification], verificationSoft: [...verificationSoft], unitlessConflicts: [...unitlessConflicts],
     lowConfidence,
     absRefs,
     derivedAbs,
@@ -3474,7 +3503,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationSoft, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -4219,6 +4248,7 @@ export function runEngine(ocr, opts = {}) {
   return {
     ...(suspectIntervals.length ? { suspectIntervals } : {}),
     ...(verification.length ? { verification } : {}),
+    ...(verificationSoft.length ? { verificationSoft } : {}),
     ...(unitlessConflicts.length ? { unitlessConflicts } : {}),
     ...(Object.keys(referenceContext).length ? { referenceContext } : {}),
     ...(nonHdlRow ? { nonHdlPrinted: { name: nonHdlRow.name, value: toNum(nonHdlRow.value) } } : {}),

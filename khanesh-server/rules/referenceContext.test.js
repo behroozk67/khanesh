@@ -40,12 +40,18 @@ test("No comparison across units, inverted intervals or pregnancy",()=>{
   assert.ok(!run([["FBS",6,"mmol/L","3-6.5"]]).referenceContext);
   assert.ok(!runEngine({patient:{sex:"F",age:32,pregnant:true},tests:[{name:"FBS",value:"104",unit:"mg/dL",reference:"70-110"}]}).referenceContext);
 });
-test("Do not assume compatible units or resolve ambiguous PCT",()=>{
-  for(const row of [["RBC",6.1,"x10^3/µL"],["Ferritin",177.7,"mg/dL"],["RDW-CV",11.9,"ml/12 hrs"],["PCT",4.32]]){
+test("Unsupported units never grade; non-urgent conflicts warn, ambiguous PCT blocks",()=>{
+  for(const row of [["RBC",6.1,"x10^3/µL"],["Ferritin",177.7,"mg/dL"],["RDW-CV",11.9,"ml/12 hrs"]]){
     const e=run([row]);
-    assert.equal(e.graded.length,0);
-    assert.ok(requiresReview(e,runPatterns(e)),row[0]);
+    assert.equal(e.graded.length,0,row[0]);
+    assert.ok(reviewNotice(e),row[0]);
+    assert.ok((e.verificationSoft??[]).includes(row[0]==="Ferritin"?"FERRITIN":row[0].replace("-","_").toUpperCase()),row[0]);
+    assert.equal(requiresReview(e,runPatterns(e)),false,row[0]);  // warn, do not drop the whole sheet
   }
+  const pct=run([["PCT",4.32]]);
+  assert.equal(pct.graded.length,0);
+  assert.ok(requiresReview(pct,runPatterns(pct)));
+  assert.ok(!(pct.verificationSoft??[]).includes("PCT"));
 });
 test("Independent emergency overrides review gate",()=>{
   const e=run([["PCT",4.32],["Potasium",7.8,"mmol/L"]]);

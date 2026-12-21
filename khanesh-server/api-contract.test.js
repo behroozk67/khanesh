@@ -2105,6 +2105,22 @@ test("PCT 4.32 without a unit asks for verification and never publishes an emerg
   assert.equal(body.interpretation,undefined);
 });
 
+test("Soft unit conflicts on non-emergency rows are warnings, not whole-report blockers",async()=>{
+  const {status,body}=await analyzePhotoSays("x",[
+    {name:"Hemoglobin",value:"13.5",unit:"g/dL",reference:"12-16"},
+    {name:"MPV",value:"10",unit:"fL",reference:"7-12"},
+    {name:"PCT",value:"0.26",unit:"mcg/L",reference:"0.17-0.35"},
+    {name:"FSH",value:"40.5",unit:"ng/mL"},
+    {name:"PDW",value:"9.6",unit:"mcg/L",reference:"15-17"},
+  ]);
+  assert.equal(status,200,JSON.stringify(body));
+  const warnings=(body.ocr_warnings??[]).join(" | ");
+  assert.match(warnings,/PCT/);
+  assert.match(warnings,/FSH/);
+  assert.match(warnings,/PDW/);
+  assert.ok(!(body._engine?.tests??[]).some(t=>t.key==="PCT_SEPSIS"));
+});
+
 test("Uncertain emergency never reaches a definitive summary or a model rewrite",async()=>{
   for(const row of [
     {name:"Potassium",value:"7.8"},{name:"Sodium",value:"115",unit:"ml/12 hrs"},
