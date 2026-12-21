@@ -7,6 +7,7 @@ set -euo pipefail
 KEY="${SSH_KEY:-$HOME/.ssh/id_ed25519}"
 DOMAIN="${DOMAIN:-azmayarapp.ir}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+COMMIT="${COMMIT:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
 SSH=(ssh -i "$KEY" -o StrictHostKeyChecking=accept-new "root@$HOST")
 SCP=(scp -i "$KEY" -o StrictHostKeyChecking=accept-new)
 
@@ -25,7 +26,7 @@ echo "› آپلود"
 rm -rf "$TMP"
 
 echo "› آماده‌سازی و نصب روی سرور"
-"${SSH[@]}" "DOMAIN=$DOMAIN bash -s" <<'REMOTE'
+"${SSH[@]}" "DOMAIN=$DOMAIN COMMIT=$COMMIT bash -s" <<'REMOTE'
 set -euo pipefail
 mkdir -p /tmp/khdeploy && tar -xzf /tmp/deploy.tgz -C /tmp/khdeploy
 bash /tmp/khdeploy/deploy/setup.sh
@@ -39,6 +40,12 @@ rm -rf /opt/khanesh/web/*
 tar -xzf /tmp/app.tgz -C /opt/khanesh/app
 tar -xzf /tmp/web.tgz -C /opt/khanesh/web
 chown -R khanesh:khanesh /opt/khanesh
+# نسخهٔ مستقرشده را review-export به Hermes می‌دهد تا بات تغییرات کد را با سرور مقایسه کند.
+if [ -n "${COMMIT:-}" ] && [ "$COMMIT" != "unknown" ]; then
+  printf '%s\n' "$COMMIT" > /opt/khanesh/app/RELEASE
+  chown khanesh:khanesh /opt/khanesh/app/RELEASE
+  chmod 644 /opt/khanesh/app/RELEASE
+fi
 cd /opt/khanesh/app
 NEW_LOCK=$(sha256sum package-lock.json | cut -d' ' -f1)
 if [ "$OLD_LOCK" != "$NEW_LOCK" ] || [ ! -d node_modules ]; then

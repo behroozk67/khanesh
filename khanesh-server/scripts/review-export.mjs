@@ -3,6 +3,9 @@
 //   روی سرور:  cd /opt/khanesh/app && node scripts/review-export.mjs [sinceEpochSeconds] [db=/var/lib/khanesh/database.sqlite]
 //
 // کلیدِ SSHِ Hermes با command= اجباری فقط همین را اجرا می‌کند؛ آرگومانِ اول از SSH_ORIGINAL_COMMAND می‌آید، پس فقط رقم پذیرفته می‌شود.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import sqlite3 from "sqlite3";
 import { buildReport } from "./review-checks.mjs";
 
@@ -25,4 +28,14 @@ const rows = await new Promise((ok, no) =>
           order by updated_at`, [since, now, ...devPhones], (e, r) => (e ? no(e) : ok(r))));
 db.close();
 
-process.stdout.write(JSON.stringify(buildReport(rows, { since, until: now })));
+const report = buildReport(rows, { since, until: now });
+// نسخهٔ مستقرشده روی سرور را deploy.sh در /opt/khanesh/app/RELEASE می‌نویسد. نبودِ فایل یعنی نسخه نامشخص.
+const here = path.dirname(fileURLToPath(import.meta.url));
+try {
+  const releasePath = path.join(here, "..", "RELEASE");
+  const commit = fs.readFileSync(releasePath, "utf8").trim();
+  if (/^[0-9a-f]{7,64}$/i.test(commit)) {
+    report.server = { commit, deployed_at: fs.statSync(releasePath).mtime.toISOString() };
+  }
+} catch { /* فایل نسخه وجود ندارد یا خوانده نمی‌شود */ }
+process.stdout.write(JSON.stringify(report));
