@@ -1,0 +1,22 @@
+name: Production SSH reachability check
+on:
+  push:
+    branches: [ops/deploy-connectivity]
+permissions:
+  contents: read
+jobs:
+  reachability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check TCP connection to the existing production SSH port
+        run: |
+          python3 - <<'PY'
+          import socket
+          with socket.create_connection(("87.107.130.42", 22), timeout=8) as conn:
+              conn.settimeout(5)
+              banner = conn.recv(256).decode("ascii", errors="replace").strip()
+              if not banner.startswith("SSH-"):
+                  raise SystemExit("TCP connected, but SSH banner not detected")
+              print("SSH server reached; no authentication attempted.")
+          PY
