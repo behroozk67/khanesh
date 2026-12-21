@@ -1,12 +1,12 @@
 // Patient-facing provenance only. Never replace the clinical grades or urgency.
 import { faName } from "./names.js";
-import { normUnit } from "./units.js";
 import { getRef } from "./refs.js";
+import { unitAllowed } from "./unitGuard.js";
 import { protein24mg } from "./patterns_specimen.js";
 
 const units = {
   GLU_F:"mg/dl", HBA1C:"%", HDL:"mg/dl", LDL:"mg/dl", CHOL:"mg/dl", TG:"mg/dl",
-  RDW_CV:"%", MCH:"pg", MCHC:"g/dl", MCV:"fl", HCT:"%", HGB:"g/dl",
+  RBC:"10^6/ul", RDW_CV:"%", MCH:"pg", MCHC:"g/dl", MCV:"fl", HCT:"%", HGB:"g/dl",
   CREAT:"mg/dl", BILI_T:"mg/dl", BILI_D:"mg/dl", FERRITIN:"ng/ml",
   CRP_Q:"mg/l", ALT:"u/l", AST:"u/l", GGT:"u/l", MPV:"fl", RDW_SD:"fl",
   ALP:"u/l", CK:"u/l", ALB:"g/dl", URIC:"mg/dl", B12:"pg/ml", T3:"ng/dl", FT3:"pg/ml", FT4:"ng/dl",
@@ -33,7 +33,7 @@ export function references(graded,rows,ctx){
   if(ctx.pregnant||ctx.sexConflict||ctx.age==null||ctx.age<1)return result;
   for(const g of graded){
     const k=g.test, t=rows[k];
-    if(!units[k]||!t||t.confidence==="low"||normUnit(t.unit)!==units[k]||
+    if(!units[k]||!t||t.confidence==="low"||unitAllowed(k,t.unit)!==true||
        Number(t.value)!==g.value||!Number.isFinite(g.value))continue;
     const lab=bounds(t.reference,ctx.sex);
     const ref=getRef(k,ctx.sex,ctx.age);
@@ -73,8 +73,9 @@ export function explain(out,e){
 }
 
 // Do not suppress another urgent finding while asking for source verification.
-export function reviewNotice(e){
+export function reviewNotice(e, { blocking = false } = {}){
   const messages=[];
+  const soft = new Set(e.verificationSoft ?? []);
   for(const row of e.specimen?.u24??[]){
     // A plain result with no unit is already reported as uninterpreted by
     // specimenLine. Do not reject the rest of that report (API T54/T56).
@@ -88,6 +89,14 @@ export function reviewNotice(e){
     messages.push("عدد "+faName(k)+" با اطمینان پایین خوانده شده و بازهٔ روی برگه نامعتبر به نظر می‌رسد. عدد، واحد و دو حد بازه را با اصل برگه یا آزمایشگاه بررسی کنید.");
   }
   for(const k of e.verification??[]){
+    const isSoft = soft.has(k);
+    if (blocking && isSoft) continue;
+    if (isSoft) {
+      messages.push(k==="PCT"
+        ? "ردیف PCT با واحدی دیده شد که با پروکلسی‌تونین سازگار نیست و ممکن است هماتوکریت پلاکتی باشد؛ این ردیف تفسیر نشد. مقدار و واحد آن را با آزمایشگاه یا پزشک بررسی کنید."
+        : "واحد "+faName(k)+" با نوع آزمایش سازگار نیست. این ردیف تفسیر نشد؛ مقدار و واحد آن را با آزمایشگاه یا پزشک بررسی کنید.");
+      continue;
+    }
     messages.push(k==="PCT" ? "PCT نیازمند تأیید نام و واحد آزمایش است. این مخفف می‌تواند به پلاکت‌کریت یا پروکلسی‌تونین اشاره کند. از روی عدد به‌تنهایی نمی‌توان نوع آزمایش را تعیین کرد. چون ممکن است نتیجه مهم باشد، همین حالا نام کامل و واحد را با آزمایشگاه یا پزشک بررسی کنید." :
       k==="PRL" ? "واحد چاپ‌شدهٔ پرولاکتین با مقیاس بازهٔ مرجع سازگار نیست. ممکن است ng/mL یا mIU/L باشد؛ برای جلوگیری از تفسیر اشتباه، عدد و واحد و بازه را با آزمایشگاه بررسی کنید." :
       "واحد "+faName(k)+" با نوع آزمایش سازگار نیست. پیش از تفسیر، عدد و واحد را با آزمایشگاه بررسی کنید.");
@@ -99,5 +108,5 @@ export function reviewNotice(e){
   return messages.join(" ");
 }
 export function requiresReview(e,patterns){
-  return Boolean(reviewNotice(e)) && !patterns.has_critical && !["emergency","soon"].includes(patterns.overall_urgency);
+  return Boolean(reviewNotice(e, { blocking: true })) && !patterns.has_critical && !["emergency","soon"].includes(patterns.overall_urgency);
 }

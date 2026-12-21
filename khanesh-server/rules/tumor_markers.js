@@ -20,6 +20,12 @@ const norm = (s) => String(s ?? "")
   .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
   .replace(/٫/g, ".").replace(/‌/g, "")
   .replace(/(\d),(\d{3})(?!\d)/g, "$1$2").replace(/(\d),(\d)/g, "$1.$2")
+  .replace(/\r?\n(?=\s*\d+\s*(?:-|–|to)\s*\d+\s*(?:y|yrs?|years?|سال))/gi, ";")
+  // Open-ended age bands (e.g. PSA "<40 Years" and ">= 80 Years") are part of
+  // the same printed range; a newline before one must not fuse it into the
+  // preceding closed band.
+  .replace(/\r?\n(?=\s*(?:[<>]=?\s*)\d+\s*(?:y|yrs?|years?|سال))/gi, ";")
+  .replace(/\r?\n(?=\s*\d+\s*\+\s*(?:y|yrs?|years?|سال))/gi, ";")
   .toLowerCase().replace(/\s+/g, " ").trim();
 
 const N = "(\\d+(?:\\.\\d+)?)";
@@ -60,16 +66,29 @@ function parseOneBand(seg) {
  */
 // P195 (S09): بازهٔ سنیِ PSA («40-49 y: < 2.5 / 50-59 y: < 3.5 / 60-69 y: < 4.5») «خوانده نشد» می‌شد. هر بخش باید برچسبِ سنِ بسته داشته
 //   باشد، وگرنه حالتِ سنی نیست و همان مسیرِ قبلی («< 4.0 / 70-90 years: < 4.0»، P114) می‌ماند. سن به سالِ کامل است ⇒ «60-69» تا ۶۹٫۹۹ (N53).
-const AGE_SEG_RE = /^(\d+)\s*(?:-|–|to)\s*(\d+)\s*(?:y|yrs?|years?|سال)\.?\s*:?\s*(.+)$/;
+const AGE_SEG_RE = /^(\d+)\s*(?:-|–|to)\s*(\d+)\s*(?:y|yrs?|years?|سال)\.?\s*:?\s*(.+)$/i;
+const AGE_OPEN_RE = /^(<=|≤|<|>=|≥|>)\s*(\d+)\s*(?:y|yrs?|years?|سال)\.?\s*:?\s*(.+)$/i;
+const AGE_PLUS_RE = /^(\d+)\s*\+\s*(?:y|yrs?|years?|سال)\.?\s*:?\s*(.+)$/i;
 function ageBands(s) {
   const parts = s.split(/[/;|،]/).map((p) => p.trim()).filter(Boolean);
   if (parts.length < 2) return null;
   const out = [];
   for (const p of parts) {
-    const m = p.match(AGE_SEG_RE);
-    const b = m && +m[1] < +m[2] ? parseOneBand(m[3]) : null;
+    let m = p.match(AGE_SEG_RE), from, to, seg;
+    if (m) {
+      from = +m[1]; to = +m[2]; seg = m[3];
+      if (!(from < to)) return null;
+    } else if ((m = p.match(AGE_OPEN_RE))) {
+      const op = m[1], n = +m[2];
+      if (op === "<" || op === "≤") { from = 0; to = op === "<" ? n - 1 : n; }
+      else { from = op === ">" ? n + 1 : n; to = Infinity; }
+      seg = m[3];
+    } else if ((m = p.match(AGE_PLUS_RE))) {
+      from = +m[1]; to = Infinity; seg = m[2];
+    } else return null;
+    const b = parseOneBand(seg);
     if (!b) return null;
-    out.push({ from: +m[1], to: +m[2], seg: p, band: { ...b, label: null } });
+    out.push({ from, to, seg: p, band: { ...b, label: null } });
   }
   return out;
 }

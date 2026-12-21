@@ -5,9 +5,7 @@ import { runPatterns } from "./patterns.js";
 import { normUnit, recognizedUnit } from "./units.js";
 import { getUnit } from "./refs.js";
 import { faName } from "./names.js";
-
-// Every marker that can produce an emergency grade, not only the original 18.
-const tracked=new Set("K NA GLU_F GLU_RANDOM GLU_2H HGB HCT CA PLT WBC MG CREAT UREA UREA_N LYMPH_ABS TROPONIN_I BILI_T AMYLASE ALT AST NEUT_ABS PHOS CK LACTATE NH3 HCO3 INR PT FIB DDIMER PCT_SEPSIS".split(" "));
+import { EMERGENCY_TRACKED_KEYS as tracked } from "./criticalMarkers.js";
 const alternate=new Set(["TROPONIN_I","BILI_T","PHOS","GLU_RANDOM","GLU_2H"]);
 const urgent=p=>p.has_critical || p.overall_urgency==="emergency";
 const counts=new Set(["WBC","PLT","NEUT_ABS","LYMPH_ABS"]);
@@ -51,6 +49,11 @@ export function checkUrgency(input,engine,patterns){
   const rows=input.tests??[];
   const active=new Set(engine.graded.filter(g=>g.abnormal).map(g=>g.test));
   for(const [key,v] of Object.entries(engine.ungraded??{}))if(v.reason==="unit_unknown")active.add(key);
+  // The unit guard withholds an incompatible printed unit before grading, so
+  // the emergency gate can no longer discover it from graded/unit_unknown.
+  // Put those keys back in the gate explicitly; PCT's guard key is the short
+  // input name while the gate tracks PCT_SEPSIS.
+  for(const key of engine.verification??[]) active.add(key==="PCT"?"PCT_SEPSIS":key);
   const groups=new Map();
   for(const row of rows){
     if(!row?.name)continue;
