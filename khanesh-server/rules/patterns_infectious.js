@@ -413,7 +413,7 @@ export const RULES_INFECTIOUS = [
     id: "viral_lymphocytosis",
     match: (e) => {
       const lymph = e.graded.find((g) => g.test === "LYMPH_ABS");
-      const lymphHigh = lymph?.abnormal && lymph.dir === "high";
+      const lymphHigh = lymph?.abnormal && !lymph.rangeOnly && lymph.dir === "high";
       // نوتروفیل بالا نباشد (که به باکتریایی می‌خورد)
       const neut = e.graded.find((g) => g.test === "NEUT_ABS");
       const neutHigh = neut?.abnormal && neut.dir === "high";

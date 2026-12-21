@@ -6,7 +6,7 @@ import { protein24mg } from "./patterns_specimen.js";
 
 const units = {
   GLU_F:"mg/dl", HBA1C:"%", HDL:"mg/dl", LDL:"mg/dl", CHOL:"mg/dl", TG:"mg/dl",
-  RDW_CV:"%", MCH:"pg", MCHC:"g/dl", MCV:"fl", HCT:"%", HGB:"g/dl",
+  RBC:"10^6/ul", RDW_CV:"%", MCH:"pg", MCHC:"g/dl", MCV:"fl", HCT:"%", HGB:"g/dl",
   CREAT:"mg/dl", BILI_T:"mg/dl", BILI_D:"mg/dl", FERRITIN:"ng/ml",
   CRP_Q:"mg/l", ALT:"u/l", AST:"u/l", GGT:"u/l", MPV:"fl", RDW_SD:"fl",
   ALP:"u/l", CK:"u/l", ALB:"g/dl", URIC:"mg/dl", B12:"pg/ml", T3:"ng/dl", FT3:"pg/ml", FT4:"ng/dl",
@@ -33,7 +33,7 @@ export function references(graded,rows,ctx){
   if(ctx.pregnant||ctx.sexConflict||ctx.age==null||ctx.age<1)return result;
   for(const g of graded){
     const k=g.test, t=rows[k];
-    if(!units[k]||!t||t.confidence==="low"||normUnit(t.unit)!==units[k]||
+    if(!units[k]||!t||t.confidence==="low"||(k==="RBC" ? !/^(?:[x×]?10(?:\^6|⁶)\/[uμµ]l|m\/[uμµ]l|[x×]?10(?:\^12|¹²)\/l)$/.test(normUnit(t.unit)) : normUnit(t.unit)!==units[k])||
        Number(t.value)!==g.value||!Number.isFinite(g.value))continue;
     const lab=bounds(t.reference,ctx.sex);
     const ref=getRef(k,ctx.sex,ctx.age);

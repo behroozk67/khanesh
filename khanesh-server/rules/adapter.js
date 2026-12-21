@@ -996,7 +996,11 @@ const PCT_SEPSIS_UNIT = /^(ng\/ml|[µμu]g\/l|mcg\/l|pg\/ml|ng\/l)$/;
 const PCT_PLATELETCRIT_UNIT = /^(%|٪|percent|m?l\/l|cl\/l|ml\/dl|ml\/100ml|ratio|fraction|10\^-?[23])$/;
 function pctKey(row, onPlateletPage = false) {
   const u = normUnit(row?.unit);
-  if (u && PCT_SEPSIS_UNIT.test(u)) return "PCT_SEPSIS";
+  if (u && PCT_SEPSIS_UNIT.test(u)) {
+    const range = parseReference(String(row.reference ?? ""));
+    if (onPlateletPage && range?.lo > 0 && range.hi > range.lo) return null;
+    return "PCT_SEPSIS";
+  }
   if (u && PCT_PLATELETCRIT_UNIT.test(u)) return "PLT_CRIT";
   if (onPlateletPage) return "PLT_CRIT";
   const pr = row?.reference ? parseReference(row.reference) : null;
@@ -2823,7 +2827,8 @@ export function ocrToEngineInput(ocr) {
       continue;
     }
     const uCheck = normUnit(originalRow.unit);
-    if ((engineKey === "RBC" && /(?:10(?:\^?3|³)|10[*]3|^k)\/(?:u|µ|μ)l$/i.test(uCheck)) ||
+    if ((["LH","FSH","PDW","P_LCR","RDW_CV"].includes(engineKey) && /^(?:ng\/ml|(?:mcg|[µμu]g)\/l)$/.test(uCheck)) ||
+        (engineKey === "RBC" && /(?:10(?:\^?3|³)|10[*]3|^k)\/(?:u|µ|μ)l$/i.test(uCheck)) ||
         (engineKey === "RDW_CV" && /(?:ml|hrs?|min|sec|day)/i.test(uCheck)) ||
         (engineKey === "FERRITIN" && /^(?:mg|g)\/dl$/.test(uCheck))) {
       verification.add(engineKey);

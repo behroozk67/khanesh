@@ -20,6 +20,7 @@ const norm = (s) => String(s ?? "")
   .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
   .replace(/٫/g, ".").replace(/‌/g, "")
   .replace(/(\d),(\d{3})(?!\d)/g, "$1$2").replace(/(\d),(\d)/g, "$1.$2")
+  .replace(/\r?\n(?=\s*\d+\s*(?:-|–|to)\s*\d+\s*(?:y|سال))/gi, ";")
   .toLowerCase().replace(/\s+/g, " ").trim();
 
 const N = "(\\d+(?:\\.\\d+)?)";

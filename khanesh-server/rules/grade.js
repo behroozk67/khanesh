@@ -92,6 +92,13 @@ export function evaluate(testKey, value, lln, uln, isCancer = false) {
     }
     const c = ctcaeGrade(testKey, value, lln, uln);
     if (c && c.grade != null) {
+      // A zero severity grade does not override an out-of-range count.
+      if (testKey === "LYMPH_ABS" && dir === "high" && c.grade === 0) {
+        return { mode: MODE.BINARY, abnormal: true, dir, fa: "بالاتر از محدودهٔ مرجع",
+          tag: "out_of_range_high", patient: null, level: null, rangeOnly: true,
+          ctcaeGrade: isCancer ? 0 : null, ctcaeTerm: isCancer ? c.term : null,
+          source: "محدوده مرجع", note: null };
+      }
       const level = CTCAE_LEVEL[c.grade];
       let key = c.grade === 0 ? 'normal' : `${level}_${dir}`;
       // P200/P201: G1ِ CTCAE عددِ بالای این آستانه‌ها را «کمی» می‌خواند (S11: کلسترول ۲۶۷؛ S14: قند ناشتا ۱۳۸).
