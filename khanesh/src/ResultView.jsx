@@ -537,21 +537,52 @@ export default function ResultView({ result, asText, asList }) {
         </section>
       )}
 
-      {hasEngine && asList(eng?.tests).some(row => row?.referenceContext) && (
-        <details className="card prov" dir="rtl">
-          <summary>مقایسهٔ بازهٔ آزمایشگاه با معیار تفسیر</summary>
-          {asList(eng.tests).filter(row => row?.referenceContext).map((row, index) => {
+      {hasEngine && asList(eng?.tests).some(row => row?.referenceContext || row?.ranges?.discordant) && (
+        <details className="card prov" dir="rtl" open>
+          <summary>مقایسهٔ بازهٔ آزمایشگاه با بازهٔ مرجع آزمایار اپ</summary>
+          {asList(eng.tests).filter(row => row?.referenceContext || row?.ranges?.discordant).map((row, index) => {
             const c = row.referenceContext;
+            const rl = row.ranges?.lab;
+            const re = row.ranges?.engine;
+            const unitStr = asText(row.unit || c?.unit || "");
             return (
               <section key={index} className="prose-block">
-                <h3>{asText(row.name)} · <bdi dir="ltr">{asText(String(row.value))} {asText(c.unit)}</bdi></h3>
-                <div>بازهٔ چاپی آزمایشگاه <bdi dir="ltr">{asText(c.lab)}</bdi></div>
-                <div>بازهٔ مرجع آزمایار اپ <bdi dir="ltr">{asText(c.engine)}</bdi></div>
-                {c.decision && <div>بازهٔ پیش‌دیابت در غربالگری بزرگسالان {asText(c.decision)}</div>}
+                <h3>{asText(row.name)} · <bdi dir="ltr">{asText(String(row.value))}{unitStr ? ` ${unitStr}` : ""}</bdi></h3>
+                <div>
+                  بازهٔ چاپ‌شدهٔ آزمایشگاه: <bdi dir="ltr">{asText(rl?.label ?? c?.lab ?? "—")}{unitStr ? ` ${unitStr}` : ""}</bdi>
+                  {rl?.statusFa && <> — <strong>{asText(rl.statusFa)}</strong></>}
+                </div>
+                <div>
+                  بازهٔ مرجع آزمایار اپ: <bdi dir="ltr">{asText(re?.label ?? c?.engine ?? "—")}{unitStr ? ` ${unitStr}` : ""}</bdi>
+                  {re?.statusFa && <> — <strong>{asText(re.statusFa)}</strong></>}
+                </div>
               </section>
             );
           })}
         </details>
+      )}
+      {hasEngine && asList(eng?.tests).some(row => Array.isArray(row?.clinicalThresholds) && row.clinicalThresholds.length > 0) && (
+        <section className="card prose-block" dir="rtl">
+          <h2 className="block-title">آستانه‌های تصمیم‌گیری بالینی</h2>
+          <p className="hint">
+            آستانهٔ تصمیم‌گیری بالینی با بازهٔ مرجع آزمایشگاه متفاوت است و به‌تنهایی به معنای تشخیص قطعی بیماری نیست.
+          </p>
+          <ul className="bullet-list">
+            {asList(eng.tests).flatMap((row) =>
+              asList(row?.clinicalThresholds).map((th, idx) => (
+                <li key={`${row.key}-${th.id ?? idx}`}>
+                  <strong>{asText(row.name)}</strong> (<bdi dir="ltr">{asText(String(row.value))}{row.unit ? ` ${asText(row.unit)}` : ""}</bdi>) —{" "}
+                  <strong>{asText(th.name)}</strong> (<bdi dir="ltr">{asText(th.valueText)}</bdi>): {asText(th.statusFa)}.{" "}
+                  {asText(th.purpose)}
+                  {th.appliesWhen && <> · شرایط اعتبار: {asText(th.appliesWhen)}.</>}
+                  {th.source && (
+                    <> · منبع: {asText(th.source.fa || th.source.org)}{th.source.year ? ` (${toFaDigits(String(th.source.year))})` : ""}</>
+                  )}
+                </li>
+              ))
+            )}
+          </ul>
+        </section>
       )}
       {/* ۱. کارنامه — فقط روی مسیرِ موتور. بدون _engine داده‌ای برای شمردن نیست
              و ادعای «قاعده‌های ثابت» هم آنجا درست نیست. */}

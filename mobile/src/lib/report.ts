@@ -10,15 +10,15 @@ import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 
 import { isRedTopic } from "../components/topic-icon";
-import { bandOf, RADAR_MIN_SYSTEMS, bySection, contextLine, DISCLAIMER_FA, EMERGENCY_BANNER, type Engine, type EngineTest, interpretationOf, noScoreText, overallTone, scoreTone, type Tone, TONE_WORD, topicOf, ZONES } from "./engine";
+import { bandOf, RADAR_MIN_SYSTEMS, bySection, chartOf, contextLine, DISCLAIMER_FA, EMERGENCY_BANNER, type Engine, type EngineTest, interpretationOf, noScoreText, overallTone, scoreTone, type Tone, TONE_WORD, topicOf, ZONES } from "./engine";
 import { type HistoryRecord, parseRange } from "./history";
-import { bucketTests } from "./buckets";
+import { bucketTests, isDiscordantTest } from "./buckets";
 import { faDate } from "./jdate";
 import { PALETTES } from "./theme";
 
 // The PDF is always the light palette (printed on paper), whatever mode the app is in.
 const L = PALETTES.light;
-const TONE: Record<string, string> = { good: L.good, warn: L.warn, bad: L.bad, none: L.muted };
+const TONE: Record<string, string> = { good: L.good, warn: L.warn, bad: L.bad, disc: "#5B45D6", none: L.muted };
 const BAND = { good: "#16A34A", warn: "#F5B800", bad: "#DC2626" } as const;
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -31,19 +31,37 @@ export type TrendPoint = { label: string; value: number };
 function stateOf(t: EngineTest) {
   if (t.level === "critical") return { tone: "bad", label: "مقدار بحرانی" };
   if (t.abnormal) return { tone: "warn", label: t.dir === "high" ? "بالاتر از محدوده" : t.dir === "low" ? "پایین‌تر از محدوده" : "خارج از محدوده" };
+  if (isDiscordantTest(t)) return { tone: "disc", label: "اختلاف بازهٔ آزمایشگاه و آزمایار اپ" };
   if (t.abnormal === false) return { tone: "good", label: "در محدوده مرجع" };
   return { tone: "none", label: "بدون محدوده مرجع" };
 }
 
 function row(t: EngineTest) {
   const st = stateOf(t);
-  const band = bandOf(t, parseRange(t.range));
-  const bar = band
-    ? `<div class="band">${ZONES.map((z, i) => `<i style="flex:${z.w};background:${BAND[z.tone]};opacity:${z.tone === "good" || i === band.zone ? 1 : 0.4}"></i>`).join("")}<b style="left:${band.pos * 100}%;border-color:${BAND[ZONES[band.zone].tone]}"></b></div>`
+  const chart = chartOf(t);
+  const band = !chart ? bandOf(t, parseRange(t.range)) : null;
+  const color = TONE[st.tone] ?? L.muted;
+  const singleBand = chart ? (chart.engine ?? chart.lab) : null;
+  let bar = "";
+  if (chart) {
+    const inner = chart.dual && chart.lab && chart.engine
+      ? `<i class="seg-lab" style="left:${chart.lab.startPct}%;width:${chart.lab.widthPct}%"></i><i class="seg-app" style="left:${chart.engine.startPct}%;width:${chart.engine.widthPct}%"></i>`
+      : singleBand
+        ? `<i class="${chart.lab && !chart.engine ? "seg-lab-s" : "seg-app-s"}" style="left:${singleBand.startPct}%;width:${singleBand.widthPct}%"></i>`
+        : "";
+    const ths = chart.thresholds.map((th) => `<span class="thr" style="left:${th.pct}%"></span>`).join("");
+    bar = `<div class="scale${chart.dual ? " dual" : ""}">${inner}${ths}<b style="left:${chart.markerPct}%;border-color:${color}"></b></div>`;
+  } else if (band) {
+    bar = `<div class="band">${ZONES.map((z, i) => `<i style="flex:${z.w};background:${BAND[z.tone]};opacity:${z.tone === "good" || i === band.zone ? 1 : 0.4}"></i>`).join("")}<b style="left:${band.pos * 100}%;border-color:${BAND[ZONES[band.zone].tone]}"></b></div>`;
+  } else if (t.ranges?.chartReason) {
+    bar = `<div class="small muted">${esc(t.ranges.chartReason)}</div>`;
+  }
+  const dualDetails = chart?.dual && t.ranges?.lab?.valid && t.ranges?.engine?.valid
+    ? `<div class="small muted">آزمایشگاه: ${ltr(t.ranges.lab.label ?? "")} — ${esc(t.ranges.lab.statusFa)} · مرجع آزمایار اپ: ${ltr(t.ranges.engine.label ?? "")} — ${esc(t.ranges.engine.statusFa)}</div>`
     : "";
-  return `<div class="row"><span class="dot" style="background:${TONE[st.tone]}"></span><div class="grow">
-<div class="line"><b>${esc(t.name)}</b><b style="color:${TONE[st.tone]}">${ltr(`${t.value}${t.unit ? ` ${t.unit}` : ""}`)}</b></div>
-<div class="line sub"><span style="color:${TONE[st.tone]}">${esc(t.fa ?? st.label)}</span>${t.range ? `<span>محدوده: ${ltr(t.range)}</span>` : ""}</div>${bar}</div></div>`;
+  return `<div class="row"><span class="dot" style="background:${color}"></span><div class="grow">
+<div class="line"><b>${esc(t.name)}</b><b style="color:${color}">${ltr(`${t.value}${t.unit ? ` ${t.unit}` : ""}`)}</b></div>
+<div class="line sub"><span style="color:${color}">${esc(t.fa ?? st.label)}</span>${t.range && !chart?.dual ? `<span>محدوده: ${ltr(t.range)}</span>` : ""}</div>${dualDetails}${bar}</div></div>`;
 }
 
 // Radar of the body systems: port of score-card.tsx (circle geometry in a 0–100 box, kept LTR).
@@ -100,12 +118,12 @@ function overview(e: Engine) {
   const p = e.phenoAge;
   const validP = !!p && typeof p.years === "number" && typeof p.chronoAge === "number";
   if (!tests.length && !validP) return "";
-  const out = tests.filter((t) => t.abnormal || t.level === "critical").length;
-  const inn = tests.filter((t) => t.abnormal === false && t.level !== "critical").length;
+  const { out, discordant, noVerdict, rest } = bucketTests(tests);
   const bars = [
-    { n: inn, label: "در محدوده", color: L.good },
-    { n: out, label: "خارج از محدوده", color: L.warn },
-    { n: tests.length - inn - out, label: "بدون محدوده", color: L.muted },
+    { n: rest.length, label: "در محدوده", color: L.good },
+    { n: out.length, label: "خارج از محدوده", color: L.warn },
+    ...(discordant.length ? [{ n: discordant.length, label: "اختلاف بازه", color: "#5B45D6" }] : []),
+    { n: noVerdict.length, label: "بدون حکم", color: L.muted },
   ];
   const max = Math.max(...bars.map((b) => b.n), 1);
   const counts = tests.length
@@ -146,7 +164,8 @@ export function reportHtml(rec: HistoryRecord, trend: TrendPoint[] = [], fontCss
   const tests = bySection(e.tests ?? []);
   const banner = rec.result.has_critical ? e.critical_banner ?? EMERGENCY_BANNER : null;
   const basis = contextLine(e.context);
-  const { out: outs, noVerdict, rest } = bucketTests(tests);
+  const { out: outs, discordant, noVerdict, rest } = bucketTests(tests);
+  const allThresholds = tests.flatMap((t) => (t.clinicalThresholds ?? []).map((th) => ({ test: t, th })));
   const paras = text.paragraphs
     .map((p) => `<div class="para"><span class="ico" style="background:${isRedTopic(topicOf(p, e.tests ?? [])) ? L.badSoft : L.brandSoft}"></span><p>${esc(p)}</p></div>`)
     .join("");
@@ -167,6 +186,7 @@ hr{border:0;border-top:1px solid ${L.brand};opacity:.5;margin:6px 0;width:100%}
 .dot{width:10px;height:10px;border-radius:5px;flex:none}
 .line{display:flex;justify-content:space-between;gap:8px}.sub{font-size:12px;color:${L.muted}}
 .band{position:relative;display:flex;direction:ltr;height:8px;gap:2px;margin-top:6px}.band i{display:block}.band b{position:absolute;top:-3px;width:14px;height:14px;border-radius:7px;margin-left:-7px;border:3px solid;background:#fff}
+.scale{position:relative;direction:ltr;height:8px;border-radius:4px;background:#e6eaf5;margin-top:6px}.scale.dual{height:20px}.scale i{position:absolute;display:block;border-radius:3px}.scale .seg-lab{top:2px;height:6px;background:rgba(15,118,110,.48);border:1px solid #0f766e}.scale .seg-app{bottom:2px;height:6px;background:rgba(47,74,224,.42);border:1px solid #2f4ae0}.scale .seg-lab-s{top:0;bottom:0;background:rgba(15,118,110,.42)}.scale .seg-app-s{top:0;bottom:0;background:rgba(22,163,74,.45)}.scale .thr{position:absolute;top:-2px;bottom:-2px;width:2px;background:#b45309}.scale b{position:absolute;top:-3px;width:14px;height:14px;border-radius:7px;margin-left:-7px;border:3px solid;background:#fff}.scale.dual b{top:3px}
 .para{margin-top:10px}.ico{display:inline-block;width:26px;height:26px;border-radius:13px;vertical-align:middle}.para p{margin:4px 0 0;text-align:right}
 .rec{margin:6px 0;text-align:right}
 .crit{border-color:${L.bad};background:${L.badSoft}}
@@ -178,7 +198,8 @@ ${banner ? `<div class="card crit"><b style="color:${L.bad}">${esc(banner.title)
 ${basis ? `<div class="muted" style="margin-top:8px">تفسیر بر پایهٔ: <b>${esc(basis)}</b></div>` : ""}
 ${scoreCard(e)}
 ${overview(e)}
-<div class="card"><h2>${outs.length ? "خارج از محدوده" : "نتیجهٔ آزمایش‌ها"}</h2>${outs.map(row).join("")}${noVerdict.length ? `<div class="fold">بدون محدوده مرجع (${fa(noVerdict.length)})</div>${noVerdict.map(row).join("")}` : ""}${outs.length && rest.length ? `<div class="fold">در محدودهٔ مرجع (${fa(rest.length)})</div>` : ""}${rest.map(row).join("")}${tests.length ? "" : "نتیجه‌ای برای نمایش نیست."}</div>
+<div class="card"><h2>${outs.length ? "خارج از محدوده" : "نتیجهٔ آزمایش‌ها"}</h2>${outs.map(row).join("")}${discordant.length ? `<div class="fold" style="color:#5B45D6">اختلاف بازهٔ آزمایشگاه و آزمایار اپ (${fa(discordant.length)})</div>${discordant.map(row).join("")}` : ""}${noVerdict.length ? `<div class="fold">بدون حکم (${fa(noVerdict.length)})</div>${noVerdict.map(row).join("")}` : ""}${(outs.length || discordant.length) && rest.length ? `<div class="fold">در محدودهٔ مرجع (${fa(rest.length)})</div>` : ""}${rest.map(row).join("")}${tests.length ? "" : "نتیجه‌ای برای نمایش نیست."}</div>
+${allThresholds.length ? `<div class="card"><h2>آستانه‌های تصمیم‌گیری بالینی</h2><div class="small muted">آستانهٔ بالینی با بازهٔ مرجع متفاوت است و به‌تنهایی تشخیص قطعی نیست.</div>${allThresholds.map(({ test, th }) => `<div class="rec">• <b>${esc(test.name)}</b> (${ltr(`${test.value}${test.unit ? ` ${test.unit}` : ""}`)}): ${esc(th.name)} (${ltr(th.valueText)}) — ${esc(th.statusFa)}. ${esc(th.purpose)}</div>`).join("")}</div>` : ""}
 ${text.summary || paras ? `<div class="card"><h2>تفسیر برای شما</h2>${text.summary ? `<p style="margin:4px 0"><b>${esc(text.summary)}</b></p>` : ""}${paras}</div>` : ""}
 ${text.recommendations.length ? `<div class="card"><h2>توصیه‌ها</h2>${text.recommendations.map((r) => `<div class="rec">• ${esc(r)}</div>`).join("")}</div>` : ""}
 ${e.score?.value != null ? trendCard(trend) : ""}

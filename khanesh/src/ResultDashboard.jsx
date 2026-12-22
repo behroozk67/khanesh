@@ -356,7 +356,7 @@ const axis = (p) => 8 + ((clamp(p, -0.5, 1.5) + 0.5) / 2) * 84; // % along the t
 function ResultsCard({ id, systems, focus, onClearFocus, hasNumbers, unread = [] }) {
   const [expanded, setExpanded] = useState(false);
   const [sel, setSel] = useState(null);
-  // دستگاه‌های دارای موردِ بحرانی/خارج اول می‌آیند تا پشتِ «نمایش بیشتر» پنهان نشوند
+  // دستگاه‌های دارای موردِ بحرانی/خارج/اختلاف‌دار اول می‌آیند تا پشتِ «نمایش بیشتر» پنهان نشوند
   const list = focus
     ? [focus]
     : systems
@@ -373,61 +373,139 @@ function ResultsCard({ id, systems, focus, onClearFocus, hasNumbers, unread = []
     })
     .filter((g) => g.rows.length);
   const shownCount = shown.reduce((a, g) => a + g.rows.length, 0);
+  const hasDual = shown.some((g) => g.rows.some((r) => r.chart?.dual));
+  const hasThresholds = shown.some((g) => g.rows.some((r) => r.chart?.thresholds?.length));
 
   return (
     <section className="kd-card kd-results" id={id}>
       <CardHead
         title="نتایج شما"
-        info="هر نوار، محدودهٔ مرجعِ همان آزمایش را نشان می‌دهد. بخشِ آبیِ روشن محدودهٔ مرجع است، بخشِ پررنگ‌تر میانهٔ آن، و خطِ عمودیِ وسط، مرکزِ محدوده. جعبهٔ آبی عددِ شماست؛ نارنجی یعنی خارج از محدوده و قرمز یعنی مقدارِ بحرانی. عددها همان اعدادِ روی برگه‌اند."
+        info="هر نوار، بازهٔ مرجع همان آزمایش را روی مقیاس واقعی نشان می‌دهد. در صورت تفاوت بازهٔ چاپ‌شدهٔ آزمایشگاه با بازهٔ مرجع آزمایار اپ، هر دو نوار هم‌مقیاس کنار هم رسم می‌شوند و وضعیت هرکدام مستقل نمایش داده می‌شود. جعبهٔ عددی جایگاه نتیجهٔ شماست (آبی: در محدوده، کهربایی: خارج از محدوده، بنفش/دوگانه: اختلاف دو بازه، قرمز: بحرانی)."
         aside={focus && (
           <button type="button" className="kd-chip" onClick={onClearFocus}>{focus.title} ✕</button>
         )}
       />
+      {(hasDual || hasThresholds) && (
+        <div className="kd-legendbar" aria-label="راهنمای نمودار">
+          {hasDual && (
+            <>
+              <span className="kd-legendbar__item"><i className="kd-swatch kd-swatch--lab" />بازهٔ چاپ‌شدهٔ آزمایشگاه</span>
+              <span className="kd-legendbar__item"><i className="kd-swatch kd-swatch--app" />بازهٔ مرجع آزمایار اپ</span>
+            </>
+          )}
+          {hasThresholds && (
+            <span className="kd-legendbar__item"><i className="kd-swatch kd-swatch--thr" />آستانهٔ تصمیم‌گیری بالینی</span>
+          )}
+        </div>
+      )}
       {!hasNumbers ? (
         <div className="kd-empty">مقدار عددی از برگه آزمایش استخراج نشد.</div>
       ) : (
         <div className="kd-rows">
-          {shown.map((g) => (
+          {shown.map((g) => {
+            const discCount = g.rows.filter((r) => r.state === 'discordant').length;
+            return (
             <div key={g.key} className="kd-group">
               <h3 className="kd-group__title">
                 {g.title}
-                {g.abnormal > 0 && <span className={`kd-tag kd-tag--${g.state}`}>{toFa(g.abnormal)} مورد</span>}
+                {g.abnormal > 0 && <span className={`kd-tag kd-tag--${g.state}`}>{toFa(g.abnormal)} خارج از محدوده</span>}
+                {discCount > 0 && <span className="kd-tag kd-tag--discordant">{toFa(discCount)} اختلاف بازه</span>}
               </h3>
               {g.rows.map((t) => {
-                const isSel = sel === t.id;
+                const isSel = sel === t.id || t.state === 'discordant';
+                const ch = t.chart;
                 const p = t.pos;
-                const over = p != null && p > 1.5;
-                const under = p != null && p < -0.5;
+                const singleBand = ch ? (ch.engine ?? ch.lab) : null;
+                const valLeft = ch ? ch.markerPct : (p == null ? 50 : axis(p));
+                const over = !ch && p != null && p > 1.5;
+                const under = !ch && p != null && p < -0.5;
                 return (
                   <React.Fragment key={t.id}>
-                    <button type="button" className={`kd-row${isSel ? ' is-sel' : ''}`}
-                      aria-expanded={isSel} onClick={() => setSel(isSel ? null : t.id)}
+                    <button type="button" className={`kd-row${isSel ? ' is-sel' : ''}${ch?.dual ? ' kd-row--dual' : ''}`}
+                      aria-expanded={isSel} onClick={() => setSel(sel === t.id ? null : t.id)}
                       aria-label={`${t.name}: ${t.text ?? fmtNum(t.value)} ${t.unit}، ${t.label}`}>
-                      <span className="kd-row__name">{t.name}</span>
-                      <span className={`kd-track${p == null ? ' kd-track--none' : ''}`}>
+                      <span className="kd-row__name">
+                        {t.name}
+                        {t.unit && <small className="kd-row__unit"><bdi dir="ltr">{t.unit}</bdi></small>}
+                      </span>
+                      <span className={`kd-track${!ch ? ' kd-track--none' : ''}${ch?.dual ? ' kd-track--dual' : ''}`}>
                         <i className="kd-band kd-band--out" />
-                        {p != null && (
+                        {ch?.dual ? (
                           <>
-                            <i className="kd-band kd-band--ref" style={{ left: `${axis(0)}%`, width: `${axis(1) - axis(0)}%` }} />
-                            <i className="kd-band kd-band--mid" style={{ left: `${axis(0.25)}%`, width: `${axis(0.75) - axis(0.25)}%` }} />
+                            <i
+                              className={`kd-band kd-band--lab${ch.lab.openLow ? ' is-open-low' : ''}${ch.lab.openHigh ? ' is-open-high' : ''}`}
+                              style={{ left: `${ch.lab.startPct}%`, width: `${ch.lab.widthPct}%` }}
+                              title={`آزمایشگاه: ${ch.lab.label ?? ''}`}
+                            />
+                            <i
+                              className={`kd-band kd-band--app${ch.engine.openLow ? ' is-open-low' : ''}${ch.engine.openHigh ? ' is-open-high' : ''}`}
+                              style={{ left: `${ch.engine.startPct}%`, width: `${ch.engine.widthPct}%` }}
+                              title={`مرجع آزمایار اپ: ${ch.engine.label ?? ''}`}
+                            />
                           </>
-                        )}
-                        <b className={`kd-val kd-val--${t.state}`} style={{ left: `${p == null ? 50 : axis(p)}%` }}>
+                        ) : singleBand ? (
+                          <i
+                            className={`kd-band ${ch.lab && !ch.engine ? 'kd-band--lab-single' : 'kd-band--ref'}${singleBand.openLow ? ' is-open-low' : ''}${singleBand.openHigh ? ' is-open-high' : ''}`}
+                            style={{ left: `${singleBand.startPct}%`, width: `${singleBand.widthPct}%` }}
+                          />
+                        ) : null}
+                        {ch?.thresholds?.map((th) => (
+                          <i key={th.id} className="kd-thr" style={{ left: `${th.pct}%` }} title={`${th.name}: ${th.valueText}`} />
+                        ))}
+                        <b className={`kd-val kd-val--${t.state}`} style={{ left: `${valLeft}%` }}>
                           {over && '▲'}{under && '▼'}{t.text ? <bdi dir="ltr">{t.text}</bdi> : fmtNum(t.value)}{t.corrected && '*'}
                         </b>
                       </span>
                     </button>
                     {isSel && (
                       <div className="kd-row__detail">
-                        <span>مرجع: <bdi className="kd-ltr">{t.rangeText}</bdi> <bdi className="kd-ltr">{t.unit}</bdi></span>
+                        {t.ranges?.lab?.valid || t.ranges?.engine?.valid ? (
+                          <div className="kd-row__ranges">
+                            {t.ranges?.lab?.valid && (
+                              <span className="kd-rangechip">
+                                <b>آزمایشگاه:</b> <bdi className="kd-ltr">{t.ranges.lab.label}{t.unit ? ` ${t.unit}` : ''}</bdi> — <em>{t.ranges.lab.statusFa}</em>
+                              </span>
+                            )}
+                            {t.ranges?.engine?.valid && (
+                              <span className="kd-rangechip">
+                                <b>مرجع آزمایار اپ:</b> <bdi className="kd-ltr">{t.ranges.engine.label}{t.unit ? ` ${t.unit}` : ''}</bdi> — <em>{t.ranges.engine.statusFa}</em>
+                              </span>
+                            )}
+                            {t.ranges?.lab && !t.ranges.lab.valid && t.ranges.lab.reason && (
+                              <span className="kd-rangechip kd-rangechip--muted">
+                                <b>آزمایشگاه:</b> {t.ranges.lab.statusFa}
+                              </span>
+                            )}
+                            {t.ranges?.engine && !t.ranges.engine.valid && t.ranges.engine.reason && (
+                              <span className="kd-rangechip kd-rangechip--muted">
+                                <b>مرجع آزمایار اپ:</b> {t.ranges.engine.statusFa}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span>
+                            مرجع: <bdi className="kd-ltr">{t.rangeText}</bdi> <bdi className="kd-ltr">{t.unit}</bdi>
+                            {t.chartReason && ` — ${t.chartReason}`}
+                          </span>
+                        )}
                         <span className={`kd-text--${t.state}`}>{t.label}</span>
+                        {t.clinicalThresholds?.length > 0 && (
+                          <div className="kd-row__thresholds">
+                            {t.clinicalThresholds.map((th) => (
+                              <span key={th.id} className="kd-thr-note">
+                                <b>{th.name} (<bdi className="kd-ltr">{th.valueText}</bdi>):</b> {th.statusFa} — {th.purpose}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </React.Fragment>
                 );
               })}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
       {hasNumbers && shown.some((g) => g.rows.some((r) => r.corrected)) && (

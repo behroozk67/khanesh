@@ -1,5 +1,69 @@
-import { BAND_TONE as SITE_BAND_TONE, NO_SCORE_FA, scoreTone as siteScoreTone, TONE_WORD as SITE_TONE_WORD } from "../content/khanesh/resultModel.js";
+import { BAND_TONE as SITE_BAND_TONE, chartGeometry, NO_SCORE_FA, parseRange as siteParseRange, scoreTone as siteScoreTone, TONE_WORD as SITE_TONE_WORD } from "../content/khanesh/resultModel.js";
 import { CATEGORY_ORDER, categoryOf } from "../content/khanesh/testCategories.js";
+
+export type RangeEntry = {
+  source: string;
+  sourceLabel?: string | null;
+  unit?: string | null;
+  rawUnit?: string | null;
+  low: number | null;
+  high: number | null;
+  lowInclusive: boolean | null;
+  highInclusive: boolean | null;
+  label: string | null;
+  valid: boolean;
+  status: string;
+  statusFa: string;
+  reason?: string | null;
+};
+
+export type DualRanges = {
+  lab: RangeEntry | null;
+  engine: RangeEntry | null;
+  discordant: boolean;
+  chartable: boolean;
+  chartReason: string | null;
+};
+
+export type ClinicalThreshold = {
+  id: string;
+  name: string;
+  valueText: string;
+  low: number | null;
+  high: number | null;
+  lowInclusive: boolean | null;
+  highInclusive: boolean | null;
+  unit: string;
+  purpose: string;
+  appliesWhen?: string;
+  status: string;
+  statusFa: string;
+  source?: { org?: string; fa?: string; title?: string; year?: number; url?: string; substituted?: string | null } | null;
+};
+
+export type ChartBand = {
+  startPct: number;
+  widthPct: number;
+  openLow: boolean;
+  openHigh: boolean;
+  low: number | null;
+  high: number | null;
+  label: string | null;
+  status: string;
+  statusFa: string | null;
+  sourceLabel: string | null;
+};
+
+export type ChartGeom = {
+  domainMin: number;
+  domainMax: number;
+  markerPct: number;
+  lab: ChartBand | null;
+  engine: ChartBand | null;
+  thresholds: { id: string; name: string; valueText: string; pct: number; statusFa: string | null }[];
+  dual: boolean;
+  discordant: boolean;
+};
 
 // Typed views of the server's `_engine` (contract: specs/001-health-app-upgrade/contracts/engine-result.md).
 // Persian strings and tone rules are copied from khanesh/src/resultModel.js — nothing is judged here.
@@ -9,12 +73,35 @@ export type EngineTest = {
   value: number | string;
   range?: string;
   unit?: string;
+  rawUnit?: string;
   fa?: string;
-  abnormal?: boolean;
-  dir?: string;
-  level?: string;
+  abnormal?: boolean | null;
+  dir?: string | null;
+  level?: string | null;
   nearLimit?: boolean;
+  verdict?: string | null;
+  ageBand?: string | null;
+  fullPrintedRange?: string | null;
+  ranges?: DualRanges | null;
+  clinicalThresholds?: ClinicalThreshold[];
+  referenceContext?: {
+    lab?: string;
+    engine?: string;
+    unit?: string;
+    labState?: string;
+    engineState?: string;
+    decision?: string | null;
+    note?: string;
+  } | null;
 };
+
+/** Shared-scale chart geometry matching web ResultDashboard & ResultReport (supports dual ranges and one-sided bounds). */
+export function chartOf(t: EngineTest): ChartGeom | null {
+  const v = typeof t.value === "number" ? t.value : parseFloat(String(t.value ?? ""));
+  if (!Number.isFinite(v)) return null;
+  const parsed = siteParseRange(t);
+  return chartGeometry(t, v, parsed.low, parsed.high) as ChartGeom | null;
+}
 
 // Result order: blood (CBC, iron, coagulation) → biochemistry → hormones → vitamins → the rest (urine last).
 // Display order only; a key's category comes from the site's testCategories.js. Stable, so the server's order holds inside a category.

@@ -11,6 +11,7 @@
 // This module only answers "is this printed unit compatible with this key?".
 // It never converts values and never decides a diagnosis.
 import { UNIT_PROFILE, PRINTED_ONLY_CONVERSIONS, EXTRA_PRINTED_UNITS, recognizedUnit, normUnit } from "./units.js";
+import { checkCaseSensitiveTrap } from "./unitDisplay.js";
 import { getUnit } from "./refs.js";
 import { EMERGENCY_TRACKED_KEYS } from "./criticalMarkers.js";
 
@@ -132,6 +133,7 @@ const has = (key) => Boolean(
 export function unitAllowed(key, unit) {
   const raw = String(unit ?? "").trim();
   if (!raw) return null;
+  if (checkCaseSensitiveTrap(raw, key)) return false;
   const u = famText(raw);
   const canon = clean(getUnit(key));
   const canonFam = canon ? CANON_FAMILY[famText(canon)] : null;

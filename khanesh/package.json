@@ -10,6 +10,7 @@
     "build": "vite build",
     "postbuild": "node scripts/gen-static-heads.mjs",
     "indexnow": "node scripts/indexnow.mjs",
+    "test": "node --test src/*.test.js",
     "lint": "oxlint",
     "preview": "vite preview"
   },

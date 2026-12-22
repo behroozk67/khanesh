@@ -2210,3 +2210,60 @@ test("Independent emergency survives when a newly tracked marker is withheld",as
   assert.equal(body._engine.urgency,"emergency");
   assert.equal(body.verification_items[0].test,"HCO3");
 });
+
+test("T244: قرارداد دو بازهٔ مستقل، واحد استاندارد، آستانه بالینی، PSA تک‌خطی و عنوان افزایش گلبول قرمز", async () => {
+  llmPayload = {
+    patient: { age: "45 سال", sex: "مرد" },
+    tests: [
+      { name: "Hb", value: "17.2", unit: "gr/dL", reference: "13-17" },
+      { name: "Hct", value: "51.5", unit: "%", reference: "39-50" },
+      { name: "RBC", value: "5.72", unit: "10^6/uL", reference: "3.7-5.4" },
+      { name: "PSA", value: "3.0", unit: "ng/ml", reference: "40-49 years: <2.5 50-59 years: <3.5 60-69 years: <4.5 70-79 years: <6.5" },
+    ],
+    ...modelSays(),
+    summary: "بررسی نتایج آزمایش مرد ۴۵ ساله",
+  };
+  llmRawContent = null;
+  const res = await realFetch(`${baseUrl}/api/analyze`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      imageDataUrls: ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="],
+      patient: { sex: "مرد", age: "45 سال" },
+    }),
+  });
+  const status = res.status;
+  const body = await res.json().catch(() => null);
+  assert.equal(status, 200);
+  const byKey = Object.fromEntries((body._engine?.tests ?? []).map((t) => [t.key, t]));
+
+  // Hb و Hct و RBC: دو وضعیت مستقل، نمودار فعال، واحد استاندارد
+  assert.equal(byKey.HGB.unit, "g/dL");
+  assert.equal(byKey.HGB.rawUnit, "gr/dL");
+  assert.equal(byKey.HGB.ranges.lab.status, "high");
+  assert.equal(byKey.HGB.ranges.engine.status, "normal");
+  assert.equal(byKey.HGB.ranges.discordant, true);
+  assert.equal(byKey.HGB.ranges.chartable, true);
+  assert.ok(byKey.HGB.clinicalThresholds?.some((th) => th.id === "who_pv_screen_hgb"));
+
+  assert.equal(byKey.HCT.ranges.lab.status, "high");
+  assert.equal(byKey.HCT.ranges.engine.status, "normal");
+  assert.equal(byKey.HCT.ranges.chartable, true);
+
+  assert.equal(byKey.RBC.unit, "×10⁶/µL");
+  assert.equal(byKey.RBC.ranges.lab.status, "high");
+  assert.equal(byKey.RBC.ranges.engine.status, "normal");
+  assert.equal(byKey.RBC.ranges.chartable, true);
+
+  // PSA تک‌خطی: برای سن ۴۵ حد چاپ‌شده <2.5 (نه 40-49) و 3.0 بالاتر است
+  assert.equal(byKey.PSA_TOTAL.unit, "ng/mL");
+  assert.equal(byKey.PSA_TOTAL.range, "<2.5");
+  assert.equal(byKey.PSA_TOTAL.verdict, "above");
+  assert.equal(byKey.PSA_TOTAL.ranges.chartable, true);
+  assert.doesNotMatch(byKey.PSA_TOTAL.fa, /خوانده نشد/);
+
+  // نبود تناقض «داخل محدودهٔ آزمایشگاه» و نبود واژهٔ «موتور» و نبود عنوان «کم‌خونی و آهن»
+  assert.doesNotMatch(body.interpretation, /داخل محدودهٔ آزمایشگاه/);
+  assert.doesNotMatch(body.interpretation, /کم‌خونی و آهن/);
+  assert.doesNotMatch(body.summary + "\n" + body.interpretation, /موتور/);
+});

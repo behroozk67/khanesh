@@ -271,8 +271,10 @@ export default function ResultReport({ result, asText, asList }) {
     // ردیف‌های خارج از محدوده اول — همان ترتیبِ کارتِ «نتایج شما»
     const rows = [...all].sort((a, b) => STATE_RANK[b.state] - STATE_RANK[a.state]);
     const abnormal = all.filter((r) => r.state === 'abnormal').length;
+    const discordant = all.filter((r) => r.state === 'discordant').length;
     const critical = all.filter((r) => r.state === 'critical').length;
-    return { all, rows, scored, overall, tone, hasNumbers, abnormal, critical };
+    const thresholds = all.flatMap((r) => (r.clinicalThresholds || []).map((th) => ({ test: r, th })));
+    return { all, rows, scored, overall, tone, hasNumbers, abnormal, discordant, critical, thresholds };
   }, [tests, asText, eng.indices, eng.score, eng.urgency]);
 
   if (!result) return null;
@@ -322,6 +324,9 @@ export default function ResultReport({ result, asText, asList }) {
             )}
             {model.abnormal > 0 && (
               <span className="krep__chip krep__chip--warn">{toFa(model.abnormal)} خارج از محدوده</span>
+            )}
+            {model.discordant > 0 && (
+              <span className="krep__chip krep__chip--disc">{toFa(model.discordant)} اختلاف بازه</span>
             )}
             {model.critical > 0 && (
               <span className="krep__chip krep__chip--bad">{toFa(model.critical)} بحرانی</span>
@@ -411,25 +416,41 @@ export default function ResultReport({ result, asText, asList }) {
         {model.hasNumbers ? (
           <ul className={`krep__rows${model.rows.length > 14 ? ' krep__rows--3' : ''}`}>
             {model.rows.map((t) => {
-              const over = t.pos != null && t.pos > 1.5;
-              const under = t.pos != null && t.pos < -0.5;
-              const stateFa = t.state === 'critical' ? 'بحرانی' : t.state === 'abnormal' ? (t.dir === 'low' ? 'پایین' : 'بالا') : null;
-              const tone = t.state === 'critical' ? 'bad' : t.state === 'abnormal' ? 'warn' : 'good';
+              const ch = t.chart;
+              const over = !ch && t.pos != null && t.pos > 1.5;
+              const under = !ch && t.pos != null && t.pos < -0.5;
+              const stateFa = t.state === 'critical'
+                ? 'بحرانی'
+                : t.state === 'abnormal'
+                  ? (t.dir === 'low' ? 'پایین' : 'بالا')
+                  : t.state === 'discordant'
+                    ? 'اختلاف بازه'
+                    : null;
+              const tone = t.state === 'critical'
+                ? 'bad'
+                : t.state === 'abnormal'
+                  ? 'warn'
+                  : t.state === 'discordant'
+                    ? 'disc'
+                    : 'good';
+              const singleBand = ch ? (ch.engine ?? ch.lab) : null;
+              const markLeft = ch ? ch.markerPct : (t.pos != null ? axis(t.pos) : null);
               return (
                 <li key={t.id}>
                   <span className="krep__row-name">{t.name}</span>
-                  <span className={`krep__track${t.pos == null ? ' krep__track--none' : ''}`}>
-                    {t.pos != null && (
+                  <span className={`krep__track${markLeft == null ? ' krep__track--none' : ''}${ch?.dual ? ' krep__track--dual' : ''}`}>
+                    {ch?.dual ? (
                       <>
-                        <i className="krep__band" />
-                        <i className="krep__band krep__band--mid" />
-                        <em className={`krep__mark krep-bg-${tone}`} style={{ left: `${axis(t.pos)}%` }} />
+                        <i className="krep__band krep__band--lab" style={{ left: `${ch.lab.startPct}%`, width: `${ch.lab.widthPct}%` }} />
+                        <i className="krep__band krep__band--app" style={{ left: `${ch.engine.startPct}%`, width: `${ch.engine.widthPct}%` }} />
                       </>
-                    )}
+                    ) : singleBand ? (
+                      <i className="krep__band" style={{ left: `${singleBand.startPct}%`, width: `${singleBand.widthPct}%` }} />
+                    ) : null}
+                    {markLeft != null && <em className={`krep__mark krep-bg-${tone}`} style={{ left: `${markLeft}%` }} />}
                   </span>
                   <b className={`krep__val krep-t-${tone}`}>
-                    {over && '▲'}{under && '▼'}{t.text ?? fmtNum(t.value)}
-                    {t.unit && <small>{t.unit}</small>}
+                    <bdi dir="ltr">{over && '▲'}{under && '▼'}{t.text ?? fmtNum(t.value)}{t.unit ? ` ${t.unit}` : ''}</bdi>
                   </b>
                   {tone === 'good' ? (
                     <small className="krep__flag krep__flag--ok">{t.state === 'normal' ? 'در محدوده' : '—'}</small>
@@ -444,10 +465,26 @@ export default function ResultReport({ result, asText, asList }) {
           <p className="krep__empty">مقدار عددی از برگه استخراج نشده بود؛ نمودارِ محدوده رسم نمی‌شود.</p>
         )}
         <p className="krep__legend">
-          نوارِ روشن محدودهٔ مرجعِ همان آزمایش است، بخشِ پررنگ‌تر میانهٔ آن، و نشانگر جایِ عددِ شما.
-          ▲/▼ یعنی عدد از بازهٔ نمایش بیرون است. رنگ کهربایی = خارج از محدوده، قرمز = بحرانی.
+          در صورت تفاوت بازهٔ چاپ‌شدهٔ آزمایشگاه (نوار بالایی) با بازهٔ مرجع آزمایار اپ (نوار پایینی)، هر دو هم‌مقیاس نمایش داده می‌شوند.
+          رنگ کهربایی = خارج از محدوده، بنفش = اختلاف دو بازه، قرمز = بحرانی.
         </p>
       </section>
+
+      {model.thresholds.length > 0 && (
+        <section className="krep__card krep__card--keep">
+          <h2 className="krep__h2">
+            <span className="krep__h2-ico"><Ico name="spark" /></span>
+            آستانه‌های تصمیم‌گیری بالینی
+          </h2>
+          <ul className="krep__recs">
+            {model.thresholds.map(({ test, th }, idx) => (
+              <li key={`${test.id}-${th.id ?? idx}`}>
+                <b>{test.name}</b> (<bdi dir="ltr">{fmtNum(test.value)}{test.unit ? ` ${test.unit}` : ''}</bdi>) — {th.name} (<bdi dir="ltr">{th.valueText}</bdi>): {th.statusFa}. {th.purpose}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Insights rows={model.all} />
 

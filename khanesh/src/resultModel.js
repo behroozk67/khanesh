@@ -119,21 +119,148 @@ export function correctionOf(key, indices) {
   return { measured: indices[c.measured], why: c.why };
 }
 
-export const STATE_RANK = { critical: 3, abnormal: 2, unknown: 1, normal: 0 };
+export const STATE_RANK = { critical: 4, abnormal: 3, discordant: 2, unknown: 1, normal: 0 };
+
+/**
+ * هندسهٔ مقیاس مشترک برای نمایش یک یا دو بازهٔ مرجع (چاپ‌شدهٔ آزمایشگاه و مرجع آزمایار اپ)
+ * به همراه آستانه‌های تصمیم‌گیری بالینی، بدون برش مصنوعی مقدار خارج از بازه و بدون ساختن حد جعلی
+ * برای بازه‌های یک‌طرفه.
+ * @param {any} t
+ * @param {number|null} value
+ * @param {number|null} [fallbackLow]
+ * @param {number|null} [fallbackHigh]
+ */
+export function chartGeometry(t, value, fallbackLow = null, fallbackHigh = null) {
+  if (value == null || !isFinite(value)) return null;
+  const ranges = t?.ranges;
+  let lab = ranges?.lab?.valid ? ranges.lab : null;
+  let eng = ranges?.engine?.valid ? ranges.engine : null;
+
+  // سازگاری عقب‌رو با پاسخ سرور قدیمی که فقط `range` یا `referenceContext` دارد
+  if (!lab && !eng) {
+    const noVerdict = t?.abnormal === null && typeof t?.verdict === 'string' && t.verdict !== 'context';
+    if (noVerdict) return null;
+    if (fallbackLow != null || fallbackHigh != null) {
+      eng = {
+        low: fallbackLow,
+        high: fallbackHigh,
+        lowInclusive: fallbackLow != null ? true : null,
+        highInclusive: fallbackHigh != null ? true : null,
+        label: typeof t?.range === 'string' ? t.range.trim() : null,
+        valid: true,
+        status: t?.abnormal === true ? (t.dir === 'low' ? 'low' : 'high') : t?.abnormal === false ? 'normal' : 'unknown',
+        statusFa: t?.fa ?? null,
+      };
+    } else {
+      return null;
+    }
+  }
+
+  const twoSidedSpans = [lab, eng]
+    .filter((r) => r && r.low != null && r.high != null && r.high > r.low)
+    .map((r) => r.high - r.low);
+  const finiteBounds = [lab?.low, lab?.high, eng?.low, eng?.high].filter((x) => x != null && isFinite(x));
+  if (!finiteBounds.length) return null;
+
+  const baseSpan = twoSidedSpans.length
+    ? Math.max(...twoSidedSpans)
+    : Math.max(Math.abs(finiteBounds[0]) * 0.6, Math.abs(value - finiteBounds[0]) * 1.4, 1);
+
+  const rawMin = Math.min(...finiteBounds, value);
+  const rawMax = Math.max(...finiteBounds, value);
+  const onlyUpper = [lab, eng].filter(Boolean).every((r) => r.low == null && r.high != null);
+  const onlyLower = [lab, eng].filter(Boolean).every((r) => r.low != null && r.high == null);
+
+  let domainMin = onlyUpper
+    ? Math.min(0, value - 0.1 * baseSpan)
+    : rawMin - Math.max(0.28 * baseSpan, 0.1 * (rawMax - rawMin || baseSpan));
+  let domainMax = onlyLower
+    ? Math.max(rawMax + 0.6 * baseSpan, value + 0.25 * baseSpan)
+    : rawMax + Math.max(0.28 * baseSpan, 0.1 * (rawMax - rawMin || baseSpan));
+
+  const allNonNeg = finiteBounds.every((x) => x >= 0) && value >= 0;
+  if (allNonNeg && domainMin < 0) domainMin = 0;
+  if (!(domainMax > domainMin)) domainMax = domainMin + 1;
+
+  const width = domainMax - domainMin;
+  const pct = (x) => clamp(((x - domainMin) / width) * 100, 0, 100);
+  const bandOfRange = (r) => {
+    if (!r) return null;
+    const openLow = r.low == null && r.high != null;
+    const openHigh = r.low != null && r.high == null;
+    const startPct = openLow ? 0 : pct(r.low);
+    const endPct = openHigh ? 100 : pct(r.high);
+    return {
+      startPct,
+      widthPct: Math.max(1.5, endPct - startPct),
+      openLow,
+      openHigh,
+      low: r.low,
+      high: r.high,
+      label: r.label ?? null,
+      status: r.status ?? 'unknown',
+      statusFa: r.statusFa ?? null,
+      sourceLabel: r.sourceLabel ?? null,
+    };
+  };
+
+  const thresholds = (Array.isArray(t?.clinicalThresholds) ? t.clinicalThresholds : [])
+    .map((th) => {
+      const anchor = th.low != null && th.high != null ? th.low : (th.low ?? th.high);
+      if (anchor == null || !isFinite(anchor)) return null;
+      if (anchor < domainMin || anchor > domainMax) return null;
+      return {
+        id: th.id,
+        name: th.name,
+        valueText: th.valueText,
+        pct: pct(anchor),
+        statusFa: th.statusFa ?? null,
+      };
+    })
+    .filter(Boolean);
+
+  return {
+    domainMin,
+    domainMax,
+    markerPct: pct(value),
+    lab: bandOfRange(lab),
+    engine: bandOfRange(eng),
+    thresholds,
+    dual: Boolean(lab && eng && (lab.label !== eng.label || lab.status !== eng.status)),
+    discordant: Boolean(ranges?.discordant || (lab && eng && lab.status !== eng.status)),
+  };
+}
 
 export function normTest(t, i, asText, hasNumbers = true, indices = null) {
   const name = asText(t.name ?? t.title ?? t.label_fa) || `آزمایش ${toFa(i + 1)}`;
   const value = hasNumbers ? num(t.value ?? t.result) : null;
   const { low, high } = parseRange(t);
-  // specs/019: ردیفِ بی‌حکمِ سرور (abnormal:null + verdict: بدون محدوده/ناخوانا/بین دو حد) را کلاینت از روی متنِ بازه حدس نمی‌زند —
-  //   دومین خواننده‌ٔ همان بازه همان کلاسِ N12/N25 است. حالتش «unknown» می‌ماند و برچسب از `fa`ِ سرور می‌آید.
-  const noVerdict = t.abnormal === null && typeof t.verdict === 'string';
+  const isDiscordant = Boolean(
+    t.ranges?.discordant ||
+    (t.verdict === 'context' && t.referenceContext && t.referenceContext.labState !== t.referenceContext.engineState)
+  );
+  const chart = chartGeometry(t, value, low, high);
+  // specs/019: ردیفِ بی‌حکمِ سرور (abnormal:null + verdict بدون بازه/ناخوانا) را کلاینت حدس نمی‌زند،
+  //   اما ردیفِ دارای اختلاف دو بازهٔ معتبر (`discordant`) نمودار و وضعیت مستقل دارد.
+  const noVerdict = t.abnormal === null && typeof t.verdict === 'string' && !isDiscordant;
   const pos = noVerdict ? null : position(value, low, high);
   const fl = flagInfo(t);
   let dir = fl.dir;
+  if (!dir && isDiscordant) {
+    const ls = t.ranges?.lab?.status ?? t.referenceContext?.labState;
+    if (ls === 'high' || ls === 'low') dir = ls;
+  }
   if (!dir && fl.abnormal == null && pos != null) dir = pos > 1 ? 'high' : pos < 0 ? 'low' : null;
   const abnormal = fl.abnormal ?? (pos != null ? pos < 0 || pos > 1 : null);
-  const state = fl.critical ? 'critical' : abnormal === true ? 'abnormal' : abnormal === false ? 'normal' : 'unknown';
+  const state = fl.critical
+    ? 'critical'
+    : abnormal === true
+      ? 'abnormal'
+      : isDiscordant
+        ? 'discordant'
+        : abnormal === false
+          ? 'normal'
+          : 'unknown';
   const rangeText =
     typeof t.range === 'string' && t.range.trim() ? t.range.trim()
       : low != null && high != null ? `${fmtNum(low)} تا ${fmtNum(high)}`
@@ -143,6 +270,7 @@ export function normTest(t, i, asText, hasNumbers = true, indices = null) {
   const label =
     asText(t.fa ?? t.label ?? t.interpretation ?? t.verdict ?? t.note) ||
     (state === 'critical' ? 'مقدار بحرانی'
+      : state === 'discordant' ? 'اختلاف بازهٔ آزمایشگاه و آزمایار اپ'
       : dir === 'high' ? 'بالاتر از محدوده'
       : dir === 'low' ? 'پایین‌تر از محدوده'
       : state === 'normal' ? 'در محدوده مرجع' : 'بدون محدوده مرجع');
@@ -151,7 +279,11 @@ export function normTest(t, i, asText, hasNumbers = true, indices = null) {
     id: String(t.key ?? t.id ?? `${name}-${i}`),
     key: t.key ?? null,
     corrected: correctionOf(t.key, indices),
-    name, value, unit: asText(t.unit), low, high, pos, dir, state, label, rangeText, deviation,
+    name, value, unit: asText(t.unit), rawUnit: asText(t.rawUnit), low, high, pos, dir, state, label, rangeText, deviation,
+    chart,
+    ranges: t.ranges ?? null,
+    clinicalThresholds: Array.isArray(t.clinicalThresholds) ? t.clinicalThresholds : [],
+    chartReason: t.ranges?.chartReason ?? null,
     // تیتر («1/640») عدد نیست؛ نوار خودِ متن را نشان می‌دهد.
     text: String(t.titreText ?? '').match(/1\s*[:/]\s*\d+/)?.[0] ?? null,
     raw: t,

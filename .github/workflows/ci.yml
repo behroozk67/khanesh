@@ -44,9 +44,10 @@ jobs:
           cache: npm
           cache-dependency-path: khanesh/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npm run lint
       # بیلد در هوکِ pre-commit نیست، پس تا امروز یک بیلدِ شکسته
-      # می‌توانست کامیت شود. فرانت‌اند تست ندارد و این نزدیک‌ترین چیز به آن است.
+      # می‌توانست کامیت شود.
       - run: npm run build
 
   mobile:

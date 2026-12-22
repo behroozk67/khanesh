@@ -25,6 +25,7 @@
 // ============================================================
 
 import { getRef } from './refs.js';
+import { checkCaseSensitiveTrap } from './unitDisplay.js';
 
 /**
  * ضریبِ تبدیل: مقدارِ متعارف = مقدارِ SI × factor
@@ -492,6 +493,7 @@ export const REFERENCE_DECISIVE_RATIO = 1.5;   // ریاضی، نه بالینی
 /** آیا واحدِ چاپ‌شده یکی از سیستم‌های این کلید است؟ (اگر آری، adapter همان راهِ امروز را می‌رود) */
 export function recognizedUnit(key, unit) {
   const p = UNIT_PROFILE[key];
+  if (checkCaseSensitiveTrap(unit, key)) return null;
   const u = normUnit(unit);
   if (!p || !u) return null;
   return p.systems.find((s) => s.match(u)) ?? null;

@@ -18,7 +18,7 @@ import { engineClosingBlocks } from "./printed.js";
 import { faName } from "./names.js";
 import { SPECIMEN_FA, FLUID_TYPE_FA } from "./specimen.js";
 import { activeConditionIds, conditionFa } from "./conditions.js";
-import { INTERP_GROUPS, groupOf, orderFindings, renderGroupedMustSay } from "./groups.js";
+import { INTERP_GROUPS, groupOf, groupTitleFor, orderFindings, renderGroupedMustSay } from "./groups.js";
 
 // P144: بیماریِ فعالی که موتور واقعاً به کار برد — همان تعریفِ engineContext در server.js.
 const usedConditionsFa = (engineOut, patterns, input) => {
@@ -222,8 +222,13 @@ export function buildEnginePrompt(engineOut, patterns, medlineContext = "", pati
     // مدل نمی‌تواند برچسب/جداسازی را بیندازد یا با یافته‌های اصلی قاطی کند.
     // P110: یافتهٔ بی‌اقدام (minor) هم نمی‌رود — موتور آن را عیناً در پاراگرافِ «موارد دیگر، بی‌اقدام» می‌نویسد (printed.js).
     // ترتیب و گروه را کد تضمین می‌کند (rules/groups.js)؛ مدل فقط برای هر group یک بخش می‌نویسد.
-    groups: [...new Set(orderFindings(patterns.findings.filter((f) => !f.supplementary && !f.minor && f.must_say)).map(groupOf))]
-      .map((id) => ({ id, title: INTERP_GROUPS.find((g) => g.id === id).fa })),
+    groups: (() => {
+      const mainFindings = orderFindings(patterns.findings.filter((f) => !f.supplementary && !f.minor && f.must_say));
+      return [...new Set(mainFindings.map(groupOf))].map((id) => ({
+        id,
+        title: groupTitleFor(id, mainFindings),
+      }));
+    })(),
     findings: (() => {
       // P236 (کد 0aafec9e): دو یافتهٔ هم‌گروه (مثلاً دو یافتهٔ غربالگریِ بارداری که هر دو SCREENING_LINE دارند) جملهٔ عیناً تکراری را
       //   فقط یک بار به مدل می‌فرستند تا مدل بار دوم را با عبارت‌بندیِ متفاوت بازنویسی و تکرار نکند (خودِ patterns.findings دست‌نخورده می‌ماند).

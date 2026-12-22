@@ -1,7 +1,7 @@
 // Assert-based checks for the pure history + challenge logic (no test runner in this project).
 // Run: node src/lib/selfcheck.ts
 import { addDays, HABITS, newBadge, plannedReminders, suggestedHabits, type Attempt, attemptDone, availableHabits, consistency, dayOfWeek, graceOf, type Habit, habitById, habitConsistency, heatmap, type Logs, makeHabit, setCustomHabits, settle, streak, windowEnd, withLog } from "./challenges.ts";
-import { bandOf, bySection, type EngineTest, interpretationOf, topicOf } from "./engine.ts";
+import { bandOf, bySection, chartOf, type EngineTest, interpretationOf, topicOf } from "./engine.ts";
 import { ageInYears, currentGestWeeks, gestWeeksOf, pregnancyEligible, pregnancyPatient, planReady, profileComplete } from "./gate.ts";
 import { buildManual } from "./manual.ts";
 import { faDate } from "./jdate.ts";
@@ -305,11 +305,59 @@ eq(splitName("Eosinophil Cationic Protein (ECP)")[1], null, "both Latin: no badg
 eq(splitName("پنل ایمونوگلوبولین‌ها")[1], null, "no parentheses");
 
 // ---------- safety surfaces: paywall banner, OCR warnings, no-verdict rows ----------
-// N46: a row with `abnormal: null` is not "in range"; it gets its own bucket everywhere.
-const bRows = [{ abnormal: true as const }, { abnormal: false as const }, { abnormal: null }, { level: "critical" }];
+// N46 + P244: a row with `abnormal: null` is not "in range"; discordant two-range rows get their own bucket and active chart.
+const bRows = [
+  { abnormal: true as const },
+  { abnormal: false as const },
+  { abnormal: null },
+  { level: "critical" },
+  { abnormal: null, verdict: "context", ranges: { discordant: true } },
+];
 eq(bucketTests(bRows).out.length, 2, "abnormal + critical are out-of-range");
+eq(bucketTests(bRows).discordant.length, 1, "discordant two-range row gets its own bucket");
 eq(bucketTests(bRows).rest.length, 1, "only a known-normal row is in range");
-eq(bucketTests(bRows).noVerdict.length, 1, "a row without a verdict is its own bucket");
+eq(bucketTests(bRows).noVerdict.length, 1, "a row without a verdict stays in noVerdict");
+
+// P244: dual-range chart on Hb 17.2 (13-17 vs 13.7-17.5) and one-sided PSA (<3.5)
+const hbDisc: EngineTest = {
+  key: "HGB",
+  name: "هموگلوبین",
+  value: 17.2,
+  unit: "g/dL",
+  range: "13.7–17.5",
+  abnormal: null,
+  verdict: "context",
+  ranges: {
+    lab: { source: "printed", low: 13, high: 17, lowInclusive: true, highInclusive: true, label: "13–17", valid: true, status: "high", statusFa: "بالاتر از بازهٔ چاپ‌شدهٔ آزمایشگاه" },
+    engine: { source: "azmayar", low: 13.7, high: 17.5, lowInclusive: true, highInclusive: true, label: "13.7–17.5", valid: true, status: "normal", statusFa: "در محدودهٔ مرجع آزمایار اپ" },
+    discordant: true,
+    chartable: true,
+    chartReason: null,
+  },
+};
+const hbChart = chartOf(hbDisc);
+eq(Boolean(hbChart?.dual), true, "discordant Hb renders a dual-bar chart");
+eq((hbChart!.markerPct > hbChart!.lab!.startPct + hbChart!.lab!.widthPct) && (hbChart!.markerPct < hbChart!.engine!.startPct + hbChart!.engine!.widthPct), true, "17.2 sits above lab 17 and inside app 17.5");
+
+const psaOneSided: EngineTest = {
+  key: "PSA_TOTAL",
+  name: "PSA کل",
+  value: 3.0,
+  unit: "ng/mL",
+  range: "<3.5",
+  abnormal: false,
+  verdict: "within",
+  ranges: {
+    lab: { source: "printed", low: null, high: 3.5, lowInclusive: null, highInclusive: false, label: "<3.5", valid: true, status: "normal", statusFa: "داخلِ محدودهٔ چاپ‌شده" },
+    engine: { source: "azmayar", low: null, high: null, lowInclusive: null, highInclusive: null, label: null, valid: false, status: "unknown", statusFa: "نامشخص" },
+    discordant: false,
+    chartable: true,
+    chartReason: null,
+  },
+};
+const psaChart = chartOf(psaOneSided);
+eq(Boolean(psaChart && !psaChart.dual && psaChart.lab?.openLow), true, "one-sided PSA renders open-low chart without fake lower bound");
+eq(psaChart!.markerPct < psaChart!.lab!.startPct + psaChart!.lab!.widthPct, true, "PSA 3.0 sits inside <3.5");
 const nullRec: HistoryRecord = { id: "n1", at: "2026-11-10T00:00:00Z", sampleDate: "2026-11-10", sig: "n1", patient: { age: null, sex: null }, result: { _engine: { tests: [{ key: "CEA", name: "CEA", value: 7, abnormal: null } as unknown as EngineTest] } } };
 eq(overview([nullRec])?.noVerdict, 1, "the home card counts the unjudged row");
 eq(overview([nullRec])?.abnormal, 0, "and does not call it abnormal");

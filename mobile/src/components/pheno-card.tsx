@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import type { EngineTest, PhenoAge } from "@/lib/engine";
+import { bucketTests } from "@/lib/buckets";
 
 import { C, Card, faDigits, styles as u, T } from "./ui";
 
@@ -30,14 +31,14 @@ function AgeTile({ data }: { data: PhenoAge }) {
   );
 }
 
-/** In range / out of range / no range counts, straight from the engine's flags. */
+/** In range / out of range / discordant / no-verdict counts, straight from the unified buckets. */
 function CountsTile({ tests }: { tests: EngineTest[] }) {
-  const out = tests.filter((t) => t.abnormal || t.level === "critical").length;
-  const inn = tests.filter((t) => t.abnormal === false && t.level !== "critical").length;
+  const { out, discordant, noVerdict, rest } = bucketTests(tests);
   const bars = [
-    { n: inn, label: "در محدوده", color: C.emerald },
-    { n: out, label: "خارج از محدوده", color: C.amber },
-    { n: tests.length - inn - out, label: "بدون محدوده", color: C.muted },
+    { n: rest.length, label: "در محدوده", color: C.emerald },
+    { n: out.length, label: "خارج از محدوده", color: C.amber },
+    ...(discordant.length ? [{ n: discordant.length, label: "اختلاف بازه", color: "#5B45D6" }] : []),
+    { n: noVerdict.length, label: "بدون حکم", color: C.muted },
   ];
   const max = Math.max(...bars.map((b) => b.n), 1);
   return (

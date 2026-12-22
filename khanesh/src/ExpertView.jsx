@@ -57,10 +57,14 @@ function Rows({ rows, asText, caption }) {
                 {withUnit(t.graded, asText)}
                 {t.derived_from && DERIVED_FA[t.derived_from] && <span className="xv-note"> ({DERIVED_FA[t.derived_from]})</span>}
               </td>
-              <td data-label="بازهٔ موتور">
-                {t.engine_range ? toFaDigits(asText(t.engine_range)) : "—"}
+              <td data-label="بازهٔ مرجع آزمایار اپ">
+                <bdi dir="ltr">{t.engine_range ? asText(t.engine_range) : "—"}</bdi>
+                {t.ranges?.engine?.valid && <span className="xv-note"> ({asText(t.ranges.engine.statusFa)})</span>}
               </td>
-              <td data-label="بازهٔ برگه">{t.printed_range ? toFaDigits(asText(t.printed_range)) : "—"}</td>
+              <td data-label="بازهٔ برگه">
+                <bdi dir="ltr">{t.printed_range ? asText(t.printed_range) : "—"}</bdi>
+                {t.ranges?.lab?.valid && <span className="xv-note"> ({asText(t.ranges.lab.statusFa)})</span>}
+              </td>
               <td data-label="حکم">
                 {t.status_fa ? asText(t.status_fa) : "—"}
                 {t.ctcae_grade != null && <span className="xv-note"> · CTCAE درجهٔ {num(t.ctcae_grade)}</span>}

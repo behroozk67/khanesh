@@ -354,8 +354,15 @@
   border-radius: 1mm;
 }
 .krep__track--none { background: transparent; }
+.krep__track--dual { height: 2.6mm; }
 .krep__band { position: absolute; top: 0; bottom: 0; left: 29%; width: 42%; background: var(--krep-soft); border-radius: 1mm; }
 .krep__band--mid { left: 39.5%; width: 21%; background: var(--krep-mid); }
+.krep__band--lab { top: 0; height: 1.1mm; bottom: auto; background: rgba(15, 118, 110, 0.45); }
+.krep__band--app { top: 1.4mm; height: 1.1mm; bottom: auto; background: rgba(47, 74, 224, 0.45); }
+.krep-t-disc { color: #5b45d6; }
+.krep-bg-disc { background: #5b45d6; }
+.krep__pill--disc { background: rgba(91, 69, 214, 0.14); color: #5b45d6; }
+.krep__chip--disc { background: rgba(91, 69, 214, 0.18); color: #fff; }
 .krep__mark {
   position: absolute;
   top: -0.9mm;

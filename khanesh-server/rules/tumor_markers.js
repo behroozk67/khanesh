@@ -11,6 +11,7 @@
 import { faName } from "./names.js";
 import { parseReference } from "./units.js";
 import { thyroidAbState, autoAbState, AI_KEYS } from "./serology.js";
+import { normalizeUnitDisplay } from "./unitDisplay.js";
 
 // specs/020 (P132): هفت کلیدِ P77 که پیش‌تر از abVerdict می‌گذشتند — آن خواننده «> N» را مرزِ مثبت‌شدنِ آنتی‌بادی می‌خواند
 //   (نسبتِ Free PSA ۱۸٪ در برابرِ «> 25» ⇒ «داخل») و ردیفی در `_engine.tests` نمی‌ساخت. CALPROTECTIN عمداً نیست (تومورمارکر نیست).
@@ -20,12 +21,7 @@ const norm = (s) => String(s ?? "")
   .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
   .replace(/٫/g, ".").replace(/‌/g, "")
   .replace(/(\d),(\d{3})(?!\d)/g, "$1$2").replace(/(\d),(\d)/g, "$1.$2")
-  .replace(/\r?\n(?=\s*\d+\s*(?:-|–|to)\s*\d+\s*(?:y|yrs?|years?|سال))/gi, ";")
-  // Open-ended age bands (e.g. PSA "<40 Years" and ">= 80 Years") are part of
-  // the same printed range; a newline before one must not fuse it into the
-  // preceding closed band.
-  .replace(/\r?\n(?=\s*(?:[<>]=?\s*)\d+\s*(?:y|yrs?|years?|سال))/gi, ";")
-  .replace(/\r?\n(?=\s*\d+\s*\+\s*(?:y|yrs?|years?|سال))/gi, ";")
+  .replace(/\r?\n/g, " ")
   .toLowerCase().replace(/\s+/g, " ").trim();
 
 const N = "(\\d+(?:\\.\\d+)?)";
@@ -40,10 +36,12 @@ const SEX_LABEL_RE = /(?<![a-z])(?:fe)?males?(?![a-z])|(?<![a-z])(?:wo)?men(?![a
 /** یک قطعهٔ بی‌برچسب → {lo, hi, loStrict, hiStrict} یا null. کلِ قطعه باید مصرف شود؛ عددِ اضافه ⇒ null. */
 function parseOneBand(seg) {
   let s = ` ${seg} `.replace(/[()[\]:]/g, " ")
-    .replace(/at or below|up to|upto|not more than|no more than|less than or equal to|less than or equal|<=|=<|≤/g, "≤")
-    .replace(/at or above|greater than or equal to|more than or equal to|>=|=>|≥/g, "≥")
-    .replace(/less than|below|under|کمتر از|</g, "<")
-    .replace(/greater than|more than|above|over|بیشتر از|>/g, ">");
+    .replace(/at or below|up to|upto|not more than|no more than|less than or equal to|less than or equal|حداکثر|<=|=<|≤/g, "≤")
+    .replace(/at or above|greater than or equal to|more than or equal to|حداقل|>=|=>|≥/g, "≥")
+    .replace(/less than|below|under|کمتر از|زیر|</g, "<")
+    .replace(/greater than|more than|above|over|بیشتر از|بالای|>/g, ">")
+    // «تا 3.5» فقط وقتی در ابتدای قطعه است (نه «0 تا 3.5» که جداکنندهٔ بازه است)
+    .replace(/^\s*تا\s+(?=\d)/, "≤ ");
   const m = s.match(new RegExp(`^\\s*([a-z\\u0600-\\u06ff ]*?)\\s*(?:([≤<≥>])\\s*${N}|${N}\\s*(?:-|–|—|to|تا)\\s*${N})\\s*([a-zµμ%/ .]*)$`));
   if (!m || OTHER_POP_RE.test(m[1])) return null;
   if (m[2]) {
@@ -64,33 +62,77 @@ function parseOneBand(seg) {
  *   labelled  : دو باندِ سیگاری/غیرسیگاری، هر دو فقط کرانِ بالا، و حدِ غیرسیگاری < حدِ سیگاری.
  *   unreadable: چاپ شده ولی کامل خوانده نمی‌شود (برچسبِ ناقص، عددِ پیش از برچسب، باندِ متناقض) — به نخستین بخش کوتاه نمی‌شود.
  */
-// P195 (S09): بازهٔ سنیِ PSA («40-49 y: < 2.5 / 50-59 y: < 3.5 / 60-69 y: < 4.5») «خوانده نشد» می‌شد. هر بخش باید برچسبِ سنِ بسته داشته
-//   باشد، وگرنه حالتِ سنی نیست و همان مسیرِ قبلی («< 4.0 / 70-90 years: < 4.0»، P114) می‌ماند. سن به سالِ کامل است ⇒ «60-69» تا ۶۹٫۹۹ (N53).
-const AGE_SEG_RE = /^(\d+)\s*(?:-|–|to)\s*(\d+)\s*(?:y|yrs?|years?|سال)\.?\s*:?\s*(.+)$/i;
-const AGE_OPEN_RE = /^(<=|≤|<|>=|≥|>)\s*(\d+)\s*(?:y|yrs?|years?|سال)\.?\s*:?\s*(.+)$/i;
-const AGE_PLUS_RE = /^(\d+)\s*\+\s*(?:y|yrs?|years?|سال)\.?\s*:?\s*(.+)$/i;
+// P195 + P244: بازهٔ سنیِ PSA مستقل از شکست خط (\n) یا جداکننده‌ها (/ ; | ،) خوانده می‌شود.
+//   هم ورودی چندخطی و هم ورودی تک‌خطیِ بدون شکست خط به مجموعهٔ یکسانی از باندهای سنی تبدیل می‌شوند.
+const AGE_UNIT_SRC = "(?:years?|yrs?|y|سال)\\.?";
+const AGE_HEADER_RE = new RegExp(
+  `(?:` +
+    `(\\d+)\\s*(?:-|–|—|to|تا)\\s*(\\d+)\\s*${AGE_UNIT_SRC}` +
+    `|((?:<=|=<|≤|<|>=|=>|≥|>|کمتر\\s*از|زیر|بیشتر\\s*از|بالای))\\s*(\\d+)\\s*${AGE_UNIT_SRC}` +
+    `|(\\d+)\\s*(?:\\+\\s*${AGE_UNIT_SRC}|${AGE_UNIT_SRC}\\s*(?:به\\s*بالا|و\\s*بالاتر|\\+))` +
+  `)`,
+  "gi"
+);
+
+function parseAgeHeaderMatch(m) {
+  if (m[1] != null && m[2] != null) {
+    const from = +m[1], to = +m[2];
+    if (!(from < to)) return null;
+    return { from, to };
+  }
+  if (m[3] != null && m[4] != null) {
+    const rawOp = m[3].replace(/\s+/g, " ").trim();
+    const n = +m[4];
+    const op = /^(?:کمتر از|زیر|<)$/.test(rawOp) ? "<"
+      : /^(?:<=|=<|≤)$/.test(rawOp) ? "≤"
+      : /^(?:بیشتر از|بالای|>)$/.test(rawOp) ? ">"
+      : "≥";
+    if (op === "<" || op === "≤") return { from: 0, to: op === "<" ? n - 1 : n };
+    return { from: op === ">" ? n + 1 : n, to: Infinity };
+  }
+  if (m[5] != null) {
+    return { from: +m[5], to: Infinity };
+  }
+  return null;
+}
+
+export function extractAgeBands(text) {
+  return ageBands(norm(text));
+}
+
 function ageBands(s) {
-  const parts = s.split(/[/;|،]/).map((p) => p.trim()).filter(Boolean);
-  if (parts.length < 2) return null;
+  const headers = [...s.matchAll(AGE_HEADER_RE)];
+  if (headers.length < 2) return null;
+  // متنِ پیش از نخستین برچسب سنی نباید عدد داشته باشد (حفظ P114: «< 4.0 / 70-90 years: < 4.0»
+  // و جلوگیری از مخلوط شدن عدد مقدار یا ردیف مجاور با بازهٔ سنی).
+  const lead = s.slice(0, headers[0].index).trim();
+  if (/\d/.test(lead)) return null;
+  if (lead && !/^(?:age|ages|سن|male|men|مرد|reference|ref|normal|محدوده)?\s*:?$/i.test(lead)) return null;
+
   const out = [];
-  for (const p of parts) {
-    let m = p.match(AGE_SEG_RE), from, to, seg;
-    if (m) {
-      from = +m[1]; to = +m[2]; seg = m[3];
-      if (!(from < to)) return null;
-    } else if ((m = p.match(AGE_OPEN_RE))) {
-      const op = m[1], n = +m[2];
-      if (op === "<" || op === "≤") { from = 0; to = op === "<" ? n - 1 : n; }
-      else { from = op === ">" ? n + 1 : n; to = Infinity; }
-      seg = m[3];
-    } else if ((m = p.match(AGE_PLUS_RE))) {
-      from = +m[1]; to = Infinity; seg = m[2];
-    } else return null;
-    const b = parseOneBand(seg);
+  for (let i = 0; i < headers.length; i++) {
+    const h = headers[i];
+    const bounds = parseAgeHeaderMatch(h);
+    if (!bounds) return null;
+    const valStart = h.index + h[0].length;
+    const valEnd = i + 1 < headers.length ? headers[i + 1].index : s.length;
+    const rawSeg = s.slice(valStart, valEnd).replace(/^[\s:：\-–—=]+/, "").replace(/[\s/;|،,]+$/, "").trim();
+    if (!rawSeg) return null;
+    const b = parseOneBand(rawSeg);
     if (!b) return null;
-    out.push({ from, to, seg: p, band: { ...b, label: null } });
+    const fullSeg = s.slice(h.index, valEnd).replace(/[\s/;|،,]+$/, "").trim();
+    out.push({ from: bounds.from, to: bounds.to, seg: fullSeg, band: { ...b, label: null } });
   }
   return out;
+}
+
+/** قالب نمایشی یک باند عددی (دو‌طرفه یا یک‌طرفه) با حفظ دقیق عملگر شمول/عدم شمول. */
+export function formatTmBand(b) {
+  if (!b) return null;
+  if (b.lo != null && b.hi != null) return `${b.lo}–${b.hi}`;
+  if (b.hi != null) return `${b.hiStrict ? "<" : "≤"}${b.hi}`;
+  if (b.lo != null) return `${b.loStrict ? ">" : "≥"}${b.lo}`;
+  return null;
 }
 /** بخشِ چاپ‌شدهٔ مالِ این سن («60-69 y: < 4.5») یا null — برای نقل در متن (N53: بازه‌ای که حکم داد). */
 const inBand = (age) => (x) => age >= x.from && age < x.to + 1;
@@ -199,10 +241,27 @@ export function tmVerdictOf(key, u) {
   const verdict = u.state === "noref" ? (printed(u.reference) ? "unreadable" : "noref") : u.state;
   return verdict in FA ? verdict : null;
 }
+function resolvedTmRange(u, engineOut) {
+  if (!printed(u?.reference)) return { range: null, band: null, fullPrintedRange: null, ageBand: null };
+  const rawRef = String(u.reference).trim();
+  const parsed = parseTmRange(rawRef, engineOut?.sex ?? null, engineOut?.age ?? null);
+  const ageSeg = ageBandSegment(rawRef, engineOut?.age ?? null);
+  if (parsed.kind === "single" && parsed.bands.length === 1) {
+    const b = parsed.bands[0];
+    // برای بازه‌های سنی چندباندی (PSA)، فقط بازهٔ انتخاب‌شدهٔ سن بیمار در `range` می‌نشیند
+    // تا هیچ نموداری عدد سن (مثل 40-49) را به اشتباه بازهٔ مرجع نخواند.
+    const range = isAgeBandedRange(rawRef) ? formatTmBand(b) : rawRef;
+    return { range, band: b, fullPrintedRange: rawRef, ageBand: ageSeg };
+  }
+  return { range: rawRef, band: null, fullPrintedRange: rawRef, ageBand: ageSeg };
+}
+
 /** برچسبِ فارسیِ حکم + بازهٔ چاپ‌شده — نمای تخصصی (expert.js) همین را می‌خواند تا با نمای ساده دو روایت نشود. */
-export function tmDisplay(key, u) {
+export function tmDisplay(key, u, engineOut = null) {
   const verdict = tmVerdictOf(key, u);
-  return verdict ? { verdict, fa: faOf(verdict, u), range: printed(u.reference) ? String(u.reference).trim() : null } : null;
+  if (!verdict) return null;
+  const r = resolvedTmRange(u, engineOut);
+  return { verdict, fa: faOf(verdict, u), range: r.range };
 }
 
 const AB_FA = { above: FA.above, within: FA.within, below: FA.within, pos: "مثبت", neg: "منفی" };
@@ -252,6 +311,15 @@ export function autoAbRows(engineOut) {
   });
 }
 
+const TM_LAB_STATUS = {
+  above: "high",
+  below: "low",
+  within: "normal",
+  between: "unknown",
+  noref: "not_evaluable",
+  unreadable: "not_evaluable",
+};
+
 /**
  * ردیف‌های تومورمارکر به شکلِ اعضای `_engine.tests` (contracts/engine-tests-tumor-rows.md). فقط نمای نمایشی:
  * engineOut دست نمی‌خورد، پس score/phenoAge/urgency/has_critical همان می‌ماند. `abnormal: null` ⇒ «بی‌حکم»، نه «طبیعی» (Principle II).
@@ -262,12 +330,50 @@ export function tumorMarkerRows(engineOut) {
   for (const [key, u] of Object.entries(engineOut?.ungraded ?? {})) {
     const verdict = tmVerdictOf(key, u);
     if (!verdict) continue;
+    const r = resolvedTmRange(u, engineOut);
+    const unitInfo = normalizeUnitDisplay(u.unit, { testKey: key });
+    const numericValue = !u.cmp && Number.isFinite(u.value);
+    const labStatus = TM_LAB_STATUS[verdict] ?? "unknown";
+    const labValid = Boolean(r.band) && (verdict === "above" || verdict === "below" || verdict === "within");
+    const labRangeObj = r.band
+      ? {
+          source: "printed",
+          sourceLabel: r.ageBand ? `بازهٔ چاپ‌شدهٔ آزمایشگاه (${r.ageBand})` : "بازهٔ چاپ‌شدهٔ آزمایشگاه",
+          unit: unitInfo.display,
+          rawUnit: unitInfo.raw,
+          low: r.band.lo ?? null,
+          high: r.band.hi ?? null,
+          lowInclusive: r.band.lo != null ? !r.band.loStrict : null,
+          highInclusive: r.band.hi != null ? !r.band.hiStrict : null,
+          label: formatTmBand(r.band),
+          valid: labValid,
+          status: labStatus,
+          statusFa: faOf(verdict, u),
+          reason: labValid ? null : faOf(verdict, u),
+        }
+      : {
+          source: "printed",
+          sourceLabel: "بازهٔ چاپ‌شدهٔ آزمایشگاه",
+          unit: unitInfo.display,
+          rawUnit: unitInfo.raw,
+          low: null,
+          high: null,
+          lowInclusive: null,
+          highInclusive: null,
+          label: r.fullPrintedRange,
+          valid: false,
+          status: labStatus,
+          statusFa: faOf(verdict, u),
+          reason: faOf(verdict, u),
+        };
     rows.push({
       key,
       name: faName(key),
       value: u.cmp ? u.shown : u.value,
-      unit: u.unit ?? null,
-      range: printed(u.reference) ? String(u.reference).trim() : null,
+      unit: unitInfo.display,
+      ...(unitInfo.raw ? { rawUnit: unitInfo.raw } : {}),
+      range: r.range,
+      ...(r.ageBand ? { ageBand: r.ageBand, fullPrintedRange: r.fullPrintedRange } : {}),
       refSource: "printed",
       abnormal: verdict === "above" || verdict === "below" ? true : verdict === "within" ? false : null,
       dir: verdict === "above" ? "high" : verdict === "below" ? "low" : null,
@@ -277,6 +383,26 @@ export function tumorMarkerRows(engineOut) {
       nearLimit: false,
       source: "tumor_marker_printed",
       verdict,
+      ranges: {
+        lab: labRangeObj,
+        engine: {
+          source: "azmayar",
+          sourceLabel: "بازهٔ مرجع آزمایار اپ",
+          unit: unitInfo.display,
+          low: null,
+          high: null,
+          lowInclusive: null,
+          highInclusive: null,
+          label: null,
+          valid: false,
+          status: "unknown",
+          statusFa: "بازهٔ مستقل در آزمایار اپ تعریف نشده است",
+          reason: "ارزیابی بر پایهٔ بازهٔ چاپ‌شدهٔ کیت آزمایشگاه است",
+        },
+        discordant: false,
+        chartable: numericValue && labValid,
+        chartReason: numericValue && labValid ? null : faOf(verdict, u),
+      },
       // specs/020 (P132): فقط پرچم؛ abnormal/dir/fa/verdict دست نمی‌خورند. جمله در psa_result است.
       ...(key.startsWith("PSA_") && engineOut?.sex === "F" ? { sexMismatch: true } : {}),
     });

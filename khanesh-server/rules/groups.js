@@ -129,7 +129,42 @@ export const RULE_GROUP = Object.freeze(Object.fromEntries(
 ));
 
 /** گروهِ یک یافته. یافتهٔ ناشناخته (مثلاً تورهای unmatched/unexplained) ⇒ general، یعنی آخر. */
-export const groupOf = (f) => RULE_GROUP[f?.rule_id] ?? "general";
+export const groupOf = (f) => RULE_GROUP[f?.rule_id ?? f?.pattern] ?? "general";
+
+const RBC_ELEVATION_RULES = new Set(["erythrocytosis", "erythrocytosis_who_screen", "hct_rbc_high"]);
+const ANEMIA_IRON_RULES = new Set([
+  "severe_anemia_crisis", "macrocytic_anemia", "folate_deficiency", "microcytic_anemia",
+  "normocytic_anemia", "low_rbc_hct_without_anemia", "spherocytes_dat", "spherocytosis_likely",
+  "melena_microcytic_anemia", "iron_deficiency_panel", "anemia_chronic_disease", "hemolysis_pattern",
+  "hemolytic_anemia_possible", "overt_b12_deficiency", "borderline_b12_deficiency",
+  "transferrin_abnormal", "iron_markers_high", "anemia_hb_alone", "iron_low_alone",
+  "tibc_high", "tibc_low", "zpp_high", "stfr_index", "hgb_sex_unknown",
+]);
+
+/**
+ * عنوانِ واقعی هر گروه بر اساس ماهیت یافته‌های فعال همان گروه.
+ * افزایش Hb/Hct/RBC هرگز زیر عنوان «کم‌خونی و آهن» قرار نمی‌گیرد:
+ *   • صرفاً افزایش شاخص‌های گلبول قرمز ⇒ «افزایش شاخص‌های گلبول قرمز»
+ *   • یافته‌های مختلط یا غیراختصاصیِ بدون کم‌خونی/آهن ⇒ «بررسی شاخص‌های گلبول قرمز»
+ *   • کم‌خونی یا اختلال آهن بدون افزایش ⇒ «کم‌خونی و آهن»
+ */
+export function groupTitleFor(groupId, findings = []) {
+  const grp = GROUP_BY_ID[groupId];
+  if (!grp) return null;
+  if (groupId !== "anemia") return grp.fa;
+  const active = (findings ?? []).filter((f) => !f.supplementary && !f.minor && groupOf(f) === "anemia");
+  if (!active.length) return grp.fa;
+  const ids = active.map((f) => f.rule_id ?? f.pattern);
+  const hasElevation = ids.some((id) => RBC_ELEVATION_RULES.has(id));
+  const hasAnemiaIron = ids.some((id) => ANEMIA_IRON_RULES.has(id));
+  if (hasElevation && ids.every((id) => RBC_ELEVATION_RULES.has(id))) {
+    return "افزایش شاخص‌های گلبول قرمز";
+  }
+  if (hasElevation || !hasAnemiaIron) {
+    return "بررسی شاخص‌های گلبول قرمز";
+  }
+  return grp.fa;
+}
 
 // «بخشِ محوری»: مهم‌ترین گروه اول می‌آید و بقیه به ترتیبِ ثابت. معیار: بالاترین فوریتِ یافته‌های گروه؛ در تساوی، گروهِ علتِ
 // سیستمیک (تیروئید، قند، هیپوفیز/فوق‌کلیه، شمارشِ خون) که علتِ یافته‌های گروه‌های دیگر است؛ بعد ترتیبِ ثابت. «general» هرگز محوری نیست.
@@ -311,7 +346,12 @@ export class GroupedText {
       });
       if (uniq.length !== sents.length) t = uniq.join(" ");
       const grp = GROUP_BY_ID[g];
-      if (grp.cues && !grp.cues.some((c) => normalizeFa(splitSentences(t)[0] ?? "").includes(normalizeFa(c)))) t = `${grp.fa}: ${t}`;
+      const title = groupTitleFor(g, this.findings);
+      // اگر گروه مربوط به افزایش گلبول‌های قرمز است و مدل بازنویسی اشتباهاً «کم‌خونی و آهن» نوشت، عنوان اصلاح شود.
+      if (g === "anemia" && title && title !== grp.fa) {
+        t = t.replace(/^(?:دربارهٔ?\s+|در\s+بررسی\s+)?کم‌?خونی\s+و\s+آهن\s*[:،]?\s*/u, `${title}: `);
+      }
+      if (grp.cues && title && !grp.cues.some((c) => normalizeFa(splitSentences(t)[0] ?? "").includes(normalizeFa(c)))) t = `${title}: ${t}`;
       out.push(t);
     }
     if (this.closing) out.push(this.closing);

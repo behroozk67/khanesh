@@ -239,7 +239,30 @@
 }
 .kd-val--abnormal { background: #c2570c; box-shadow: 0 2px 8px rgba(194, 87, 12, 0.3); }
 .kd-val--critical { background: var(--kd-bad); box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35); }
+.kd-val--discordant { background: #5b45d6; box-shadow: 0 2px 8px rgba(91, 69, 214, 0.3); }
 .kd-val--unknown { background: #7c8199; }
+.kd-text--discordant { color: #5b45d6; font-weight: 600; }
+.kd-tag--discordant { background: rgba(91, 69, 214, 0.12); color: #5b45d6; }
+.kd-row__unit { display: inline-block; margin-inline-start: 4px; font-size: 10.5px; color: var(--kd-sub); font-weight: 400; }
+.kd-track--dual { height: 28px; }
+.kd-band--lab { top: 2px; height: 9px; bottom: auto; background: rgba(15, 118, 110, 0.38); border: 1px solid #0f766e; border-radius: 3px; }
+.kd-band--app { top: 15px; height: 9px; bottom: auto; background: rgba(47, 74, 224, 0.32); border: 1px solid #2f4ae0; border-radius: 3px; }
+.kd-band--lab-single { background: rgba(15, 118, 110, 0.32); border: 1px solid #0f766e; border-radius: 3px; }
+.kd-band.is-open-low { border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; background-image: linear-gradient(90deg, transparent, currentColor 18%); }
+.kd-band.is-open-high { border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.kd-thr { position: absolute; top: -2px; bottom: -2px; width: 2px; border-left: 2px dashed #b45309; z-index: 2; pointer-events: none; }
+.kd-legendbar { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; font-size: 11.5px; color: var(--kd-sub); }
+.kd-legendbar__item { display: inline-flex; align-items: center; gap: 5px; }
+.kd-swatch { display: inline-block; width: 14px; height: 8px; border-radius: 2px; }
+.kd-swatch--lab { background: rgba(15, 118, 110, 0.38); border: 1px solid #0f766e; }
+.kd-swatch--app { background: rgba(47, 74, 224, 0.32); border: 1px solid #2f4ae0; }
+.kd-swatch--thr { width: 2px; height: 12px; border-left: 2px dashed #b45309; }
+.kd-row__ranges { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.kd-rangechip { font-size: 12px; color: #2a2f48; }
+.kd-rangechip em { font-style: normal; color: var(--kd-blue-ink); }
+.kd-rangechip--muted { color: var(--kd-sub); }
+.kd-row__thresholds { display: flex; flex-direction: column; gap: 4px; width: 100%; padding-top: 6px; border-top: 1px dashed rgba(42, 47, 72, 0.14); }
+.kd-thr-note { font-size: 11.5px; color: #92400e; }
 .kd-row__detail {
   display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   margin: 2px 0 6px; padding: 6px 10px; border-radius: 8px;

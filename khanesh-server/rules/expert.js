@@ -11,7 +11,8 @@
 // ⚠️ کلیدِ خامِ موتور و شناسهٔ قاعده سریالایز نمی‌شوند (N8، E2، X3) — برچسبِ یافته همان headline است.
 // ============================================================
 import { faName } from "./names.js";
-import { getUnit } from "./refs.js";
+import { getRowRangeMeta } from "./referenceContext.js";
+import { canonicalUnitForTest } from "./unitDisplay.js";
 import { sourceList } from "./guidelines.js";
 import { RULES, HIDDEN_FINDINGS, alreadyMeasured } from "./patterns.js";
 import { dropSubsumedTests, URGENCY_FA, buildEngineRecommendations, phraseSuggestion } from "./prompt.js";
@@ -70,16 +71,20 @@ function nameOf(key) {
 
 function testRow(g, engineOut) {
   const { printed, derived_from, unit_assumed } = printedOf(g.test, g, engineOut);
+  const meta = getRowRangeMeta(engineOut, g.test);
+  const refCtx = engineOut.referenceContext?.[g.test] ?? null;
   return {
     name: nameOf(g.test),
     printed,
     ...(unit_assumed !== undefined ? { unit_assumed } : {}),
-    graded: { value: g.value, unit: getUnit(g.test) ?? null },
+    graded: { value: g.value, unit: meta?.unit ?? canonicalUnitForTest(g.test, null) ?? null },
     derived_from,
     // P198-۱: بازهٔ بزرگسالِ قندِ تصادفی برای نوزاد نشان داده نمی‌شود (همان خوانندهٔ جدولِ نمای ساده)؛ بازهٔ برگه می‌ماند.
     engine_range: neonatalGlucoseRange(engineOut, g)?.range ?? g.range ?? null,
-    printed_range: engineOut.printedRanges?.[g.test] ?? g.printedRange ?? null,
+    printed_range: refCtx?.lab ?? engineOut.printedRanges?.[g.test] ?? g.printedRange ?? null,
     range_source: neonatalGlucoseRange(engineOut, g) ? null : g.refSource ?? null,
+    ...(meta?.ranges ? { ranges: meta.ranges } : {}),
+    ...(meta?.clinicalThresholds?.length ? { clinical_thresholds: meta.clinicalThresholds } : {}),
     status_fa: g.fa ?? null,
     level: g.level ?? null,
     ctcae_grade: g.ctcaeGrade ?? null,
@@ -87,9 +92,9 @@ function testRow(g, engineOut) {
   };
 }
 
-function ungradedRow(key, u, ab) {
+function ungradedRow(key, u, ab, engineOut = null) {
   // P208: Anti-Tg/TRAb هم همان برچسبِ نمای ساده («بدون حکم» کنارِ «بالا» دو روایت بود).
-  const tm = tmDisplay(key, u) ?? ab;   // specs/019: تومورمارکرِ دارای حکم «بدون حکم» نیست؛ همان برچسب و بازهٔ نمای ساده (دو روایت نشود)
+  const tm = tmDisplay(key, u, engineOut) ?? ab;   // specs/019: تومورمارکرِ دارای حکم «بدون حکم» نیست؛ همان برچسب و بازهٔ نمای ساده (دو روایت نشود)
   return {
     name: nameOf(key),
     printed: u?.value != null ? { value: u.value, unit: u.unit ?? null } : null,
@@ -218,9 +223,9 @@ export function buildExpertView(engineOut, patternOut, score) {
   const tests = [
     ...graded.filter((g) => g.abnormal).map((g) => testRow(g, engineOut)),
     ...graded.filter((g) => !g.abnormal).map((g) => testRow(g, engineOut)),
-    ...Object.entries(engineOut?.ungraded ?? {}).map(([k, u]) => ungradedRow(k, u, abRows.get(k))),
+    ...Object.entries(engineOut?.ungraded ?? {}).map(([k, u]) => ungradedRow(k, u, abRows.get(k), engineOut)),
     // P210: نتیجهٔ واژه‌ایِ خودایمنی (ANA «Negative») در ungraded نمی‌نشیند.
-    ...autoRows.filter((r) => !engineOut?.ungraded?.[r.key]).map((r) => ungradedRow(r.key, { value: r.titreText ?? r.value, unit: r.unit }, r)),
+    ...autoRows.filter((r) => !engineOut?.ungraded?.[r.key]).map((r) => ungradedRow(r.key, { value: r.titreText ?? r.value, unit: r.unit }, r, engineOut)),
     // P198-۴: CRPِ کیفی — همان خوانندهٔ جدولِ نمای ساده (crpQualRow).
     ...((c) => (c ? [{ name: nameOf(c.key), printed: { value: c.raw, unit: null }, graded: null, derived_from: null, engine_range: null,
       printed_range: null, range_source: null, status_fa: c.fa, level: null, ctcae_grade: null, grading_source: null }] : []))(crpQualRow(engineOut)),

@@ -21,7 +21,7 @@ import { unitAllowed, isUnitGuardCandidate, isUnitGuardTarget, isEmergencyTracke
 // فقط برای سنجیدنِ «هر خوانشِ ممکن»ِ عددِ بی‌واحد با خودِ موتور (specs/003، B3). patterns.js هیچ‌چیز از
 // adapter.js نمی‌خواند، پس چرخهٔ import نیست.
 import { runPatterns } from "./patterns.js";
-import { references } from "./referenceContext.js";
+import { references, buildRowRangeMeta, attachRowRangeMeta } from "./referenceContext.js";
 import { conditionIds } from "./conditions.js";
 import { faName } from "./names.js";
 import { computePhenoAge } from "./pheno_age.js";
@@ -4241,11 +4241,15 @@ export function runEngine(ocr, opts = {}) {
     const pair = raw.match(/^\s*(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\s*$/);
     return pair && Number(pair[1]) >= Number(pair[2]);
   }).map(g=>g.test);
-  const referenceContext = references(graded, referenceRows, {
-    age, sex, pregnant, sexConflict: sheetSex && sex && sheetSex !== sex,
+  const refCtxOpts = {
+    age, sex, pregnant: pregnantF, sexConflict: sheetSex && sex && sheetSex !== sex,
     knownDiabetes: conditions.includes("dm2") || conditions.includes("dm1"),
-  });
-  return {
+    conditions,
+    printedRanges,
+  };
+  const referenceContext = references(graded, referenceRows, refCtxOpts);
+  const rowRangeMeta = buildRowRangeMeta(graded, referenceRows, refCtxOpts);
+  const out = {
     ...(suspectIntervals.length ? { suspectIntervals } : {}),
     ...(verification.length ? { verification } : {}),
     ...(verificationSoft.length ? { verificationSoft } : {}),
@@ -4329,6 +4333,7 @@ export function runEngine(ocr, opts = {}) {
     abnormal: graded.filter((g) => g.abnormal),
     ...(tests._ddimer_ratio != null ? { _ddimer_uln_ratio: tests._ddimer_ratio } : {}),
   };
+  return attachRowRangeMeta(out, rowRangeMeta);
 }
 
 /** P110-ج: املای واحدِ چاپ‌شده برای نقل در متن — فقط اگر شکلِ واحد دارد (حرف/عدد/«/»/«%»، حداکثر ۱۶ نویسه). متنِ خامِ OCR
