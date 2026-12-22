@@ -1,0 +1,52 @@
+name: Production release
+on:
+  push:
+    branches: [ops/production-deploy, release/production]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: khanesh-production
+  cancel-in-progress: false
+jobs:
+  tests:
+    if: github.ref == 'refs/heads/release/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run test:coverage
+        working-directory: khanesh-server
+      - run: npm ci && npm run lint && npm run build
+        working-directory: khanesh
+  release:
+    if: always() && (github.ref == 'refs/heads/ops/production-deploy' || (github.ref == 'refs/heads/release/production' && needs.tests.result == 'success'))
+    needs: tests
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 35
+    env:
+      SSH_PRIVATE_KEY: ${{ secrets.PROD_SSH_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+    steps:
+      - name: Authenticate and verify deployment endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SSH_PRIVATE_KEY:?Configure PROD_SSH_KEY}"
+          : "${SSH_KNOWN_HOSTS:?Configure PROD_SSH_KNOWN_HOSTS}"
+          umask 077
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$d/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          ssh_args=(-F /dev/null -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+          ssh "${ssh_args[@]}" khdeploy@87.107.130.42 verify
+          if [[ "$GITHUB_REF" == refs/heads/release/production ]]; then
+            ssh "${ssh_args[@]}" khdeploy@87.107.130.42 "deploy $GITHUB_SHA"
+            ssh "${ssh_args[@]}" khdeploy@87.107.130.42 verify
+          fi
