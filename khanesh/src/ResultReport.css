@@ -90,7 +90,7 @@
   print-color-adjust: exact;
 }
 .krep * { box-sizing: border-box; }
-.krep p { margin: 0 0 1.3mm; text-align: justify; text-align-last: start; }
+.krep p { margin: 0 0 1.3mm; text-align: right; }
 .krep h1, .krep h2, .krep h3 { margin: 0; font-weight: 700; }
 .krep-ico { width: 3mm; height: 3mm; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -220,7 +220,7 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.krep__brief p { margin: 0; font-size: 8.4pt; line-height: 1.6; color: var(--krep-ink); text-align: justify; text-align-last: start; }
+.krep__brief p { margin: 0; font-size: 8.4pt; line-height: 1.6; color: var(--krep-ink); text-align: right; }
 
 /* ---------- کارت‌ها ---------- */
 .krep__grid {

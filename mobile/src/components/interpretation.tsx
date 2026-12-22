@@ -7,8 +7,8 @@ import { type EngineTest, type Interpretation as Text, topicOf } from "@/lib/eng
 import { TopicIcon, isRedTopic } from "./topic-icon";
 import { C, Card, faDigits, styles as u, T } from "./ui";
 
-// Justified so both edges line up; the last line starts at the paragraph's own (right) edge.
-const body = { lineHeight: 28, textAlign: "justify", color: C.chipInk } as const;
+// Right-aligned: Persian paragraphs start at the right edge and never stretch word spacing.
+const body = { lineHeight: 28, textAlign: "right", color: C.chipInk } as const;
 const SHOWN_PARAS = 2;
 const SHOWN_RECS = 3;
 

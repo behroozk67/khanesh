@@ -44,6 +44,7 @@ never reach the model; `general_recommendations` is always `buildEngineRecommend
 **N8 — Engine vocabulary reaching the patient.** Raw keys, «درخواست آزمایش X» around non-tests, already-measured tests re-requested,
 new surfaces (`unitConversions`, `noRef`). Everything through `faName()`; suggest strings in `SUGGEST_TESTS` (exact match, absent row fails open);
 `suggest` holds names of things to order, never sentences; `M32` checks `FA_NAMES` coverage. Quoted English values get a gloss (`applyQualGloss`).
+**Repeat (2026-12-22, commit: this change):** the patient-facing *fallback* strings still said «موتور» and «توضیح آماده‌ای نداریم». `faName()` fixes keys, not implementation vocabulary. The server-side deterministic fallback strings now avoid both, and `rules/text-review.test.js` runs normal, all-negative, uninterpreted, specimen and no-rule panels through that check.
 
 **N9 — Never fix clinical wrongness with a prompt or a bigger model.**
 

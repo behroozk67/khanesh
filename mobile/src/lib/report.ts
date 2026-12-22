@@ -167,8 +167,8 @@ hr{border:0;border-top:1px solid ${L.brand};opacity:.5;margin:6px 0;width:100%}
 .dot{width:10px;height:10px;border-radius:5px;flex:none}
 .line{display:flex;justify-content:space-between;gap:8px}.sub{font-size:12px;color:${L.muted}}
 .band{position:relative;display:flex;direction:ltr;height:8px;gap:2px;margin-top:6px}.band i{display:block}.band b{position:absolute;top:-3px;width:14px;height:14px;border-radius:7px;margin-left:-7px;border:3px solid;background:#fff}
-.para{margin-top:10px}.ico{display:inline-block;width:26px;height:26px;border-radius:13px;vertical-align:middle}.para p{margin:4px 0 0;text-align:justify}
-.rec{margin:6px 0;text-align:justify}
+.para{margin-top:10px}.ico{display:inline-block;width:26px;height:26px;border-radius:13px;vertical-align:middle}.para p{margin:4px 0 0;text-align:right}
+.rec{margin:6px 0;text-align:right}
 .crit{border-color:${L.bad};background:${L.badSoft}}
 .fold{font-weight:700;margin:10px 0 2px}
 </style></head><body>

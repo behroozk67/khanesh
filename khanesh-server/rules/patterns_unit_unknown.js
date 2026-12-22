@@ -65,7 +65,7 @@ function rangeText(p) {
 const UNREAD = "واحد روی برگه خوانده نشد";
 function clauseFor(u, urgency) {
   const text = clauseCore(u, urgency);
-  return u.printedUnit ? text.replace(UNREAD, `واحدِ چاپ‌شده («${u.printedUnit}») برای این آزمایش شناخته‌شده نیست`) : text;
+  return u.printedUnit ? text.replace(UNREAD, `واحدِ چاپ‌شده («${u.printedUnit}») برای این آزمایش شناسایی نشد`) : text;
 }
 function clauseCore(u, urgency) {
   // `urgency` = فوریتِ نهاییِ یافته (همان که action را می‌سازد)، نه فوریتِ این ردیف.
@@ -104,7 +104,7 @@ export const RULES_UNIT_UNKNOWN = [
       }
       if (rows.every(([, u]) => u.basis === "printed_range" && u.position === "within" && !u.neonatal)) {
         const line = rows.map(([k, u]) => `${faName(k)} ${fmt(u.value)}: داخلِ بازهٔ مرجعِ چاپ‌شدهٔ آزمایشگاه (${rangeText(u.printed)}) است` +
-          (u.printedUnit ? `؛ واحدِ چاپ‌شده («${u.printedUnit}») برای این آزمایش شناخته‌شده نیست` : "؛ واحدش روی برگه چاپ نشده")).join("؛ ");
+          (u.printedUnit ? `؛ واحدِ چاپ‌شده («${u.printedUnit}») برای این آزمایش شناسایی نشد` : "؛ واحدش روی برگه چاپ نشده")).join("؛ ");
         return {
           pattern: "unit_unknown_values",
           urgency: "routine",

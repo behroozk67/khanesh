@@ -170,7 +170,7 @@ test("M379: PDW/P-LCR/PTِ کنترلِ تنها «هیچ‌کدام از مقا
     const { e, r } = res(rows);
     assert.equal(runPatterns(e).findings.length, 0, JSON.stringify(rows));
     assert.doesNotMatch(r.summary + r.interpretation, /نتایج آزمایش شما در محدوده طبیعی است|^هیچ‌کدام از مقادیر خارج از محدوده مرجع نیست/, JSON.stringify(rows));
-    assert.match(r.interpretation, /سنجیده نمی‌شوند/);
+    assert.match(r.interpretation, /ارزیابی نمی‌شوند/);
   }
   const ok = res([row("Hb", 14, "g/dL")]).r;
   assert.equal(ok.summary, "نتایج آزمایش شما در محدوده طبیعی است.", "گاردِ مخالف: برگهٔ عادی دست نخورد");

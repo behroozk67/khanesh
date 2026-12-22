@@ -506,7 +506,7 @@ test("V38: «Up to: 6» با دونقطه خوانده می‌شود؛ CRP ۵ IU
   // خارج از بازهٔ چاپی: جملهٔ قدیمی نمی‌آید ولی یافتهٔ کامل می‌ماند
   const out = find(run([r("T3", "3.2", "mmol/L", "0.52 - 2.1"), r("TSH", "3.0", "mIU/L")]).p, "unit_unknown_values");
   assert.ok(!out.minor);
-  assert.match(out.must_say, /واحدِ چاپ‌شده \(«mmol\/L»\) برای این آزمایش شناخته‌شده نیست.*بیرون از محدودهٔ مرجعی/);
+  assert.match(out.must_say, /واحدِ چاپ‌شده \(«mmol\/L»\) برای این آزمایش شناسایی نشد.*بیرون از محدودهٔ مرجعی/);
 });
 
 test("V39: micg/dl = µg/dL (T4، آهن، TIBC، روی)؛ /hpf چسبیده به نام؛ Microcytosis «Slightly»", () => {

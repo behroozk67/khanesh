@@ -546,7 +546,7 @@ export default function ResultView({ result, asText, asList }) {
               <section key={index} className="prose-block">
                 <h3>{asText(row.name)} · <bdi dir="ltr">{asText(String(row.value))} {asText(c.unit)}</bdi></h3>
                 <div>بازهٔ چاپی آزمایشگاه <bdi dir="ltr">{asText(c.lab)}</bdi></div>
-                <div>بازهٔ مرجع موتور <bdi dir="ltr">{asText(c.engine)}</bdi></div>
+                <div>بازهٔ مرجع آزمایار اپ <bdi dir="ltr">{asText(c.engine)}</bdi></div>
                 {c.decision && <div>بازهٔ پیش‌دیابت در غربالگری بزرگسالان {asText(c.decision)}</div>}
               </section>
             );

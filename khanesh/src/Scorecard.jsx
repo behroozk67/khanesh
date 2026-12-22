@@ -118,7 +118,7 @@ export default function Scorecard({ groups, ctx, urgency, hasNumbers }) {
               <span aria-hidden="true">{urgency === "emergency" ? "⚠" : "•"}</span>
               {urg.label}
             </span>
-            <span className="score-urgency-note">— جمع‌بندیِ قاعده‌های موتور برای کلِ برگه</span>
+            <span className="score-urgency-note">— جمع‌بندیِ ارزیابی برای کلِ برگه</span>
           </p>
 
           {out === 0 && (

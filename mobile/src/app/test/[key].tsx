@@ -111,7 +111,7 @@ export default function TestPage() {
   );
 }
 
-const body = { lineHeight: 26, textAlign: "justify" } as const;
+const body = { lineHeight: 26, textAlign: "right" } as const;
 
 function Blocks({ blocks }: { blocks: Block[] }) {
   return (

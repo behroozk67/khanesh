@@ -755,9 +755,9 @@ export function runPatterns(engineOut) {
       blocks_others: hasCritical,
       headline: "بعضی از نتایج خارج از محدوده طبیعی هستند",
       must_say:
-        `${netAbnormal.length} مورد خارج از محدوده مرجع است` +
+        `${netAbnormal.length} مورد خارج از محدودهٔ مرجع است` +
         (worst ? `، از جمله ${faName(worst.test)} با مقدار ${worst.value} (طبیعی ${worst.range})` : "") +
-        ". برای این ترکیب توضیح آماده‌ای نداریم.",
+        ". برای این ترکیب توضیح اختصاصی در حال حاضر در دسترس نیست.",
       action: hasCritical
         ? "همین امروز با پزشک تماس بگیرید و این برگه را همراه ببرید."
         : hasMarked

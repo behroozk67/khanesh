@@ -81,7 +81,7 @@ export default function EntryGrid({
 
         <span className="ref-hint" id={`ref-${k}`}>
           {isPediatricMonths(months)
-            ? "محدودهٔ مرجعِ کودک در پیش‌نمایش نیست؛ تفسیر با موتور."
+            ? "محدودهٔ مرجعِ کودک در پیش‌نمایش نیست؛ تفسیر با آزمایار اپ."
             : <>محدودهٔ مرجع: <span className="num">{r.low}–{r.high}</span></>}
         </span>
 

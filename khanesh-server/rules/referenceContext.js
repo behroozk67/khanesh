@@ -49,7 +49,7 @@ export function references(graded,rows,ctx){
       if(k==="HBA1C"&&g.value>=5.7&&g.value<6.5)decision="۵٫۷ تا ۶٫۴ درصد";
     }
     if(!decision && lab.lo===lo && lab.hi===hi)continue;
-    const note=faName(k)+" با مقدار "+g.value+" "+position[labState]+" محدودهٔ چاپ‌شدهٔ آزمایشگاه ("+lab.label+") و "+position[engineState]+" محدودهٔ مرجع موتور ("+engine+") است."+
+    const note=faName(k)+" با مقدار "+g.value+" "+position[labState]+" محدودهٔ چاپ‌شدهٔ آزمایشگاه ("+lab.label+") و "+position[engineState]+" محدودهٔ مرجعِ آزمایار اپ ("+engine+") است."+
       (decision?" در غربالگری بزرگسالان، "+decision+" بازهٔ پیش‌دیابت است. برای تأیید نتیجه با پزشک مشورت کنید.":"");
     result[k]={lab:lab.label,engine,unit:units[k],labState,engineState,decision,note};
   }
@@ -58,7 +58,7 @@ export function references(graded,rows,ctx){
 export function referenceRow(e,g){
   const c=e.referenceContext?.[g.test];
   if(!c)return {};
-  const row={referenceContext:c,refSource:"آزمایشگاه ("+c.lab+")، مرجع موتور ("+c.engine+")"+(c.decision?"، معیار غربالگری پیش‌دیابت ("+c.decision+")":"")};
+  const row={referenceContext:c,refSource:"آزمایشگاه ("+c.lab+")، مرجع آزمایار اپ ("+c.engine+")"+(c.decision?"، معیار غربالگری پیش‌دیابت ("+c.decision+")":"")};
   if(!g.abnormal&&c.labState!=="within")Object.assign(row,{abnormal:null,verdict:"context",nearLimit:false,fa:"خارج از محدودهٔ چاپ‌شدهٔ آزمایشگاه"});
   return row;
 }

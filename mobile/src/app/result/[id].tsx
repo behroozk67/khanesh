@@ -117,7 +117,7 @@ export default function Result() {
       {!e.tests && (
         <Card style={{ borderColor: C.bad, backgroundColor: C.badSoft }}>
           <T b style={{ color: C.bad }}>این نتیجه کامل نیست</T>
-          <T>جزئیات موتور تفسیر در این پاسخ نیست و ممکن است یافتهٔ فوری دیده نشود. به این نتیجه اتکا نکنید و برگه را دوباره تفسیر کنید.</T>
+          <T>جزئیات ارزیابی در این پاسخ نیست و ممکن است یافتهٔ فوری دیده نشود. به این نتیجه اتکا نکنید و برگه را دوباره تفسیر کنید.</T>
         </Card>
       )}
       <InterpretationCards text={text} tests={e.tests ?? []} />

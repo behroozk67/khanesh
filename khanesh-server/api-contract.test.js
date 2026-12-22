@@ -780,7 +780,7 @@ test("T16: مسیرِ گراف با USE_GRAPH خاموش در دسترس نیس�
   assert.match(String(body.error || ""), /USE_GRAPH/, "پیام باید بگوید چه چیزی خاموش است");
 });
 
-test("T202: غلظتِ آلبومینِ ادرار کنارِ ACR نه در هشدارِ «تفسیرشان نمی‌کند» است نه در unread (P202)", async () => {
+test("T202: غلظتِ آلبومینِ ادرار کنارِ ACR نه در هشدارِ «تفسیر تخصصی‌شان در حال حاضر در دسترس نیست» است نه در unread (P202)", async () => {
   const { status, body } = await analyze({
     patient: { age: 58, sex: "F" },
     tests: [{ name: "HbA1c", value: 6.4, unit: "%" }, { name: "Urine Albumin (Microalbumin)", value: 12, unit: "mg/L" }, { name: "Albumin/Creatinine Ratio", value: 14, unit: "mg/g" }],
@@ -788,7 +788,7 @@ test("T202: غلظتِ آلبومینِ ادرار کنارِ ACR نه در هش
   assert.equal(status, 200);
   const w = (body?.ocr_warnings ?? []).join(" ");
   assert.match(w, /غلظتِ آلبومینِ ادرار جداگانه تفسیر نمی‌شود/);
-  assert.doesNotMatch(w, /تفسیرشان نمی‌کند/);
+  assert.doesNotMatch(w, /تفسیر تخصصی‌شان در حال حاضر در دسترس نیست/);
   assert.deepEqual(body._engine.unread, []);
 });
 
@@ -798,8 +798,31 @@ test("T205: Non-HDLِ چاپ‌شده‌ای که متن همان عدد را ت
     tests: [{ name: "Cholesterol Total", value: 248, unit: "mg/dL" }, { name: "HDL Cholesterol", value: 34, unit: "mg/dL" }, { name: "Non-HDL Cholesterol", value: 214, unit: "mg/dL" }],
   });
   assert.equal(status, 200);
-  assert.doesNotMatch((body?.ocr_warnings ?? []).join(" "), /تفسیرشان نمی‌کند/);
+  assert.doesNotMatch((body?.ocr_warnings ?? []).join(" "), /تفسیر تخصصی‌شان در حال حاضر در دسترس نیست/);
   assert.deepEqual(body._engine.unread, []);
+});
+
+test("T205b: هشدارِ ردیفِ تفسیرنشده واژهٔ داخلی ندارد و نامِ ردیف را می‌گوید", async () => {
+  const { status, body } = await analyze({
+    patient: { age: 40, sex: "M" },
+    tests: [{ name: "Hemoglobin", value: 14, unit: "g/dL" }, { name: "Zzqx Marker", value: 5, unit: "" }],
+  });
+  assert.equal(status, 200);
+  const w = (body.ocr_warnings ?? []).join(" ");
+  assert.match(w, /این تست‌ها را وارد کردید، ولی تفسیر تخصصی‌شان در حال حاضر در دسترس نیست: Zzqx Marker/);
+  assert.doesNotMatch(w, /موتور/);
+});
+
+test("T205c: هشدارِ عکسِ ردیفِ تفسیرنشده همان عبارتِ تازه را دارد", async () => {
+  const { status, body } = await analyzePhoto(
+    { sex: "مرد", age: "40" },
+    { sex: "مرد", age: "40 سال" },
+    [{ name: "Hemoglobin", value: "14", unit: "g/dL" }, { name: "Zzqx Marker", value: "5", unit: "" }],
+  );
+  assert.equal(status, 200);
+  const w = (body.ocr_warnings ?? []).join(" ");
+  assert.match(w, /این تست‌ها از برگه خوانده شدند، ولی تفسیر تخصصی‌شان در حال حاضر در دسترس نیست: Zzqx Marker/);
+  assert.doesNotMatch(w, /موتور/);
 });
 
 // ════════════════════════════════════════════════════════════
@@ -1269,7 +1292,7 @@ test("L24b: برگهٔ ادرارِ منفی با یک ردیفِ ناخوانا
       ["Leuko estr", "negative"], ["Ketone", "negative"], ["Sp.Gravity", "1.0"]].map(([name, value]) => ({ name, value, unit: "" })));
   assert.equal(r.status, 200);
   assert.equal(r.body.summary, "بخشی از این برگه تفسیر نشد. این به معنای «طبیعی» بودن آن بخش نیست.");
-  assert.match(r.body.interpretation, /ردیفِ این برگه را خواند و در آن‌ها یافتهٔ غیرعادی ندید/);
+  assert.match(r.body.interpretation, /در \d+ ردیفِ خوانده‌شدهٔ این برگه یافتهٔ غیرعادی دیده نشد/);
   assert.match(r.body.interpretation, /Sp\.Gravity/);
   assert.doesNotMatch(JSON.stringify(r.body), /هیچ‌کدام از مقادیرِ این برگه را نشناخت|رقیق/);
   assert.equal(r.body.has_critical, false);
@@ -1297,7 +1320,7 @@ test("T59: ادرارِ کاملاً منفی و تروپونینِ منفیِ �
   assert.match(bg.body.summary, /تفسیر نشد/);
 });
 
-test("L22b: ظاهرِ ادرارِ کدر با نامِ فارسی نام برده می‌شود؛ Yellow/Clear و Mixed در «تفسیرشان نمی‌کند» نیستند", async () => {
+test("L22b: ظاهرِ ادرارِ کدر با نامِ فارسی نام برده می‌شود؛ Yellow/Clear و Mixed در «تفسیر تخصصی‌شان در حال حاضر در دسترس نیست» نیستند", async () => {
   // برگهٔ ترکیبیِ LIS از عکس می‌آید (فرمِ دستی رنگ/ظاهر را فقط با kind: "urine" نگه می‌دارد).
   const r = await analyzePhoto({ sex: "زن", age: "40" }, { sex: "زن", age: "40 سال" },
     [["Color", "Yellow"], ["Appearance", "Turbid"], ["Nitrite", "Negative"], ["Leuko estr", "negative"], ["Sp.Gravity", "1.020"],
@@ -1306,7 +1329,7 @@ test("L22b: ظاهرِ ادرارِ کدر با نامِ فارسی نام بر�
   const w = (r.body.ocr_warnings ?? []).join(" ");
   assert.match(w, /ظاهرِ ادرار «Turbid» \(کدر\)/, w);
   assert.match(w, /ردیفِ «Mixed» \(10\)/, w);
-  assert.doesNotMatch(w, /Yellow|تفسیرشان نمی‌کند/, w);
+  assert.doesNotMatch(w, /Yellow|تفسیر تخصصی‌شان در حال حاضر در دسترس نیست/, w);
 });
 
 test("T43: dm2 فقط وقتی «لحاظ‌شده» است که شاخه‌اش واقعاً یافته ساخت — برگهٔ فقط-CBC آن را در context نمی‌آورد (FR-016)", async () => {
@@ -1463,15 +1486,15 @@ test("T53: fenceData — «</test_results>» یا «<patient_info>» در متن
 
 // ─────────── specs/014 (P87، مرحلهٔ الف): ادرارِ ۲۴ساعته و مایعاتِ بدن «شناخته» می‌شوند، تفسیر نه ───────────
 // 🔴 روی درختِ پیش از specs/014 هر سه قرمز: همهٔ ردیف‌ها unmapped ⇒ «هیچ‌کدام … را نشناخت» و بی‌خطِ «شناخته شدند».
-const SPECIMEN_PREFIX = "این مقادیر شناخته شدند، ولی موتور هنوز تفسیرشان نمی‌کند";
-test("T54: برگهٔ فقط-ادرارِ ۲۴ساعته — «شناخته شد»، نه «نشناخت»؛ بی‌حکمِ «طبیعی است»، بی‌فراخوانیِ مدل (N18، SC-004)", async () => {
+const SPECIMEN_PREFIX = "این مقادیر خوانده شدند، ولی تفسیر تخصصی آن‌ها هنوز در دسترس نیست";
+test("T54: برگهٔ فقط-ادرارِ ۲۴ساعته — «خوانده شد»، نه «نشناخت»؛ بی‌حکمِ «طبیعی است»، بی‌فراخوانیِ مدل (N18، SC-004)", async () => {
   const t = (name, value) => ({ name, value, unit: "" });
   const r = await analyze({ patient: { age: 25, sex: "F" },
     tests: [t("Urine Volume/24h", "1700"), t("Urine Prot/24h", "153"), t("Urine Cr/24h", "700")] });
   assert.equal(r.status, 200);
   assert.equal(llmCalls, 0, "مدل صدا زده شد");
   assert.equal(r.body.has_critical, false);
-  assert.match(r.body.interpretation, /این مقادیر شناخته شدند \(ادرار ۲۴ساعته یا مایع بدن\)/);
+  assert.match(r.body.interpretation, /این مقادیر خوانده شدند \(ادرار ۲۴ساعته یا مایع بدن\)/);
   assert.doesNotMatch(r.body.interpretation, /نشناخت/);
   assert.ok((r.body.ocr_warnings ?? []).some((w) => w.startsWith(SPECIMEN_PREFIX) && /پروتئین ادرار ۲۴ساعته 153/.test(w)),
     JSON.stringify(r.body.ocr_warnings));
@@ -1497,7 +1520,7 @@ test("T56: پنلِ طبیعی + پروتئینِ ۲۴ساعته — «چند م
   const r = await analyze({ ...PANEL_NORMAL, tests: [...PANEL_NORMAL.tests, { name: "Urine Prot/24h", value: "153", unit: "" }] });
   assert.equal(r.status, 200);
   assert.equal(llmCalls, 0);
-  assert.equal(r.body.summary, "مقادیری که موتور می‌سنجد در محدودهٔ طبیعی‌اند، ولی چند مقدارِ این برگه تفسیر نشدند.");
+  assert.equal(r.body.summary, "نتایج ارزیابی‌شده در محدودهٔ طبیعی‌اند، ولی چند مقدارِ این برگه تفسیر نشدند.");
   assert.match(r.body.interpretation, /پروتئین ادرار ۲۴ساعته/);
 });
 
@@ -1946,7 +1969,7 @@ test("T216: P216 — ردیفِ نشناختهٔ بیرون از بازهٔ چا
   assert.deepEqual(body._engine.unread, ["CA 12S"]);
   assert.doesNotMatch(body.summary, /فقط CA 19-9/);
   // جمع‌بندیِ خودِ یافته (CA 19-9) درست است ⇒ جملهٔ ردیفِ نشناخته افزوده می‌شود، نه جایگزین.
-  assert.equal(body.summary, "CA 19-9 روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده است. یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست و در بیماری‌های خوش‌خیم هم دیده می‌شود. ردیفِ «CA 12S» (52 U/mL، محدودهٔ چاپ‌شده < 35) بیرون از محدودهٔ چاپ‌شدهٔ خودش است، ولی موتور آن را نشناخت و تفسیر نکرد؛ حتماً آن را به پزشک نشان دهید.");
+  assert.equal(body.summary, "CA 19-9 روی برگهٔ شما بالاتر از محدودهٔ چاپ‌شده است. یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست و در بیماری‌های خوش‌خیم هم دیده می‌شود. ردیفِ «CA 12S» (52 U/mL، محدودهٔ چاپ‌شده < 35) بیرون از محدودهٔ چاپ‌شدهٔ خودش است، ولی تفسیر تخصصی آن در حال حاضر در دسترس نیست؛ حتماً آن را به پزشک نشان دهید.");
   assert.ok(body.ocr_warnings.some((w) => w.includes("عددِ «CA 12S» (52 U/mL) بیرون از محدودهٔ چاپ‌شدهٔ همان ردیف (< 35) است.")), body.ocr_warnings.join(" | "));
 });
 
@@ -1984,7 +2007,7 @@ test("T216c: P216 — تنها ردیفِ غیرطبیعی نشناخته است
 test("T216d: P216 — یافتهٔ دیگر بی‌جمع‌بندیِ موتور + ردیفِ نشناختهٔ بیرون از بازه ⇒ جمع‌بندیِ مدل جایگزین می‌شود", async () => {
   const { body } = await analyzePhotoSays("فقط هموگلوبین پایین است.", [{ name: "Hemoglobin", value: "9.5", unit: "g/dL", reference: "12 - 16" }, S29_ROWS()[0]]);
   assert.equal(body._engine.urgency, "this_week");
-  assert.equal(body.summary, "ردیفِ «CA 12S» (52 U/mL، محدودهٔ چاپ‌شده < 35) بیرون از محدودهٔ چاپ‌شدهٔ خودش است، ولی موتور آن را نشناخت و تفسیر نکرد؛ حتماً آن را به پزشک نشان دهید. یافته‌های دیگرِ این برگه: هموگلوبینِ شما پایین‌تر از حد طبیعی است (کم‌خونی).");
+  assert.equal(body.summary, "ردیفِ «CA 12S» (52 U/mL، محدودهٔ چاپ‌شده < 35) بیرون از محدودهٔ چاپ‌شدهٔ خودش است، ولی تفسیر تخصصی آن در حال حاضر در دسترس نیست؛ حتماً آن را به پزشک نشان دهید. یافته‌های دیگرِ این برگه: هموگلوبینِ شما پایین‌تر از حد طبیعی است (کم‌خونی).");
   assert.doesNotMatch(body.summary, /فقط هموگلوبین/);
 });
 
@@ -2000,7 +2023,7 @@ test("T219: P219 — مدل متنِ تومورمارکرِ بالا را اند
   assert.match(body.interpretation, /یک عددِ بالا در تومورمارکر تشخیصِ سرطان نیست/);
 });
 
-test("T220: P220 (S31) — کشتِ «Culture/Colony Count» خوانده می‌شود: جمع‌بندی از کشت، نه «تفسیرشان نمی‌کند»، نه «ظاهرِ کدرِ توضیح‌داده‌نشده»", async () => {
+test("T220: P220 (S31) — کشتِ «Culture/Colony Count» خوانده می‌شود: جمع‌بندی از کشت، نه «تفسیر تخصصی‌شان در حال حاضر در دسترس نیست»، نه «ظاهرِ کدرِ توضیح‌داده‌نشده»", async () => {
   const U = "Urine Analysis", C = "Urine Culture";
   const rows = [["Appearance", "Cloudy", "", "Clear", U], ["Nitrite", "Positive", "", "Negative", U], ["Leukocyte Esterase", "2+", "", "Negative", U],
     ["WBC", "25-30", "/HPF", "0 - 5", U], ["RBC", "4-6", "/HPF", "0 - 2", U], ["Bacteria", "Many", "", "Not Seen", U], ["Epithelial Cells", "1-2", "/HPF", "", U],
