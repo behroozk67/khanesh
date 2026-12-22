@@ -16,9 +16,12 @@ test('LYM printed limit and severity are independent',()=>{
     if(value===3.3){
       const p=runPatterns(e);
       assert.ok(!p.findings.some(f=>f.pattern==='viral_lymphocytosis'));
-      const f=p.findings.find(f=>f.pattern==='unmatched_abnormal');
+      assert.ok(!p.findings.some(f=>f.pattern==='unmatched_abnormal'));
+      const f=p.findings.find(f=>f.pattern==='mild_lymphocytosis_range_only');
+      assert.ok(f);
+      assert.equal(f.urgency,'routine');
       assert.match(f.must_say,/3300/);
-      assert.doesNotMatch(f.headline+f.must_say,/جداگانه توضیح|مورد دیگر هم|توضیحِ آماده/);
+      assert.doesNotMatch(f.headline+f.must_say,/جداگانه توضیح|مورد دیگر هم|توضیحِ آماده|توضیح اختصاصی در حال حاضر در دسترس نیست/);
     }
   }
 });
@@ -48,9 +51,16 @@ test('multiline PSA age bands with different limits',()=>{
 });
 test('mixed report includes the other result exactly once',()=>{
  const e=run([['LYM#',3.3,'10^3/uL','1-2.8'],['PSA',1,'ng/mL','0-4']]);
- const f=runPatterns(e).findings.find(f=>f.pattern==='unexplained_abnormal');
+ const f=runPatterns(e).findings.find(f=>f.pattern==='mild_lymphocytosis_range_only');
+ assert.ok(f);
  assert.equal(f.must_say.match(/3300/g)?.length,1);
- assert.doesNotMatch(f.headline+f.must_say,/جداگانه توضیح|مورد دیگر هم|توضیحِ آماده/);
+ assert.ok(!runPatterns(e).findings.some(x=>x.pattern==='unexplained_abnormal'));
+ // کنترل تور unexplained_abnormal برای ردیف واقعاً بی‌قاعده کنار یک یافتهٔ دیگر
+ const e2=run([['Retic',2.0,'%','0.5-1.5'],['PSA',1,'ng/mL','0-4']]);
+ const u=runPatterns(e2).findings.find(x=>x.pattern==='unexplained_abnormal');
+ assert.ok(u);
+ assert.equal(u.must_say.match(/2(?:\.0)?/g)?.length,1);
+ assert.doesNotMatch(u.headline+u.must_say,/جداگانه توضیح|مورد دیگر هم|توضیحِ آماده/);
 });
 test('units attached to the printed value are split and guarded without stopping other rows',()=>{
  const e=runDisplayed(63,'M',[
