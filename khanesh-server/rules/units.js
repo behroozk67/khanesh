@@ -514,7 +514,10 @@ function parseSegment(seg) {
     .replace(/(up\s*to|less\s*than|کمتر\s*از)\s*:?/g, '<')
     // «تا 480» (فقط در آغاز؛ «10 تا 20» جداکنندهٔ بازه است و RANGE_RE آن را می‌خواند).
     .replace(/^\s*تا\s*:?/, '<').replace(/(more\s*than|greater\s*than|بیشتر\s*از)\s*:?/g, '>')
-    .replace(/[()[\]]/g, ' ').replace(/^[^\d<>≤≥]+/, '').trim();
+    .replace(/[()[\]]/g, ' ')
+    // P248: پسوندهای واحدِ رقم‌دار در انتهای بازه («>=60 mL/min/1.73 m²»، «150-450 ×10^3/µL»، «/mm3») پیش‌تر با `\D*$` رد می‌شدند.
+    .replace(/\s*(?:ml\/min\/1\.73\s*m(?:2|²)|(?:×|\*|x)?\s*10\s*\^?\s*\d+\s*\/[^\s]+|\/(?:mm|cm|m)(?:3|2|³|²)|10\s*\^?\s*\d+\/[^\s]+)\s*$/i, '')
+    .replace(/^[^\d<>≤≥]+/, '').trim();
   let m;
   if ((m = s.match(RANGE_RE))) { const lo = +m[1], hi = +m[2]; return lo < hi ? { lo, hi } : null; }
   if ((m = s.match(UPPER_RE))) return { lo: null, hi: +m[1] };
@@ -543,7 +546,7 @@ export function parseReference(str, sex = null, age = null) {
   // برگهٔ HIS (۲۰۲۶-۱۱-۱۱): باندهای سنی («Adult : <65year: up to 480 >65year: up to 530»، «Male… Children… newborn…»).
   const banded = parseLabelledBands(s, sex, age);
   if (banded !== undefined) return banded;
-  const parts = s.split(/(male|female|(?<![a-z])[mf](?![a-z])|مرد|زن)/);
+  const parts = s.split(/(male|female|(?<![a-z/])m(?![a-z²³23])|(?<![a-z/])f(?![a-z])|مرد|زن)/);
   if (parts.length > 1) {
     // برچسب *بعد* از عدد («13-17 (M) 12-15 (F)») یا برچسبِ سوم («Child»): جفت‌کردنِ برچسب و بازه مبهم است —
     // پیش‌تر به مردِ بیمار بازهٔ زن را می‌داد (بازبینی). شاهد نیست.

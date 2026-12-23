@@ -8,7 +8,7 @@
 //   ۴. استنتاج سن و جنسیت
 // ============================================================
 
-import { ketoneReading, BILI_T_EMERGENCY_MGDL } from "./patterns_utils.js";
+import { ketoneReading, BILI_T_EMERGENCY_MGDL, qualVerdict, CENSORED_LT_RE, CENSORED_GT_RE, valueSaysExplicitNeg } from "./patterns_utils.js";
 import { getRef, getRefSource, getUnit, ckdEpiEgfr, REPRO_HORMONE_KEYS, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE,
   inNeonatalRedCellPeriod, NEONATAL_NO_ADULT_FALLBACK, isNeonate, TSH_PREGNANCY_SOURCE } from "./refs.js";
 import { evaluate } from "./grade.js";
@@ -26,7 +26,8 @@ import { conditionIds } from "./conditions.js";
 import { faName } from "./names.js";
 import { computePhenoAge } from "./pheno_age.js";
 // سیلندرِ ادرار (specs/005). patterns_utils.js هم چیزی از adapter.js نمی‌خواند.
-import { routeSerology, isFecalBloodName } from "./serology.js";
+import { routeSerology, isFecalBloodName, autoKeyOf, thyroidAbKeyFor } from "./serology.js";
+import { detectOcrRowCopies, checkCrossFieldInvariants } from "./ocrInvariants.js";
 // P117: کانالِ مشاهده‌های توصیفیِ مدفوع (رنگ/قوام/بقایای غذایی/مخاط/خونِ آشکار/تخم/کیست).
 import { stoolFieldOf } from "./stool.js";
 import { isPrenatalSheet, prenatalClaim, prenatalItem, parseRiskDenominator, parseRiskCategory, parseGaDays, parseNasalBone } from "./prenatal.js";
@@ -1554,17 +1555,22 @@ export function ambiguousThousands(v) {
 //    حدِ پایین، اگر حدِ پایین > ۰)، طبیعی یا غیرطبیعی بودنش معلوم نیست؛ «>x» وقتی x کمتر از حدِ بالا باشد. نامعلوم ⇒ «تفسیر نشدند»
 //    (unmapped)، نه عددِ ساختگی. فقط وقتی واحدِ ردیف خالی یا همان واحدِ موتور است (مقایسه با بازهٔ متعارف فقط آن‌وقت معنا دارد).
 function censoredIndeterminate(engineKey, t, v, ocr) {
-  const cm = String(t.value ?? "").trim().match(/^(<|≤|>|≥|کمتر\s*از|بیشتر\s*از)/);
-  if (!cm || v == null) return false;
-  // واحدِ چاپ‌شده‌ای که تبدیل نمی‌خواهد (TSH «mIU/L» = «µU/mL») هم مقایسه با بازهٔ موتور را معنادار می‌کند؛ فقط واحدی که تبدیل می‌شود (SI) کنار می‌رود.
+  const raw = String(t.value ?? "").trim();
+  const isLt = CENSORED_LT_RE.test(raw);
+  const isGt = !isLt && CENSORED_GT_RE.test(raw);
+  if ((!isLt && !isGt) || v == null) return false;
+  // P248: پس از تبدیلِ SI به متعارف هم مقایسه انجام می‌شود تا «<X» در واحدِ SI از این گارد رد نشود و «بالا» نشود.
   const pu = String(t.unit ?? "").trim();
-  if (pu && toConventional(engineKey, v, t.unit).converted) return false;
+  let valCheck = v;
+  if (pu) {
+    const conv = toConventional(engineKey, v, t.unit);
+    if (conv.converted) valCheck = conv.value;
+  }
   // P179 (بازبینیِ کد): همان بازه‌ای که درجه‌بندی می‌کند — «TSH <0.2» در بارداری با کفِ ۰٫۱ نامعین است، نه «پایینِ قطعی» با کفِ ۰٫۴.
   const sexC = inferSex(ocr);
   const ref = getRef(engineKey, sexC, inferAge(ocr) ?? 40, { pregnant: inferPregnant(ocr) && sexC === "F", gestWeeks: inferGestWeeks(ocr) });
   if (!Array.isArray(ref)) return false;
-  const less = /^(<|≤|کمتر)/.test(cm[1]);
-  return less ? (v > ref[1] || (ref[0] > 0 && v > ref[0])) : v < ref[1];
+  return isLt ? (valCheck > ref[1] || (ref[0] > 0 && valCheck > ref[0])) : valCheck < ref[1];
 }
 const SEX_UNKNOWN_OWN_POLICY = new Set(["CREAT", "PRL", "U_CA"]);   // M11 (P106)
 // M24 (P106): صدکِ ۹۹ِ hs-cTnT = ۱۴ ng/L = ۰٫۰۱۴ µg/L (Roche Elecsys hs-TnT؛ Fourth Universal Definition of MI، ۲۰۱۸).
@@ -2012,6 +2018,8 @@ export function ocrToEngineInput(ocr) {
   };
   // مقدارِ خامِ «<2» / «>1000»: برای نقلِ درست در متن (N5)؛ عدد فقط برای حکم است.
   const rawText = {};
+  const censoredLtKeys = new Set();
+  const explicitNegRows = {};
   const semenPages = detectSemenPages(ocr?.tests || []);
   // صفحهٔ مخلوط: اگر همان صفحه نشانگرِ CBC هم دارد، WBC/RBCِ آن مالِ خون می‌ماند (M104c) —
   // همان احتیاطِ صفحهٔ ادرار: «هر شاهدی از خون، دست نزن».
@@ -2061,9 +2069,22 @@ export function ocrToEngineInput(ocr) {
   // «Total 100 %» زیرِ فرمولِ گلبولِ سفید جمعِ درصدهاست که دستگاه چاپ می‌کند، نه آزمایش (گزارشِ کاربر ۲۰۲۶-۱۰-۱۶: هشدارِ «Total را
   //   تفسیر نمی‌کند» نویز بود). فقط با ردیفِ ٪ِ افتراقی روی برگه و مقدارِ ۹۸ تا ۱۰۲ کنار گذاشته می‌شود؛ «Total» ِ دیگر (پروتئین؟ بیلی‌روبین؟)
   //   در «تفسیر نشدند» می‌ماند — حدس‌زدنِ «تامِ چه؟» همان خطایی است که پیش‌تر به بیمار رسیده بود.
+  // P248: تشخیص کپی‌شدنِ ردیف توسط OCR (مثلاً Ferritin روی Thyroglobulin با عدد، واحد و بازهٔ کاملاً یکسان روی یک صفحه).
+  const resolveInvariantKey = (name) => {
+    const k = norm(name);
+    if (/^(?:serum)?(?:thyroglobulin)(?:level|assay|conc|concentration|protein)?$|^تیروگلوبولین$/.test(k)) return "THYROGLOBULIN";
+    return autoKeyOf(k) ?? thyroidAbKeyFor(k) ?? thyroidAbKeyFor(name) ?? mapKey(k) ?? null;
+  };
+  const copyCheck = detectOcrRowCopies(ocr?.tests || [], resolveInvariantKey);
+  const ocrInvariantWarnings = [...copyCheck.warnings];
+  for (const sk of copyCheck.suppressedKeys) verificationSoft.add(sk);
+
   const diffPctOnSheet = (ocr?.tests || []).some((x) => /^(neut|neutrophils?|lymph|lymphocytes?|mono|monocytes?|eos|eosinophils?|baso|basophils?|seg|segmented)/.test(norm(x.name)));
-  for (let t of ocr?.tests || []) {
+  const rawRows = ocr?.tests || [];
+  for (let rowIdx = 0; rowIdx < rawRows.length; rowIdx++) {
+    let t = rawRows[rowIdx];
     if (!t?.name) continue;
+    if (copyCheck.suppressedIndices.has(rowIdx)) continue;
     curRow = { name: t.name };
     {
       const tw = twinRoutes.get(t);
@@ -2278,7 +2299,10 @@ export function ocrToEngineInput(ocr) {
       if (vk !== undefined) {
         if (vk && numeric) {
           tests[vk] = nv;
-          if (/^[<≤]/.test(cleaned)) rawText[vk] = cleaned; // «<1»: عدد برای حکم، متنِ خام برای نقل (N5)
+          if (CENSORED_LT_RE.test(cleaned)) {
+            censoredLtKeys.add(vk);
+            rawText[vk] = cleaned; // «<1»: عدد برای حکم، متنِ خام برای نقل (N5)
+          }
         } else if (vk) {
           // «Sickle test: Positive»، «HbS: Detected» — شناخته‌شده، بی‌بازه، هرگز عددِ ساختگی (N6).
           if (!noReader.includes(vk)) noReader.push(vk);
@@ -2666,8 +2690,16 @@ export function ocrToEngineInput(ocr) {
     //    اگر مقدار عددی باشد، به کلید عددی TROPONIN_I بفرست تا با مرجع
     //    [0, 0.6] سنجیده شود. اگر کلمه‌ای (positive/مثبت) باشد، کیفی بماند.
     if (/troponin|ctn[it]|hs.?ctn|^tn[it]$|cardiactroponin|تروپونین/.test(key)) {
+      if (valueSaysExplicitNeg(t.value)) {
+        qual[t.name] = String(t.value);
+        continue;
+      }
       const tv = toNum(t.value);
       if (tv != null) {
+        if (CENSORED_LT_RE.test(String(t.value ?? ""))) {
+          censoredLtKeys.add("TROPONIN_I");
+          rawText.TROPONIN_I = String(t.value).trim();
+        }
         t = resolveRowUnit("TROPONIN_I", t, tv);
         if (!t) continue;
         // 🔴 باگ واقعی، کلاسِ N3 — و جهتش «اورژانسِ کاذب» بود، نه سکوت.
@@ -2716,6 +2748,14 @@ export function ocrToEngineInput(ocr) {
         if (tests._trop_hs && tests._trop_uln == null && /ctnt|^tnt$|^hstnt|troponint|تروپونینt/.test(key)) {
           tests._trop_uln = TNT_HS_99TH_UGL;
           tests._trop_uln_tnt = true;
+        }
+        // P248: تروپونینِ سانسورشده («<50 ng/L» یا «<0.10 ng/mL») وقتی عددِ پس از `<` از حدِ ۹۹ام بیشتر است، نامعین است و نباید اورژانسِ MI بزند.
+        if (censoredLtKeys.has("TROPONIN_I")) {
+          const cut = tests._trop_hs ? (tests._trop_uln ?? 0.03) : (tests._trop_conv_uln ?? 0.6);
+          if (tests.TROPONIN_I > cut) {
+            delete tests.TROPONIN_I;
+            unmapped.push(t.name);
+          }
         }
       } else {
         qual[t.name] = String(t.value);
@@ -2769,19 +2809,28 @@ export function ocrToEngineInput(ocr) {
       const nv = toNum(t.value);
       // «3+» و «+++» عدد نیستند حتی اگر toNum رقمی از آن‌ها دربیاورد.
       const looksGraded = /\+/.test(String(t.value));
-      if (nv != null && !looksGraded && ek === "CRP_Q" && censoredIndeterminate(ek, t, nv, ocr)) { unmapped.push(t.name); continue; }
+      // P248: مقدارِ صریحِ «Negative/Non-Reactive» در کنار عدد (مثل «12 (Negative)» یا «0.3 Non-Reactive») کیفیِ منفی است، نه عددِ بالا.
+      if (valueSaysExplicitNeg(t.value)) {
+        qual[t.name] = String(t.value);
+        continue;
+      }
       if (nv != null && !looksGraded) {
+        if (censoredIndeterminate(ek, t, nv, ocr)) { unmapped.push(t.name); continue; }
         if (ek === "CRP_Q") { t = resolveRowUnit("CRP_Q", t, nv); if (!t) continue; }
+        const crpIsMgDl = ek === "CRP_Q" && /mg\/dl/i.test(String(t.unit || ""));
+        const nvCheck = crpIsMgDl ? +(nv * BRANCH_FACTORS.CRP_MGDL_TO_MGL).toFixed(1) : nv;
+        if (crpIsMgDl && censoredIndeterminate(ek, { ...t, unit: "mg/L" }, nvCheck, ocr)) { unmapped.push(t.name); continue; }
+        if (CENSORED_LT_RE.test(String(t.value ?? ""))) {
+          censoredLtKeys.add(ek);
+          rawText[ek] = String(t.value).trim();
+        }
         // specs/023 (P136، G1): بازهٔ چاپ‌شدهٔ RF پیش از continue ثبت می‌شود تا PRINTED_FIRST_KEYS آن را ببیند.
         if (ek === "RF" && t.reference && !("RF" in printedRefsAll)) printedRefsAll.RF = String(t.reference);
         // P235 (d4410d73): بازهٔ چاپیِ CRP_Q (در واحدِ mg/L) و اطمینانِ کم پیش از continue ثبت می‌شوند.
-        const crpIsMgDl = ek === "CRP_Q" && /mg\/dl/i.test(String(t.unit || ""));
         if (ek === "CRP_Q" && !crpIsMgDl && t.reference && !("CRP_Q" in printedRefsAll)) printedRefsAll.CRP_Q = String(t.reference);
         if (t.confidence === "low") lowConfidence.add(ek);
         // mg/dL → mg/L برای CRP (برگه‌های ایرانی هر دو را می‌دهند)
-        tests[ek] = crpIsMgDl
-          ? +(nv * BRANCH_FACTORS.CRP_MGDL_TO_MGL).toFixed(1)
-          : nv;
+        tests[ek] = nvCheck;
       } else {
         qual[t.name] = String(t.value);
       }
@@ -3015,7 +3064,16 @@ export function ocrToEngineInput(ocr) {
       }
       // بی‌واحد/ناشناخته دیگر اینجا نمی‌رسد: resolveRowUnit بالا آن را «نامعلوم» کرده است.
     }
-    if (/^\s*[<>≤≥]/.test(String(t.value ?? ""))) rawText[engineKey] = String(t.value).trim();
+    if (CENSORED_LT_RE.test(String(t.value ?? ""))) {
+      censoredLtKeys.add(engineKey);
+      rawText[engineKey] = String(t.value).trim();
+    } else if (CENSORED_GT_RE.test(String(t.value ?? ""))) {
+      rawText[engineKey] = String(t.value).trim();
+    }
+    if (valueSaysExplicitNeg(t.value)) {
+      explicitNegRows[engineKey] = { name: t.name, value: String(t.value).trim() };
+      rawText[engineKey] = String(t.value).trim();
+    }
 
     // اوره را همان‌طور که هست نگه می‌داریم و با محدودهٔ مرجعِ خودِ اوره تفسیر می‌کنیم
     // (نه تبدیل به BUN). تبدیل ÷۲.۱۴ فقط داخلی و صرفاً برای شاخصِ BUN/Cr می‌ماند.
@@ -3307,6 +3365,9 @@ export function ocrToEngineInput(ocr) {
     serologyAssay,
     unitUnknown,
     rawText,
+    censoredLtKeys,
+    explicitNegRows,
+    ocrInvariantWarnings,
     unmapped,
     noReader,
     noReaderValues,
@@ -3511,7 +3572,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationUnits, verificationSoft, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, censoredLtKeys, explicitNegRows, ocrInvariantWarnings, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationUnits, verificationSoft, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -3605,9 +3666,9 @@ export function runEngine(ocr, opts = {}) {
   for (const k of noReader) ungraded[k] = { value: noReaderValues[k], reason: "no_range" };
   // specs/012 (P68، C1): Anti-Tg/TRAb فقط در برابرِ بازهٔ چاپ‌شدهٔ همان ردیف — دلیلِ یکتا «assay_printed» (N25: هیچ خوانندهٔ دیگری این دلیل را نمی‌خواند).
   for (const [k, a] of Object.entries(serologyAssay ?? {})) ungraded[k] = { value: a.value, cmp: a.cmp, shown: a.shown, unit: a.unit, state: a.state, raw: a.raw, reference: a.reference, ...(a.name ? { name: a.name } : {}), ...(a.titre ? { titre: true } : {}), reason: "assay_printed" };
-  const hcgCensoredLt = /^[<≤]/.test(String(rawText.HCG ?? "").trim());
+  const hcgCensoredLt = CENSORED_LT_RE.test(String(rawText.HCG ?? "")) || valueSaysExplicitNeg(rawText.HCG);
   const hcgPositive = (tests.HCG != null && !hcgCensoredLt && tests.HCG > HCG_POSITIVE_ABOVE) ||
-    Object.entries(qual).some(([k, v]) => HCG_QUAL_NAME_RE.test(k) && /pos|positive|مثبت|\+/i.test(String(v)));
+    Object.entries(qual).some(([k, v]) => HCG_QUAL_NAME_RE.test(k) && qualVerdict(v).state === "pos");
   const FEMALE_CYCLE_KEYS = new Set(["LH", "FSH", "E2", "PROG"]);
 
   // واحدِ نامعلوم (specs/003): سنجیده نمی‌شود. `alt` حکمِ «طبیعی/غیرطبیعی» در *هر* سیستمِ واحد است
@@ -3961,6 +4022,33 @@ export function runEngine(ocr, opts = {}) {
     }
   }
 
+  // ═══ P248: قاعدهٔ نشکستنیِ سراسری برای مقادیرِ «<X» و «Negative/Non-Reactive» ═══
+  // هیچ تستی با عملگر «<»/«≤» یا واژهٔ صریحِ منفی/غیرواکنش‌گر هرگز نباید در جدول/موتور حکمِ «بالا/مثبت» بگیرد.
+  for (let i = graded.length - 1; i >= 0; i--) {
+    const g = graded[i];
+    if (g.dir !== "high") continue;
+    if (explicitNegRows?.[g.test]) {
+      const nr = explicitNegRows[g.test];
+      qual[nr.name] = nr.value;
+      graded.splice(i, 1);
+    } else if (censoredLtKeys?.has(g.test)) {
+      const rawName = referenceRows?.[g.test]?.name || faName(g.test);
+      if (rawName && !unmapped.includes(rawName)) unmapped.push(rawName);
+      graded.splice(i, 1);
+    }
+  }
+  // برای ردیف‌های «<X» که در موتور طبیعی مانده‌اند، نشانگر censoredLt ثبت می‌شود و اگر بازهٔ چاپی آزمایشگاه سقفِ پایین‌تری داشته باشد، نباید labState="high" بگیرد.
+  if (censoredLtKeys?.size) {
+    for (const g of graded) {
+      if (!censoredLtKeys.has(g.test)) continue;
+      g.censoredLt = true;
+      const rr = referenceRows?.[g.test];
+      if (!rr?.reference) continue;
+      const pr = parseReference(rr.reference, sex, age);
+      if (pr?.hi != null && g.value > pr.hi) delete referenceRows[g.test];
+    }
+  }
+
   // ═══ نوزاد و دیفِ ناقص (job c138671c، P57) ═══
   // D5/D4: RBC و RDW در دورهٔ گلبول‌های درشتِ نوزادی بازه ندارند (getRef ⇒ null ⇒ بالاتر به noRef رفتند). مالک:
   //   neonatal_reference_context — تا خطِ «محدوده مرجع نداریم» تنها چیزی نباشد که بیمار دربارهٔ آن‌ها می‌خواند.
@@ -4259,7 +4347,13 @@ export function runEngine(ocr, opts = {}) {
   };
   const referenceContext = references(graded, referenceRows, refCtxOpts);
   const rowRangeMeta = buildRowRangeMeta(graded, referenceRows, refCtxOpts);
+  const crossWarnings = checkCrossFieldInvariants(tests, {
+    psaFree: ungraded.PSA_FREE?.value ?? null,
+    psaTotal: ungraded.PSA_TOTAL?.value ?? null,
+  });
+  const allInvariantWarnings = [...(ocrInvariantWarnings ?? []), ...crossWarnings];
   const out = {
+    ...(allInvariantWarnings.length ? { ocrInvariantWarnings: allInvariantWarnings } : {}),
     ...(suspectIntervals.length ? { suspectIntervals } : {}),
     ...(verification.length ? { verification } : {}),
     ...(Object.keys(verificationUnits ?? {}).length ? { verificationUnits } : {}),

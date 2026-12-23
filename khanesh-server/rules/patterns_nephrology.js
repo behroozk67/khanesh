@@ -1,4 +1,4 @@
-import { bloodGlucoseHigh250, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, levelGrade, castAxis, urineCellState, othersSentence , epithelialState , squamousSentence, ungradedFa } from "./patterns_utils.js";
+import { bloodGlucoseHigh250, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, levelGrade, castAxis, urineCellState, othersSentence , epithelialState , squamousSentence, ungradedFa, qualVerdict, CENSORED_LT_RE, valueSaysExplicitNeg } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { bunToUrea, HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE } from "./refs.js";
 import { canBePregnant, mayMenstruate, urineCultureContaminated } from "./patterns_utils.js";
@@ -698,8 +698,10 @@ const RULES_NEPHROLOGY_B = [
       // P196-R (بازبینی): قندِ دو ساعته هم قندِ بالاست (bloodGlucoseHigh250 فقط ناشتا/تصادفی را می‌خواند)؛ hCGِ مثبتِ همان برگه بی پرچمِ
       //   بارداری هم بارداری است (فقط برای *نگفتنِ* eGFR — هیچ تصمیمِ دیگری از آن ساخته نمی‌شود).
       const glu2h = e.graded.find((g) => g.test === "GLU_2H")?.value ?? 0;
-      const hcgPos = e.sex !== "M" && (Number(e.ungraded?.HCG?.value) > HCG_POSITIVE_ABOVE || e.graded.some((g) => /HCG/.test(g.test) && g.value > HCG_POSITIVE_ABOVE) ||
-        Object.entries(e.qual ?? {}).some(([k, v]) => HCG_QUAL_NAME_RE.test(k) && /^(pos|positive|مثبت|\+)/i.test(String(v).trim())));
+      const hcgU = e.ungraded?.HCG;
+      const hcgUNotNeg = hcgU != null && !CENSORED_LT_RE.test(String(hcgU.raw ?? "")) && !valueSaysExplicitNeg(hcgU.raw);
+      const hcgPos = e.sex !== "M" && ((hcgUNotNeg && Number(hcgU.value) > HCG_POSITIVE_ABOVE) || e.graded.some((g) => /HCG/.test(g.test) && g.value > HCG_POSITIVE_ABOVE) ||
+        Object.entries(e.qual ?? {}).some(([k, v]) => HCG_QUAL_NAME_RE.test(k) && qualVerdict(v).state === "pos"));
       const egfrOk = egfr != null && !e.egfrOnSheet && !severe && !e.pregnant && !hcgPos && !prerenal && !bloodGlucoseHigh250(e) && glu2h < 250 && !(ck?.value > 1000);
       // P196 (تصمیمِ کاربر ۲۰۲۶-۱۲-۰۲): زیرِ ۶۰ فقط وقتی «کم شده» گفته می‌شود که نشانهٔ دیگری از آسیبِ کلیه روی برگه باشد (آلبومین/پروتئینِ
       //   ادرار) یا عدد زیرِ ۴۵ باشد؛ ۴۵–۵۹ بی نشانهٔ دیگر در سالمند/زن ممکن است فقط از عضلهٔ کم باشد ⇒ تأیید با تکرار و سیستاتین C

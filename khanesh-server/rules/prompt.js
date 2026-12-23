@@ -15,6 +15,7 @@ import { normalizeFa, splitSentences } from "./coverage.js";
 import { TEST_MEDLINE_MAP, formatMedlineContext } from "./medline.js";
 import { levelGrade } from "./patterns_utils.js";
 import { engineClosingBlocks } from "./printed.js";
+import { qualVerdict } from "./patterns_utils.js";
 import { faName } from "./names.js";
 import { SPECIMEN_FA, FLUID_TYPE_FA } from "./specimen.js";
 import { activeConditionIds, conditionFa } from "./conditions.js";
@@ -33,23 +34,64 @@ import { parseReference } from "./units.js";
 // DeepSeek «CA 125» را «CA 12S» خواند ⇒ ردیف تفسیر نشد و مدل نوشت «فقط CA 19-9 بالاتر است». موتور نمی‌داند آن ردیف چیست، پس
 // فوریت دست نمی‌خورد؛ فقط «بیرون از بازهٔ چاپیِ خودش» گفته می‌شود، و فقط وقتی عدد ساده، بازه پارس‌شدنی و نام یکتا است (N4).
 // نام و عدد متنِ خامِ OCR‌اند و هرگز به مدل نمی‌روند (notes.md)؛ این‌ها پس از پاسخِ مدل در کد گذاشته می‌شوند.
-const plainNum = (v) => {
-  const s = String(v ?? "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace("٫", ".").trim();
-  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
+const parseUnreadNum = (v) => {
+  const s = String(v ?? "")
+    .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/٫/g, ".")
+    .trim();
+  const norm = s
+    .replace(/^(?:[HL]\s+)?(?:<=|=<)\s*/i, "≤ ")
+    .replace(/^(?:[HL]\s+)?(?:>=|=>)\s*/i, "≥ ")
+    .replace(/^(?:[HL]\s+)?(?:(?:less|lower)\s+than\b|کمتر\s*از)\s*/i, "< ")
+    .replace(/^(?:[HL]\s+)?(?:(?:more|greater|higher)\s+than\b|بیشتر\s*از)\s*/i, "> ");
+  const m = norm.match(/^([<>≤≥])?\s*(-?\d+(?:\.\d+)?)(?:\s+[HL])?$/i);
+  if (!m) return null;
+  return { op: m[1] ?? null, n: Number(m[2]) };
 };
+const BENIGN_UNREAD_POS_NAME = /\b(?:rh|rhesus|blood\s*group|abo|immunity)\b|گروه\s*خونی|anti[-\s]?hbs|(?:rubella|measles|mumps|varicella|vzv|cmv|ebv|hsv|toxo|hav)\b.*\bigg\b/i;
+const NEG_REF_RE = /^(?:neg(?:ative)?|non[-\s]?reactive|not\s*detected|undetected|normal|nil|none|منفی|غیر\s*واکنش[‌ ]?گر|طبیعی)$/i;
 export function unreadOutOfRange(names, rows, sex = null, age = null) {
   const out = [];
   for (const name of new Set(names ?? [])) {
     const hits = (rows ?? []).filter((r) => r?.name === name);
     if (hits.length !== 1) continue;
-    const r = hits[0], v = plainNum(r.value), ref = parseReference(r.reference, sex, age);
-    if (v == null || !ref || (ref.lo == null && ref.hi == null)) continue;
-    // بازبینیِ ۲۰۲۶-۱۲-۰۳: «150.000-450.000» (نقطهٔ هزارگان) ۱۵۰–۴۵۰ خوانده می‌شد ⇒ پلاکتِ ۲۵۰۰۰۰ «بیرون از محدوده». مبهم ⇒ ادعا نه (N4).
-    if (v >= 1000 && /\d\.\d{3}(?!\d)/.test(String(r.reference))) continue;
-    if ((ref.hi != null && v > ref.hi) || (ref.lo != null && v < ref.lo))
-      out.push({ name, value: `${String(r.value).trim()}${r.unit ? ` ${r.unit}` : ""}`, reference: String(r.reference).trim(),
-        // P223 (مورد ۵، تصمیمِ مالکِ پروژه بی‌منبع): بیش از ۳ برابرِ سقف یا کمتر از یک‌سومِ کفِ چاپی ⇒ «خیلی بیرون».
-        far: (ref.hi > 0 && v > 3 * ref.hi) || (ref.lo > 0 && v < ref.lo / 3) });
+    const r = hits[0];
+    const pn = parseUnreadNum(r.value);
+    if (pn) {
+      const ref = parseReference(r.reference, sex, age);
+      if (!ref || (ref.lo == null && ref.hi == null)) continue;
+      // بازبینیِ ۲۰۲۶-۱۲-۰۳: «150.000-450.000» (نقطهٔ هزارگان) ۱۵۰–۴۵۰ خوانده می‌شد ⇒ پلاکتِ ۲۵۰۰۰۰ «بیرون از محدوده». مبهم ⇒ ادعا نه (N4).
+      if (pn.n >= 1000 && /\d\.\d{3}(?!\d)/.test(String(r.reference))) continue;
+      // P248: عملگرهای سانسور رعایت می‌شوند — «<10» هرگز بیرون از سقفِ «0-5» نیست؛ ولی «>500» بالای «<100» و «<20» زیرِ «>=60» بیرون‌اند.
+      const isLt = pn.op === "<" || pn.op === "≤";
+      const isGt = pn.op === ">" || pn.op === "≥";
+      const high = ref.hi != null && !isLt && (pn.n > ref.hi || (pn.op === ">" && pn.n >= ref.hi));
+      const low = ref.lo != null && !isGt && (pn.n < ref.lo || (pn.op === "<" && pn.n <= ref.lo));
+      if (high || low) {
+        out.push({
+          name,
+          value: `${String(r.value).trim()}${r.unit ? ` ${r.unit}` : ""}`,
+          reference: String(r.reference).trim(),
+          // P223 (مورد ۵، تصمیمِ مالکِ پروژه بی‌منبع): بیش از ۳ برابرِ سقف یا کمتر از یک‌سومِ کفِ چاپی ⇒ «خیلی بیرون».
+          far: (high && ref.hi > 0 && pn.n > 3 * ref.hi) || (low && ref.lo > 0 && pn.n < ref.lo / 3),
+        });
+      }
+      continue;
+    }
+    // P248: ردیفِ کیفیِ مثبتِ خوانده‌نشده (مثلاً Positive/Reactive/Detected/1+ کنارِ مرجعِ Negative، یا غیرخوش‌خیم) نباید کنار تیتر «همه‌چیز طبیعی است» بنشیند.
+    if (qualVerdict(r.value).state === "pos") {
+      const refStr = String(r.reference ?? "").trim();
+      const refSaysNeg = refStr && NEG_REF_RE.test(refStr);
+      if (refSaysNeg || (!refStr && !BENIGN_UNREAD_POS_NAME.test(String(name)))) {
+        out.push({
+          name,
+          value: String(r.value).trim(),
+          reference: refStr || "منفی/طبیعی",
+          far: false,
+        });
+      }
+    }
   }
   return out;
 }

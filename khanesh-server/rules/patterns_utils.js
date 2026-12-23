@@ -248,6 +248,18 @@ function titreFa(v) {
   return `1/${v}`;
 }
 
+// P248: عملگرهای سانسورِ سراسری («<10»، «<=15»، «less than 10»، «L <10»، «کمتر از ۱۰») و تشخیص صریح منفی/غیرواکنش‌گر در کنار عدد.
+export const CENSORED_LT_RE = /^\s*(?:[HL]\s*)?(?:<|≤|<=|=<|(?:less|lower)\s+than\b|below\b|under\b|up\s*to\b|کمتر\s*از|زیرِ?\s+)/i;
+export const CENSORED_GT_RE = /^\s*(?:[HL]\s*)?(?:>|≥|>=|=>|(?:more|greater|higher)\s+than\b|above\b|over\b|بیشتر\s*از|بالای\s+)/i;
+const EXPLICIT_NEG_WORD_RE = /(?<![a-z])(?:non[\s-]*reactive|nonreactive|not[\s-]*reactive|not[\s-]*positive|not[\s-]*detected|undetected|undetectable|nondetected|(?<!non[\s-])(?<!not[\s-])negative|(?<!non[\s-])(?<!not[\s-])neg\b)(?![a-z])|(?<!غیر\s*)(?:منفی|غیر\s*واکنش[‌ ]?گر|واکنش[‌ ]?گر\s*نیست|مثبت\s*نیست|دیده[‌ ]?نشد|یافت[‌ ]?نشد)/i;
+export function valueSaysExplicitNeg(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s) return false;
+  const cleaned = s.replace(/non[\s-]*reactive|not[\s-]*reactive|not[\s-]*positive|غیر\s*واکنش[‌ ]?گر|واکنش[‌ ]?گر\s*نیست|مثبت\s*نیست/gi, " ");
+  if (/(?<![a-z])(positive|pos|reactive|detected)(?![a-z])|مثبت|واکنش[‌ ]?گر/i.test(cleaned)) return false;
+  return EXPLICIT_NEG_WORD_RE.test(s);
+}
+
 // N6: کیفی یک مجموعهٔ بسته از کلمه است، نه الگوی زیررشته (undetected ⊃ detected، «+/-» ⊃ «+»). کلِ مقدار باید جور شود.
 // specs/012: از patterns_coverage_gaps.js به این‌جا آمد (بی‌تغییر) تا patterns_serology.js هم همین یک فهرست را بخواند — دو فهرست drift می‌کنند.
 export function qualState(raw) {
@@ -256,7 +268,12 @@ export function qualState(raw) {
   if (/^(pos|positive|reactive|detected|present|\+ve|repeat(?:ed)?[- ]reactive)$|^(مثبت|مثبت است|پوزیتیو|واکنش[‌ ]?گر|پازیتیو|\+{1,4}|[1-4]\+)$/.test(s)) return { state: "pos" };
   // «+/-»، «±»، مرزی، نامشخص: نه مثبت نه منفی — جدا از «unknown» تا خواننده‌ها نتوانند آن را مثبت بخوانند (N6)
   if (/^(\+\/-|±|\+-|borderline|equivocal|indeterminate|inconclusive|trace|مرزی|نامشخص|نامعین)$/.test(s)) return { state: "equiv" };
-  const m = s.match(/^([<>≥≤])?\s*(\d+(?:[.,]\d+)?)\s*(.*)$/);
+  const normCmp = s
+    .replace(/^(?:[hl]\s+)?(?:<=|=<|up\s*to\b|حداکثر)\s*/i, "≤ ")
+    .replace(/^(?:[hl]\s+)?(?:>=|=>|حداقل)\s*/i, "≥ ")
+    .replace(/^(?:[hl]\s+)?(?:(?:less|lower)\s+than\b|below\b|under\b|کمتر\s*از|زیرِ?\s+)\s*/i, "< ")
+    .replace(/^(?:[hl]\s+)?(?:(?:more|greater|higher)\s+than\b|above\b|over\b|بیشتر\s*از|بالای\s+)\s*/i, "> ");
+  const m = normCmp.match(/^([<>≥≤])?\s*(\d+(?:[.,]\d+)?)\s*(.*)$/);
   // «1,200» هزارگان است (گروهِ سه‌رقمی)، «5,5» ممیز — همان قاعدهٔ commaToDot در adapter؛ پیش‌تر هر کاما ممیز بود و ASO «1,200» ⇒ ۱٫۲.
   if (m) return { state: "num", n: parseFloat(/^\d{1,3}(,\d{3})+$/.test(m[2]) ? m[2].replace(/,/g, "") : m[2].replace(",", ".")), cmp: m[1] ?? null, unit: m[3].trim() };
   return { state: "unknown" };
@@ -268,6 +285,7 @@ export function qualState(raw) {
  * ⚠️ «Not reactive» ⊃ «reactive»، «Undetected» ⊃ «detected»، «+/-» ⊃ «+»: substring هرگز.
  */
 export function qualVerdict(raw) {
+  if (valueSaysExplicitNeg(raw)) return { state: "neg" };
   let s = String(raw ?? "").toLowerCase()
     .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
     .replace(/\s+/g, " ").trim();

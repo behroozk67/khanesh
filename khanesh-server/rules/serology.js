@@ -12,7 +12,7 @@
 // ⚠️ N6: مقدارِ کیفی یک مجموعهٔ بستهٔ کلمه است و کلِ مقدار باید جور شود (qualState). «+/-»، Equivocal،
 //    Borderline، Weakly reactive و هر چیزِ دیگری «نامشخص» است — هرگز مثبت، هرگز منفی.
 // ============================================================
-import { qualState, qualVerdict } from "./patterns_utils.js";
+import { qualState, qualVerdict, valueSaysExplicitNeg } from "./patterns_utils.js";
 import { parseReference } from "./units.js";
 import { TM_KEYS, parseTmRange, tmVerdict } from "./tumor_markers.js";
 
@@ -88,7 +88,7 @@ const faDigits = (s) => String(s ?? "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵
  */
 export function readSerologyValue(raw) {
   const s = faDigits(raw).trim();
-  if (/^(nr|n\.r\.?)$/i.test(s)) return { state: "neg", titre: null };
+  if (/^(nr|n\.r\.?)$/i.test(s) || valueSaysExplicitNeg(s)) return { state: "neg", titre: null };
   const q = qualState(s);
   if (q.state === "pos" || q.state === "neg") return { state: q.state, titre: null };
   const m = s.match(/^(?:(reactive|positive|pos|مثبت|واکنش[‌ ]?گر)\s*[,:(]?\s*)?1\s*[:/]\s*(\d+)\s*\)?$/i);
@@ -179,7 +179,7 @@ export function rubellaRead(raw, reference) {
   const s = faDigits(raw).toLowerCase().replace(/‌/g, "").replace(/\s+/g, " ").trim();
   // P84: «+» و «-» تنها (و undetected/nil) همان مثبت/منفی‌اند — پیش‌تر «Rubella IgG: +» به «تفسیر نشدند» می‌رفت (فهرستِ بسته، کلِ مقدار).
   if (/^(immune|ایمن|positive|pos|reactive|مثبت|واکنش ?گر|detected|\+)$/.test(s)) return { state: "immune", cut: null, n: null };
-  if (/^(non[- ]?immune|nonimmune|not immune|غیر ?ایمن|negative|neg|non[- ]?reactive|nonreactive|منفی|not detected|undetected|nil|-)$/.test(s)) return { state: "nonimmune", cut: null, n: null };
+  if (/^(non[- ]?immune|nonimmune|not immune|غیر ?ایمن|negative|neg|non[- ]?reactive|nonreactive|منفی|not detected|undetected|nil|-)$/.test(s) || valueSaysExplicitNeg(s)) return { state: "nonimmune", cut: null, n: null };
   const q = qualState(s);
   if (q.state !== "num") return { state: "unknown", cut: null, n: null };
   const c = rubellaCut(reference);
@@ -521,6 +521,7 @@ export function torchKindOf(name) {
 export function torchRead(raw, reference) {
   const s = faDigits(raw).trim();
   if (GREY_RE.test(s)) return "equiv";
+  if (valueSaysExplicitNeg(s)) return "neg";
   const q = qualState(s);
   if (q.state === "pos" || q.state === "neg") return q.state;
   if (q.state !== "num" || !reference) return "unknown";
@@ -591,6 +592,7 @@ export function routeSerology(key, t, sexHint = null, ageHint = null) {
   // P148: adapter کلیدِ نرمال‌شده می‌دهد (پرانتز رفته)؛ شکستنِ «X (Y)» فقط روی نامِ چاپ‌شده ممکن است.
   const abKey = thyroidAbKeyFor(key) ?? (t?.name ? thyroidAbKeyFor(t.name) : null);
   if (abKey) {
+    if (valueSaysExplicitNeg(t.value)) return { to: "qual" };
     const q = qualState(faDigits(t.value));
     if (q.state === "pos" || q.state === "neg") return { to: "qual" };
     if (q.state !== "num") return { to: "unmapped" };
@@ -620,6 +622,7 @@ export function thyroidAbState(e, which) {
   }
   const row = Object.entries(e.qual ?? {}).find(([name]) => thyroidAbKeyFor(name) === key);
   if (row) {
+    if (valueSaysExplicitNeg(row[1])) return { state: "neg", raw: String(row[1]).trim(), name: row[0] };
     const q = qualState(row[1]);
     if (q.state === "pos") return { state: "pos", raw: String(row[1]).trim(), name: row[0] };
     if (q.state === "neg") return { state: "neg", raw: String(row[1]).trim(), name: row[0] };

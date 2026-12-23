@@ -6107,3 +6107,14 @@ P176 **پیش از بازبینی** دلپوی شد. سپس دو بازبینِ 
   3. یادداشت شفافِ تفسیر با مشخصات برگه در `ocr_warnings` می‌آید و در `review-checks.mjs` زیر پرچم `patient_mismatch` دسته‌بندی می‌شود (نه خطای OCR).
 - **آزمون‌ها:** `T247` در `khanesh-server/api-contract.test.js` و `RV4` در `khanesh-server/scripts/review-checks.test.js`.
 - **تاریخ:** ۲۰۲۶-۱۲-۲۳ — به درخواست مالک پروژه.
+
+### P248 — قواعد نشکستنیِ سراسری (Property-Based Invariants) و نگهبان‌های خودسنجِ OCR (۲۰۲۶-۱۲-۲۳)
+
+- **دامنه:** بستنِ کلاس‌های باگ در سطحِ کلِ موتور (به‌جای اصلاح موردیِ تک‌تست) بدون سخت‌گیریِ بی‌مورد روی برگه‌های سالم.
+- **قواعدِ نشکستنیِ سراسری:**
+  1. **سانسورِ `<X` / `≤X` / `less than X` در کلِ قواعد (`adapter.js`، `patterns_utils.js`، `patterns_cardiac.js`، `patterns_nephrology.js`، `patterns_reproductive.js`):** هیچ تستی در کلِ `ADULT_REFS`، `CRP_Q` (از جمله `mg/dL` و `hs-CRP`)، `RF`، `TROPONIN_I` (از جمله `hs-cTnI`)، الکتروفورز هموگلوبین (`HBA2`/`HBF`/`HBS`)، `HCG`، تومورمارکرها و سرولوژی با مقدارِ `<X` هرگز `high`، `positive` یا اورژانس نمی‌شود.
+  2. **واژهٔ صریحِ `Negative` / `Non-Reactive` / `منفی` کنارِ عدد (`patterns_utils.js`، `serology.js`، `adapter.js`):** قالب‌هایی مثل `0.30 (Non-Reactive)`، `0.30 Non-Reactive`، `12.0 Negative` و `15.0 منفی` در همهٔ تست‌های سرولوژی/عفونی/خودایمنی/تروپونین/بارداری هرگز مثبت یا `high` اعلام نمی‌شوند.
+  3. **ردیفِ `unread` بیرون از بازه (`prompt.js`، `units.js`):** پشتیبانی از پسوندهای واحدِ رقم‌دار در `parseReference` (`>=60 mL/min/1.73 m²`، `×10^3/µL`)، مقادیرِ دارای پرچم `H/L` یا `>X`/`<X` (با رعایت سانسور `<X`) و ردیف‌های کیفیِ مثبتِ `unread` تا کنار آن‌ها هرگز تیتر «همه‌چیز طبیعی است» چاپ نشود.
+  4. **نگهبان‌های خودسنجِ OCR (`ocrInvariants.js`):** (الف) تشخیص کپی‌شدنِ کاملِ ردیف (عددِ غیرصفر + واحد + بازهٔ عددیِ کاملاً یکسان میان دو تستِ غیرهم‌خانواده روی یک صفحه) و مهار ردیفِ حساس (مانند `Thyroglobulin` کپی‌شده از `Ferritin` در کودک ۹ ساله، کد `0bf1ec1d`) با هشدار شفاف؛ (ب) هشدار روی تناقض‌های ریاضیِ غیرممکن (`Direct Bili > Total Bili`، `Albumin > Total Protein`، `HDL+LDL > Total Chol`، `Free PSA > Total PSA`، نسبت غیرممکن `HGB/HCT`، و اختلاف شدید `MCV` با `HCT/RBC`) بدون مزاحمت برای برگه‌های سالم.
+- **آزمون‌ها:** `khanesh-server/rules/invariants.property.test.js` (`PROP-1` تا `PROP-5`).
+- **تاریخ:** ۲۰۲۶-۱۲-۲۳ — به دستور مالک پروژه.

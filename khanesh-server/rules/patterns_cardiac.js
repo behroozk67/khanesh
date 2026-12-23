@@ -157,7 +157,7 @@ export const RULES_CARDIAC = [
       // پس عددِ ۰.۰۴ از آن «بالای صدک ۹۹» نیست، نویزِ خودش است.
       if (e.indices?.trop_hs_assay !== true) return false;
       const trop = g(e, "TROPONIN_I");
-      if (!trop || trop.value == null) return false;
+      if (!trop || trop.value == null || trop.censoredLt) return false;
       // مکملِ troponin_positive — بالا را ببین، توضیحِ ناسازگاریِ ساختاری.
       if (trop.abnormal || troponinQualPositive(e)) return false;
       // وقتی برگه حدِ ۹۹ امِ خودِ سنجه را چاپ کرده، همان حاکم است (خاصیتِ سنجه است؛ چهارمین تعریفِ جهانیِ MI، CLSI EP28)؛
@@ -265,7 +265,7 @@ export const RULES_CARDIAC = [
       // فقط سنجهٔ hs. سنجهٔ معمولیِ CRP ردهٔ خطرِ ASCVD نمی‌سازد.
       if (e.indices?.crp_hs_assay !== true) return false;
       const crp = g(e, "CRP_Q");
-      if (!crp || crp.value == null) return false;
+      if (!crp || crp.value == null || crp.censoredLt) return false;
       if (e.age != null && e.age < 16) return false;   // منبع فقط بزرگسال را پوشش می‌دهد؛ نوزاد/کودک «خطر قلبی‌عروقی» نمی‌گیرد
       return crp.value >= HSCRP_RISK_ENHANCER_MGL && crp.value <= HSCRP_RISK_WINDOW_MAX_MGL;
     },

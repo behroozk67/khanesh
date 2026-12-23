@@ -24,7 +24,7 @@
 import { HCG_POSITIVE_ABOVE, HCG_QUAL_NAME_RE, getRef } from "./refs.js";
 import { faName } from "./names.js";
 import { normUnit, parseReference } from "./units.js";
-import { qualVerdict } from "./patterns_utils.js";
+import { qualVerdict, CENSORED_LT_RE, valueSaysExplicitNeg } from "./patterns_utils.js";
 
 // ── آستانه‌های تشخیصیِ تأییدشده (جدا از بازه‌های مرجع — «یک عدد، یک کار») ──
 /** P47 #15 — DSL `FR_2_1`: پروژسترونِ میان‌لوتئال > ۳ ng/mL → تخمک‌گذاری تأیید. */
@@ -166,10 +166,12 @@ const flagsSemenRow = (v) => {
 
 function hcgState(e) {
   const u = e.ungraded?.HCG;
-  // raw: «<2» یا «<10.0» روی برگه — مقدارِ سانسورشدهٔ زیرِ حدِ تشخیص («<10.0») هرگز مثبتِ بارداری نیست (P246).
+  // raw: «<2» یا «<10.0» یا «less than 10» یا «8.5 (Negative)» — مقدارِ سانسورشدهٔ زیرِ حدِ تشخیص یا واژهٔ صریح منفی هرگز مثبتِ بارداری نیست (P246/P248).
   if (u) {
-    const censoredLt = /^[<≤]/.test(String(u.raw ?? "").trim());
-    if (censoredLt) return { value: u.value, positive: false, censoredBelow: u.value > HCG_POSITIVE_ABOVE, raw: u.raw, blood: true };
+    const rawStr = String(u.raw ?? "").trim();
+    const censoredLt = CENSORED_LT_RE.test(rawStr);
+    const explicitNeg = valueSaysExplicitNeg(rawStr);
+    if (censoredLt || explicitNeg) return { value: u.value, positive: false, censoredBelow: censoredLt && u.value > HCG_POSITIVE_ABOVE, raw: u.raw, blood: true };
     return { value: u.value, positive: u.value > HCG_POSITIVE_ABOVE, raw: u.raw, blood: true };
   }
   for (const [k, v] of Object.entries(e.qual ?? {})) {

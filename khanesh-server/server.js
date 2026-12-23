@@ -1828,6 +1828,7 @@ const analyzeHandler = async (req, res) => {
         if (m && conflictNames.has(m[1])) ocrWarnings.splice(i, 1);
       }
       ocrWarnings.push(...valueConflictLines(engineOut.valueConflicts));
+      if (engineOut.ocrInvariantWarnings?.length) ocrWarnings.push(...engineOut.ocrInvariantWarnings);
       const specLine = specimenLine(engineOut.specimen, patternOut.findings);
       if (specLine) ocrWarnings.push(specLine);
       // بند ۵: ردیفِ Mixedِ افتراقیِ CBC — شناخته، بی‌حکم؛ یک جملهٔ توضیح به‌جای «تفسیرشان نمی‌کند».
