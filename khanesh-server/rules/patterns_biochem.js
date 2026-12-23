@@ -1395,13 +1395,16 @@ export const RULES_BIOCHEM = [
             (missing.length ? ` ${missing.join(" و ")} روی این برگه اندازه‌گیری نشده است.` : "") +
             (printedNoGrade.length ? ` ${printedNoGrade.join("؛ ")}.` : "");
 
+      const mgLabWithin = high && e.referenceContext?.MG?.labState === "within" && e.referenceContext?.MG?.lab;
       return {
         pattern: high ? "hypermagnesemia" : "hypomagnesemia",
         urgency,
         key_number: v,
-        headline: high ? "منیزیم خون شما بالاست" : "منیزیم خون شما پایین است",
+        headline: mgLabWithin ? "منیزیم خون شما نزدیک سقف محدوده است" : (high ? "منیزیم خون شما بالاست" : "منیزیم خون شما پایین است"),
         must_say:
-          `منیزیم خون شما ${v}${rangeTxt} است و ${high ? "بالاتر" : "پایین‌تر"} از حد طبیعی قرار دارد. ` +
+          (mgLabWithin
+            ? `منیزیم خون شما ${v} است که داخلِ بازهٔ چاپ‌شدهٔ آزمایشگاه (${e.referenceContext.MG.lab}) قرار دارد، ولی کمی بالاتر از سقفِ محدودهٔ مرجعِ آزمایار اپ (${mg.range}) است. در این حدِ مرزی اگر مشکلِ کلیوی یا مصرف مکمل/ضداسید حاوی منیزیم ندارید، معمولاً جای نگرانی فوری نیست. `
+            : `منیزیم خون شما ${v}${rangeTxt} است و ${high ? "بالاتر" : "پایین‌تر"} از حد طبیعی قرار دارد. `) +
           (high
             ? "منیزیمِ بالا تقریباً همیشه دو علت را با هم دارد: کلیه‌ها آن را کمتر از معمول دفع می‌کنند، و منبعی از بیرون وارد بدن شده است — " +
               "شایع‌ترین منبع، شربت‌ها و قرص‌های ضداسیدِ معده و ملین‌های حاویِ منیزیم (شیر منیزی) هستند که بسیاری بدونِ نسخه مصرف می‌کنند. " +
@@ -1933,7 +1936,7 @@ export const RULES_BIOCHEM = [
             // P148 (تصمیمِ کاربر): پرکاریِ آشکارِ تیروئید قند را کمی بالا می‌برد (Tietz/Williams)؛ برچسب می‌ماند، با قید.
             (preGlucose && overtThyrotoxicosis(e) ? ` پرکاری تیروئید (که روی همین برگه هست) می‌تواند قند را کمی بالا ببرد؛ قضاوتِ نهایی دربارهٔ قند پس از کنترلِ تیروئید است.` : "")),
         action: "نوبت عادی با پزشک.",
-        suggest: known ? ["HbA1c برای پایش"] : ["تکرار قند ناشتا", "HbA1c"],
+        suggest: known ? (t.HBA1C != null ? [] : ["HbA1c برای پایش"]) : ["تکرار قند ناشتا", "HbA1c"],
         warnings: a1cWarn,
         ...(known ? { applied_conditions: ["dm2"] } : {}),
       };

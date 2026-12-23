@@ -57,7 +57,13 @@ function comp(e, key, fa) {
       ? `${fa} روی برگه هست ولی بازهٔ مرجعِ قابل‌اتکا ندارد، پس اینجا ارزیابی نشد.`
       : `${fa} روی این برگه نیست.`;
   }
-  if (!x.abnormal) return `${fa} ${x.value} و در محدودهٔ طبیعی است.`;
+  if (!x.abnormal) {
+    const rc = e.referenceContext?.[key];
+    if (x.printedNormal || (rc && (rc.labState !== "within" || rc.engineState !== "within"))) {
+      return `${fa} ${x.value} است (بازهٔ چاپ‌شدهٔ آزمایشگاه و محدودهٔ مرجعِ آزمایار اپ درباره‌اش تفاوت دارند).`;
+    }
+    return `${fa} ${x.value} و در محدودهٔ طبیعی است.`;
+  }
   return `${fa} ${x.value} است و ${x.dir === "high" ? "بالاتر" : "پایین‌تر"} از حد طبیعی (${x.range}).`;
 }
 
@@ -359,7 +365,15 @@ const ironMarkersHigh = {
           : "") +
         (feHi && fer.value > FERRITIN_LIVER_CHECK_ABOVE ? ferritinLiverClause(e) : "") +
         (tsBorder
-          ? `اشباعِ ترانسفرین شما ${ts.value}٪ است؛ داخلِ محدودهٔ آزمایشگاه (${ts.range}) ولی بالای ${TSAT_EARLY_OVERLOAD_ABOVE}٪، که در منابعِ بیوشیمیِ بالینی حساس‌ترین نشانهٔ زودرسِ انباشتِ آهن شمرده می‌شود. یک نوبتِ تنها کافی نیست: این عدد با قرصِ آهن و نمونهٔ غیرناشتا هم بالا می‌رود، پس بهتر است ناشتا و بدونِ مکملِ آهن تکرار شود. `
+          ? (() => {
+            const rc = e.referenceContext?.TSAT;
+            const labNote = rc?.lab
+              ? (rc.labState === "high"
+                ? `بالاتر از بازهٔ چاپ‌شدهٔ آزمایشگاه (${rc.lab}) و بالای ${TSAT_EARLY_OVERLOAD_ABOVE}٪`
+                : `داخلِ بازهٔ چاپ‌شدهٔ آزمایشگاه (${rc.lab}) ولی بالای ${TSAT_EARLY_OVERLOAD_ABOVE}٪`)
+              : `داخلِ محدودهٔ مرجعِ آزمایار اپ (${ts.range}) ولی بالای ${TSAT_EARLY_OVERLOAD_ABOVE}٪`;
+            return `اشباعِ ترانسفرین شما ${ts.value}٪ است؛ ${labNote}، که در منابعِ بیوشیمیِ بالینی حساس‌ترین نشانهٔ زودرسِ انباشتِ آهن شمرده می‌شود. یک نوبتِ تنها کافی نیست: این عدد با قرصِ آهن و نمونهٔ غیرناشتا هم بالا می‌رود، پس بهتر است ناشتا و بدونِ مکملِ آهن تکرار شود. `;
+          })()
           : "") +
         (!feHi ? comp(e, K.FERRITIN, "فریتین") + " " : "") + (!tsHi && !tsBorder ? comp(e, K.TSAT, "اشباعِ ترانسفرین") + " " : "") +
         (provisional

@@ -22,8 +22,9 @@ import { TM_KEYS, parseTmRange, tmVerdict } from "./tumor_markers.js";
 //   می‌رفت (N28: ردیفِ شناخته‌شدهٔ بی‌صدا). هیچ الگویی در AI_RE کاما ندارد، پس حذفش تحریفِ هویت نیست.
 export const k0 = (key) => String(key).toLowerCase().replace(/[\s.\-_()/%#:‌,،]/g, "").replace(/[يی]/g, "ی");
 
-// «H.P Ag» / «H.P Ab» (بازبینیِ کد): «hp» فقط وقتی پیشوند است که بلافاصله نوعِ آزمایش بیاید — تا «hp…»ِ دیگر نگیرد.
-const HP_PREFIX = /^(hpylori|helicobacterpylori|helicobacter|هلیکوباکترپیلوری|هلیکوباکتر|hp(?=(ag|ab|igg|iga|igm|antigen|antibody|stool|sa)))/;
+// «H.P Ag» / «H.P Ab» و «Stool H.pylori Ag» / «Stool exam for H-pylori Ag» (P246).
+const HP_STOOL_LEAD = /^(?:(?:stool|fecal|faecal|feces|مدفوع)(?:exam(?:ination)?(?:for)?|test(?:for)?|for)?)/;
+const HP_PREFIX = /^(?:(?:stool|fecal|faecal|feces|مدفوع)(?:exam(?:ination)?(?:for)?|test(?:for)?|for)?)?(hpylori|helicobacterpylori|helicobacter|هلیکوباکترپیلوری|هلیکوباکتر|hp(?=(ag|ab|igg|iga|igm|antigen|antibody|stool|sa)))/;
 
 // ── ردیف‌هایی که عمداً خواننده ندارند → unmapped («تفسیر نشدند»)، نه qual (N28: کانالِ بی‌خواننده سکوت است) ──
 const UNREAD_RE = [
@@ -73,7 +74,7 @@ export function hpyloriKind(key) {
   const k = k0(key);
   if (UBT_RE.test(k)) return "active";
   const rest = k.replace(HP_PREFIX, "");
-  if (/^(ag|antigen|آنتیژن)|stool|fecal|faecal|feces|مدفوع|ubt|breath|تنفس/.test(rest)) return "active";
+  if (HP_STOOL_LEAD.test(k) || /^(ag|antigen|آنتیژن)|stool|fecal|faecal|feces|مدفوع|ubt|breath|تنفس/.test(rest)) return "active";
   if (/^(igg|ab|abigg|antibody|آنتیبادی|antibodyigg|iggantibody|iggab|serology|سرولوژی)$/.test(rest)) return "serology";
   return null;
 }
@@ -387,6 +388,8 @@ export const autoKeyOf = (key) => {
   const k = k0(key);
   // P113: FIT با رقم در نام («Occult Blood-1(FOB)») — همان تابعِ تک‌منبع، پیش از حلقهٔ الگوها.
   if (isFecalBloodName(key)) return "FIT";
+  // P246: «% Free PSA» و «Free PSA %» نسبت درصدند، نه غلظت Free PSA (k0 علامت % را حذف می‌کند).
+  if (/(?:%|٪|percent)/i.test(String(key ?? "")) && AI_RE.PSA_FREE.test(k)) return "PSA_RATIO";
   return AI_KEYS.find((id) => AI_RE[id].test(k)) ?? null;
 };
 

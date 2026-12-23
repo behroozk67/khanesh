@@ -799,7 +799,7 @@ export function engineSummary(engineOut, patterns) {
   const graded = sexConflict
     ? (engineOut?.graded ?? []).filter((g) => g.test !== "TESTO")
     : (engineOut?.graded ?? []);
-  const normal = graded.filter((g) => !g.abnormal && (engineOut.referenceContext?.[g.test]?.labState ?? "within") === "within").length;
+  const normal = graded.filter((g) => !g.abnormal && !g.printedNormal && (engineOut.referenceContext?.[g.test]?.labState ?? "within") === "within" && (engineOut.referenceContext?.[g.test]?.engineState ?? "within") === "within").length;
   if (graded.length < 5 || normal < 2 * (graded.length - normal)) return null;
   const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
   // P241 (کد 7335bc15): یافته‌های اطمینان‌بخشِ داخلِ بازه (مثل psa_result طبیعی با normal_result: true) موردِ غیرطبیعی نیستند.

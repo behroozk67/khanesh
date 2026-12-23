@@ -673,14 +673,19 @@ function psaBuild(e) {
   const tot = st.PSA_TOTAL, fr = st.PSA_FREE, rt = st.PSA_RATIO;
   const num = (a) => (a.assay && !a.cmp && typeof a.value === "number" ? a.value : null);
   const printedRatioRaw = num(rt);
-  // P241 (کدهای 7335bc15 و 9c3d5f55): «Free PSA/PSA: 0.5 Ratio» نسبتِ ۰ تا ۱ است (۵۰٪)، نه ۰٫۵٪!
-  const printedPct = printedRatioRaw == null ? null
-    : (printedRatioRaw > 0 && printedRatioRaw <= 1 && (/ratio|نسبت/i.test(String(rt.unit ?? "")) || !/%|٪/.test(String(rt.unit ?? "")))
-      ? printedRatioRaw * 100
-      : printedRatioRaw);
-  let pct = printedPct;
   const sameUnit = (a, b) => String(a.unit ?? "").toLowerCase().replace(/\s/g, "") === String(b.unit ?? "").toLowerCase().replace(/\s/g, "");
-  if (pct == null && num(tot) > 0 && num(fr) != null && sameUnit(tot, fr)) pct = (num(fr) / num(tot)) * 100;
+  const calcPct = num(tot) > 0 && num(fr) != null && sameUnit(tot, fr) ? (num(fr) / num(tot)) * 100 : null;
+  // P241 & P246: نسبتِ کسریِ ۰ تا ۱ (مثل «0.5 Ratio» یا «0.31 %» با بازهٔ «>0.1» یا هم‌خوان با Free/Total × 100) به درصد تبدیل می‌شود تا ۳۱٪ به اشتباه ۰٫۳٪ چاپ نشود.
+  const refIsFraction = /(?:^|[^\d])[<>≤≥]\s*0[.,]\d/.test(String(rt.reference ?? ""));
+  const isFractionalScale = printedRatioRaw != null && printedRatioRaw > 0 && printedRatioRaw <= 1 && (
+    /ratio|نسبت/i.test(String(rt.unit ?? "")) ||
+    !/%|٪/.test(String(rt.unit ?? "")) ||
+    refIsFraction ||
+    (calcPct != null && Math.abs(printedRatioRaw * 100 - calcPct) <= Math.max(5, calcPct * 0.25) && Math.abs(printedRatioRaw - calcPct) > 5)
+  );
+  const printedPct = printedRatioRaw == null ? null : (isFractionalScale ? printedRatioRaw * 100 : printedRatioRaw);
+  let pct = printedPct;
+  if (pct == null && calcPct != null) pct = calcPct;
   // P195 (S09): بازهٔ سنیِ چاپ‌شده با سنِ بیمار خوانده می‌شود (tumor_markers.ageBands)؛ متن همان باندی را نقل می‌کند که حکم داد (N53).
   const seg = tot.assay && tot.state === "within" ? ageBandSegment(tot.reference, e.age) : null;
   // Free PSA بی‌بازه به‌تنهایی حکمی ندارد؛ وقتی درصدش خوانده می‌شود «نمی‌توان گفت» نمی‌گوییم.

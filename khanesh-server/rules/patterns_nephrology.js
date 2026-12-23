@@ -825,8 +825,8 @@ const RULES_NEPHROLOGY_B = [
         sources: ["KDIGO_CKD"],
         action: lt45
           ? "این هفته با پزشک وقت بگیرید و بخواهید آزمایشِ کلیه تکرار شود." + (value <= 30 && (below || value < 30) ? ` ${EGFR_LT30_REFER_FA}` : "")
-          : "با پزشک مطرح کنید.",
-        suggest: [],
+          : "در نوبتِ عادی با پزشک مطرح کنید و بخواهید آزمایشِ عملکردِ کلیه (کراتینین و eGFR) تکرار شود.",
+        suggest: ["تکرار کراتینین و eGFR", "نسبت آلبومین به کراتینین ادرار (ACR)"],
         warnings: [],
       };
     },
@@ -1268,6 +1268,21 @@ export const RULES_NEPHROLOGY_NEW = [
     },
     build: (e) => {
       const urbc = urineCellCount(e, /rbc|گلبول\s*قرمز/i);
+      const rbcEntry = Object.entries(e.qual ?? {}).find(([k]) => /rbc|گلبول\s*قرمز/i.test(k) && !/stool|feces|مدفوع|semen|منی|cast|سیلندر/i.test(k));
+      const rawRbc = String(rbcEntry?.[1] ?? "").trim();
+      // P246: بازهٔ مرزیِ ۱–۳ یا ۰–۳ (کران پایین زیرِ ۳) با نوارِ خونِ منفی، قطعیِ «۳ عدد» نیست و به‌تنهایی ارجاع اورولوژی/سونوگرافی نمی‌خواهد.
+      const borderlineRange = /^\s*[012۰۱۲]\s*[-–—]\s*3\b|^\s*[012۰۱۲]\s*[-–—]\s*۳/.test(rawRbc);
+      if (borderlineRange) {
+        return {
+          pattern: "persistent_microhematuria",
+          urgency: "routine",
+          headline: "گلبول قرمز در ادرار در حدِ مرزی است",
+          must_say: `در آزمایش ادرار شما گلبول قرمز به‌صورتِ بازهٔ «${rawRbc}» در هر میدان میکروسکوپی (HPF) گزارش شده که دقیقاً در لبهٔ آستانهٔ ۳ قرار دارد و در نوار ادرار خون منفی بوده است. این مقدارِ مرزی در یک نمونهٔ تنها اغلب گذرا و بی‌خطر است و با یک نوبت تکرار آزمایش ادرار روشن می‌شود.`,
+          action: "در نوبتِ عادی با پزشک مطرح کنید؛ در صورت صلاحدید یک نوبت آزمایش ادرار تکرار شود.",
+          suggest: ["تکرار آزمایش ادرار"],
+          key_number: urbc
+        };
+      }
       return {
         pattern: "persistent_microhematuria",
         urgency: "routine",
@@ -1342,7 +1357,9 @@ export const RULES_NEPHROLOGY_NEW = [
       return {
         pattern: "urea_low",
         urgency: "routine",
-        headline: "اوره (" + faName(u.test) + ") شما کمی پایین‌تر از محدودهٔ مرجع است",
+        headline: u.test === "UREA_N"
+          ? "نیتروژن اورهٔ خون (BUN) شما کمی پایین‌تر از محدودهٔ مرجع است"
+          : "اورهٔ خون شما کمی پایین‌تر از محدودهٔ مرجع است",
         key_number: u.value,
         must_say:
           `${faName(u.test)} شما ${u.value} است (حد طبیعی ${u.range}) و پایین‌تر از آن است. ` +

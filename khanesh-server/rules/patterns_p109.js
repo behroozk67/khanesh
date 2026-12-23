@@ -123,13 +123,20 @@ export const RULES_P109 = [
           action: ACTION.routine, suggest: [], warnings: [], explains: ["EAG"],
         };
       }
+      const hba1cOnSheetUnverified = Boolean(
+        e.verificationSoft?.includes("HBA1C") ||
+        e.verification?.includes("HBA1C") ||
+        e.ungraded?.HBA1C != null
+      );
       const a1c = eagA1c(entry);
       if (a1c == null) {
         return {
           pattern: "eag_result", urgency: "routine",
           headline: "میانگینِ تخمینیِ قند (eAG)",
-          must_say: lead + "خودِ HbA1c روی این برگه نیست و واحدِ این عدد هم معلوم نشد، پس به HbA1c برنمی‌گردانیمش و درباره‌اش حکم نمی‌دهیم؛ اگر برگهٔ کامل HbA1c دارد، همان را به پزشک نشان دهید.",
-          info: true, minor_line: `میانگینِ تخمینیِ قند (eAG) ${shown}: واحدش معلوم نشد و HbA1c روی برگه نیست، پس حکم ندارد`,
+          must_say: lead + (hba1cOnSheetUnverified
+            ? "ردیفِ HbA1c روی این برگه به‌علت ابهام در واحد تفسیر نشد و واحدِ eAG هم معلوم نیست، پس درباره‌اش حکم نمی‌دهیم؛ برگه را با آزمایشگاه یا پزشک بررسی کنید."
+            : "خودِ HbA1c روی این برگه نیست و واحدِ این عدد هم معلوم نشد، پس به HbA1c برنمی‌گردانیمش و درباره‌اش حکم نمی‌دهیم؛ اگر برگهٔ کامل HbA1c دارد، همان را به پزشک نشان دهید."),
+          info: true, minor_line: `میانگینِ تخمینیِ قند (eAG) ${shown}: واحدش معلوم نشد${hba1cOnSheetUnverified ? " و واحدِ HbA1c برگه هم نیاز به تأیید دارد" : " و HbA1c روی برگه نیست"}، پس حکم ندارد`,
           action: ACTION.routine, suggest: [], warnings: [], explains: ["EAG"],
         };
       }
@@ -140,7 +147,9 @@ export const RULES_P109 = [
         headline: "میانگینِ تخمینیِ قند (eAG)",
         key_number: entry.value,
         sources: ["ADA_SOC"],
-        must_say: lead + `خودِ HbA1c روی این برگه نیامده، ولی این عدد برابرِ HbA1c ِ حدودِ ${a1c}٪ است، ` + {
+        must_say: lead + (hba1cOnSheetUnverified
+          ? `ردیفِ HbA1c روی این برگه به‌علت ابهام در واحد تفسیر نشد، ولی این عدد برابرِ HbA1c ِ حدودِ ${a1c}٪ است، `
+          : `خودِ HbA1c روی این برگه نیامده، ولی این عدد برابرِ HbA1c ِ حدودِ ${a1c}٪ است، `) + {
           dm: "که در محدودهٔ دیابت (۶٫۵٪ یا بیشتر، معیارِ انجمنِ دیابتِ آمریکا) قرار می‌گیرد. تشخیصِ دیابت با یک عدد قطعی نمی‌شود و پزشک آن را با تکرار یا آزمایشِ دیگری تأیید می‌کند.",
           pre: "که در محدودهٔ پیش‌دیابت (۵٫۷ تا ۶٫۴٪، معیارِ انجمنِ دیابتِ آمریکا) قرار می‌گیرد؛ این یعنی خطرِ دیابت بیشتر است و تغییرِ سبکِ زندگی اثرِ زیادی دارد.",
           normal: "که زیرِ مرزِ پیش‌دیابت (۵٫۷٪) است.",
@@ -148,7 +157,7 @@ export const RULES_P109 = [
         // P110: eAG ِ زیرِ مرزِ پیش‌دیابت اقدامی ندارد ⇒ یک خط در «موارد دیگر».
         ...(cat === "normal" ? { info: true, minor_line: `میانگینِ تخمینیِ قند (eAG) ${shown}: برابرِ HbA1c ِ حدودِ ${a1c}٪، زیرِ مرزِ پیش‌دیابت (۵٫۷٪)` } : {}),
         action: ACTION[urgency],
-        suggest: cat === "normal" ? [] : ["HbA1c", "قند خون ناشتا (FBS)"],
+        suggest: cat === "normal" ? [] : (hba1cOnSheetUnverified ? ["قند خون ناشتا (FBS)"] : ["HbA1c", "قند خون ناشتا (FBS)"]),
         warnings: [], explains: ["EAG"],
       };
     },

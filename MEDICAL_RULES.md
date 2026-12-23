@@ -6081,3 +6081,19 @@ P176 **پیش از بازبینی** دلپوی شد. سپس دو بازبینِ 
 - **مرز ایمنی:** آستانه‌های `viral_lymphocytosis` (`> 4000`) و `cll_suspicion_nccn` (`≥ 5000`) دست‌نخورده می‌مانند و هیچ هم‌پوشانی با آن‌ها ایجاد نمی‌شود.
 - **آزمون‌ها:** `rules/review1221.test.js`، `rules/groups.test.js` (`GR1`)، `rules/text-review.test.js`.
 - **تاریخ آخرین بازبینی:** ۲۰۲۶-۱۲-۲۲ — تأیید مالک پروژه.
+
+
+### P246 — بستهٔ اصلاحی بازبینی ۴۸ ساعته (۲۱ تا ۲۳ دسامبر ۲۰۲۶)
+
+- **دامنه:** رفع خطاهای مشاهده‌شده در ۵۹ تفسیر تولیدی ۲۱ تا ۲۳ دسامبر ۲۰۲۶ بدون افزودن آستانهٔ تشخیصی/درمانی جدید و بدون تضعیف کنترل‌های فوریت/اورژانس.
+- **موارد کلیدی:**
+  1. **مقدار سانسورشدهٔ `<` در بتا اچ‌سی‌جی (`hcg_result`، کد `72a9bb7b`):** مقادیر دارای عملگر `<` یا `≤` (مانند `<10.0 mIU/mL` در کیت‌های با حد منفی `0–10`) هرگز مثبتِ بارداری اعلام نمی‌شوند و `pregnancyHint` را فعال نمی‌کنند.
+  2. **نسبت کسری `Free PSA/PSA` (`psa_result`، کد `99f644d1`):** مقدار `0 < x ≤ 1` که بازهٔ چاپیِ کسری (`>0.1`) دارد یا با `(Free PSA / Total PSA) × 100` هم‌خوان است، حتی با علامت `%` اشتباه چاپ‌شده به‌عنوان درصدِ واقعی (`31.0%`) گزارش می‌شود و نه `0.3%`.
+  3. **بازهٔ سنی تک‌باندی PSA (`tumor_markers.js`، کد `84373411`):** قالب `Male:<60 Years: 0-4` به‌عنوان بازهٔ سنی معتبر خوانده می‌شود.
+  4. **واحدهای رایج و خطای OCR `I→l` (`unitGuard.js`، `units.js`، `unitDisplay.js`):** پذیرش امنِ معادل‌های `mlu/ml`، `mlu/l`، `flit`، `pgr`، `micgr/dl`، `µgr/dL` و `mm/1st hr` بدون تغییر مقیاس عددی.
+  5. **نگاشت نام‌های رایج و حذف دونقطهٔ انتهایی (`adapter.js`، `serology.js`، `stool.js`):** پوشش `e.G.F.R`، `Sodium/[Na+]`، `Potassium/[K+]`، `Platelets (PLT)`، `Fasting Blood Suger (FBS)`، `Alkaline Phosphatase (Alk)`، نگارش‌های `Vitamin D3`، `Anti TPO Ab`، `Phosphorus.Inorganic`، `T3 (ECL/ELFA)`، `Total Bili`، `Zn (Zinc)`، `Transf. Saturation`، `Beta - HCG titer`، `stool H.pylori Ag`، `Urine (Culture & Sensitivity) Culture`، `Culture results`، `Blood/Hgb = Positive (1+)` / `Weakly Positive`، `% Free PSA`، `Average Glucose (eAG-MPG)`، `Albumin -Creatinin Ratio`، `Absolute PMN/Lymph count`، `NRBC% = 0`، و مدفوع چندنوبته `(1st/2nd/3rd Specimen)`.
+  6. **رفع تناقض مقادیر دوبازه‌ای (`printed.js`، `prompt.js`، `patterns_p73_gaps.js`):** ردیف‌های دارای `printedNormal` یا اختلاف بازه بین آزمایشگاه و آزمایار اپ دیگر در فهرست «مواردی که در محدودهٔ طبیعی‌اند» و شمارشِ طبیعیِ `Summary` نمی‌آیند.
+  7. **تعدیل `persistent_microhematuria` برای بازهٔ مرزی `1-3` با نوار خون منفی (`patterns_nephrology.js`، کد `72a9bb7b`):** بازهٔ `0-3`/`1-3`/`2-3` با لحن مرزی و توصیهٔ تکرار آزمایش گزارش می‌شود (بدون ارجاع اورولوژی/سونوگرافی روی یک نمونه)؛ مقدار دقیق `3` (M57) دست‌نخورده می‌ماند.
+  8. **توصیه‌ها و کیفیت متن (`patterns_nephrology.js`، `patterns_p109.js`، `patterns_biochem.js`، `patterns_p73_gaps.js`، `server.js`، `release.sh`):** افزودن توصیهٔ تکرار کلیه و ACR برای `egfr_printed_low`، پرهیز از ادعای نادرست «HbA1c روی برگه نیامده» در `eag_result` وقتی ردیف HbA1c به‌علت واحد رد شده، حذف توصیهٔ تکراری `HbA1c برای پایش` وقتی HbA1c روی همین برگه هست، اصلاح پرانتز تودرتوی `urea_low`، اصلاح بازهٔ چاپی TSAT و لحن مرزی منیزیم داخل بازهٔ آزمایشگاه، فیلتر `(null)` در `unreadQualRows`، مقایسهٔ عددی `2.0` و `2` در `mergePages`، تشخیص گزارش EMG/NCS در `NOT_LAB_SHEET`، افزودن `verification_items` بی‌هویت به پاسخ `VERIFY_REPORT`، و نوشتن `/opt/khanesh/app/RELEASE` در `release.sh`.
+- **آزمون‌ها:** `khanesh-server/rules/p246.test.js`.
+- **تاریخ:** ۲۰۲۶-۱۲-۲۳ — اصلاح کامل موارد گزارش بازبینی ۴۸ ساعته به دستور مالک پروژه.

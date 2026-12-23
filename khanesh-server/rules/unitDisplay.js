@@ -86,7 +86,7 @@ const DISPLAY_RULES = [
   [/^(?:ng\/ml|ngml)$/i, "ng/mL"],
   [/^(?:ng\/dl|ngdl)$/i, "ng/dL"],
   [/^(?:pg\/ml|pgml)$/i, "pg/mL"],
-  [/^(?:(?:[µμu]g|mcg|micg|microg(?:ram)?s?)\/(?:dl|di)|(?:[µμu]g|mcg)dl|(?:[µμu]g|mcg)%|%(?:[µμu]g|mcg))$/i, "µg/dL"],
+  [/^(?:(?:[µμu]gr?|mcgr?|micgr?|microgr?(?:am)?s?)\/(?:dl|di)|(?:[µμu]g|mcg)dl|(?:[µμu]g|mcg)%|%(?:[µμu]g|mcg))$/i, "µg/dL"],
   [/^(?:(?:[µμu]g|mcg|micgr|micgm|microgm)\/l)$/i, "µg/L"],
   [/^(?:(?:[µμu]g|mcg)\/ml)$/i, "µg/mL"],
   [/^mg\/l$/i, "mg/L"],
@@ -95,8 +95,8 @@ const DISPLAY_RULES = [
 
   // فعالیت‌های آنزیمی و هورمونی
   [/^(?:[µμu]iu\/ml|miciu\/ml|[µμu]u\/ml|micu\/ml)$/i, "µIU/mL"],
-  [/^(?:miu\/ml)$/i, "mIU/mL"],
-  [/^(?:miu\/l|mu\/l)$/i, "mIU/L"],
+  [/^(?:miu\/ml|mlu\/ml)$/i, "mIU/mL"],
+  [/^(?:miu\/l|mu\/l|mlu\/l)$/i, "mIU/L"],
   [/^iu\/ml$/i, "IU/mL"],
   [/^iu\/l$/i, "IU/L"],
   [/^u\/(?:l|liter|litre)$/i, "U/L"],
@@ -113,9 +113,10 @@ const DISPLAY_RULES = [
 
   // شاخص‌های هماتولوژی و عمومی
   [/^(?:%|٪|％|percent|pct)$/i, "%"],
-  [/^pg(?:m)?$/i, "pg"],
+  [/^pg(?:m|r)?$/i, "pg"],
   [/^fL$/, "fL"],
-  [/^mm\/(?:h|hr|hour|1h|1hr)$/i, "mm/h"],
+  [/^flit$/i, "fL"],
+  [/^mm\/(?:h|hr|hour|1h|1hr|1sth|1sthr|firsth|firsthr|firsthour)$/i, "mm/h"],
   [/^(?:s|sec|secs|second|seconds)$/i, "s"],
   [/^ml$/i, "mL"],
   [/^l\/l$/i, "L/L"],

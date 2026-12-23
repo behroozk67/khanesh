@@ -60,16 +60,17 @@ export const STOOL_OBS_KEYS = new Set([
  * «Blood» و «Mucus»ِ برهنه فقط روی شاهدی از مدفوع پذیرفته می‌شوند (N25).
  */
 export const STOOL_FIELD_RULES = [
-  ["STOOL_CONSISTENCY", /^(consist[ae]ncy|stoolconsist[ae]ncy|قوام|قواممدفوع)$/],
-  ["STOOL_UNDIGESTED", /^(undigestedfood|undigestedfoods|undigestedfoodstuff|undigestedfoodparticles|undigestedfibers?|vegetablefibers?|foodremnants?|بقایایغذایی|هضمنشده)$/],
-  ["STOOL_MUCUS", /^(mucus|mucous|mucusthreads?|mucousthreads?|مخاط|مخاطمدفوع)$/],
-  ["STOOL_BLOOD", /^(grossblood|visibleblood|blood|stoolblood|fecalblood|faecalblood|خونآشکار|خون)$/],
-  ["STOOL_OVA", /^(ova|ovaofparasites|ovaofworms|ovaandparasites|ovaandparasite|parasiteova|parasitesova|ovaandcyst|تخمانگل)$/],
-  ["STOOL_CYST", /^(protozoacyst|protozoacysts|protozoa|cysts?|parasitecysts?|کیست|کیستپروتوزوآ)$/],
+  ["STOOL_CONSISTENCY", /^(?:stool)?(consist[ae]ncy|قوام|قواممدفوع)$/],
+  ["STOOL_UNDIGESTED", /^(?:stool)?(undigestedfood|undigestedfoods|undigestedfoodstuff|undigestedfoodparticles|undigestedfibers?|vegetablefibers?|foodremnants?|fatdroplets?|بقایایغذایی|هضمنشده)$/],
+  ["STOOL_MUCUS", /^(?:stool)?(mucus|mucous|mucusthreads?|mucousthreads?|مخاط|مخاطمدفوع)$/],
+  ["STOOL_BLOOD", /^(?:stool|fecal|faecal)?(grossblood|visibleblood|blood|خونآشکار|خون)$/],
+  ["STOOL_OVA", /^(?:stool)?(ova|ovaofparasites|ovaofworms|ovaandparasites|ovaandparasite|parasiteova|parasitesova|ovaandcyst|تخمانگل)$/],
+  ["STOOL_CYST", /^(?:stool)?(protozoacyst|protozoacysts|protozoa|cysts?|parasitecysts?|کیست|کیستپروتوزوآ)$/],
 ];
-/** کلیدِ مشاهدهٔ مدفوع برای یک نامِ چاپی (یا null). */
+/** کلیدِ مشاهدهٔ مدفوع برای یک نامِ چاپی (یا null). پسوند نوبت نمونه («1stspecimen»/«2ndspecimen») را نادیده می‌گیرد. */
 export function stoolFieldOf(normName) {
-  const hit = STOOL_FIELD_RULES.find(([, re]) => re.test(normName));
+  const clean = String(normName ?? "").replace(/(?:1st|2nd|3rd|\d+(?:st|nd|rd|th)?)specimen$/i, "");
+  const hit = STOOL_FIELD_RULES.find(([, re]) => re.test(clean));
   return hit ? hit[0] : null;
 }
 

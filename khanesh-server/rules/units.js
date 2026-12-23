@@ -349,12 +349,12 @@ const CONV_ALIASES = {
   'mg/dL':  ['mg/dl', 'mg%', 'mgr/dl', 'mgr%', 'mg/100ml', 'mg/deciliter', '%mg', '%mgr'],   // «%mg»: ترتیبِ عکسِ RTL (P137)
   // «%g» (برگهٔ HIS ۲۰۲۶-۱۱-۱۱): گرم در صد میلی‌لیتر، همان g/dL با ترتیبِ عکس.
   'g/dL':   ['g/dl', 'gr/dl', 'gm/dl', 'g%', 'gr%', 'g/100ml', '%g', '%gr', '%gm'],
-  'µg/dL':  ['µg/dl', 'μg/dl', 'ug/dl', 'mcg/dl', 'µg%', 'mcg%', '%µg', '%μg', '%ug', '%mcg'],
+  'µg/dL':  ['µg/dl', 'μg/dl', 'ug/dl', 'mcg/dl', 'micg/dl', 'micgr/dl', 'µgr/dl', 'μgr/dl', 'ugr/dl', 'mcgr/dl', 'µg%', 'mcg%', '%µg', '%μg', '%ug', '%mcg'],
   'ng/mL':  ['ng/ml', 'µg/l', 'μg/l', 'ug/l', 'mcg/l'],
   'pg/mL':  ['pg/ml', 'ng/l'],
   'ng/dL':  ['ng/dl'],
   // P143: for insulin, µIU/mL = µU/mL = mIU/L; the number is the same, so there is no conversion.
-  'µIU/mL': ['µiu/ml', 'μiu/ml', 'uiu/ml', 'µu/ml', 'μu/ml', 'uu/ml', 'miu/l', 'mu/l'],
+  'µIU/mL': ['µiu/ml', 'μiu/ml', 'uiu/ml', 'µu/ml', 'μu/ml', 'uu/ml', 'miu/l', 'mu/l', 'mlu/l'],
   'mg/24h': ['mg/24h', 'mg/24hr', 'mg/24hrs', 'mg/d', 'mg/day'],
   'µg/24h': ['µg/24h', 'μg/24h', 'ug/24h', 'mcg/24h', 'µg/24hr', 'ug/24hr', 'mcg/24hr', 'µg/d', 'ug/d', 'mcg/d', 'µg/day', 'μg/day', 'ug/day', 'mcg/day'],
 };

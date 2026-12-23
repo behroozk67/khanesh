@@ -113,6 +113,11 @@ health
 # Commit marker updated only after a healthy start.
 printf '%s\n' "$sha" > "$private/current-commit.tmp"
 mv "$private/current-commit.tmp" "$private/current-commit"
+# Also record /opt/khanesh/app/RELEASE (0644) so read-only review-export.mjs and /taghirat can identify the running commit.
+printf '%s\n' "$sha" > "$base/app/RELEASE.tmp"
+chown khanesh:khanesh "$base/app/RELEASE.tmp"
+chmod 644 "$base/app/RELEASE.tmp"
+mv "$base/app/RELEASE.tmp" "$base/app/RELEASE"
 stopped=0
 trap - ERR INT TERM
 verify

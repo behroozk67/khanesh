@@ -2267,3 +2267,46 @@ test("T244: قرارداد دو بازهٔ مستقل، واحد استاندا�
   assert.doesNotMatch(body.interpretation, /کم‌خونی و آهن/);
   assert.doesNotMatch(body.summary + "\n" + body.interpretation, /موتور/);
 });
+
+
+test("T246 (P246): فیلتر (null) در unreadQualRows، برابری عددی 2.0/2، تشخیص EMG/NCS و جزئیات واحد در VERIFY_REPORT", async () => {
+  const { unreadQualRows, mergePages } = await import("./server.js");
+
+  // ۱) unreadQualRows هرگز مقدار null یا خط تیره را با (null) برنمی‌گرداند
+  const uq = unreadQualRows({ qual: { "Urine WBC": null, Bacteria: "null", "Urine Ep. Cells": "6-8" } }, { findings: [] });
+  assert.ok(!uq.some((s) => /\(null\)/i.test(s)));
+  assert.ok(uq.some((s) => /Urine Ep\. Cells/.test(s)));
+
+  // ۲) mergePages مقدار 2.0 و 2 را اختلاف عددی گزارش نمی‌کند، ولی 2.0 و 3.5 را گزارش می‌کند
+  const merged = mergePages([
+    { page: 2, ok: true, ocr: { tests: [{ name: "Magnesium", value: "2.0", unit: "mg/dL" }] } },
+    { page: 3, ok: true, ocr: { tests: [{ name: "Magnesium", value: "2", unit: null }] } },
+  ]);
+  assert.equal(merged.duplicates.length, 0);
+  const mergedDiff = mergePages([
+    { page: 2, ok: true, ocr: { tests: [{ name: "Magnesium", value: "2.0", unit: "mg/dL" }] } },
+    { page: 3, ok: true, ocr: { tests: [{ name: "Magnesium", value: "3.5", unit: "mg/dL" }] } },
+  ]);
+  assert.equal(mergedDiff.duplicates.length, 1);
+
+  // ۳) گزارش نوار عصب و عضله (EMG/NCS) به notLabSheet می‌رود
+  const emg = mergePages([{
+    page: 1, ok: true, ocr: {
+      tests: [
+        { name: "Rt.DPN - Amplitude", value: "2.7", unit: "mV" },
+        { name: "Rt.DPN - Distal Latency", value: "4.3", unit: "ms" },
+        { name: "Rt.DPN - NCV", value: "45", unit: "m/s" },
+        { name: "Rt.Tibial - H-reflex Latency", value: "31", unit: "ms" },
+      ],
+    },
+  }]);
+  assert.equal(emg.notLabSheet, true);
+
+  // ۴) پاسخ 422 VERIFY_REPORT فیلد verification_items را با واحد ردشده برمی‌گرداند
+  const { status, body } = await analyzePhotoSays("x", [
+    { name: "PT", value: "13.0", unit: "mg/dL", reference: "11-14" },
+  ]);
+  assert.equal(status, 422);
+  assert.equal(body?.code, "VERIFY_REPORT");
+  assert.ok(Array.isArray(body?.verification_items) && body.verification_items.some((v) => v.test === "PT" && v.unit === "mg/dL"));
+});

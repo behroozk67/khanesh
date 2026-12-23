@@ -102,12 +102,12 @@ export function extractAgeBands(text) {
 
 function ageBands(s) {
   const headers = [...s.matchAll(AGE_HEADER_RE)];
-  if (headers.length < 2) return null;
+  if (headers.length < 1) return null;
   // متنِ پیش از نخستین برچسب سنی نباید عدد داشته باشد (حفظ P114: «< 4.0 / 70-90 years: < 4.0»
   // و جلوگیری از مخلوط شدن عدد مقدار یا ردیف مجاور با بازهٔ سنی).
   const lead = s.slice(0, headers[0].index).trim();
   if (/\d/.test(lead)) return null;
-  if (lead && !/^(?:age|ages|سن|male|men|مرد|reference|ref|normal|محدوده)?\s*:?$/i.test(lead)) return null;
+  if (lead && !/^(?:age|ages|سن|male|men|مرد|female|women|زن|reference|ref|normal|محدوده)?\s*:?$/i.test(lead)) return null;
 
   const out = [];
   for (let i = 0; i < headers.length; i++) {

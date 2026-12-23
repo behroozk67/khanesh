@@ -226,7 +226,10 @@ export function unreadQualRows(engineOut, patternOut, { onlyUrineDipstick = fals
   const text = (patternOut?.findings ?? []).map((f) => `${f.headline ?? ""} ${f.must_say ?? ""}`).join(" ");
   return Object.entries(engineOut.qual ?? {}).filter(([name, value]) => {
     if (onlyUrineDipstick && !COMBINED_URINE_ROW.test(name)) return false;
-    if (qualRowIsQuiet(name, String(value ?? "").trim())) return false;
+    if (value == null) return false;
+    const trimmed = String(value).trim();
+    if (!trimmed || /^(?:null|undefined|[-–—]+)$/i.test(trimmed)) return false;
+    if (qualRowIsQuiet(name, trimmed)) return false;
     const pair = QUAL_WORDS.find(([re]) => re.test(name));
     return !(pair && pair[1].test(text));
   }).map(([name, value]) => (URINE_LOOK_FA[name]
@@ -706,7 +709,7 @@ const OCR_PROMPT = `تو یک استخراج‌کنندهٔ دقیق داده ا
 ## نکات مهم
 - حرف H یا L چسبیده به عدد (مثل «L 2.58» یا «H 104.4») یعنی High/Low. عدد را جدا کن و H/L را در فیلد flag بگذار.
 - محدودهٔ مرجع را دقیقاً از روی همان برگه بخوان. از دانش خودت محدوده نساز. اگر برگه محدوده‌ای ننوشته، reference را null بگذار. اگر بازهٔ مرجع چندخطی یا وابسته به سن است (مانند PSA)، تمام بازه‌های سنی همان ردیف را کامل و با جداکنندهٔ «; » یا خط جدید در فیلد reference همان ردیف ثبت کن و هرگز بازهٔ ردیف‌های مجاور را با هم مخلوط نکن.
-- واحد را عیناً همان‌طور که در برگه نوشته شده ثبت کن.
+- واحد را عیناً همان‌طور که در برگه نوشته شده ثبت کن. هرگز برای ردیف‌های درصدی (%) یا بدون واحد، واحدهای نامرتبط مثل ppb یا µmol/L نساز؛ اگر واحد چاپ نشده یا ناخوانا است، unit را null بگذار. همچنین هرگز مقدار یا محدودهٔ مرجعِ یک ردیف (مثل Ferritin) را روی نامِ ردیفِ مجاور (مثل Thyroglobulin) تکرار نکن.
 - تست‌هایی که در برگه نیستند را اضافه نکن.
 - درصدهای Differential (Neutrophils، Lymphocytes و…) را هم به‌عنوان تست ثبت کن.
 - یادداشت‌های کیفی مثل Anisocytosis (+++) را هم ثبت کن؛ value را همان متن بگذار.
@@ -734,7 +737,7 @@ const OCR_PROMPT = `تو یک استخراج‌کنندهٔ دقیق داده ا
   "not_lab_sheet": false
 }
 
-not_lab_sheet فقط وقتی true است که در کلِ سند هیچ ردیفِ آزمایشی نیست و سند چیزِ دیگری است (مثلاً گزارشِ پاتولوژی، پاپ‌اسمیر/سیتولوژی، کولونوسکوپی، آندوسکوپی، سونوگرافی، رادیولوژی یا نسخه). اگر سند هم ردیفِ آزمایش دارد و هم گزارشِ دیگری، ردیف‌ها را مثلِ همیشه بخوان و false بگذار.
+not_lab_sheet فقط وقتی true است که در کلِ سند هیچ ردیفِ آزمایشی نیست و سند چیزِ دیگری است (مثلاً گزارشِ پاتولوژی، پاپ‌اسمیر/سیتولوژی، کولونوسکوپی، آندوسکوپی، سونوگرافی، رادیولوژی، نوار عصب و عضله EMG/NCS یا نسخه). اگر سند هم ردیفِ آزمایش دارد و هم گزارشِ دیگری، ردیف‌ها را مثلِ همیشه بخوان و false بگذار.
 flag یکی از "H" | "L" | null است.
 confidence یکی از "high" | "low" است.`;
 
@@ -1029,8 +1032,12 @@ export function mergePages(pageResults) {
         //   به ادرار نسبت می‌دادند. وقتی یکی از دو مقدار **متن** است (نه عدد)، این‌ها دو ردیفِ دو بخشِ
         //   مختلف‌اند نه دو خوانشِ متناقضِ یک سنجه: هشدار ساخته نمی‌شود (ردیفِ اول می‌مانَد، مثلِ پیش).
         //   ⚠️ عدد در برابرِ عدد همچنان هشدار می‌گیرد (K 4.0 و 7.2 — P105).
-        const numericish = (v) => /^[<>]?\s*\d+(?:[.,]\d+)?$/.test(String(v ?? "").trim());
-        if (String(prev.value) !== String(t.value) && numericish(prev.value) && numericish(t.value)) {
+        const numKey = (val) => {
+          const m = String(val ?? "").trim().match(/^([<>]?)\s*(\d+(?:[.,]\d+)?)$/);
+          return m ? `${m[1]}:${Number(m[2].replace(",", "."))}` : null;
+        };
+        const nkPrev = numKey(prev.value), nkCur = numKey(t.value);
+        if (nkPrev && nkCur && nkPrev !== nkCur) {
           dupes.push({
             name: t.name,
             pages: [prev._page, p.page],
@@ -1068,15 +1075,18 @@ export function mergePages(pageResults) {
     mismatch,
     okCount: ok.length,
     notLabSheet: ok.some((p) => p.ocr?.not_lab_sheet === true) || notes.some((n) => NOT_LAB_NOTE_RE.test(String(n))) ||
-      (tests.length > 0 && tests.every((t) => CYTOLOGY_ROW_RE.test(`${t?.name ?? ""} ${t?.value ?? ""}`))),
+      (tests.length > 0 && tests.every((t) => CYTOLOGY_ROW_RE.test(`${t?.name ?? ""} ${t?.value ?? ""}`))) ||
+      (tests.length >= 3 && tests.every((t) => EMG_NCS_ROW_RE.test(`${t?.name ?? ""} ${t?.value ?? ""} ${t?.unit ?? ""}`))),
   };
 }
 
 // بات بازبینی ۲۰۲۶-۱۲-۰۴: گزارشِ پاتولوژی/کولونوسکوپی «۰ تست» می‌داد و کاربر پیامِ «عکس واضح‌تری بگیرید» می‌گرفت. خواننده
 //   خودش در یادداشت گفته بود سند برگهٔ آزمایش نیست. فقط وقتی هیچ مقداری خوانده نشده به کار می‌رود (مسیرِ تفسیر دست نمی‌خورد).
-export const NOT_LAB_NOTE_RE = /(not|نیست)[^.]{0,40}(lab|آزمایش)|(برگه|سند)[^.]{0,40}آزمایش[^.]{0,30}نیست|patholog|cytolog|pap\s*smear|colonoscop|endoscop|radiolog|sonograph|ultrasound|biopsy|پاتولوژی|سیتولوژی|پاپ[‌ ]?اسمیر|کولونوسکوپی|آندوسکوپی|سونوگرافی|رادیولوژی|بیوپسی/i;
+export const NOT_LAB_NOTE_RE = /(not|نیست)[^.]{0,40}(lab|آزمایش)|(برگه|سند)[^.]{0,40}آزمایش[^.]{0,30}نیست|patholog|cytolog|pap\s*smear|colonoscop|endoscop|radiolog|sonograph|ultrasound|biopsy|electromyograph|nerve\s*conduction|\bemg\b|\bncs\b|پاتولوژی|سیتولوژی|پاپ[‌ ]?اسمیر|کولونوسکوپی|آندوسکوپی|سونوگرافی|رادیولوژی|بیوپسی|نوار\s*عصب/i;
 // P238 (کد 036bb10f): گزارشِ پاپ‌اسمیر/سیتولوژی که OCR آن را به ردیف‌های متنی (SPECIMEN ADEQUACY / intraepithelial lesion) شکسته.
 const CYTOLOGY_ROW_RE = /specimen\s*(type|adequacy)|endocervical|transformation\s*zone|intraepithelial\s*lesion|liquid[- ]based|pap\s*smear|bethesda/i;
+// P246 (کد 14b0750f): گزارش نوار عصب و عضله (EMG/NCS) که OCR آن را به ردیف‌های Amplitude/Latency/NCV/H-reflex می‌شکند.
+const EMG_NCS_ROW_RE = /distal\s*latency|h[- ]?reflex|\bncv\b|conduction\s*velocity|motor\s*nerve|sensory\s*nerve|\b(?:dpn|spn|tibial|sural|peroneal|median|ulnar)\b.*\b(?:amplitude|latency|ncv)\b/i;
 
 /**
  * یک صفحه: صاف‌کردن (P191) و خواندن. اگر صفحهٔ چرخانده‌شده ۰ تست داد، عکسِ اصلی یک بار دیگر خوانده می‌شود —
@@ -1598,8 +1608,13 @@ const analyzeHandler = async (req, res) => {
         const safety = runPatterns(engineCandidate);
         if (requiresReview(engineCandidate, safety)) {
           tr.finish({ path: "verify_report" });
+          const vItems = (engineCandidate.verification ?? []).map((k) => {
+            const rawU = engineCandidate.verificationUnits?.[k] ?? engineCandidate.printedUnits?.[k] ?? null;
+            return { test: k, name: faName(k), ...(rawU ? { unit: String(rawU).slice(0, 32) } : {}) };
+          });
           return res.status(422).json({
             code: "VERIFY_REPORT", error: notice,
+            ...(vItems.length ? { verification_items: vItems } : {}),
             ...(engineCandidate.verification?.includes("PCT")
               ? { verification_required: { test: "PCT", fields: ["name", "unit"] } } : {}),
           });
@@ -2892,7 +2907,7 @@ app.get("/api/payment/callback", (req, res) => {
 function graphReview(input,e,p){
   const guard=checkUrgency(input,e,p);
   if(guard?.error)return {status:422,body:guard.error};
-  if(requiresReview(e,p))return {status:422,body:{code:"VERIFY_REPORT",error:reviewNotice(e)}};
+  if(requiresReview(e,p)){const vItems=(e.verification??[]).map((k)=>{const rawU=e.verificationUnits?.[k]??e.printedUnits?.[k]??null;return {test:k,name:faName(k),...(rawU?{unit:String(rawU).slice(0,32)}:{})};});return {status:422,body:{code:"VERIFY_REPORT",error:reviewNotice(e),...(vItems.length?{verification_items:vItems}:{})}};}
   if(!guard?.clean&&!reviewNotice(e))return null;
   const clean=guard?.clean??e;
   const data=buildEngineFallbackResult(clean,runPatterns(clean));

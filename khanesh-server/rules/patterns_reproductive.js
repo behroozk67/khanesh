@@ -166,8 +166,12 @@ const flagsSemenRow = (v) => {
 
 function hcgState(e) {
   const u = e.ungraded?.HCG;
-  // raw: «<2» روی برگه — عدد برای حکم، متنِ خام برای نقل (N5).
-  if (u) return { value: u.value, positive: u.value > HCG_POSITIVE_ABOVE, raw: u.raw, blood: true };
+  // raw: «<2» یا «<10.0» روی برگه — مقدارِ سانسورشدهٔ زیرِ حدِ تشخیص («<10.0») هرگز مثبتِ بارداری نیست (P246).
+  if (u) {
+    const censoredLt = /^[<≤]/.test(String(u.raw ?? "").trim());
+    if (censoredLt) return { value: u.value, positive: false, censoredBelow: u.value > HCG_POSITIVE_ABOVE, raw: u.raw, blood: true };
+    return { value: u.value, positive: u.value > HCG_POSITIVE_ABOVE, raw: u.raw, blood: true };
+  }
   for (const [k, v] of Object.entries(e.qual ?? {})) {
     if (!HCG_QUAL_NAME_RE.test(k)) continue;   // همان الگوی دروازهٔ پروژسترون در adapter
     const s = String(v).trim();
@@ -516,9 +520,11 @@ export const RULES_REPRODUCTIVE = [
         pattern: "hcg_result", urgency: "routine",
         headline: `${label} منفی است`,
         must_say:
-          (h.value != null
-            ? `مقدارِ بتا اچ‌سی‌جیِ شما ${num} است و از حدِ ${HCG_POSITIVE_ABOVE} بیشتر نیست؛ یعنی این آزمایش بارداری را نشان نمی‌دهد.`
-            : `نتیجهٔ ${label} شما ${num} گزارش شده؛ یعنی این آزمایش بارداری را نشان نمی‌دهد.`) +
+          (h.censoredBelow
+            ? `مقدارِ بتا اچ‌سی‌جیِ شما ${num} گزارش شده که زیرِ حدِ تشخیص یا آستانهٔ منفیِ این آزمایش است؛ یعنی این آزمایش بارداری را نشان نمی‌دهد.`
+            : h.value != null
+              ? `مقدارِ بتا اچ‌سی‌جیِ شما ${num} است و از حدِ ${HCG_POSITIVE_ABOVE} بیشتر نیست؛ یعنی این آزمایش بارداری را نشان نمی‌دهد.`
+              : `نتیجهٔ ${label} شما ${num} گزارش شده؛ یعنی این آزمایش بارداری را نشان نمی‌دهد.`) +
           " اگر آزمایش خیلی زود (پیش از عقب افتادنِ قاعدگی) انجام شده باشد، ممکن است هنوز منفی باشد؛ اگر قاعدگی‌تان عقب افتاده، آزمایش را چند روز بعد تکرار کنید.",
         action: "اگر قاعدگی عقب افتاده، چند روز بعد تکرار کنید.",
         suggest: [], sources: src,

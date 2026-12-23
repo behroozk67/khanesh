@@ -47,13 +47,13 @@ function maxGlucose(tests) {
 //   چاپ می‌شود ولی هویتِ تست را عوض نمی‌کند. پیش‌تر برای هر کلید یک املاي چسبیدهٔ جداگانه ساخته می‌شد
 //   (tshcl، tbilirubinclot …) و هر نامِ تازه‌ای که می‌رسید دوباره unmapped می‌شد. حالا یک قاعده: پسوندِ
 //   داخلِ پرانتز/براکت در انتهای نام حذف می‌شود تا «TSH (CL)» همان TSH دیده شود.
-const METHOD_PAREN_RE = /\s*[\(\[]\s*(cl|clia|ecl|eclia|elisa|ifa|cmia|icma|hplc|ria|fpia|eia|lia|petia|enzymatic|immunoassay|chemiluminescence)\s*[\)\]]\s*$/i;
-// علامتِ پانویسِ برگه در نام: «WBC(*1)»، «WBC *1»، «HDL(**)»، «Hb†»، «Hb¹»، «Hb [1]». فقط ستاره/خنجر/بالانویس یا تک‌رقمِ داخلِ [ ] یا پرانتزِ
+const METHOD_PAREN_RE = /\s*[\(\[]\s*(?:cl|clia|ecl|eclia|elisa|elfa|ifa|cmia|icma|hplc|ria|fpia|eia|lia|petia|enzymatic|immunoassay|chemiluminescence)(?:\s*\/\s*(?:cl|clia|ecl|eclia|elisa|elfa|ifa|cmia|icma|hplc|ria|fpia|eia|lia|petia|enzymatic|immunoassay|chemiluminescence))*\s*[\)\]]\s*$/i;
+// علامتِ پانویسِ برگه در نام: «WBC(*1)»، «WBC *1»، «HDL(**)»، «Hb†»، «Hb¹»، «Hb [1]» و دونقطهٔ انتهایی («Appearance:»، «Blood:»). فقط ستاره/خنجر/بالانویس یا تک‌رقمِ داخلِ [ ] یا پرانتزِ
 // ستاره‌دار؛ «(1)» ساده، «Factor VIII»، «B12» و «10*3»/«10³» (پس از رقم) دست نمی‌خورند. حدسِ فازی نیست: فقط حذفِ نشانه.
 const FOOTNOTE_RE = /\s*(?:\(\s*[*†‡§¶]+\s*[\d۰-۹]?\s*\)|\(\s*[\d۰-۹]\s*[*†‡§¶]+\s*\)|\[\s*[\d۰-۹]\s*\]|(?<![\d۰-۹])[*†‡§¶]+\s*[\d۰-۹]?(?![\d۰-۹])|(?<![\d۰-۹])[¹²³⁰⁴-⁹]+)/g;
 export function stripFootnote(name) {
   const s = String(name ?? "");
-  const out = s.replace(FOOTNOTE_RE, "");
+  const out = s.replace(FOOTNOTE_RE, "").replace(/\s*[:：]+\s*$/, "");
   return out === s || !out.trim() ? s : out.replace(/\s{2,}/g, " ").trim();
 }
 // P217: غلط‌های املاییِ *دیده‌شده روی برگهٔ واقعی* ⇒ شکلِ درست، فقط روی کلِ کلید (نه زیررشته)، تا همهٔ فهرست‌های
@@ -97,7 +97,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   hb: "HGB", hgb: "HGB", hemoglobin: "HGB", haemoglobin: "HGB", هموگلوبین: "HGB",
   hct: "HCT", hematocrit: "HCT", haematocrit: "HCT", hematocrite: "HCT", haematocrite: "HCT", pcv: "HCT", هماتوکریت: "HCT",
   mcv: "MCV", mch: "MCH", mchc: "MCHC",
-  plt: "PLT", platelet: "PLT", platlate: "PLT", plateletcount: "PLT", پلاکت: "PLT",
+  plt: "PLT", platelet: "PLT", platlate: "PLT", plateletcount: "PLT", plateletsplt: "PLT", plateletplt: "PLT", پلاکت: "PLT",
   retic: "RETIC", reticulocyte: "RETIC",
   // specs/007 (G8): شمارشِ *مطلقِ* رتیکولوسیت (×10⁹/L) کلیدِ جدای خود را دارد و هرگز RETIC ِ درصدی نیست.
   // بی‌بازه (P52) ⇒ همیشه noRef، حتی نوزاد — ردیفِ PED_REFS.RETIC_ABS واحدِ نامعلوم دارد (REF_DIFF.md).
@@ -134,9 +134,10 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   esr: "ESR", esr1sthr: "ESR", esr1sth: "ESR", sedrate: "ESR",
 
   // Diff — درصد
-  neut: "NEUT_PCT", neu: "NEUT_PCT", neutrophil: "NEUT_PCT", neutrophils: "NEUT_PCT",
+  neut: "NEUT_PCT", neu: "NEUT_PCT", ne: "NEUT_PCT", neutrophil: "NEUT_PCT", neutrophils: "NEUT_PCT",
   // بازبینیِ متامورفیک ۲۰۲۶-۱۰-۰۵ (N2): «ANC» و «Absolute Neutrophil Count» unmapped بودند. ANCA (آنتی‌بادی) دست نمی‌خورد — R9.
   anc: "NEUT_ABS", absoluteneutrophilcount: "NEUT_ABS", absoluteneutrophils: "NEUT_ABS", neutrophilsabsolute: "NEUT_ABS",
+  absolutepmncount: "NEUT_ABS", absolutepmn: "NEUT_ABS", pmnabsolute: "NEUT_ABS", abspmn: "NEUT_ABS",
   // بازبینیِ medium ۲۰۲۶-۱۰-۱۳ (M27، N2): املاهای رایجِ «abs» ⇒ unmapped بودند.
   // P113 (۲۰۲۶-۱۰-۲۷): پارامترهای دستگاهِ CBC که روی برگه‌ها چاپ می‌شوند. NRBC (گلبولِ قرمزِ هسته‌دار)
   //   عددِ بالینی است و باید *نام ببرد*، نه «تفسیر نشد». بازهٔ عمومی موتور برایش ادعا نمی‌شود؛ فقط اگر
@@ -149,7 +150,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   absoluteneutrophil: "NEUT_ABS", absneut: "NEUT_ABS", absneu: "NEUT_ABS",
   lymphocytesabs: "LYMPH_ABS", lymphocyteabs: "LYMPH_ABS", abslymphocyte: "LYMPH_ABS", abslymphocytes: "LYMPH_ABS",
   absolutelymphocytecount: "LYMPH_ABS", absolutelymphocytes: "LYMPH_ABS", lymphocytesabsolute: "LYMPH_ABS",
-  abslymph: "LYMPH_ABS", abslym: "LYMPH_ABS",
+  abslymph: "LYMPH_ABS", abslym: "LYMPH_ABS", absolutelymphcount: "LYMPH_ABS", absolutelymph: "LYMPH_ABS",
   absmono: "MONO_ABS", absmon: "MONO_ABS", absolutemonocytes: "MONO_ABS", monocytesabs: "MONO_ABS",
   abseos: "EOS_ABS", abseosi: "EOS_ABS", absoluteeosinophils: "EOS_ABS", eosinophilsabs: "EOS_ABS",
   absbaso: "BASO_ABS", absbas: "BASO_ABS", absolutebasophils: "BASO_ABS", basophilsabs: "BASO_ABS",
@@ -174,11 +175,11 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   bloodsugarfasting: "GLU_F", bsfasting: "GLU_F", sugarfasting: "GLU_F",
   // بازبینی ۲۰۲۶-۱۰-۱۳ (N2): املاهای رایجِ برگه که unmapped می‌ماندند ⇒ پتاسیم/سدیم/WBC/کراتینین بحرانی بی‌یافته. هر کدام فقط یک کلیدِ بی‌ابهام؛
   //   «leukocytes» عمداً نه (LE ادرار). ردیفِ ادراری با صفحهٔ ادرار جدا می‌شود (N25).
-  "k+": "K", potassiumk: "K", serumpotassium: "K", potassiumserum: "K", پتاسیم: "K", پتاسیمسرم: "K",
-  "na+": "NA", sodiumna: "NA", serumsodium: "NA", sodiumserum: "NA", سدیم: "NA", سدیمسرم: "NA",
+  "k+": "K", potassiumk: "K", "potassium[k+]": "K", "potassiumk+": "K", serumpotassium: "K", potassiumserum: "K", پتاسیم: "K", پتاسیمسرم: "K",
+  "na+": "NA", sodiumna: "NA", "sodium[na+]": "NA", "sodiumna+": "NA", serumsodium: "NA", sodiumserum: "NA", سدیم: "NA", سدیمسرم: "NA",
   wbccount: "WBC", totalwbc: "WBC", pltcount: "PLT", bloodglucose: "GLU_RANDOM",
   creatinineserum: "CREAT", screatinine: "CREAT", ureaserum: "UREA", bloodurea: "UREA", neutrophilcount: "NEUT_ABS",
-  fbs: "GLU_F", fpg: "GLU_F", fpgfbs: "GLU_F", fastingbloodsugar: "GLU_F", fastingbloodglucose: "GLU_F",
+  fbs: "GLU_F", fpg: "GLU_F", fpgfbs: "GLU_F", fastingbloodsugar: "GLU_F", fastingbloodsuger: "GLU_F", fastingbloodsugerfbs: "GLU_F", fastingbloodsugarfbs: "GLU_F", fastingbloodglucose: "GLU_F", fastingbloodglucosefbs: "GLU_F",
   fastingplasmaglucose: "GLU_F", glucosefasting: "GLU_F", قندخونناشتا: "GLU_F",
   // گلوکز/قند بدون قید → ناشتا فرض می‌شود (شایع‌ترین حالت در برگه‌های روتین)
   glucose: "GLU_F", قند: "GLU_F", قندخون: "GLU_F", گلوکز: "GLU_F", plasmaglucose: "GLU_F",
@@ -233,7 +234,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   sweatchloride: "SWEAT_CL", sweatcl: "SWEAT_CL", chloridesweat: "SWEAT_CL", sweatchlorideconcentration: "SWEAT_CL", کلریدعرق: "SWEAT_CL", کلرعرق: "SWEAT_CL",
   ca: "CA", calcium: "CA", calciumtotal: "CA", totalcalcium: "CA", کلسیم: "CA",
   mg: "MG", magnesium: "MG",
-  phos: "PHOS", phosphorus: "PHOS", p: "PHOS",
+  phos: "PHOS", phosphorus: "PHOS", phosphorous: "PHOS", phosphorusinorganic: "PHOS", phosphorousinorganic: "PHOS", p: "PHOS",
   // ۲۰۲۶-۱۰-۰۵، خروجیِ LIS یک بیمارستان (۹۰ درخواست): «Serum Ca/Mg/p» نگاشت نمی‌شد، در حالی که «Serum Na/K/Iron» می‌شد —
   //   کلسیم/منیزیم/فسفرِ ۱۴ درخواست بی‌صدا گم شد (N2). گارد L1.
   serumca: "CA", serumcalcium: "CA", serummg: "MG", serummagnesium: "MG",
@@ -265,7 +266,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   alt: "ALT", sgpt: "ALT", altsgpt: "ALT",
   serumglutamicpyruvictransaminase: "ALT", serumglutamicpyruvictransaminasesgptalt: "ALT",
   "serumglutamicpyruvictransaminase:sgptalt": "ALT",
-  alkp: "ALP", alp: "ALP", alkalinephosphatase: "ALP", alkalinphosphatase: "ALP",
+  alkp: "ALP", alp: "ALP", alkalinephosphatase: "ALP", alkalinphosphatase: "ALP", alkalinephosphatasealk: "ALP", alkalinphosphatasealk: "ALP", alkalinephosphatasealkp: "ALP",
   bilit: "BILI_T", bilid: "BILI_D",   // P111: املاي واقعیِ برگه («BILIT»/«BILID» چاپ می‌شود)
   ggt: "GGT", gammagt: "GGT", gamagt: "GGT",   // P111: «Gama GT» با یک m
   // P230: برگه‌ها نامِ بلند را هم چاپ می‌کنند («GAMMA GLUTAMYL TRANSFERASE»). بی‌این کلید، ردیف unmapped
@@ -290,9 +291,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   alb: "ALB", albumin: "ALB",
   // ACR — فقط نام‌های صریحِ «نسبت آلبومین به کراتینین». «albumin»/«microalbumin»
   // تنها (غلظت mg/L) عمداً نگاشت نمی‌شود چون نقاط برشِ KDIGO فقط برای نسبت (mg/g) معتبرند.
-  acr: "ACR", uacr: "ACR", albumincreatinineratio: "ACR",
-  albumintocreatinineratio: "ACR", urinealbumincreatinineratio: "ACR",
-  microalbumincreatinineratio: "ACR", malbcr: "ACR",
+  acr: "ACR", uacr: "ACR", albumincreatinineratio: "ACR", albumincreatininratio: "ACR",
+  albumintocreatinineratio: "ACR", urinealbumincreatinineratio: "ACR", urinealbumincreatininratio: "ACR",
+  microalbumincreatinineratio: "ACR", microalbumincreatininratio: "ACR", malbcr: "ACR",
   نسبتآلبومینبهکراتینین: "ACR", آلبومینبهکراتینین: "ACR",
   میکروآلبومینبهکراتینین: "ACR",
   // specs/021 (P133، G4): نسبتِ پروتئین به کراتینینِ ادرار — فقط شناختن (بی‌بازه ⇒ noRef، هرگز graded). «pcr» تنها عمداً نیست:
@@ -301,7 +302,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   urineproteincreatinineratio: "UPCR", urineproteintocreatinineratio: "UPCR",
   نسبتپروتئینبهکراتینین: "UPCR", پروتئینبهکراتینین: "UPCR",
   tp: "TP", totalprotein: "TP",
-  bili: "BILI_T", bilirubintotal: "BILI_T", totalbilirubin: "BILI_T", tbil: "BILI_T",
+  bili: "BILI_T", bilirubintotal: "BILI_T", totalbilirubin: "BILI_T", totalbili: "BILI_T", bilitotal: "BILI_T", tbil: "BILI_T",
   tbili: "BILI_T", بیلیروبینتام: "BILI_T", بیلیروبینکل: "BILI_T",
   // «T. Bilirubin(Clot)» — چاپِ واقعیِ یک آزمایشگاه؛ norm() نقطه/پرانتز را می‌خورد (job 5fdd233a، N2)
   tbilirubin: "BILI_T", tbilirubinclot: "BILI_T",
@@ -318,20 +319,20 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   // P109 (برگهٔ واقعی ۲۰۲۶-۱۰-۱۶): «Fe» نمادِ آهن است — فقط شکلِ کامل («Fe»، «Serum Fe»)؛ «Ferritin» کلیدِ خودش را دارد.
   fe: "IRON", serumfe: "IRON", feserum: "IRON",
   tibc: "TIBC",
-  transferrinsaturation: "TSAT", tsat: "TSAT",
+  transferrinsaturation: "TSAT", transfsaturation: "TSAT", transferrinsat: "TSAT", transfsat: "TSAT", tsat: "TSAT",
   b12: "B12", vitaminb12: "B12", serumvitaminb12: "B12",
   // specs/004 (FR-005): املاهایی که روی برگهٔ واقعی می‌آیند و unmapped می‌ماندند (N2)
   vitb12: "B12", cobalamin: "B12", "ویتامینب۱۲": "B12", "ویتامینb12": "B12", "ویتامینب12": "B12",
   folate: "FOLATE", folicacid: "FOLATE", فولات: "FOLATE",
   serumfolate: "FOLATE", folateserum: "FOLATE", vitaminb9: "FOLATE", فولیکاسید: "FOLATE", اسیدفولیک: "FOLATE",
-  vitd: "VIT_D", vitamind: "VIT_D", "vitamind3": "VIT_D", vitd3: "VIT_D",
+  vitd: "VIT_D", vitamind: "VIT_D", "vitamind3": "VIT_D", vitd3: "VIT_D", d3: "VIT_D",
   // ═══ specs/004: ویتامین‌ها و عناصرِ کمیاب — شناخته‌شده، بی‌بازه (noRef) تا تأییدِ P49 ═══
   // فقط نامِ کامل. مخففِ دوحرفی (zn/cu/se) فقط با واحدِ سازگار — UNIT_GATED_ALIASES پایین‌تر.
   // mn/co/cr/mo هرگز: «Cr» روی برگهٔ ایرانی کراتینین است (N2).
   // P109: eAG — «Estimated Average Gl» همان ستونِ بریده‌شدهٔ «Estimated Average Glucose» است.
-  estimatedaverageglucose: "EAG", estimatedaveragegl: "EAG", estimatedavgglucose: "EAG", eag: "EAG",
+  estimatedaverageglucose: "EAG", estimatedaveragegl: "EAG", estimatedavgglucose: "EAG", averageglucose: "EAG", averageglucoseeag: "EAG", averageglucoseeagmpg: "EAG", eagmpg: "EAG", eag: "EAG",
   atherosclerosisindex: "ATHERO_INDEX", atherogenicindex: "ATHERO_INDEX", atherogenicindexofplasma: "ATHERO_INDEX", aip: "ATHERO_INDEX",
-  zinc: "ZINC", serumzinc: "ZINC", zincserum: "ZINC", plasmazinc: "ZINC", روی: "ZINC", رویسرم: "ZINC", زینک: "ZINC",
+  zinc: "ZINC", serumzinc: "ZINC", zincserum: "ZINC", plasmazinc: "ZINC", znzinc: "ZINC", zinczn: "ZINC", روی: "ZINC", رویسرم: "ZINC", زینک: "ZINC",
   copper: "COPPER", serumcopper: "COPPER", copperserum: "COPPER", مس: "COPPER", مسسرم: "COPPER",
   ceruloplasmin: "CERULOPLASMIN", سرولوپلاسمین: "CERULOPLASMIN",
   selenium: "SELENIUM", serumselenium: "SELENIUM", سلنیوم: "SELENIUM",
@@ -359,7 +360,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   chromium: "CHROMIUM", کروم: "CHROMIUM", molybdenum: "MOLYBDENUM", مولیبدن: "MOLYBDENUM",
   pantothenicacid: "VIT_B5", vitaminb5: "VIT_B5", ویتامینb5: "VIT_B5", ویتامینب۵: "VIT_B5", ویتامینب5: "VIT_B5",
   urineiodine: "U_IODINE", urinaryiodine: "U_IODINE", iodineurine: "U_IODINE", یدادرار: "U_IODINE",
-  "25ohd": "VIT_D", "25ohd3": "VIT_D", "25ohvitamind": "VIT_D", "25ohvitamind3": "VIT_D",
+  "25ohd": "VIT_D", "25ohd3": "VIT_D", "25ohvd3": "VIT_D", "25hydroxyd3": "VIT_D", "25ohvitamind": "VIT_D", "25ohvitamind3": "VIT_D",
+  "25ohvitd3": "VIT_D", "25ohvitamind3d2": "VIT_D", "25ohvitd3d2": "VIT_D", "25hydroxyvitamind3d2": "VIT_D",
+  "d325ohvitamincalciferol": "VIT_D", "25ohvitamind3calciferol": "VIT_D",
   "25ohvitamindtotal": "VIT_D", "25hydroxyvitamind": "VIT_D",
   "25ohvitamind3cholecalciferol": "VIT_D", vitamind3cholecalciferol: "VIT_D", cholecalciferol: "VIT_D",
   vitamind25oh: "VIT_D", "ویتامیند": "VIT_D",
@@ -368,7 +371,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   ft4: "FT4", freet4: "FT4",
   ft3: "FT3", freet3: "FT3",
   t3: "T3", totalt3: "T3", tt3: "T3",
-  antitpo: "ANTI_TPO", tpoab: "ANTI_TPO", tpoantibody: "ANTI_TPO", "anti-tpo": "ANTI_TPO", thyroidperoxidaseantibody: "ANTI_TPO",
+  antitpo: "ANTI_TPO", antitpoab: "ANTI_TPO", tpoab: "ANTI_TPO", tpoantibody: "ANTI_TPO", "anti-tpo": "ANTI_TPO", thyroidperoxidaseantibody: "ANTI_TPO", antithyroidperoxidaseantibody: "ANTI_TPO", antithyroidperoxidasetpoantibody: "ANTI_TPO", antithyroidperoxidaseab: "ANTI_TPO", antithyroidperoxidasetpoab: "ANTI_TPO", antithyroidperoxidase: "ANTI_TPO",
   t4: "T4", totalt4: "T4", tt4: "T4",
   // «Total Thyroxine (T4) (CLIA)» روی برگهٔ زنده unmapped بود؛ «thyroxine» تنها عمداً نیست (FT4 نیست، T4 هم نباید حدس شود).
   totalthyroxine: "T4", totalthyroxin: "T4", thyroxinetotal: "T4", thyroxintotal: "T4", t4total: "T4",
@@ -608,6 +611,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   // ⚠️ «Free βhCG» (غربالگریِ سه‌ماههٔ اول، با MoM) و «Free Testosterone» و AFP (دو معنا:
   //    غربالگریِ بارداری و نشانگرِ تومور) عمداً نگاشت *نشده‌اند* — M105.
   betahcg: "HCG", bhcg: "HCG", "βhcg": "HCG", hcg: "HCG", serumhcg: "HCG", totalhcg: "HCG",
+  betahcgtiter: "HCG", betahcgtitre: "HCG", bhcgtiter: "HCG", bhcgtitre: "HCG", hcgtiter: "HCG", hcgtitre: "HCG",
   quantitativebhcg: "HCG", quantitativehcg: "HCG", betahcgquantitative: "HCG",
   betahcgserum: "HCG", serumbetahcg: "HCG", bhcgserum: "HCG",
   pregnancytest: "HCG", تستبارداری: "HCG", آزمایشبارداری: "HCG",
@@ -1404,7 +1408,7 @@ const DIPSTICK_AMBIG_NAME = {
 };
 // فهرستِ بستهٔ مقدارِ نوار (N6): کلِ مقدار، نه زیررشته. «small/moderate/large» مقیاسِ نوارِ خون است.
 // P241 (کد 9c3d5f55): پرانتز دور درجهٔ مثبت («(+++)» برای Blood/Hb) روی برگه‌های ایرانی رایج است.
-const DIPSTICK_VALUE_RE = /^(?:neg|negative|منفی|nil|trace|رگه|pos|positive|مثبت|small|moderate|large|\(?\s*(?:\+\s*\/\s*-|±|[1-4]\s*\+|\+\s*[1-4]|\+{1,4})\s*\)?)$/i;
+const DIPSTICK_VALUE_RE = /^(?:neg|negative|منفی|nil|trace|رگه|(?:(?:weakly|weak|strongly|strong)\s+)?(?:pos|positive|مثبت)(?:\s*\(\s*(?:[1-4]\s*\+|\+\s*[1-4]|\+{1,4})\s*\))?|small|moderate|large|\(?\s*(?:\+\s*\/\s*-|±|[1-4]\s*\+|\+\s*[1-4]|\+{1,4})\s*\)?)$/i;
 const isPlainNumber = (v) => /^\s*[\d۰-۹٠-٩]+(?:[.,٫][\d۰-۹٠-٩]+)?\s*$/.test(String(v ?? ""));
 /**
  * پسوندِ هویتِ ادغام برای mergePages (N25): «Glucose 106» (بیوشیمی) و «Glucose Negative» (ادرار) روی یک صفحه دو ردیف‌اند،
@@ -1578,7 +1582,7 @@ function homaAbovePrinted(tests) {
   }
   return null;
 }
-const EGFR_NAME = /^\s*(?:e[\s._-]*gfr|estimated\s+(?:gfr|glomerular)|gfr)(?![a-z])/i;
+const EGFR_NAME = /^\s*(?:e[\s._-]*g[\s._-]*f[\s._-]*r|estimated\s+(?:gfr|glomerular)|gfr)(?![a-z])/i;
 // «L <15» و «Less than 15» هم «کمتر از» است؛ پرچمِ H/L پیش از علامت می‌آید.
 const BELOW_RAW = /^\s*(?:[HL]\s*)?(?:[<≤]|less than)/i;
 const ABOVE_RAW = /^\s*(?:[HL]\s*)?(?:[>≥]|more than|greater than)/i;
@@ -1934,6 +1938,7 @@ export function ocrToEngineInput(ocr) {
   // ۲۰۲۶-۱۰-۰۷: بازهٔ چاپ‌شدهٔ هر ردیف (کلید → رشتهٔ خام) — فقط برای نمایش کنارِ بازهٔ موتور (printedRangesFor)؛ هیچ درجه‌بندی‌ای از آن نمی‌آید.
   const referenceRows = Object.create(null);
   const verification = new Set();
+  const verificationUnits = {};
   const verificationSoft = new Set();
   const printedRefsAll = {};
   // P235 (f452da18): کلیدهایی که OCR آن‌ها را با اطمینانِ کم خوانده — تا در متنِ یافته یادآوریِ تطبیق با برگه بیاید.
@@ -1964,6 +1969,7 @@ export function ocrToEngineInput(ocr) {
     // of the sheet continue. Missing units keep their existing inference path.
     if (row.unit && isUnitGuardCandidate(key) && unitAllowed(key, row.unit) === false) {
       verification.add(key);
+      if (!(key in verificationUnits)) verificationUnits[key] = String(row.unit).trim().slice(0, 32);
       // Emergency-capable markers still need a graded shadow value for
       // checkUrgency(); the publication gate withholds them from the patient
       // output (or keeps an independent emergency and drops only this row).
@@ -2353,7 +2359,7 @@ export function ocrToEngineInput(ocr) {
     //   خواننده‌ای برای میکروسکوپیِ مدفوع نداریم ⇒ «تفسیر نشدند». رنگ (STOOL_COLOR) و خونِ مخفی/کالپروتکتین خوانندهٔ خود را دارند.
     //   فقط ردیف‌های میکروسکوپی (سلول/مخاط/کریستال)؛ آنتی‌ژنِ هلیکوباکتر، خونِ مخفی و کالپروتکتین کانالِ خودشان را دارند (S01).
     if (/stool|feces|faeces|fa?ecal|مدفوع/i.test(t.name)
-        && /r\.?b\.?c\.?|w\.?b\.?c\.?|pus|leuk|erythro|blood\s*cells?|epithel|bacteri|yeast|mucus|crystal|cast|گلبول|چرک|مخاط/i.test(t.name)) {
+        && /r\.?b\.?c\.?|w\.?b\.?c\.?|pus|leuk|erythro|blood\s*cells?|epithel|bacteri|yeast|crystal|cast|گلبول|چرک/i.test(t.name)) {
       unmapped.push(t.name);
       continue;
     }
@@ -2520,7 +2526,8 @@ export function ocrToEngineInput(ocr) {
     //   روی همان صفحه ادراری است (N25: کشتِ خون هم «۴۸ ساعت» دارد) — وگرنه «تفسیر نشدند». نامِ قانونی با «Urine Culture» شروع می‌شود تا
     //   خوانندهٔ urine_culture_result (qualRows /^urineculture/) همهٔ نوبت‌ها را ببیند.
     {
-      const isUc = /^uc(first|final|second|1st|2nd|prelim|preliminary)?$/.test(key);
+      const isUc = /^uc(first|final|second|1st|2nd|prelim|preliminary)?$/.test(key) ||
+        /^urineculture(?:&?sensitivity|andsensitivity)?(?:culture|result|results)?$/.test(key);
       const isTimedCulture = /^culture(after)?(24|48|72)(h|hr|hrs|hour|hours)$/.test(key);
       if (isUc || isTimedCulture) {
         const raw = String(t.value ?? "").trim();
@@ -2530,13 +2537,14 @@ export function ocrToEngineInput(ocr) {
       }
       // P220 (S31): «Culture: E. coli» و «Colony Count: > 100000 CFU/mL» زیرِ سرتیترِ «Urine Culture» نشناخته می‌ماندند و همان کشت دوباره
       //   خواسته می‌شد. فقط در زمینهٔ ادرار: سرتیترِ ادراری، یا ردیفِ نیتریت/لکوسیت‌استراز/U/C روی همان صفحه. سرتیترِ خون ⇒ همان unmapped (N25).
-      const isBareCulture = /^(culture|cultureresult|culturereport|organism|organismisolated|isolatedorganism)$/.test(key);
+      const isBareCulture = /^(culture|cultureresults?|culturereport|organism|organismisolated|isolatedorganism)$/.test(key);
       const isColony = /^(colonycount|colonycounts|colonycountcfuml|cfucount|cfuml)$/.test(key);
-      if (isBareCulture || isColony) {
+      const isCultureResultLine = key === "result" && /(?:no\s*growth|non[\s-]*significant|negative|sterile|cfu|colony|growth|isolated|bacteria)/i.test(String(t.value ?? ""));
+      if (isBareCulture || isColony || isCultureResultLine) {
         const raw = String(t.value ?? "").trim();
         const sec = sectionKind(t.section);
-        const urineCtx = sec === "urine" || (sec == null && (ocr?.tests ?? []).some((x) => (x._page ?? 0) === (t._page ?? 0) &&
-          (/^(nitrite|leukocyteesterase|leucocyteesterase|uc|urineculture.*)$/.test(norm(x.name)) || sectionKind(x.section) === "urine")));
+        const urineCtx = sec === "urine" || (sec == null && (dipstickPages.has(t._page ?? 0) || (ocr?.tests ?? []).some((x) => (x._page ?? 0) === (t._page ?? 0) &&
+          (/^(nitrite|leukocyteesterase|leucocyteesterase|uc|urineculture.*)$/.test(norm(x.name)) || sectionKind(x.section) === "urine"))));
         if (raw && urineCtx) { qual[`Urine Culture (${t.name})`] = isColony && t.unit ? `${raw} ${t.unit}` : raw; continue; }
       }
     }
@@ -2544,7 +2552,7 @@ export function ocrToEngineInput(ocr) {
     // ═══ P91 ([38]): رنگِ مدفوع — شناخته، بی‌بازه (noReader ⇒ ungraded.STOOL_COLOR). خواننده: melena_microcytic_anemia، که
     //   با explains آن را از خطِ «تفسیر نشدند» بیرون می‌برد؛ بی‌آن یافته، همان خط با نامِ فارسی می‌ماند. فقط نامِ صریحِ مدفوع —
     //   «Color»ِ برهنه روی برگهٔ ترکیبی رنگِ ادرار هم می‌تواند باشد (N25) و دست نمی‌خورد.
-    if (/^(stool|feces|faeces|fecal|مدفوع)(colou?r|رنگ)$|^رنگمدفوع$/.test(key) && String(t.value ?? "").trim()) {
+    if (/^(stool|feces|faeces|fecal|مدفوع)(colou?r|رنگ)(?:(?:1st|2nd|3rd|\d+)specimen)?$|^رنگمدفوع$/.test(key) && String(t.value ?? "").trim()) {
       if (!noReader.includes("STOOL_COLOR")) noReader.push("STOOL_COLOR");
       if (noReaderValues.STOOL_COLOR == null) noReaderValues.STOOL_COLOR = String(t.value).trim();
       continue;
@@ -3305,7 +3313,7 @@ export function ocrToEngineInput(ocr) {
     ckmbUnitless,
     printedRefs,
     printedRefsAll,
-    referenceRows, verification: [...verification], verificationSoft: [...verificationSoft], unitlessConflicts: [...unitlessConflicts],
+    referenceRows, verification: [...verification], verificationUnits, verificationSoft: [...verificationSoft], unitlessConflicts: [...unitlessConflicts],
     lowConfidence,
     absRefs,
     derivedAbs,
@@ -3503,7 +3511,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationSoft, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationUnits, verificationSoft, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -3597,7 +3605,8 @@ export function runEngine(ocr, opts = {}) {
   for (const k of noReader) ungraded[k] = { value: noReaderValues[k], reason: "no_range" };
   // specs/012 (P68، C1): Anti-Tg/TRAb فقط در برابرِ بازهٔ چاپ‌شدهٔ همان ردیف — دلیلِ یکتا «assay_printed» (N25: هیچ خوانندهٔ دیگری این دلیل را نمی‌خواند).
   for (const [k, a] of Object.entries(serologyAssay ?? {})) ungraded[k] = { value: a.value, cmp: a.cmp, shown: a.shown, unit: a.unit, state: a.state, raw: a.raw, reference: a.reference, ...(a.name ? { name: a.name } : {}), ...(a.titre ? { titre: true } : {}), reason: "assay_printed" };
-  const hcgPositive = (tests.HCG != null && tests.HCG > HCG_POSITIVE_ABOVE) ||
+  const hcgCensoredLt = /^[<≤]/.test(String(rawText.HCG ?? "").trim());
+  const hcgPositive = (tests.HCG != null && !hcgCensoredLt && tests.HCG > HCG_POSITIVE_ABOVE) ||
     Object.entries(qual).some(([k, v]) => HCG_QUAL_NAME_RE.test(k) && /pos|positive|مثبت|\+/i.test(String(v)));
   const FEMALE_CYCLE_KEYS = new Set(["LH", "FSH", "E2", "PROG"]);
 
@@ -3740,6 +3749,7 @@ export function runEngine(ocr, opts = {}) {
     if (/^(NRBC|IMG)_PCT$/.test(key)) {
       const nr = absPrintedRange(absRefs?.[key], key);
       if (nr) graded.push({ test: key, value, range: `${nr[0]}–${nr[1]}`, refSource: "بازهٔ چاپ‌شدهٔ همین برگه", ...evaluate(key, value, nr[0], nr[1], isCancerPatient) });
+      else if (key === "NRBC_PCT" && value === 0) graded.push({ test: key, value: 0, range: "0", refSource: "مقدار ۰٪ طبیعی است", mode: "binary", abnormal: false, dir: null, fa: "طبیعی", tag: "normal", nearLimit: false, patient: null, level: null, ctcaeGrade: null, ctcaeTerm: null, source: "محدوده مرجع", note: null });
       else { ungraded[key] = { value, reason: "no_range" }; if (!noRef.includes(key)) noRef.push(key); }
       continue;
     }
@@ -3767,7 +3777,7 @@ export function runEngine(ocr, opts = {}) {
     }
 
     if (key === "HCG") {
-      ungraded.HCG = { value, reason: "threshold", ...(rawText.HCG ? { raw: rawText.HCG } : {}) };
+      ungraded.HCG = { value, reason: "threshold", ...(rawText.HCG ? { raw: rawText.HCG } : {}), ...(printedRefsAll.HCG ? { reference: printedRefsAll.HCG } : {}) };
       continue;
     }
     if (key === "SPERM_TOTAL" || key === "SEMEN_ABSTINENCE") { ungraded[key] = { value, reason: "context" }; continue; }
@@ -4252,6 +4262,7 @@ export function runEngine(ocr, opts = {}) {
   const out = {
     ...(suspectIntervals.length ? { suspectIntervals } : {}),
     ...(verification.length ? { verification } : {}),
+    ...(Object.keys(verificationUnits ?? {}).length ? { verificationUnits } : {}),
     ...(verificationSoft.length ? { verificationSoft } : {}),
     ...(unitlessConflicts.length ? { unitlessConflicts } : {}),
     ...(Object.keys(referenceContext).length ? { referenceContext } : {}),

@@ -46,7 +46,7 @@ const percent = (u) => /^(?:%|٪|％|percent|pct|\/100wbc|per100wbc|per100wbcs?)
 const enzyme = (u) => /^(?:i?u|mu)\/(?:l|liter|litre)$/.test(u) || /^mu\/ml$/.test(u);
 const mgdl = (u) => /^(?:mg\/dl|mg%|mgr\/dl|mgr%|mg\/100ml|mg\/deciliter|%mg|%mgr)$/.test(u);
 const gdl = (u) => /^(?:g\/dl|gr\/dl|gm\/dl|g%|gr%|gm%|g\/100ml|%g|%gr|%gm)$/.test(u);
-const ugdl = (u) => /^(?:ug\/dl|mcg\/dl|ug%|mcg%|%ug|%mcg|micg\/dl|microg\/dl|microgram(?:s)?\/dl)$/.test(u);
+const ugdl = (u) => /^(?:ugr?\/dl|mcgr?\/dl|ug%|mcg%|%ug|%mcg|micgr?\/dl|microgr?\/dl|microgram(?:s)?\/dl)$/.test(u);
 const ngml = (u) => /^(?:ng\/ml|ug\/l|mcg\/l)$/.test(u);
 const pgml = (u) => /^(?:pg\/ml|ng\/l)$/.test(u);
 const mgl = (u) => /^(?:mg\/l|ug\/ml|mcg\/ml)$/.test(u);
@@ -54,11 +54,11 @@ const mmol = (u) => /^mmol\/l$/.test(u);
 const umol = (u) => /^umol\/l$/.test(u);
 const electrolyte = (u) => /^(?:m?mol|m?eq)\/l$/.test(u);
 const iuml = (u) => /^i?u\/ml$/.test(u);
-const tsh = (u) => /^(?:uiu\/ml|uu\/ml|miu\/l|mu\/l)$/.test(u);
-const gonad = (u) => /^(?:miu\/ml|i?u\/l)$/.test(u);
+const tsh = (u) => /^(?:uiu\/ml|uu\/ml|miu\/l|mu\/l|mlu\/l)$/.test(u);
+const gonad = (u) => /^(?:miu\/ml|mlu\/ml|i?u\/l)$/.test(u);
 const hcg = gonad;
 const amh = (u) => /^(?:ng\/ml|ug\/l|mcg\/l|pmol\/l)$/.test(u);
-const pdw = (u) => /^(?:fl|%)$/.test(u);
+const pdw = (u) => /^(?:fl|flit|%)$/.test(u);
 const pltcrit = (u) => /^(?:%|percent|m?l\/l|cl\/l|ml\/dl|ml\/100ml|ratio|fraction|10\^-?[23])$/.test(u);
 const lpa = (u) => /^(?:mg\/dl|nmol\/l)$/.test(u);
 const trace = (u) => /^(?:ug\/dl|mcg\/dl|ug\/l|umol\/l)$/.test(u);
@@ -81,8 +81,8 @@ const mmhg = (u) => /^mmhg$/.test(u);
 const igf1 = (u) => /^(?:ng\/ml|ug\/l|nmol\/l)$/.test(u);
 
 const FAMILY = {
-  percent, countK, countM, absolute: (u) => countK(u), fL: (u) => u === "fl",
-  pg: (u) => u === "pg" || u === "pgm", mmh: (u) => /^mm\/(?:h|hr|hour|1h|1hr)$/.test(u),
+  percent, countK, countM, absolute: (u) => countK(u), fL: (u) => u === "fl" || u === "flit",
+  pg: (u) => u === "pg" || u === "pgm" || u === "pgr", mmh: (u) => /^mm\/(?:h|hr|hour|1h|1hr|1sth|1sthr|firsth|firsthr|firsthour)$/.test(u),
   enzyme, mgdl, gdl, ugdl, ngml, pgml, mgl, mmol, umol, electrolyte, iuml, tsh,
   gonad, hcg, amh, pdw, pltcrit, lpa, trace, cerulo, mgg, ucop, mg24, zpp, stfr,
   mma, upcr, sweat, glucose, t3up, reninpra, renindrc, ddimer, hba1c, mmhg, igf1,
@@ -200,5 +200,5 @@ export function looksLikeUnitToken(text) {
   if (!s || s.length > 40 || /[=|]/.test(s)) return false;
   if (/[\/%^µμ]/.test(s)) return true;
   if (/^(?:x?10(?:\^?[0-9]+|\*[0-9]+|e[0-9]+)|x?(?:1000|1000000|k|m))(?:\/?[a-z0-9³]+)?$/i.test(s)) return true;
-  return /^(?:mg|mcg|ug|g|kg|ng|pg|iu|u|miu|uiu|l|ml|dl|fl|sec|s|min|hr|h|mmol|umol|mosm|mm3|cumm|cmm|millimeter|millimeters|ratio|fraction|percent|pct|units?)$/i.test(s);
+  return /^(?:mg|mcg|ug|g|kg|ng|pg|pgr|pgm|iu|u|miu|uiu|l|ml|dl|fl|flit|sec|s|min|hr|h|mmol|umol|mosm|mm3|cumm|cmm|millimeter|millimeters|ratio|fraction|percent|pct|units?)$/i.test(s);
 }
