@@ -135,6 +135,7 @@ export async function startJob(input: string[] | ManualInput, patient: Patient, 
   const pregnant = patient.pregnant === true;
   const useSheet = mismatchMode === "sheet";
   const payload = {
+    supportsSheetPatient: true,
     ...(useSheet ? { useSheetPatient: true } : (mismatchMode === true || mismatchMode === "profile") ? { ignorePatientMismatch: true } : {}),
     patientInfo: `سن: ${age}، جنسیت: ${patient.sex ?? "نامشخص"}${pregnant ? `، باردار${patient.gestWeeks != null ? `، هفتهٔ ${patient.gestWeeks}` : ""}` : ""}`,
     patient: {

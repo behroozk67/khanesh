@@ -2325,6 +2325,18 @@ test("T247 (P247): عدم‌سازگاری سن و جنسیت — گزینهٔ �
   assert.deepEqual(first.body.detail?.sex, { sheet: "زن", profile: "مرد" });
   assert.equal(first.body.detail?.can_use_sheet, true);
   assert.match(first.body.detail?.sheet_summary ?? "", /زن.*71|زن.*۷۱/);
+  assert.match(first.body.error, /«منصرف شدم»/, "کلاینتِ قدیمی (اپ 1.0.11) باید نام دکمه‌های واقعیِ خودش را ببیند");
+  assert.match(first.body.error, /«ادامه بده»/);
+
+  // کلاینتِ وب/اپ جدید که supportsSheetPatient می‌فرستد باید متنِ سه دکمه‌ای را ببیند
+  llmPayload = { tests: tests1, patient: { sex: "زن", age: "71" }, ...modelSays() };
+  const webRes = await realFetch(`${baseUrl}/api/analyze`, {
+    method: "POST", headers: { "content-type": "application/json", origin: "https://azmayarapp.ir" },
+    body: JSON.stringify({ imageDataUrls: ["data:image/png;base64,iVBORw0KGgo="], patient: { sex: "مرد", age: "4 سال" } }),
+  });
+  const webBody = await webRes.json();
+  assert.equal(webRes.status, 422);
+  assert.match(webBody.error, /با پروفایلِ خودم ادامه بده/);
 
   // ۲) تکرار با useSheetPatient: true → با زن ۷۱ ساله سنجیده می‌شود (نه کودک ۴ سالهٔ مرد) و یادداشت شفاف می‌آید
   llmPayload = { tests: tests1, patient: { sex: "زن", age: "71" }, ...modelSays() };
