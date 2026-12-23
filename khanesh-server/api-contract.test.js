@@ -2310,3 +2310,57 @@ test("T246 (P246): فیلتر (null) در unreadQualRows، برابری عددی
   assert.equal(body?.code, "VERIFY_REPORT");
   assert.ok(Array.isArray(body?.verification_items) && body.verification_items.some((v) => v.test === "PT" && v.unit === "mg/dL"));
 });
+
+test("T247 (P247): عدم‌سازگاری سن و جنسیت — گزینهٔ «با مشخصات روی برگه تفسیر کن» (useSheetPatient) بی‌نشتِ شرایط/بارداریِ پروفایل", async () => {
+  const { sheetOnlyPatient } = await import("./server.js");
+  assert.deepEqual(sheetOnlyPatient({ age: "71", sex: "زن", conditions: ["cancer"], pregnant: true }), { age: "71", sex: "زن" });
+  assert.equal(sheetOnlyPatient({}), null);
+
+  // ۱) برگهٔ زن ۷۱ ساله روی پروفایلِ کودک ۴ سالهٔ مرد → یک پیامِ واحدِ PATIENT_MISMATCH با هر دو جزئیات age_band و sex
+  const tests1 = [{ name: "Hemoglobin", value: "12.5", unit: "g/dL", reference: "" }];
+  const first = await analyzePhoto({ sex: "زن", age: "71" }, { sex: "مرد", age: "4 سال", conditions: ["cancer"] }, tests1);
+  assert.equal(first.status, 422, JSON.stringify(first.body));
+  assert.equal(first.body.code, "PATIENT_MISMATCH");
+  assert.ok(first.body.detail?.age_band);
+  assert.deepEqual(first.body.detail?.sex, { sheet: "زن", profile: "مرد" });
+  assert.equal(first.body.detail?.can_use_sheet, true);
+  assert.match(first.body.detail?.sheet_summary ?? "", /زن.*71|زن.*۷۱/);
+
+  // ۲) تکرار با useSheetPatient: true → با زن ۷۱ ساله سنجیده می‌شود (نه کودک ۴ سالهٔ مرد) و یادداشت شفاف می‌آید
+  llmPayload = { tests: tests1, patient: { sex: "زن", age: "71" }, ...modelSays() };
+  const res1 = await realFetch(`${baseUrl}/api/analyze`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      imageDataUrls: ["data:image/png;base64,iVBORw0KGgo="],
+      patient: { sex: "مرد", age: "4 سال", conditions: ["cancer"] },
+      useSheetPatient: true,
+    }),
+  });
+  const b1 = await res1.json();
+  assert.equal(res1.status, 200, JSON.stringify(b1));
+  assert.equal(b1._engine.context.sex, "زن");
+  assert.equal(b1._engine.context.age_text, "۷۱ سال");
+  const w1 = (b1.ocr_warnings ?? []).join(" ");
+  assert.match(w1, /با مشخصاتِ چاپ‌شده روی برگه/);
+  assert.doesNotMatch(w1, /تفسیر با جنسیتِ پروفایل/);
+
+  // ۳) عدم نشت بارداریِ پروفایل: برگهٔ مردِ بزرگسال با Hb=11.5 زیرِ پروفایلِ زنِ باردار → با useSheetPatient کم‌خونیِ مرد تشخیص داده می‌شود (نه طبیعیِ بارداری ≥11.0)
+  const tests2 = [{ name: "Hemoglobin", value: "11.5", unit: "g/dL", reference: "" }];
+  llmPayload = { tests: tests2, patient: { sex: "مرد", age: "40" }, ...modelSays() };
+  const res2 = await realFetch(`${baseUrl}/api/analyze`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      imageDataUrls: ["data:image/png;base64,iVBORw0KGgo="],
+      patient: { sex: "زن", age: "32 سال", pregnant: true, gestWeeks: 20, conditions: ["dm2"] },
+      useSheetPatient: true,
+    }),
+  });
+  const b2 = await res2.json();
+  assert.equal(res2.status, 200, JSON.stringify(b2));
+  assert.equal(b2._engine.context.sex, "مرد");
+  assert.equal(b2._engine.context.age_text, "۴۰ سال");
+  const hb = (b2._engine.tests ?? []).find((t) => t.key === "HGB");
+  assert.equal(hb?.ranges?.engine?.status, "low", "نباید بارداریِ پروفایل به برگهٔ مرد نشت کند و Hb=11.5 طبیعی شود");
+  assert.equal(b2._engine.context.pregnant ?? false, false);
+  assert.deepEqual(b2._engine.context.conditions ?? [], []);
+});

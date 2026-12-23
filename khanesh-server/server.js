@@ -1180,6 +1180,14 @@ export function mergePatient(sheet, form) {
   return Object.keys(out).length ? out : null;
 }
 
+/** P247: وقتی کاربر در عدم‌سازگاری «با مشخصاتِ روی برگه تفسیر کن» را انتخاب می‌کند — فقط سن/جنسِ برگه می‌آید، بی‌شرایطِ زمینه‌ای/بارداریِ پروفایل. */
+export function sheetOnlyPatient(sheet) {
+  const out = {};
+  if (sheet?.age != null && String(sheet.age).trim() !== "") out.age = sheet.age;
+  if (sheet?.sex != null && String(sheet.sex).trim() !== "") out.sex = sheet.sex;
+  return Object.keys(out).length ? out : null;
+}
+
 export function fixShiftedDiffRefs(tests) {
   const rows = tests.map((t) => ({ ...t }));
   for (const t of rows) {
@@ -1267,7 +1275,7 @@ const analyzeHandler = async (req, res) => {
     try {
       // ⚠️ مسیرِ کار (req._jobId) اینجا ثبت نمی‌شود: هنوز معلوم نیست نتیجه تحویل می‌شود یا پشتِ پرداخت می‌ماند؛
       //    ثبتِ پیش از پرداخت یعنی عددهای برگهٔ پرداخت‌نشده از راهِ /history خوانده شوند.
-      if (body && body._engine && !body.error && !req._jobId) {
+      if (body && body._engine && !body.error && !req._jobId && req.body?.useSheetPatient !== true) {
         const owner = ownerOf(req);
         if (owner) {
           const jobId = req._jobId ?? `sync:${tr.id}`;
@@ -1374,27 +1382,44 @@ const analyzeHandler = async (req, res) => {
         });
       }
 
+      const useSheetPatient = req.body?.useSheetPatient === true;
+      const bypassPatientMismatch = req.body?.ignorePatientMismatch === true || useSheetPatient;
       const band = ageBandMismatch(merged.patient, patient);
-      if (band && !req.body.ignorePatientMismatch) {
-        return res.status(422).json({
-          error:
-            `سنِ چاپ‌شده روی برگه (${band.sheet}) با سنِ پروفایلِ شما (${band.profile}) در یک گروهِ سنی نیست. ` +
-            "اگر این برگه مالِ کسِ دیگری است (مثلاً فرزندتان)، «منصرف شدم» را بزنید و سن را در پروفایل درست کنید؛ " +
-            "اگر مطمئنید برگه مالِ خودتان است، «ادامه بده» را بزنید تا با سنِ پروفایل تفسیر شود.",
-          code: "PATIENT_MISMATCH",
-          detail: { age_band: band },
-        });
-      }
-
       const sx = sexMismatch(merged.patient, patient);
-      if (sx && !req.body.ignorePatientMismatch) {
-        return res.status(422).json({
-          error:
+      const sSex = inferSex({ patient: merged.patient });
+      const sAge = inferAge({ patient: merged.patient });
+      const sheetSummary = [
+        sSex ? (sSex === "F" ? "زن" : "مرد") : null,
+        sAge != null ? ageText(sAge) : null,
+      ].filter(Boolean).join("، ");
+      if ((band || sx) && !bypassPatientMismatch) {
+        const detail = {
+          ...(band ? { age_band: band } : {}),
+          ...(sx ? { sex: sx } : {}),
+          ...(sheetSummary ? { sheet_summary: sheetSummary } : {}),
+          can_use_sheet: Boolean(sSex || sAge != null),
+        };
+        let error;
+        if (band && sx) {
+          error =
+            `سن و جنسیتِ چاپ‌شده روی برگه (${band.sheet}، «${sx.sheet}») با پروفایلِ شما (${band.profile}، «${sx.profile}») در یک گروهِ سنی و جنسی نیست. ` +
+            "اگر این برگه مالِ کسِ دیگری است، «با مشخصاتِ روی برگه تفسیر کن» را بزنید (پروفایل شما تغییر نمی‌کند)؛ " +
+            "اگر مطمئنید برگه مالِ خودتان است، «با پروفایلِ خودم ادامه بده» را بزنید.";
+        } else if (band) {
+          error =
+            `سنِ چاپ‌شده روی برگه (${band.sheet}) با سنِ پروفایلِ شما (${band.profile}) در یک گروهِ سنی نیست. ` +
+            "اگر این برگه مالِ کسِ دیگری است (مثلاً فرزندتان)، «با مشخصاتِ روی برگه تفسیر کن» را بزنید (پروفایل شما تغییر نمی‌کند)؛ " +
+            "اگر مطمئنید برگه مالِ خودتان است، «با پروفایلِ خودم ادامه بده» را بزنید.";
+        } else {
+          error =
             `جنسیتِ چاپ‌شده روی برگه («${sx.sheet}») با جنسیتِ پروفایلِ شما («${sx.profile}») فرق دارد و بازهٔ طبیعیِ بسیاری از آزمایش‌ها برای زن و مرد فرق می‌کند. ` +
-            "اگر این برگه مالِ کسِ دیگری است، «منصرف شدم» را بزنید و پروفایل را درست کنید؛ " +
-            "اگر مطمئنید برگه مالِ خودتان است، «ادامه بده» را بزنید تا با جنسیتِ پروفایل تفسیر شود.",
+            "اگر این برگه مالِ کسِ دیگری است، «با مشخصاتِ روی برگه تفسیر کن» را بزنید (پروفایل شما تغییر نمی‌کند)؛ " +
+            "اگر مطمئنید برگه مالِ خودتان است، «با پروفایلِ خودم ادامه بده» را بزنید.";
+        }
+        return res.status(422).json({
+          error,
           code: "PATIENT_MISMATCH",
-          detail: { sex: sx },
+          detail,
         });
       }
 
@@ -1403,7 +1428,8 @@ const analyzeHandler = async (req, res) => {
         // 🔴 برگهٔ واقعی ۲۰۲۶-۰۹-۲۴: فرم «مرد» را پیش‌فرض داشت و همین که age یا sex آمده بود، کلِ patientِ فرم
         //    جای patientِ برگه می‌نشست — زنی که جنسیت را دست نزده بود با بازهٔ مرد سنجیده می‌شد. حالا فیلدبه‌فیلد:
         //    هر فیلدی که کاربر پر کرده برنده است، و بقیه (مثلاً جنسیتِ چاپ‌شده روی برگه) از خودِ برگه می‌آید.
-        patient: mergePatient(merged.patient, patient),
+        // P247: اگر کاربر «با مشخصاتِ روی برگه تفسیر کن» زد، فقط سن/جنسِ برگه (بی‌شرایطِ زمینه‌ای/بارداریِ پروفایل).
+        patient: useSheetPatient ? sheetOnlyPatient(merged.patient) : mergePatient(merged.patient, patient),
         unreadable_notes: merged.unreadableNotes,
         ...(merged.sampleDate ? { sampleDate: merged.sampleDate } : {}),
         ...(merged.patient?.sex ? { sheetSex: merged.patient.sex } : {}),   // P227: جنسِ چاپ‌شده، تا بازهٔ چاپیِ جنسِ دیگر کنار برود
@@ -1428,7 +1454,19 @@ const analyzeHandler = async (req, res) => {
 
       ocrWarnings = warnings;
       ocrPatient = merged.patient;
-      ocrWarnings.push(...profileMismatchNotes(merged.patient, patient));
+      if (useSheetPatient) {
+        const sheetBits = [
+          sSex ? `جنسیت «${sSex === "F" ? "زن" : "مرد"}»` : null,
+          sAge != null ? `سن ${ageText(sAge)}` : null,
+        ].filter(Boolean);
+        ocrWarnings.push(
+          sheetBits.length
+            ? `این تفسیر به درخواست شما با مشخصاتِ چاپ‌شده روی برگه (${sheetBits.join("، ")}) و بدون اعمالِ پروفایل و سوابقِ شما انجام شد؛ پروفایل شما تغییر نکرده و این نتایج در روندِ تاریخچهٔ شما ثبت نمی‌شوند.`
+            : "این تفسیر به درخواست شما بدون اعمالِ پروفایل و سوابقِ شما انجام شد؛ سن یا جنسیتِ خوانایی روی برگه پیدا نشد، پس با محدوده‌های عمومی تفسیر شد و در روندِ تاریخچهٔ شما ثبت نمی‌شود."
+        );
+      } else {
+        ocrWarnings.push(...profileMismatchNotes(merged.patient, patient));
+      }
       extractedTests = ocrToExtractedTests(mergedOcr);
 
       // صفحهٔ ناموفق نباید بی‌صدا رد شود — کاربر باید بداند تفسیر ناقص است
@@ -1547,7 +1585,8 @@ const analyzeHandler = async (req, res) => {
     }
 
     // ---- اطلاعات بیمار ----
-    let patientText = patientInfo || "";
+    const usingSheetPatient = hasImage && req.body?.useSheetPatient === true;
+    let patientText = usingSheetPatient ? "" : (patientInfo || "");
     if (!patientText && ocrPatient) {
       const bits = [];
       if (ocrPatient.age) bits.push(`سن: ${ocrPatient.age}`);
@@ -1569,10 +1608,11 @@ const analyzeHandler = async (req, res) => {
     let routedByQual = false;   // specs/011: برگه فقط به‌خاطرِ ردیف‌های کیفیِ صاحب‌دار در مسیرِ موتور ماند
     if (lastMergedOcr) {
       // P108-ج: نوبتِ قبلیِ کاربرِ واردشده (فقط /start، فقط کاربرِ غیرناشناس) برای پایداریِ ALT/AST.
+      // P247: وقتی کاربر «با مشخصاتِ روی برگه تفسیر کن» زده، سوابقِ قبلیِ خودِ پروفایل اعمال نمی‌شود.
       const engineInput = {
         ...lastMergedOcr,
-        ...(req.priorLabs ? { prior: req.priorLabs } : {}),
-        ...(req.priorHistory ? { priorHistory: req.priorHistory } : {}),
+        ...(!usingSheetPatient && req.priorLabs ? { prior: req.priorLabs } : {}),
+        ...(!usingSheetPatient && req.priorHistory ? { priorHistory: req.priorHistory } : {}),
       };
       engineCandidate = runEngine(engineInput,{diagnostics:true});
       const guard = checkUrgency(engineInput,engineCandidate,runPatterns(engineCandidate));
@@ -2488,7 +2528,7 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
         : false;
 
       if (skipPayment || hasCredit) {
-        if (body?._engine) {
+        if (body?._engine && req.body?.useSheetPatient !== true) {
           const owner = ownerOf(req);
           if (owner) Promise.resolve(recordAnalysis({ owner, jobId, result: body })).catch(() => {});
         }
@@ -2541,7 +2581,7 @@ app.post("/api/analyze/start", requireAllowedOrigin, requireAuth, withMember, an
             testsCount: tests.length || (Array.isArray(body.extracted_tests) ? body.extracted_tests.length : 1),
             testNames: tests.slice(0, 10).map((t) => t.name || t.key),
             pendingResult: body,
-            historyOwner: ownerOf(req),   // ثبت در تاریخچه بعد از پرداخت، با مالکِ همین درخواست (عضوِ خانواده هم)
+            historyOwner: req.body?.useSheetPatient === true ? null : ownerOf(req),   // ثبت در تاریخچه بعد از پرداخت، با مالکِ همین درخواست (عضوِ خانواده هم)؛ در حالتِ برگهٔ دیگری ثبت نمی‌شود (P247)
             hasCritical: urgencyMeta.has_critical,
             urgency: urgencyMeta.urgency,
             criticalBanner: urgencyMeta.critical_banner,

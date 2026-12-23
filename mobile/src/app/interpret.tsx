@@ -50,7 +50,7 @@ export default function Interpret() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState("");
   const [errorAlert, setErrorAlert] = useState<Pick<PaymentRequired, "has_critical" | "urgency" | "critical_banner"> | null>(null);
-  const [mismatch, setMismatch] = useState(false); // server asked: is this sheet really yours?
+  const [mismatch, setMismatch] = useState<{ canUseSheet: boolean; sheetSummary: string } | null>(null); // server asked: is this sheet really yours?
   const [pay, setPay] = useState<{ req: PaymentRequired; jobId: string; patient: Patient } | null>(null);
   const [paying, setPaying] = useState(false);
   const [pdfJob, setPdfJob] = useState<PdfJob | null>(null);
@@ -73,7 +73,12 @@ export default function Interpret() {
         setPay({ req, jobId: id, patient });
         return;
       }
-      const recId = await saveAnalysis(id, r as AnalyzeResult, patient);
+      const res = r as AnalyzeResult;
+      const ctx = res._engine?.context as { age_text?: string | null; sex?: string | null } | undefined;
+      const savedPatient: Patient = patient.age || patient.sex
+        ? patient
+        : { age: ctx?.age_text ?? null, sex: ctx?.sex === "زن" || ctx?.sex === "مرد" ? ctx.sex : null };
+      const recId = await saveAnalysis(id, res, savedPatient);
       success();
       setImages([]);
       setManual(false);
@@ -85,7 +90,11 @@ export default function Interpret() {
         failure();
         const err = e as ApiError;
         setError(err.message);
-        setMismatch(err.code === "PATIENT_MISMATCH");
+        setMismatch(
+          err.code === "PATIENT_MISMATCH"
+            ? { canUseSheet: err.detail?.can_use_sheet !== false, sheetSummary: err.detail?.sheet_summary ?? "" }
+            : null,
+        );
         setErrorAlert(err.has_critical || err.urgency === "soon"
           ? { has_critical: err.has_critical === true, urgency: err.urgency ?? null, critical_banner: err.critical_banner ?? null }
           : null);
@@ -231,10 +240,10 @@ export default function Interpret() {
     return false;
   }
 
-  async function run(ignoreMismatch = false) {
+  async function run(mismatchMode: false | true | "sheet" | "profile" = false) {
     setError("");
     setErrorAlert(null);
-    setMismatch(false);
+    setMismatch(null);
     setPay(null);
     thump();
     if (manual && !built.count) return setError("حداقل یک مقدار وارد کنید.");
@@ -249,11 +258,12 @@ export default function Interpret() {
       }
       const a = toLatin(age).trim();
       const patient: Patient = { age: a ? `${a} ${unit}` : null, sex, conditions: conds ?? [], ...preg };
+      const followPatient: Patient = mismatchMode === "sheet" ? { age: null, sex: null } : patient;
       const startCtl = new AbortController();
       abort.current = startCtl;
-      const { id, pagesTotal } = await startJob(manual ? built.input : images, patient, ignoreMismatch, startCtl.signal);
+      const { id, pagesTotal } = await startJob(manual ? built.input : images, patient, mismatchMode, startCtl.signal);
       setProgress({ pagesTotal, pagesDone: 0 });
-      follow(id, patient);
+      follow(id, followPatient);
     } catch (e) {
       setBusy(false);
       if ((e as Error).name === "AbortError") return;
@@ -279,14 +289,20 @@ export default function Interpret() {
       {!!error && <T style={{ color: C.bad }}>{error}</T>}
       {mismatch && hasInput && !busy && (
         <View style={{ gap: 8, marginTop: 4 }}>
-          <Button title="ادامه بده" onPress={() => run(true)} />
+          {mismatch.canUseSheet && (
+            <Button
+              title={mismatch.sheetSummary ? `با مشخصاتِ برگه تفسیر کن (${mismatch.sheetSummary})` : "با مشخصاتِ روی برگه تفسیر کن"}
+              onPress={() => run("sheet")}
+            />
+          )}
+          <Button kind={mismatch.canUseSheet ? "outline" : "primary"} title="با پروفایلِ خودم ادامه بده" onPress={() => run("profile")} />
           <Button
             kind="outline"
             title="منصرف شدم"
             onPress={() => {
               setError("");
               setErrorAlert(null);
-              setMismatch(false);
+              setMismatch(null);
             }}
           />
         </View>
@@ -372,7 +388,11 @@ export default function Interpret() {
                 try {
                   const v = await payAndVerify(pay.req.payment_url!, pay.req.authority!);
                   if (!v.result) throw new Error("پرداخت تأیید شد ولی نتیجه هنوز نرسیده؛ چند لحظه بعد دوباره «پرداخت و دیدن تفسیر» را بزنید.");
-                  const recId = await saveAnalysis(pay.jobId, v.result, pay.patient);
+                  const ctx = v.result._engine?.context as { age_text?: string | null; sex?: string | null } | undefined;
+                  const savedPatient: Patient = pay.patient.age || pay.patient.sex
+                    ? pay.patient
+                    : { age: ctx?.age_text ?? null, sex: ctx?.sex === "زن" || ctx?.sex === "مرد" ? ctx.sex : null };
+                  const recId = await saveAnalysis(pay.jobId, v.result, savedPatient);
                   await clearPendingJob();
                   success();
                   setPay(null);

@@ -50,18 +50,29 @@ export type PaymentRequired = {
   critical_banner?: { title: string; body: string } | null;
 };
 
+export type MismatchDetail = {
+  age_band?: { sheet: string; profile: string };
+  sex?: { sheet: string; profile: string };
+  sheet_summary?: string;
+  can_use_sheet?: boolean;
+};
+
+export type MismatchMode = false | true | "sheet" | "profile";
+
 export class ApiError extends Error {
   code?: string;
+  detail?: MismatchDetail;
   has_critical?: boolean;
   urgency?: string | null;
   critical_banner?: { title: string; body: string } | null;
   constructor(
     message: string,
     code?: string,
-    alert?: { has_critical?: boolean; urgency?: string | null; critical_banner?: { title: string; body: string } | null },
+    alert?: { has_critical?: boolean; urgency?: string | null; critical_banner?: { title: string; body: string } | null; detail?: MismatchDetail },
   ) {
     super(message);
     this.code = code;
+    if (alert?.detail) this.detail = alert.detail;
     if (alert?.has_critical === true) this.has_critical = true;
     if (alert?.urgency) this.urgency = alert.urgency;
     if (alert?.critical_banner) this.critical_banner = alert.critical_banner;
@@ -117,13 +128,14 @@ export async function pendingJob(): Promise<PendingJob | null> {
 /** Hand-typed values (site's manual mode): `tests` for the engine, `testResults` as text context. */
 export type ManualInput = { tests: { key: string; name: string; value: number | string; unit: string; kind?: "urine" }[]; testResults: string };
 
-/** `ignoreMismatch`: the user confirmed a PATIENT_MISMATCH prompt, so the profile wins over the sheet. */
-export async function startJob(input: string[] | ManualInput, patient: Patient, ignoreMismatch = false, signal?: AbortSignal) {
+/** `mismatchMode`: `"sheet"` uses the sheet's printed age/sex only (no profile/history); `true`/`"profile"` confirms profile wins over the sheet. */
+export async function startJob(input: string[] | ManualInput, patient: Patient, mismatchMode: MismatchMode = false, signal?: AbortSignal) {
   const age = patient.age ?? "نامشخص";
   const imageDataUrls = Array.isArray(input) ? input : [];
   const pregnant = patient.pregnant === true;
+  const useSheet = mismatchMode === "sheet";
   const payload = {
-    ...(ignoreMismatch ? { ignorePatientMismatch: true } : {}),
+    ...(useSheet ? { useSheetPatient: true } : (mismatchMode === true || mismatchMode === "profile") ? { ignorePatientMismatch: true } : {}),
     patientInfo: `سن: ${age}، جنسیت: ${patient.sex ?? "نامشخص"}${pregnant ? `، باردار${patient.gestWeeks != null ? `، هفتهٔ ${patient.gestWeeks}` : ""}` : ""}`,
     patient: {
       age: patient.age,
@@ -146,7 +158,7 @@ export async function startJob(input: string[] | ManualInput, patient: Patient, 
   }
   if (!data?.job_id) throw new ApiError("پاسخ سرور شناسهٔ تحلیل نداشت.");
   const pagesTotal: number = data.pages_total ?? imageDataUrls.length;
-  await AsyncStorage.setItem(KEY_JOB, JSON.stringify({ id: data.job_id, startedAt: Date.now(), pagesTotal, patient }));
+  await AsyncStorage.setItem(KEY_JOB, JSON.stringify({ id: data.job_id, startedAt: Date.now(), pagesTotal, patient: useSheet ? { age: null, sex: null } : patient }));
   return { id: data.job_id as string, pagesTotal };
 }
 
@@ -231,6 +243,7 @@ export async function pollJob(
     await AsyncStorage.removeItem(KEY_JOB);
     if (data.status === "error" || (data.status_code && data.status_code >= 400)) {
       throw new ApiError(data.result?.error || "تحلیل با خطا مواجه شد.", data.result?.code, {
+        detail: data.result?.detail,
         has_critical: data.result?.has_critical === true || data.has_critical === true,
         urgency: data.result?.urgency ?? data.urgency ?? null,
         critical_banner: data.result?.critical_banner ?? data.critical_banner ?? null,

@@ -30,9 +30,9 @@ const RAW_KEYS = Object.keys(FA_NAMES).filter((k) =>
 // «CA 125» / «CA 19-9» نامِ تومورمارکر است، نه کلیدِ CA (کلسیم): کلیدی که پشتش عدد بیاید شمرده نمی‌شود.
 const RAW_KEY_RE = new RegExp(`(?<![A-Za-z0-9_-])(${RAW_KEYS.join("|")})(?![A-Za-z0-9_-]|\\s*\\d)`, "g");
 
-// بات: یادداشت‌های ناسازگاریِ برگه/پروفایل از server.js — جمله‌های «روی برگه جنسیت …» و «سنِ چاپ‌شده …».
+// بات: یادداشت‌های ناسازگاریِ برگه/پروفایل از server.js — جمله‌های «روی برگه جنسیت …»، «سنِ چاپ‌شده …» و «این تفسیر به درخواست شما …».
 //   این‌ها خطای OCR نیستند؛ پرچمِ جدای patient_mismatch می‌گیرند.
-const PROFILE_MISMATCH_NOTE = /^(?:روی برگه جنسیت|سنِ چاپ‌شده روی برگه)/;
+const PROFILE_MISMATCH_NOTE = /^(?:روی برگه جنسیت|سنِ چاپ‌شده روی برگه|این تفسیر به درخواست شما (?:با مشخصاتِ چاپ‌شده روی برگه|بدون اعمالِ پروفایل))/;
 
 const texts = (r) => [r?.summary, r?.interpretation, ...(Array.isArray(r?.general_recommendations) ? r.general_recommendations : [])]
   .filter((x) => typeof x === "string");

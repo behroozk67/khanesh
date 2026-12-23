@@ -59,12 +59,13 @@ test("RV4 — ناسازگاریِ برگه/پروفایل پرچمِ جدای p
     ocr_warnings: [
       "روی برگه جنسیت «زن» چاپ شده، ولی تفسیر با جنسیتِ پروفایلِ شما («مرد») انجام شد. اگر پروفایل اشتباه است، آن را اصلاح کنید.",
       "سنِ چاپ‌شده روی برگه (48 سال) با سنِ پروفایل (46 سال) فرق دارد؛ تفسیر با سنِ پروفایل انجام شد.",
+      "این تفسیر به درخواست شما با مشخصاتِ چاپ‌شده روی برگه (جنسیت «زن»، سن 71 سال) و بدون اعمالِ پروفایل و سوابقِ شما انجام شد؛ پروفایل شما تغییر نکرده و این نتایج در روندِ تاریخچهٔ شما ثبت نمی‌شوند.",
       "صفحه تار بود",
     ],
     _engine: { tests: [{}], urgency: "routine" },
   }));
   const codes = Object.fromEntries(j.flags.map((f) => [f.code, f.detail]));
-  assert.equal(codes.patient_mismatch.length, 2);
+  assert.equal(codes.patient_mismatch.length, 3);
   assert.deepEqual(codes.ocr_warnings, ["صفحه تار بود"]);
   assert.ok(!("patient_mismatch_asked" in codes));
 });

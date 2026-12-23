@@ -32,7 +32,8 @@ export default function UploadCard({
   images, imgBusy, imgProgress = null, onFile, removeImage, moveImage,
   resumed, onResume, onClearResumed, onDismissPayment,
   aiLoading, aiProgress, aiError, aiAlert = null, aiResult,
-  mismatchError, onIgnoreMismatch, onCancelMismatch,
+  mismatchError, mismatchCanUseSheet = true, mismatchSheetLabel = "",
+  onUseSheetPatient, onIgnoreMismatch, onCancelMismatch,
   typedCount = 0, runAI, onCancel, resultRef,
   mode = "photo", canRun = true,
 }) {
@@ -296,8 +297,17 @@ export default function UploadCard({
         <div className="warn warn--strong" role="alert">
           {aiError}
           {mismatchError && (
-            <div style={{ marginTop: "1rem", display: "flex", gap: "0.5rem" }}>
-              <button type="button" className="btn" onClick={onIgnoreMismatch}>ادامه بده</button>
+            <div style={{ marginTop: "1rem", display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+              {mismatchCanUseSheet && onUseSheetPatient && (
+                <button type="button" className="btn" onClick={onUseSheetPatient}>
+                  {mismatchSheetLabel
+                    ? `با مشخصاتِ روی برگه تفسیر کن (${mismatchSheetLabel})`
+                    : "با مشخصاتِ روی برگه تفسیر کن"}
+                </button>
+              )}
+              <button type="button" className={mismatchCanUseSheet && onUseSheetPatient ? "btn btn--ghost" : "btn"} onClick={onIgnoreMismatch}>
+                با پروفایلِ خودم ادامه بده
+              </button>
               <button type="button" className="btn btn--ghost" onClick={onCancelMismatch}>منصرف شدم</button>
             </div>
           )}

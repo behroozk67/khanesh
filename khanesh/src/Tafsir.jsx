@@ -75,7 +75,7 @@ export default function Tafsir() {
   const [aiResult, setAiResult] = useState(null);
   const [aiError, setAiError] = useState("");
   const [aiAlert, setAiAlert] = useState(null);
-  const [mismatchError, setMismatchError] = useState(false);
+  const [mismatchInfo, setMismatchInfo] = useState(null);
   const [ioError, setIoError] = useState("");   // خطای واردات/خروجی JSON
   const [images, setImages] = useState([]);      // [{id, dataUrl, sizeKB, origKB}]
   const [imgBusy, setImgBusy] = useState(false);
@@ -273,8 +273,8 @@ export default function Tafsir() {
   }
 
   // فراخوانی سرور برای تفسیر
-  async function runAI(ignoreMismatch = false) {
-    setAiError(""); setAiAlert(null); setMismatchError(false); setAiResult(null); setLastAt(null);
+  async function runAI(mismatchMode = null) {
+    setAiError(""); setAiAlert(null); setMismatchInfo(null); setAiResult(null); setLastAt(null);
     if (!profileReady) { setAiError(profileErr || "پروفایل هنوز بارگذاری نشده است."); return; }
     // specs/011: هر حالت فقط ورودیِ خودش را می‌فرستد — عکس یا PDF در حالتِ فایل، اعداد در حالتِ دستی.
     if (usePhotos && images.length === 0) {
@@ -293,7 +293,9 @@ export default function Tafsir() {
     //    ۴۰۴ می‌خورد و پیامِ «منقضی شده» می‌گیرد.
     try {
       const payload = { patientInfo: patientInfo() };
-      if (ignoreMismatch === true) {
+      if (mismatchMode === "sheet") {
+        payload.useSheetPatient = true;
+      } else if (mismatchMode === true || mismatchMode === "profile") {
         payload.ignorePatientMismatch = true;
       }
       payload.patient = buildStructuredPatient();
@@ -331,7 +333,10 @@ export default function Tafsir() {
       }
       if (e.code === "PATIENT_MISMATCH") {
         setAiError(e.message);
-        setMismatchError(true);
+        setMismatchInfo({
+          canUseSheet: e.detail?.can_use_sheet !== false,
+          sheetSummary: typeof e.detail?.sheet_summary === "string" ? e.detail.sheet_summary : "",
+        });
       } else if (e.name === "AbortError") {
         // لغو دستی. کار روی سرور ادامه دارد و شناسه‌اش ذخیره است، پس
         // با بازکردن دوبارهٔ صفحه برمی‌گردد — این را صریح می‌گوییم.
@@ -600,12 +605,15 @@ export default function Tafsir() {
           onDismissPayment={() => { clearJob(); clearResult(); setAiResult(null); setResumed(null); }}
           aiLoading={aiLoading} aiProgress={aiProgress}
           aiError={aiError} aiAlert={aiAlert} aiResult={aiResult}
-          mismatchError={mismatchError}
-          onIgnoreMismatch={() => runAI(true)}
-          onCancelMismatch={() => { setAiError(""); setAiAlert(null); setMismatchError(false); }}
+          mismatchError={Boolean(mismatchInfo)}
+          mismatchCanUseSheet={mismatchInfo?.canUseSheet !== false}
+          mismatchSheetLabel={mismatchInfo?.sheetSummary || ""}
+          onUseSheetPatient={() => runAI("sheet")}
+          onIgnoreMismatch={() => runAI("profile")}
+          onCancelMismatch={() => { setAiError(""); setAiAlert(null); setMismatchInfo(null); }}
           typedCount={0}
           canRun={profileReady && (usePhotos ? images.length > 0 : rows.length + urineRows.length > 0)}
-          runAI={() => runAI(false)}
+          runAI={() => runAI(null)}
           onCancel={() => abortRef.current?.abort()}
           resultRef={resultRef}
         />

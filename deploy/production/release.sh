@@ -58,7 +58,8 @@ as_build bash -c '
 # No bundle path may be a symlink. Do not follow package symlinks while changing ownership.
 [[ ! -L "$stage/app" && ! -L "$stage/src/khanesh/dist" ]]
 chown -hR khanesh:khanesh "$stage/app" "$stage/src/khanesh/dist"
-chmod -R a+rX "$stage/src/khanesh/dist"
+# Keep app readable (no secrets live in /opt/khanesh/app) so khreview/Hermes can run scripts/review-export.mjs.
+chmod -R a+rX "$stage/app" "$stage/src/khanesh/dist"
 # Directory swaps must be renames on a single filesystem, not cross-device copies.
 dev="$(stat -c %d "$base/app")"
 for p in "$base/web" "$stage/app" "$stage/src/khanesh/dist" "$private"; do
