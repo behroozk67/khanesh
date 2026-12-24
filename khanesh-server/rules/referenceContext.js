@@ -551,7 +551,7 @@ export function explain(out, e) {
 }
 
 // Do not suppress another urgent finding while asking for source verification.
-export function reviewNotice(e, { blocking = false } = {}) {
+export function reviewNotice(e, { blocking = false, skipValueConflicts = false } = {}) {
   const messages = [];
   const soft = new Set(e.verificationSoft ?? []);
   for (const row of e.specimen?.u24 ?? []) {
@@ -579,9 +579,11 @@ export function reviewNotice(e, { blocking = false } = {}) {
       k === "PRL" ? "واحد چاپ‌شدهٔ پرولاکتین با مقیاس بازهٔ مرجع سازگار نیست. ممکن است ng/mL یا mIU/L باشد؛ برای جلوگیری از تفسیر اشتباه، عدد و واحد و بازه را با آزمایشگاه بررسی کنید." :
       "واحد " + faName(k) + " با نوع آزمایش سازگار نیست. پیش از تفسیر، عدد و واحد را با آزمایشگاه بررسی کنید.");
   }
-  const conflicts = new Set([...(e.unitlessConflicts ?? []), ...(e.valueConflicts ?? []).map((c) => c.key)]);
-  for (const key of conflicts) {
-    messages.push("برای " + faName(key) + " چند مقدار متفاوت وجود دارد. تاریخ و مشخصات برگه‌ها را بررسی و هر نوبت را جداگانه ارسال کنید.");
+  if (!skipValueConflicts) {
+    const conflicts = new Set([...(e.unitlessConflicts ?? []), ...(e.valueConflicts ?? []).map((c) => c.key)]);
+    for (const key of conflicts) {
+      messages.push("برای " + faName(key) + " چند مقدار متفاوت وجود دارد. تاریخ و مشخصات برگه‌ها را بررسی و هر نوبت را جداگانه ارسال کنید.");
+    }
   }
   return messages.join(" ");
 }

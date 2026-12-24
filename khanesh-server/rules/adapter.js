@@ -137,8 +137,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   // Diff — درصد
   neut: "NEUT_PCT", neu: "NEUT_PCT", ne: "NEUT_PCT", neutrophil: "NEUT_PCT", neutrophils: "NEUT_PCT",
   // بازبینیِ متامورفیک ۲۰۲۶-۱۰-۰۵ (N2): «ANC» و «Absolute Neutrophil Count» unmapped بودند. ANCA (آنتی‌بادی) دست نمی‌خورد — R9.
-  anc: "NEUT_ABS", absoluteneutrophilcount: "NEUT_ABS", absoluteneutrophils: "NEUT_ABS", neutrophilsabsolute: "NEUT_ABS",
+  anc: "NEUT_ABS", absoluteneutrophilcount: "NEUT_ABS", absoluteneutrophilscount: "NEUT_ABS", absoluteneutrophils: "NEUT_ABS", neutrophilsabsolute: "NEUT_ABS",
   absolutepmncount: "NEUT_ABS", absolutepmn: "NEUT_ABS", pmnabsolute: "NEUT_ABS", abspmn: "NEUT_ABS",
+  poly: "NEUT_PCT", polymorphs: "NEUT_PCT", polymorphonuclear: "NEUT_PCT",
   // بازبینیِ medium ۲۰۲۶-۱۰-۱۳ (M27، N2): املاهای رایجِ «abs» ⇒ unmapped بودند.
   // P113 (۲۰۲۶-۱۰-۲۷): پارامترهای دستگاهِ CBC که روی برگه‌ها چاپ می‌شوند. NRBC (گلبولِ قرمزِ هسته‌دار)
   //   عددِ بالینی است و باید *نام ببرد*، نه «تفسیر نشد». بازهٔ عمومی موتور برایش ادعا نمی‌شود؛ فقط اگر
@@ -150,12 +151,14 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   neutrophilsabs: "NEUT_ABS", neutrophilabs: "NEUT_ABS", absneutrophil: "NEUT_ABS", absneutrophils: "NEUT_ABS",
   absoluteneutrophil: "NEUT_ABS", absneut: "NEUT_ABS", absneu: "NEUT_ABS",
   lymphocytesabs: "LYMPH_ABS", lymphocyteabs: "LYMPH_ABS", abslymphocyte: "LYMPH_ABS", abslymphocytes: "LYMPH_ABS",
-  absolutelymphocytecount: "LYMPH_ABS", absolutelymphocytes: "LYMPH_ABS", lymphocytesabsolute: "LYMPH_ABS",
+  absolutelymphocytecount: "LYMPH_ABS", absolutelymphocytescount: "LYMPH_ABS", absolutelymphocytes: "LYMPH_ABS", lymphocytesabsolute: "LYMPH_ABS",
   abslymph: "LYMPH_ABS", abslym: "LYMPH_ABS", absolutelymphcount: "LYMPH_ABS", absolutelymph: "LYMPH_ABS",
-  absmono: "MONO_ABS", absmon: "MONO_ABS", absolutemonocytes: "MONO_ABS", monocytesabs: "MONO_ABS",
-  abseos: "EOS_ABS", abseosi: "EOS_ABS", absoluteeosinophils: "EOS_ABS", eosinophilsabs: "EOS_ABS",
-  absbaso: "BASO_ABS", absbas: "BASO_ABS", absolutebasophils: "BASO_ABS", basophilsabs: "BASO_ABS",
+  absmono: "MONO_ABS", absmon: "MONO_ABS", absolutemonocyte: "MONO_ABS", absolutemonocytecount: "MONO_ABS", absolutemonocytescount: "MONO_ABS", absolutemonocytes: "MONO_ABS", monocytesabs: "MONO_ABS",
+  abseos: "EOS_ABS", abseosi: "EOS_ABS", absoluteeosinophil: "EOS_ABS", absoluteeosinophilcount: "EOS_ABS", absoluteeosinophilscount: "EOS_ABS", absoluteeosinophils: "EOS_ABS", eosinophilsabs: "EOS_ABS",
+  absbaso: "BASO_ABS", absbas: "BASO_ABS", absolutebasophil: "BASO_ABS", absolutebasophilcount: "BASO_ABS", absolutebasophilscount: "BASO_ABS", absolutebasophilicount: "BASO_ABS", absolutebasophils: "BASO_ABS", basophilsabs: "BASO_ABS",
+  absolutebandcount: "BAND_ABS", absolutebandscount: "BAND_ABS",
   lymph: "LYMPH_PCT", lym: "LYMPH_PCT", lymphocyte: "LYMPH_PCT", lymphocytes: "LYMPH_PCT",
+  totallymph: "LYMPH_PCT", totallymphocyte: "LYMPH_PCT", totallymphocytes: "LYMPH_PCT",
   mono: "MONO_PCT", mon: "MONO_PCT", monocyte: "MONO_PCT", monocytes: "MONO_PCT",
   eos: "EOS_PCT", eosinophil: "EOS_PCT", eosinophils: "EOS_PCT",
   eosi: "EOS_PCT",   // P218: «Eosi %»/«Eosi #» روی برگهٔ واقعی؛ «#» مثلِ «Eos #» به EOS_ABS می‌رود
@@ -176,9 +179,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   bloodsugarfasting: "GLU_F", bsfasting: "GLU_F", sugarfasting: "GLU_F",
   // بازبینی ۲۰۲۶-۱۰-۱۳ (N2): املاهای رایجِ برگه که unmapped می‌ماندند ⇒ پتاسیم/سدیم/WBC/کراتینین بحرانی بی‌یافته. هر کدام فقط یک کلیدِ بی‌ابهام؛
   //   «leukocytes» عمداً نه (LE ادرار). ردیفِ ادراری با صفحهٔ ادرار جدا می‌شود (N25).
-  "k+": "K", potassiumk: "K", "potassium[k+]": "K", "potassiumk+": "K", serumpotassium: "K", potassiumserum: "K", پتاسیم: "K", پتاسیمسرم: "K",
-  "na+": "NA", sodiumna: "NA", "sodium[na+]": "NA", "sodiumna+": "NA", serumsodium: "NA", sodiumserum: "NA", سدیم: "NA", سدیمسرم: "NA",
-  wbccount: "WBC", totalwbc: "WBC", pltcount: "PLT", bloodglucose: "GLU_RANDOM",
+  "k+": "K", potassiumk: "K", "potassium[k+]": "K", "potassiumk+": "K", potassiumkaliumk: "K", serumpotassium: "K", potassiumserum: "K", پتاسیم: "K", پتاسیمسرم: "K",
+  "na+": "NA", sodiumna: "NA", "sodium[na+]": "NA", "sodiumna+": "NA", sodiumnateriumna: "NA", sodiumnatriumna: "NA", serumsodium: "NA", sodiumserum: "NA", سدیم: "NA", سدیمسرم: "NA",
+  wbccount: "WBC", wbccounte: "WBC", rbccount: "RBC", rbccounte: "RBC", totalwbc: "WBC", pltcount: "PLT", bloodglucose: "GLU_RANDOM",
   creatinineserum: "CREAT", screatinine: "CREAT", ureaserum: "UREA", bloodurea: "UREA", neutrophilcount: "NEUT_ABS",
   fbs: "GLU_F", fpg: "GLU_F", fpgfbs: "GLU_F", fastingbloodsugar: "GLU_F", fastingbloodsuger: "GLU_F", fastingbloodsugerfbs: "GLU_F", fastingbloodsugarfbs: "GLU_F", fastingbloodglucose: "GLU_F", fastingbloodglucosefbs: "GLU_F",
   fastingplasmaglucose: "GLU_F", glucosefasting: "GLU_F", قندخونناشتا: "GLU_F",
@@ -267,7 +270,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   alt: "ALT", sgpt: "ALT", altsgpt: "ALT",
   serumglutamicpyruvictransaminase: "ALT", serumglutamicpyruvictransaminasesgptalt: "ALT",
   "serumglutamicpyruvictransaminase:sgptalt": "ALT",
-  alkp: "ALP", alp: "ALP", alkalinephosphatase: "ALP", alkalinphosphatase: "ALP", alkalinephosphatasealk: "ALP", alkalinphosphatasealk: "ALP", alkalinephosphatasealkp: "ALP",
+  alkp: "ALP", alp: "ALP", alptotal: "ALP", alkptotal: "ALP", alkalineptotal: "ALP", alkalinepalptotal: "ALP", alkalinephosphatase: "ALP", alkalinephosphatasetotal: "ALP", totalalkalinephosphatase: "ALP", alkalinphosphatase: "ALP", alkalinephosphatasealk: "ALP", alkalinphosphatasealk: "ALP", alkalinephosphatasealkp: "ALP",
   bilit: "BILI_T", bilid: "BILI_D",   // P111: املاي واقعیِ برگه («BILIT»/«BILID» چاپ می‌شود)
   ggt: "GGT", gammagt: "GGT", gamagt: "GGT",   // P111: «Gama GT» با یک m
   // P230: برگه‌ها نامِ بلند را هم چاپ می‌کنند («GAMMA GLUTAMYL TRANSFERASE»). بی‌این کلید، ردیف unmapped
@@ -1233,7 +1236,7 @@ const QUALITATIVE = new Set([
   // ⚠️ فقط شکل‌های صریحاً ادراری. کلیدهای مبهم مثل "protein"/"glucose"/"blood"
   //    تنها، عمداً حذف شده‌اند تا با تست خون تداخل نکنند.
   // پروتئین ادرار
-  "urineprotein", "uprotein", "proteinuria", "urprotein", "پروتئینادرار",
+  "urineprotein", "urineproteins", "uprotein", "proteinuria", "urprotein", "پروتئینادرار",
   // گلوکز ادرار
   "urineglucose", "uglucose", "urglucose", "glucoseurine", "قندادرار", "گلوکزادرار",
   // کتون (ادرار یا سرم)
@@ -1359,7 +1362,7 @@ const STOOL_PAGE_RE = /^(stool|feces|faeces|fecal|faecal|(fecal|faecal|stool)?ca
 //   isFecalBloodName در serology.js)، کالرکتانتین/کالپروتکتین و رنگ. ردیف‌های دیگر (W.B.C، RBC، مخاط …) خواننده
 //   ندارند و باید در «تفسیر نشدند» بنشینند، نه در ادرار یا CBC (N25/N4).
 //   پیش‌تر این فهرست جدا از AI_IDSِ سروالوژی نگه‌داری می‌شد و دو بار از هم جدا افتاد (N3).
-const STOOL_OTHER_ROW_RE = /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|colou?r|رنگ|consist[ae]ncy|stoolconsist[ae]ncy|قوام|undigestedfoods?|undigestedfoodstuff|undigestedfibers?|vegetablefibers?|foodremnants?|بقایایغذایی|هضمنشده|mucus|mucous|mucusthreads?|مخاط|blood|grossblood|visibleblood|stoolblood|fecalblood|ova|ovaofparasites|ovaofworms|ovaandparasites?|parasiteova|protozoa|protozoacysts?|parasitecysts?|cysts?|تخمانگل|کیست)/;
+const STOOL_OTHER_ROW_RE = /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|calprotectinag|calprotectinagfecal|calprotectinagstool|fecalcalprotectinag|stoolcalprotectinag|colou?r|رنگ|consist[ae]ncy|stoolconsist[ae]ncy|قوام|undigestedfoods?|undigestedfoodstuff|undigestedfibers?|vegetablefibers?|foodremnants?|بقایایغذایی|هضمنشده|mucus|mucous|mucusthreads?|مخاط|blood|grossblood|visibleblood|stoolblood|fecalblood|ova|ovaofparasites|ovaofworms|ovaandparasites?|parasiteova|protozoa|protozoacysts?|parasitecysts?|cysts?|تخمانگل|کیست)/;
 const isStoolReaderRow = (key) => isFecalBloodName(key) || STOOL_OTHER_ROW_RE.test(key);
 function detectStoolPages(ocrTests) {
   const pages = new Set();
@@ -2855,6 +2858,7 @@ export function ocrToEngineInput(ocr) {
       const ketMmol = /^(ketones?|کتون)$/.test(key) && /mmol/i.test(String(t.unit ?? ""));
       const uq = (ketMmol || /^(aso|antistreptolysin|antihbs|hbsab|betahydroxybutyrate|bhb|bhydroxybutyrate)/.test(key)) && String(t.unit ?? "").trim() && /^[<>≥≤]?\s*[\d.,]+$/.test(String(t.value).trim());
       qual[t.name] = uq ? `${String(t.value).trim()} ${String(t.unit).trim()}` : String(t.value);
+      if (t.reference != null && !(t.name in serologyRef)) serologyRef[t.name] = String(t.reference);
       continue;
     }
 
@@ -2873,6 +2877,13 @@ export function ocrToEngineInput(ocr) {
     if (engineKey && engineKey.endsWith("_ABS") && isPct && !isAbs) {
       engineKey = engineKey.replace("_ABS", "_PCT");
     }
+    // P249: برای NRBC و IMG، اگر واحدِ چاپ‌شده درصد باشد («%» / «٪» / «/100 WBC»)، حتی اگر نام بی‌«%» باشد
+    //   یا OCR علامت «%» را «#» خوانده باشد («NRBC# 0.0 %»)، درصد است نه شمارشِ مطلق (جلوگیری از ×۱۰۰۰ و VERIFY_REPORT کاذب).
+    const pu = normUnit(t.unit);
+    const isPercentUnit = /^(?:%|٪|％|percent|pct|\/100wbc|per100wbcs?)$/.test(pu);
+    if ((engineKey === "NRBC_ABS" || engineKey === "IMG_ABS") && !/absolute/i.test(raw) && isPercentUnit) {
+      engineKey = engineKey.replace("_ABS", "_PCT");
+    }
 
     // ⚠️ برگه‌های Sysmex بدون # می‌نویسند: "NEUT 4.31 [10^3/uL]"
     //    اگر واحد 10^3 بود یا عدد < 100 و درصد نبود → مطلق است نه درصد.
@@ -2882,7 +2893,7 @@ export function ocrToEngineInput(ocr) {
       const u = String(t.unit || "");
       const looksAbsolute = /10\^?3|10\*3|K\/|\/uL|\/µL/i.test(u);
       const v0 = toNum(t.value);
-      if (looksAbsolute || (v0 != null && v0 < 20 && !u.includes("%") && !diffUnitlessPct)) {
+      if (looksAbsolute || (v0 != null && v0 < 20 && !isPercentUnit && !diffUnitlessPct)) {
         engineKey = engineKey.replace("_PCT", "_ABS");
       }
     }

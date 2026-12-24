@@ -24,7 +24,7 @@ export const k0 = (key) => String(key).toLowerCase().replace(/[\s.\-_()/%#:‌,�
 
 // «H.P Ag» / «H.P Ab» و «Stool H.pylori Ag» / «Stool exam for H-pylori Ag» (P246).
 const HP_STOOL_LEAD = /^(?:(?:stool|fecal|faecal|feces|مدفوع)(?:exam(?:ination)?(?:for)?|test(?:for)?|for)?)/;
-const HP_PREFIX = /^(?:(?:stool|fecal|faecal|feces|مدفوع)(?:exam(?:ination)?(?:for)?|test(?:for)?|for)?)?(hpylori|helicobacterpylori|helicobacter|هلیکوباکترپیلوری|هلیکوباکتر|hp(?=(ag|ab|igg|iga|igm|antigen|antibody|stool|sa)))/;
+const HP_PREFIX = /^(?:(?:stool|fecal|faecal|feces|مدفوع)(?:exam(?:ination)?(?:for)?|test(?:for)?|for)?)?(hpylori|helicobacterpylori|helicobacter|helico|هلیکوباکترپیلوری|هلیکوباکتر|hp(?=(ag|ab|igg|iga|igm|antigen|antibody|stool|sa)))/;
 
 // ── ردیف‌هایی که عمداً خواننده ندارند → unmapped («تفسیر نشدند»)، نه qual (N28: کانالِ بی‌خواننده سکوت است) ──
 const UNREAD_RE = [
@@ -239,6 +239,11 @@ export function abVerdict(value, cmp, reference, sexHint = null) {
 export function cleanPrintedRef(raw) {
   const s0 = String(raw ?? "").trim();
   if (!s0) return "";
+  // P249: مرجعِ دارای برچسبِ مثبت+منفی («Positive: >=20; Negative: <20» یا «Nonreactive < 1; Reactive >= 1»)
+  //   نباید به یکی از دو نیمه («Positive: >=20») بریده شود؛ هر دو سر باید دست‌نخورده بمانند.
+  if (/(?<![a-z])(?:positive|reactive|مثبت|واکنش[‌ ]?گر)/i.test(s0) && /(?:non[- ]?reactive|negative|منفی|غیر\s*واکنش[‌ ]?گر)/i.test(s0)) {
+    return s0;
+  }
   if (parseReference(s0, null)) return s0;
   for (const part of s0.split(/[\/;|،]/)) {
     const p = part.trim();
@@ -246,6 +251,37 @@ export function cleanPrintedRef(raw) {
   }
   const upTo = /up\s*to\s*[:<]?\s*([\d.,]+)/i.exec(s0);
   return upTo ? `< ${upTo[1].replace(",", ".")}` : s0;
+}
+
+/**
+ * P249: خواندنِ نتیجهٔ عددیِ سرولوژی/کیفی در برابرِ مرزِ برچسب‌دارِ چاپ‌شده روی همان ردیف
+ * (مثلاً «Nonreactive < 1; Reactive >= 1» با «0.06 Index» → «neg»).
+ * تک‌منبعِ مشترک بینِ hpyloriRead و patterns_coverage_gaps (antiHbcBuild / antiHbsBuild / asoBuild).
+ * @returns {"pos"|"neg"|"equiv"|"unknown"}
+ */
+export function numericCutVerdict(raw, reference) {
+  if (!reference) return "unknown";
+  const q = qualState(faDigits(raw));
+  if (q.state !== "num") return "unknown";
+  const c = labelledCuts(reference, "positive|pos|reactive|مثبت|واکنش ?گر", "negative|neg|non[- ]?reactive|منفی|غیر ?واکنش ?گر");
+  if (c.pos || c.neg) {
+    if (q.cmp === "<" || q.cmp === "≤") {
+      const negLine = c.neg ?? (c.pos ? { op: c.pos.op === ">" ? "≤" : "<", cut: c.pos.cut } : null);
+      return negLine && q.n <= negLine.cut ? "neg" : "unknown";
+    }
+    if (q.cmp === ">" || q.cmp === "≥") {
+      const posLine = c.pos ?? (c.neg ? { op: c.neg.op === "<" ? "≥" : ">", cut: c.neg.cut } : null);
+      return posLine && q.n >= posLine.cut ? "pos" : "unknown";
+    }
+    if (c.pos && passes(q.n, c.pos)) return "pos";
+    if (c.neg && passes(q.n, c.neg)) return "neg";
+    if (c.pos && c.neg && q.n >= c.neg.cut && q.n <= c.pos.cut) return c.grey ? "equiv" : "unknown";
+    return "unknown";
+  }
+  const vd = abVerdict(q.n, q.cmp, reference);
+  if (vd === "within") return "neg";
+  if (vd === "above") return "pos";
+  return "unknown";
 }
 
 function printedUnit(t) {
@@ -360,8 +396,8 @@ const AI_RE = {
   CGA: /^(cga|chromogranina|chromogranin|serumchromogranina)$/,
   PSA_TOTAL: /^(psa|totalpsa|psatotal|tpsa|prostatespecificantigen|psatotalserum|psaserum|پیاسای|پیاسایتوتال|پیاسایتام)$/,
   PSA_FREE: /^(freepsa|psafree|fpsa|freeprostatespecificantigen)$/,
-  PSA_RATIO: /^(freepsaratio|freepsapercent|freetotalpsa|freetotalpsaratio|psafreetotal|fpsatpsa|fpsapsa|freepsapsa|psaratio|ratiofreetotalpsa|freepsatotalpsa|percentfreepsa|pfreepsa)$/,
-  CALPROTECTIN: /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|calprotectinfecal|calprotectinstool|fcalprotectin)$/,
+  PSA_RATIO: /^(freepsaratio|freepsapercent|freetotalpsa|freetotalpsaratio|psafreetotal|fpsatpsa|fpsapsa|freepsapsa|psaratio|ratiofreetotalpsa|freepsatotalpsa|percentfreepsa|pfreepsa|freetotalpsaindex|freepsaindex|psaindex|freetotalpsaratioindex|psafreetotalindex|fpsatpsaindex|freepsatotalpsaindex)$/,
+  CALPROTECTIN: /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|calprotectinfecal|calprotectinstool|fcalprotectin|calprotectinag|calprotectinagfecal|calprotectinagstool|calprotectinagfaecal|fecalcalprotectinag|faecalcalprotectinag|stoolcalprotectinag|calprotectinantigen|calprotectinantigenfecal|fecalcalprotectinantigen|faecalcalprotectinantigen|stoolcalprotectinantigen)$/,
 };
 export const AI_KEYS = Object.keys(AI_RE);
 // کلیدهایی که بی‌محدودهٔ چاپی هم یافته می‌سازند (state="noref") — به درخواست کاربر «هیچ‌کدام تفسیر نشده نرود»؛ بدون ادعای بالا/پایین.

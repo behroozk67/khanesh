@@ -51,47 +51,74 @@ const parseUnreadNum = (v) => {
 };
 const BENIGN_UNREAD_POS_NAME = /\b(?:rh|rhesus|blood\s*group|abo|immunity)\b|گروه\s*خونی|anti[-\s]?hbs|(?:rubella|measles|mumps|varicella|vzv|cmv|ebv|hsv|toxo|hav)\b.*\bigg\b/i;
 const NEG_REF_RE = /^(?:neg(?:ative)?|non[-\s]?reactive|not\s*detected|undetected|normal|nil|none|منفی|غیر\s*واکنش[‌ ]?گر|طبیعی)$/i;
-export function unreadOutOfRange(names, rows, sex = null, age = null) {
-  const out = [];
-  for (const name of new Set(names ?? [])) {
-    const hits = (rows ?? []).filter((r) => r?.name === name);
-    if (hits.length !== 1) continue;
-    const r = hits[0];
-    const pn = parseUnreadNum(r.value);
-    if (pn) {
-      const ref = parseReference(r.reference, sex, age);
-      if (!ref || (ref.lo == null && ref.hi == null)) continue;
-      // بازبینیِ ۲۰۲۶-۱۲-۰۳: «150.000-450.000» (نقطهٔ هزارگان) ۱۵۰–۴۵۰ خوانده می‌شد ⇒ پلاکتِ ۲۵۰۰۰۰ «بیرون از محدوده». مبهم ⇒ ادعا نه (N4).
-      if (pn.n >= 1000 && /\d\.\d{3}(?!\d)/.test(String(r.reference))) continue;
-      // P248: عملگرهای سانسور رعایت می‌شوند — «<10» هرگز بیرون از سقفِ «0-5» نیست؛ ولی «>500» بالای «<100» و «<20» زیرِ «>=60» بیرون‌اند.
-      const isLt = pn.op === "<" || pn.op === "≤";
-      const isGt = pn.op === ">" || pn.op === "≥";
-      const high = ref.hi != null && !isLt && (pn.n > ref.hi || (pn.op === ">" && pn.n >= ref.hi));
-      const low = ref.lo != null && !isGt && (pn.n < ref.lo || (pn.op === "<" && pn.n <= ref.lo));
-      if (high || low) {
-        out.push({
+function evalUnreadHit(name, r, sex, age) {
+  if (!r) return null;
+  const pn = parseUnreadNum(r.value);
+  if (pn) {
+    const ref = parseReference(r.reference, sex, age);
+    if (!ref || (ref.lo == null && ref.hi == null)) return null;
+    // بازبینیِ ۲۰۲۶-۱۲-۰۳: «150.000-450.000» (نقطهٔ هزارگان) ۱۵۰–۴۵۰ خوانده می‌شد ⇒ پلاکتِ ۲۵۰۰۰۰ «بیرون از محدوده». مبهم ⇒ ادعا نه (N4).
+    if (pn.n >= 1000 && /\d\.\d{3}(?!\d)/.test(String(r.reference))) return null;
+    // P248: عملگرهای سانسور رعایت می‌شوند — «<10» هرگز بیرون از سقفِ «0-5» نیست؛ ولی «>500» بالای «<100» و «<20» زیرِ «>=60» بیرون‌اند.
+    const isLt = pn.op === "<" || pn.op === "≤";
+    const isGt = pn.op === ">" || pn.op === "≥";
+    const high = ref.hi != null && !isLt && (pn.n > ref.hi || (pn.op === ">" && pn.n >= ref.hi));
+    const low = ref.lo != null && !isGt && (pn.n < ref.lo || (pn.op === "<" && pn.n <= ref.lo));
+    if (high || low) {
+      const dist = high ? (ref.hi > 0 ? pn.n / ref.hi : pn.n) : (ref.lo > 0 ? ref.lo / Math.max(pn.n, 1e-6) : -pn.n);
+      return {
+        dir: high ? "high" : "low",
+        dist,
+        entry: {
           name,
           value: `${String(r.value).trim()}${r.unit ? ` ${r.unit}` : ""}`,
           reference: String(r.reference).trim(),
           // P223 (مورد ۵، تصمیمِ مالکِ پروژه بی‌منبع): بیش از ۳ برابرِ سقف یا کمتر از یک‌سومِ کفِ چاپی ⇒ «خیلی بیرون».
           far: (high && ref.hi > 0 && pn.n > 3 * ref.hi) || (low && ref.lo > 0 && pn.n < ref.lo / 3),
-        });
-      }
-      continue;
+        },
+      };
     }
-    // P248: ردیفِ کیفیِ مثبتِ خوانده‌نشده (مثلاً Positive/Reactive/Detected/1+ کنارِ مرجعِ Negative، یا غیرخوش‌خیم) نباید کنار تیتر «همه‌چیز طبیعی است» بنشیند.
-    if (qualVerdict(r.value).state === "pos") {
-      const refStr = String(r.reference ?? "").trim();
-      const refSaysNeg = refStr && NEG_REF_RE.test(refStr);
-      if (refSaysNeg || (!refStr && !BENIGN_UNREAD_POS_NAME.test(String(name)))) {
-        out.push({
+    return { dir: "in", dist: 0, entry: null };
+  }
+  // P248: ردیفِ کیفیِ مثبتِ خوانده‌نشده (مثلاً Positive/Reactive/Detected/1+ کنارِ مرجعِ Negative، یا غیرخوش‌خیم) نباید کنار تیتر «همه‌چیز طبیعی است» بنشیند.
+  if (qualVerdict(r.value).state === "pos") {
+    const refStr = String(r.reference ?? "").trim();
+    const refSaysNeg = refStr && NEG_REF_RE.test(refStr);
+    if (refSaysNeg || (!refStr && !BENIGN_UNREAD_POS_NAME.test(String(name)))) {
+      return {
+        dir: "pos",
+        dist: 1,
+        entry: {
           name,
           value: String(r.value).trim(),
           reference: refStr || "منفی/طبیعی",
           far: false,
-        });
-      }
+        },
+      };
     }
+  }
+  return null;
+}
+
+export function unreadOutOfRange(names, rows, sex = null, age = null) {
+  const out = [];
+  for (const name of new Set(names ?? [])) {
+    const hits = (rows ?? []).filter((r) => r?.name === name);
+    if (!hits.length) continue;
+    if (hits.length === 1) {
+      const res = evalUnreadHit(name, hits[0], sex, age);
+      if (res?.entry) out.push(res.entry);
+      continue;
+    }
+    // P249: ردیفِ تکراریِ چندصفحه‌ای — اگر همهٔ ردیف‌های قابل‌ارزیابی هم‌جهت بیرون از محدودهٔ خودشان باشند
+    //   (مثلاً سدیم ۱۳۰ و ۱۳۲ کنارِ ۱۳۶–۱۴۵ در صفحات ۱ و ۳)، یک بار با بدترین مقدار گزارش می‌شود.
+    //   اگر یکی داخلِ بازه باشد یا جهت‌ها متضاد باشند، مبهم ⇒ سکوت.
+    const evals = hits.map((h) => evalUnreadHit(name, h, sex, age)).filter(Boolean);
+    if (evals.length !== hits.length) continue;
+    const dir = evals[0].dir;
+    if (dir === "in" || !evals.every((x) => x.dir === dir)) continue;
+    const worst = evals.reduce((a, b) => (b.dist > a.dist ? b : a));
+    if (worst?.entry) out.push(worst.entry);
   }
   return out;
 }

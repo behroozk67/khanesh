@@ -539,6 +539,32 @@ function asciiRef(str) {
  * پوشش: «0.6-1.2»، «<200»، «(13.5-17.5)»، «Desirable:<200»، «0.6-1.2 mg/dL» و خطِ دوجنسی
  * («M: 0.7-1.3 F: 0.6-1.1»): با جنسِ معلوم همان جنس، وگرنه پوششِ هر دو (کمینهٔ lo، بیشینهٔ hi).
  */
+const MULTIBAND_NORMAL_LABEL_RE = /^(?:normal(?:\s*(?:value|range|level|limit))?|neg(?:ative)?|non[-\s]?reactive|not\s*detected|undetected|desirable|optimal|طبیعی|منفی|غیر\s*واکنش[‌ ]?گر|مطلوب)\b/i;
+
+/**
+ * P249: ارجاع‌های چندبخشیِ برچسب‌دار با `;` / `|` / خط جدید (مثل «Normal value: 5-50; Positive value: >50; ...»
+ * یا «Negative: <20; Positive: >=20» یا «Nonreactive < 1; Reactive >= 1») — فقط بخشِ دارای برچسبِ صریحِ
+ * نرمال/منفی/غیرواکنش‌گر/مطلوب را به‌عنوان بازهٔ مرجع می‌خواند؛ بخش‌های Positive/Reactive/Median نادیده گرفته می‌شوند.
+ * اگر بیش از یک بخش نرمال با بازه‌های متفاوت باشد، null (شاهد نیست).
+ */
+function parseMultiBandRef(s) {
+  if (!/[;|\n]/.test(s)) return undefined;
+  const segs = s.split(/[;|\n]+/).map((x) => x.trim()).filter(Boolean);
+  if (segs.length < 2) return undefined;
+  const hasPosOrAlt = segs.some((x) => /\b(?:positive|reactive|abnormal|elevated|high|borderline|equivocal|intermediate|insufficient|deficient|median|مثبت|واکنش[‌ ]?گر|مرزی|بالا)\b/i.test(x));
+  if (!hasPosOrAlt) return undefined;
+  const normals = [];
+  for (const part of segs) {
+    if (!MULTIBAND_NORMAL_LABEL_RE.test(part)) continue;
+    const body = part.replace(MULTIBAND_NORMAL_LABEL_RE, '').replace(/^[\s:：=-]+/, '').trim();
+    const seg = parseSegment(body);
+    if (seg) normals.push(seg);
+  }
+  if (!normals.length) return undefined;
+  const same = normals.every((r) => r.lo === normals[0].lo && r.hi === normals[0].hi);
+  return same ? normals[0] : null;
+}
+
 export function parseReference(str, sex = null, age = null) {
   if (str == null) return null;
   const s = asciiRef(str);
@@ -565,6 +591,8 @@ export function parseReference(str, sex = null, age = null) {
     const los = all.map((r) => r.lo).filter((v) => v != null), his = all.map((r) => r.hi).filter((v) => v != null);
     return { lo: los.length === all.length ? Math.min(...los) : null, hi: his.length === all.length ? Math.max(...his) : null };
   }
+  const multi = parseMultiBandRef(s);
+  if (multi !== undefined) return multi;
   return parseSegment(s);
 }
 

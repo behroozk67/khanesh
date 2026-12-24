@@ -11,6 +11,7 @@ import { utiFires, bacteriuriaFires, bacteriaSignificant, WBC_RE, urineLooksClou
 import { RULES_BIOCHEM } from "./patterns_biochem.js";
 import { netUrgency, ALBUMIN_LOW_WARNING } from "./patterns_p73_gaps.js";
 import { parseReference } from "./units.js";
+import { numericCutVerdict } from "./serology.js";
 
 const normK = (s) => String(s).toLowerCase().replace(/[\s.\-_()/%#:]/g, "");
 const g = (e, k) => e.graded?.find((x) => x.test === k);
@@ -261,6 +262,10 @@ function antiHbsBuild(e) {
   else if (st.state === "num" && /miu|iu|u\/l/i.test(st.unit)) {
     shown = `${st.cmp ?? ""}${st.n} ${st.unit}`;
     level = st.cmp === "<" ? (st.n <= 10 ? "notProtected" : "unknown") : st.n >= 10 ? "protected" : "notProtected";
+  } else if (st.state === "num") {
+    // P249: شکلِ عددیِ بدونِ واحدِ IU (مثل index یا سانسور با مرجعِ چاپیِ Nonreactive/Reactive)
+    const nv = numericCutVerdict(r.raw, e.serologyRef?.[r.key] ?? null);
+    level = nv === "pos" ? "protected" : nv === "neg" ? "notProtected" : "unknown";
   } else level = "unknown";
   const urgency = agPos ? "this_week" : "routine";
   const body =
@@ -288,7 +293,13 @@ function antiHbcBuild(e) {
   const rows = qualRows(e, ANTIHBC_RE);
   const r = rows[0];
   const igm = /igm/.test(r.norm);
-  const st = qualState(r.raw);
+  let st = qualState(r.raw);
+  // P249: اگر نتیجه عددی باشد (مثل «0.06 Index» کنارِ «Nonreactive < 1; Reactive >= 1»)،
+  //   بر اساسِ مرزِ چاپ‌شدهٔ همان ردیف خوانده می‌شود — نه «مبهم».
+  if (st.state === "num") {
+    const nv = numericCutVerdict(r.raw, e.serologyRef?.[r.key] ?? null);
+    if (nv === "pos" || nv === "neg") st = { state: nv };
+  }
   const agPos = hbsagReactive(e);
   const hbsRows = qualRows(e, ANTIHBS_RE);
   const hbsPos = hbsRows.some((x) => {
@@ -333,7 +344,9 @@ function asoUln(age) {
 function asoBuild(e) {
   const r = qualRows(e, /^aso|^antistreptolysin/)[0];
   const st = qualState(r.raw);
+  const refStr = e.serologyRef?.[r.key] ?? null;
   const uln = asoUln(e.age);
+  const printedCut = st.state === "num" && uln == null ? numericCutVerdict(r.raw, refStr) : "unknown";
   let urgency = "routine", body;
   const ageNote = e.age == null ? "سنِ بیمار روی برگه نیست و آستانهٔ طبیعیِ ASO به سن بستگی دارد (در کودکِ دبستانی خیلی بالاتر از بزرگسال است)، پس از روی عدد حکم نمی‌دهیم. " : "";
   if (st.state === "pos") body = `ASO «${r.raw}» گزارش شده؛ یعنی از آستانهٔ همان کیتِ آزمایشگاه بالاتر است. ${ageNote}`;
@@ -343,9 +356,13 @@ function asoBuild(e) {
     body = below || n <= uln
       ? `ASO ${st.cmp ?? ""}${n} است و برای سنِ شما (حدِ بالای تقریبیِ ${uln} IU/mL) بالا نیست. `
       : `ASO ${n} است و از حدِ بالای تقریبیِ همین سن (${uln} IU/mL) بیشتر است. `;
+  } else if (st.state === "num" && printedCut !== "unknown") {
+    body = printedCut === "neg"
+      ? `ASO ${st.cmp ?? ""}${st.n} است و داخلِ محدودهٔ چاپ‌شدهٔ آزمایشگاه (${refStr}) قرار دارد. `
+      : `ASO ${st.cmp ?? ""}${st.n} است و بالاتر از محدودهٔ چاپ‌شدهٔ آزمایشگاه (${refStr}) است. `;
   } else if (st.state === "num") body = `ASO ${st.cmp ?? ""}${st.n} است. ${ageNote}`;
   else body = `ASO روی برگه به‌صورتِ «${r.raw}» آمده و روشن نیست؛ از آن نتیجه نمی‌گیریم و با همان آزمایشگاه روشنش کنید. `;
-  const high = st.state === "pos" || (st.state === "num" && uln != null && st.n > uln && st.cmp !== "<");
+  const high = st.state === "pos" || (st.state === "num" && uln != null && st.n > uln && st.cmp !== "<") || printedCut === "pos";
   return {
     pattern: "aso_result",
     urgency,

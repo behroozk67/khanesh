@@ -1671,7 +1671,8 @@ const analyzeHandler = async (req, res) => {
               ? { verification_required: { test: "PCT", fields: ["name", "unit"] } } : {}),
           });
         }
-        ocrWarnings.push(notice);
+        const nonConflictNotice = reviewNotice(engineCandidate, { skipValueConflicts: true });
+        if (nonConflictNotice) ocrWarnings.push(nonConflictNotice);
       }
       // job c138671c (D10): برای نوزاد، فهرستِ «برای مطالعهٔ بیشتر» فقط صفحه‌های عمومیِ شمارشِ خونِ بزرگسال بود.
       //   صفحهٔ نوزادیِ MedlinePlus (وجودش ۲۰۲۶-۰۹-۲۸ بررسی شد) اضافه می‌شود — همان فهرست، نه منبعِ نتیجه‌گیری.
@@ -1803,7 +1804,7 @@ const analyzeHandler = async (req, res) => {
       //    حالا: در «مقادیر خوانده‌شده» هست، و صریحاً می‌گوییم تفسیر نشد.
       if (engineOut.unmapped.length) console.warn(`موتور: نگاشت نشد → ${engineOut.unmapped.join(", ")}`);
       const { covered: urineAlb, rest: afterAlb } = splitUrineAlbumin(engineOut.unmapped, engineOut.graded);
-      const notRead = splitNonHdl(afterAlb, engineOut, patternOut.findings);
+      const notRead = [...new Set(splitNonHdl(afterAlb, engineOut, patternOut.findings))];
       unreadOor = unreadOutOfRange(notRead, lastMergedOcr?.tests, engineOut.sex, engineOut.age);
       if (urineAlb.length) ocrWarnings.push("غلظتِ آلبومینِ ادرار جداگانه تفسیر نمی‌شود؛ ملاک، نسبتِ آلبومین به کراتینین (ACR) همین برگه است.");
       if (notRead.length) {

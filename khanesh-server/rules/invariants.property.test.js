@@ -18,6 +18,9 @@ import { runPatterns } from "./patterns.js";
 import { ADULT_REFS, getRef, getUnit } from "./refs.js";
 import { buildNormalResult, unreadOutOfRange, withUnreadOutOfRange } from "./prompt.js";
 import { FA_NAMES } from "./names.js";
+import { parseReference } from "./units.js";
+import { cleanPrintedRef, AI_KEYS } from "./serology.js";
+import { reviewNotice } from "./referenceContext.js";
 
 // یافتن یک نام چاپی معتبر از NAME_MAP برای هر کلید در ADULT_REFS
 const KEY_TO_SAMPLE_NAME = {};
@@ -338,4 +341,150 @@ test("PROP-5: نگهبان‌های OCR — کپی‌شدنِ ردیفِ حسا�
     ],
   });
   assert.equal((eOk.ocrInvariantWarnings ?? []).length, 0, "برگهٔ سالم نباید هیچ هشدار اینواریانت بدهد");
+});
+
+test("PROP-6 (P249): هر کلیدِ قانونی در NAME_MAP، AI_KEYS و درصدهای افتراقی باید نام فارسی در FA_NAMES داشته باشد", () => {
+  const keys = new Set([
+    ...Object.values(NAME_MAP),
+    ...AI_KEYS,
+    "NEUT_PCT", "LYMPH_PCT", "MONO_PCT", "EOS_PCT", "BASO_PCT", "BAND_PCT",
+  ]);
+  const missing = [...keys].filter((k) => !FA_NAMES[k]);
+  assert.deepEqual(missing, [], `کلیدهای بدون نام فارسی در FA_NAMES: ${missing.join(", ")}`);
+  // کنترل مستقیم reviewNotice با conflict روی MONO_PCT / EOS_PCT / BASO_PCT
+  const msg = reviewNotice({ valueConflicts: [{ key: "MONO_PCT" }, { key: "EOS_PCT" }, { key: "BASO_PCT" }] });
+  assert.doesNotMatch(msg, /\b(MONO_PCT|EOS_PCT|BASO_PCT)\b/);
+  assert.equal(reviewNotice({ valueConflicts: [{ key: "MONO_PCT" }] }, { skipValueConflicts: true }), "");
+});
+
+test("PROP-7 (P249): unreadOutOfRange روی مرجع‌های چندبخشیِ برچسب‌دار و ردیف‌های چندصفحه‌ایِ هم‌جهت", () => {
+  // الف) مرجع چندبخشی با سمی‌کالن
+  assert.deepEqual(parseReference("Normal value: 5-50; Positive value: >50; Median value in patients with symptomat"), { lo: 5, hi: 50 });
+  assert.deepEqual(parseReference("Negative: <20; Positive: >=20"), { lo: null, hi: 20 });
+  assert.deepEqual(parseReference("Nonreactive < 1; Reactive >= 1"), { lo: null, hi: 1 });
+  assert.deepEqual(parseReference("Normal: <50; Borderline: 50-100; Positive: >100"), { lo: null, hi: 50 });
+  const oorMulti = unreadOutOfRange(
+    ["UnknownCalproLike"],
+    [{ name: "UnknownCalproLike", value: ">1000", unit: "ug/g", reference: "Normal value: 5-50; Positive value: >50; Median value in patients with symptomat" }],
+    "M", 36,
+  );
+  assert.equal(oorMulti.length, 1);
+  assert.equal(oorMulti[0].far, true);
+
+  // ب) ردیف چندصفحه‌ایِ هم‌جهت بیرون از بازه ⇒ یک گزارش با بدترین مقدار
+  const oorDup = unreadOutOfRange(
+    ["DupLowMarker", "DupLowMarker"],
+    [
+      { name: "DupLowMarker", value: "130", unit: "m Eq/L", reference: "136 - 145" },
+      { name: "DupLowMarker", value: "132", unit: "m Eq/L", reference: "136 - 145" },
+    ],
+    "M", 62,
+  );
+  assert.equal(oorDup.length, 1);
+  assert.match(oorDup[0].value, /130/);
+
+  // پ) کنترل منفی: اگر یک ردیف داخل بازه و دیگری بیرون باشد، ادعای قطعی نکن
+  const oorSplit = unreadOutOfRange(
+    ["SplitMarker"],
+    [
+      { name: "SplitMarker", value: "130", unit: "mEq/L", reference: "136 - 145" },
+      { name: "SplitMarker", value: "140", unit: "mEq/L", reference: "136 - 145" },
+    ],
+    "M", 62,
+  );
+  assert.equal(oorSplit.length, 0);
+});
+
+test("PROP-8 (P249): NRBC و IMG (حتی با # یا بدون %) وقتی واحدشان درصد است به _PCT می‌روند و VERIFY_REPORT نمی‌سازند", () => {
+  for (const name of ["NRBC", "NRBC#", "NRBC%", "IMG", "IMG#", "IMG%"]) {
+    for (const unit of ["%", "٪", "percent", "/100 WBC"]) {
+      const e = runEngine({
+        patient: { age: 30, sex: "F" },
+        tests: [
+          { name: "WBC", value: "7.5", unit: "10^3/uL", reference: "4.0-10.0" },
+          { name, value: "0.0", unit, reference: "0-0.5" },
+        ],
+      });
+      assert.equal((e.verification ?? []).length, 0, `${name} با واحد «${unit}» نباید verification بسازد (${e.verification})`);
+      assert.ok(!e.unmapped.includes(name), `${name} با واحد «${unit}» نباید unmapped شود`);
+    }
+  }
+});
+
+test("PROP-9 (P249): سرولوژیِ عددی کنارِ مرجعِ Nonreactive/Reactive و حفظِ دو سرِ مرجع در cleanPrintedRef", () => {
+  assert.equal(cleanPrintedRef("Positive: >=20; Negative: <20"), "Positive: >=20; Negative: <20");
+  assert.equal(cleanPrintedRef("Nonreactive < 1; Reactive >= 1"), "Nonreactive < 1; Reactive >= 1");
+
+  const eTtg = runEngine({
+    patient: { age: 36, sex: "M" },
+    tests: [{ name: "Anti TTG(IgA)", value: "0.7", unit: "U/ml", reference: "Positive: >=20; Negative: <20" }],
+  });
+  assert.equal(eTtg.ungraded?.TTG_IGA?.reference, "Positive: >=20; Negative: <20");
+  assert.equal(eTtg.ungraded?.TTG_IGA?.state, "within");
+
+  const eHbc = runEngine({
+    patient: { age: 40, sex: "M" },
+    tests: [{ name: "HBc Ab (IgM)", value: "0.06", unit: "Index", reference: "Nonreactive < 1; Reactive >= 1" }],
+  });
+  const hbcF = runPatterns(eHbc).findings.find((f) => f.pattern === "anti_hbc_result");
+  assert.ok(hbcF, "باید anti_hbc_result فعال شود");
+  assert.match(hbcF.must_say, /منفی است/);
+  assert.doesNotMatch(hbcF.must_say, /به‌روشنی مثبت یا منفی نیست/);
+
+  const eHbs = runEngine({
+    patient: { age: 40, sex: "M" },
+    tests: [{ name: "Anti-HBs", value: "0.2", unit: "Index", reference: "Nonreactive < 1; Reactive >= 1" }],
+  });
+  const hbsF = runPatterns(eHbs).findings.find((f) => f.pattern === "anti_hbs_result");
+  assert.ok(hbsF && /محافظتی.*دیده نمی‌شود/.test(hbsF.must_say), "Anti-HBs 0.2 Index باید منفی/غیرمحافظتی خوانده شود");
+
+  const eAso = runEngine({
+    patient: {},
+    tests: [{ name: "ASO", value: "50", unit: "IU/mL", reference: "Negative: < 200; Positive: >= 200" }],
+  });
+  const asoF = runPatterns(eAso).findings.find((f) => f.pattern === "aso_result");
+  assert.ok(asoF && /داخلِ محدودهٔ چاپ‌شده/.test(asoF.must_say), "ASO 50 بی‌سن با مرجع چاپی باید داخل محدوده خوانده شود");
+});
+
+test("PROP-10 (P249): بازتولید موارد واقعی ۲۴ ساعت اخیر — Calprotectin >1000، سدیم Naterium، Counte، Poly، Urine Proteins، ALP، Absolute و PSA Index", () => {
+  // ۱) Calprotectin Ag (Fecal) >1000 + Helico Stool Ag Negative
+  const eGi = runEngine({
+    patient: { age: 36, sex: "M" },
+    tests: [
+      { name: "Anti TTG(IgA)", value: "0.7", unit: "U/ml", reference: "Positive: >=20; Negative: <20" },
+      { name: "Helico Stool Ag", value: "Negative", unit: "", reference: "Negative" },
+      { name: "Calprotectin Ag (Fecal)", value: ">1000", unit: "ug/g", reference: "Normal value: 5-50; Positive value: >50; Median value in patients with symptomat" },
+    ],
+  });
+  assert.equal(eGi.unmapped.length, 0, `نباید unmapped داشته باشد: ${eGi.unmapped}`);
+  assert.equal(eGi.ungraded?.CALPROTECTIN?.state, "above", "کالپروتکتین >1000 باید above شود");
+  const pGi = runPatterns(eGi);
+  assert.ok(pGi.findings.some((f) => f.pattern === "gi_stool_result" && /کالپروتکتین/.test(f.must_say)));
+  assert.notEqual(pGi.overall_urgency, "routine", "کالپروتکتین >1000 نباید routine شود");
+
+  // ۲) الکترولیت/CBC/ادرار با املای آزمایشگاه ایرانی
+  const ePanel = runEngine({
+    patient: { age: 62, sex: "M" },
+    tests: [
+      { name: "Sodium(Naterium),Na", value: "130", unit: "m Eq/L", reference: "136 - 145" },
+      { name: "Potassium(Kalium),K", value: "4.2", unit: "m Eq/L", reference: "3.5 - 5.0" },
+      { name: "WBC Counte", value: "7.4", unit: "X10^3/ul", reference: "3.9-11.0" },
+      { name: "#Poly", value: "4.6", unit: "X10^3/ul", reference: "2.2-6.3" },
+      { name: "%Poly", value: "62.2", unit: "%", reference: "50.0-70.0" },
+      { name: "%Total Lymph", value: "29.9", unit: "%", reference: "11.0 - 49.0" },
+      { name: "RBC Counte", value: "3.53", unit: "x10^6/µL", reference: "3.7-5.4" },
+      { name: "Alkaline P (Al.P) total", value: "182", unit: "U/L", reference: "80 - 306" },
+      { name: "Absolute Neutrophils Count", value: "2.80", unit: "10^3/mm^3", reference: "1.7 - 7.5" },
+      { name: "Absolute Monocyte Count", value: "0.64", unit: "10^3/mm^3", reference: "0.13 - 0.86" },
+      { name: "Absolute Eosinophil Count", value: "0.11", unit: "10^3/mm^3", reference: "0.04 - 0.39" },
+      { name: "Absolute Basophili Count", value: "0.01", unit: "10^3/mm^3", reference: "0.01 - 0.136" },
+      { name: "Urine Proteins", value: "1+", unit: "", reference: "Normal" },
+      { name: "Free/Total PSA Index", value: "37", unit: "Ratio", reference: "Normal >25" },
+    ],
+  });
+  assert.equal(ePanel.unmapped.length, 0, `همهٔ aliasهای جدید باید نگاشت شوند، ولی ماندند: ${ePanel.unmapped}`);
+  assert.equal(ePanel.graded.find((x) => x.test === "NA")?.dir, "low");
+  assert.equal(ePanel.graded.find((x) => x.test === "RBC")?.dir, "low");
+  assert.ok(ePanel.graded.find((x) => x.test === "ALP"));
+  assert.ok(Object.keys(ePanel.qual).some((k) => /urine proteins/i.test(k)));
 });
