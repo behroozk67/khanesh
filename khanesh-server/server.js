@@ -53,7 +53,7 @@ import { getRef, isNeonate } from "./rules/refs.js";
 const NEWBORN_MEDLINE_URL = "https://medlineplus.gov/infantandnewborncare.html";
 import { runPatterns } from "./rules/patterns.js";
 import { healthScore } from "./rules/score.js";
-import { ENGINE_SYSTEM_PROMPT, NEONATAL_PROMPT_ADDENDUM, INPATIENT_PROMPT_ADDENDUM, buildEnginePrompt, buildNormalResult, buildUninterpretedResult, buildEngineFallbackResult, closingSuffix, engineSummary, buildEngineRecommendations, unreadOutOfRange, withUnreadOutOfRange, withFarUnreadRec, condenseRecommendations, tidyRecommendations, missingSuggestions, unexplainedNoRef, specimenLine, mixedLine, buildAllNegativeResult, valueConflictLines, keyNumberAppears, droppedAbnormalSentences } from "./rules/prompt.js";
+import { ENGINE_SYSTEM_PROMPT, NEONATAL_PROMPT_ADDENDUM, INPATIENT_PROMPT_ADDENDUM, buildEnginePrompt, buildNormalResult, buildUninterpretedResult, buildEngineFallbackResult, closingSuffix, engineSummary, buildEngineRecommendations, unreadOutOfRange, withUnreadOutOfRange, withFarUnreadRec, condenseRecommendations, tidyRecommendations, missingSuggestions, unexplainedNoRef, specimenLine, mixedLine, granLine, buildAllNegativeResult, valueConflictLines, keyNumberAppears, droppedAbnormalSentences } from "./rules/prompt.js";
 import { glossQualText, CRP_RE } from "./rules/patterns_utils.js";
 import { isFecalBloodName } from "./rules/serology.js";
 
@@ -1804,7 +1804,8 @@ const analyzeHandler = async (req, res) => {
       //    حالا: در «مقادیر خوانده‌شده» هست، و صریحاً می‌گوییم تفسیر نشد.
       if (engineOut.unmapped.length) console.warn(`موتور: نگاشت نشد → ${engineOut.unmapped.join(", ")}`);
       const { covered: urineAlb, rest: afterAlb } = splitUrineAlbumin(engineOut.unmapped, engineOut.graded);
-      const notRead = [...new Set(splitNonHdl(afterAlb, engineOut, patternOut.findings))];
+      const softNames = new Set(engineOut.verificationSoftNames ?? []);
+      const notRead = [...new Set(splitNonHdl(afterAlb, engineOut, patternOut.findings))].filter((n) => !softNames.has(n));
       unreadOor = unreadOutOfRange(notRead, lastMergedOcr?.tests, engineOut.sex, engineOut.age);
       if (urineAlb.length) ocrWarnings.push("غلظتِ آلبومینِ ادرار جداگانه تفسیر نمی‌شود؛ ملاک، نسبتِ آلبومین به کراتینین (ACR) همین برگه است.");
       if (notRead.length) {
@@ -1835,6 +1836,8 @@ const analyzeHandler = async (req, res) => {
       // بند ۵: ردیفِ Mixedِ افتراقیِ CBC — شناخته، بی‌حکم؛ یک جملهٔ توضیح به‌جای «تفسیرشان نمی‌کند».
       const mxLine = mixedLine(engineOut, patternOut.findings);
       if (mxLine) ocrWarnings.push(mxLine);
+      const grLine = granLine(engineOut);
+      if (grLine) ocrWarnings.push(grLine);
       // P49: مقداری که یافته‌ای تفسیرش کرده (ویلسون، آنتی‌بادی کنارِ B12ِ پایین) در این خط نمی‌آید.
       const noRefShown = unexplainedNoRef(engineOut.noRef, patternOut.findings);
       // P116 (بازبینی ۲۰۲۶-۱۰-۲۷): «رنگِ مدفوع» یک مشاهدهٔ توصیفی است، نه سنجه‌ای که «محدودهٔ مرجع ندارد».

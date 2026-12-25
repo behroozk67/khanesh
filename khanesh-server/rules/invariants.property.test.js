@@ -16,11 +16,11 @@ import assert from "node:assert/strict";
 import { runEngine, NAME_MAP, keyForName } from "./adapter.js";
 import { runPatterns } from "./patterns.js";
 import { ADULT_REFS, getRef, getUnit } from "./refs.js";
-import { buildNormalResult, unreadOutOfRange, withUnreadOutOfRange } from "./prompt.js";
+import { buildNormalResult, unreadOutOfRange, withUnreadOutOfRange, engineSummary, buildEngineRecommendations, granLine } from "./prompt.js";
 import { FA_NAMES } from "./names.js";
 import { parseReference } from "./units.js";
 import { cleanPrintedRef, AI_KEYS } from "./serology.js";
-import { reviewNotice } from "./referenceContext.js";
+import { reviewNotice, requiresReview } from "./referenceContext.js";
 
 // یافتن یک نام چاپی معتبر از NAME_MAP برای هر کلید در ADULT_REFS
 const KEY_TO_SAMPLE_NAME = {};
@@ -487,4 +487,143 @@ test("PROP-10 (P249): بازتولید موارد واقعی ۲۴ ساعت اخ�
   assert.equal(ePanel.graded.find((x) => x.test === "RBC")?.dir, "low");
   assert.ok(ePanel.graded.find((x) => x.test === "ALP"));
   assert.ok(Object.keys(ePanel.qual).some((k) => /urine proteins/i.test(k)));
+});
+
+test("PROP-11 (P250): ردیف‌های verificationSoft در verificationSoftNames ثبت می‌شوند، TSH mIU/ml توضیح روشن دارد و PRL واحدش در verificationUnits می‌آید", () => {
+  const e = runEngine({
+    patient: { age: 15, sex: "M" },
+    tests: [
+      { name: "PDW", value: "16.4", unit: "µl/ml", reference: "10 - 18.7" },
+      { name: "MPV", value: "11.6", unit: "µl/ml", reference: "6.5 - 13.5" },
+      { name: "T.S.H (ELISA)", value: "3.62", unit: "mIU/ml", reference: "0.4 - 4.0" },
+    ],
+  });
+  for (const name of ["PDW", "MPV", "T.S.H (ELISA)"]) {
+    assert.ok((e.verificationSoftNames ?? []).includes(name), `${name} باید در verificationSoftNames باشد`);
+  }
+  const notice = reviewNotice(e);
+  assert.match(notice, /TSH \(mIU\/ml\).*هزار برابر/);
+
+  const ePrl = runEngine({
+    patient: { age: 30, sex: "F" },
+    tests: [{ name: "Prolactin", value: "152.2", unit: "ng/mL", reference: "33-413" }],
+  });
+  assert.equal(ePrl.verificationUnits?.PRL, "ng/mL");
+  assert.equal(requiresReview(ePrl, runPatterns(ePrl)), true, "برگهٔ تک‌ردیفی پرولاکتین مبهم باید همچنان blocking باشد");
+
+  const ePrlMulti = runEngine({
+    patient: { age: 30, sex: "F" },
+    tests: [
+      { name: "FBS", value: "92", unit: "mg/dL", reference: "70-99" },
+      { name: "Prolactin", value: "152.2", unit: "ng/mL", reference: "33-413" },
+    ],
+  });
+  assert.equal(requiresReview(ePrlMulti, runPatterns(ePrlMulti)), false, "برگهٔ چندآزمایشی نباید به‌خاطر تعارض واحد پرولاکتین کل تفسیر را متوقف کند");
+  assert.ok((ePrlMulti.verificationSoft ?? []).includes("PRL"));
+  assert.ok((ePrlMulti.verificationSoftNames ?? []).includes("Prolactin"));
+  assert.ok(!ePrlMulti.graded.some((g) => g.test === "PRL"), "پرولاکتین مبهم نباید درجه‌بندی شود");
+  assert.ok(ePrlMulti.graded.some((g) => g.test === "GLU_F"), "سایر آزمایش‌های برگه باید عادی تفسیر شوند");
+  assert.match(reviewNotice(ePrlMulti), /پرولاکتین.*تفسیر نشد/);
+});
+
+test("PROP-12 (P250): ردیف‌های تبدیل‌مقیاس‌شده (WBC 4000 /µl کنار 3900-11500) در referenceContext مقایسه می‌شوند و leukopenia روی داخل‌بازهٔ برگه مغز استخوان نمی‌گوید", () => {
+  const e = runEngine({
+    patient: { age: 15, sex: "M" },
+    tests: [
+      { name: "W.B.C", value: "4000", unit: "/µl", reference: "3900 - 11500" },
+      { name: "Neutrophils", value: "32.7", unit: "%" },
+      { name: "Lymphocyte", value: "57.5", unit: "%" },
+    ],
+  });
+  assert.equal(e.referenceContext?.WBC?.labState, "within");
+  assert.equal(e.referenceContext?.WBC?.lab, "3.9–11.5");
+  assert.equal(e.referenceContext?.WBC?.engineState, "low");
+  const p = runPatterns(e);
+  const lk = p.findings.find((f) => f.pattern === "leukopenia");
+  assert.ok(lk, "باید leukopenia فعال شود");
+  assert.doesNotMatch(lk.must_say, /مغز استخوان/, "روی WBC داخل بازهٔ آزمایشگاه نباید بررسی مغز استخوان گفته شود");
+  assert.match(lk.must_say, /داخل محدودهٔ چاپ‌شدهٔ آزمایشگاه/);
+});
+
+test("PROP-13 (P250): در نوجوان/کودک وقتی بازهٔ چاپی آزمایشگاه هم‌جهت است، متن RBC با جدول تناقض نمی‌سازد", () => {
+  const e = runEngine({
+    patient: { age: 15, sex: "M" },
+    tests: [
+      { name: "Hemoglobin", value: "10.3", unit: "g/dL", reference: "12.8 - 16" },
+      { name: "Hematocrit", value: "31.5", unit: "%", reference: "37 - 46" },
+      { name: "R.B.C", value: "3.2", unit: "million/ul", reference: "3.9 - 5.4" },
+      { name: "M.C.V", value: "98.4", unit: "fL", reference: "77 - 92" },
+    ],
+  });
+  const p = runPatterns(e);
+  const an = p.findings.find((f) => f.pattern === "normocytic_anemia");
+  assert.ok(an);
+  assert.match(an.must_say, /3\.9–5\.4/);
+  assert.doesNotMatch(an.must_say, /بازهٔ بزرگسالان سنجیده شد|4\.5–5\.9/);
+});
+
+test("PROP-14 (P250): Gran%/Gran# سه‌بخشی CBC، ABO group و Acetone ادرار بدون unmapped مدیریت می‌شوند (و Rh factor = RF دست‌نخورده می‌ماند)", () => {
+  const eCbc = runEngine({
+    patient: { age: 30, sex: "F" },
+    tests: [
+      { name: "WBC", value: "6.5", unit: "10^3/uL", reference: "3.5-11.0" },
+      { name: "Gran%", value: "61.8", unit: "%", reference: "normal: 50.0 - 70.0" },
+      { name: "Gran#", value: "4.0", unit: "10^3/uL", reference: "normal: 2.0 - 7.0" },
+      { name: "Mid%", value: "6.4", unit: "%", reference: "normal: 3.0 - 15.0" },
+      { name: "Lymphocyte %", value: "31.8", unit: "%", reference: "normal: 20.0 - 40.0" },
+      { name: "ABO group", value: "B", unit: "" },
+      { name: "RH", value: "Positive", unit: "" },
+    ],
+  });
+  assert.equal(eCbc.unmapped.length, 0, `نباید unmapped داشته باشد: ${eCbc.unmapped}`);
+  assert.equal(eCbc.ungraded?.GRAN?.reason, "diff_gran");
+  assert.equal(eCbc.ungraded?.GRAN?.items?.length, 2);
+  assert.match(granLine(eCbc) ?? "", /گرانولوسیت.*Gran%.*Gran#/);
+
+  // کنترل P218-3: Rh factor همچنان باید RF باشد
+  const eRf = runEngine({
+    patient: { age: 40, sex: "F" },
+    tests: [{ name: "Rh factor", value: "45", unit: "IU/mL", reference: "<14" }],
+  });
+  assert.ok(eRf.graded.some((g) => g.test === "RF"), "Rh factor باید همچنان RF باشد");
+
+  // Acetone در برگهٔ ادرار
+  const eUa = runEngine({
+    patient: { age: 15, sex: "M" },
+    tests: [
+      { name: "Color", value: "Yellow", unit: "" },
+      { name: "Specific gravity", value: "1.010", unit: "" },
+      { name: "Protein", value: "Negative", unit: "" },
+      { name: "Sugar", value: "3+", unit: "" },
+      { name: "Acetone", value: "Negative", unit: "" },
+      { name: "Ketones", value: "Negative", unit: "" },
+    ],
+  });
+  assert.equal(eUa.unmapped.length, 0, `Acetone نباید unmapped شود: ${eUa.unmapped}`);
+});
+
+test("PROP-15 (P250): خلاصهٔ قند بالا تیتر تکراری ندارد، پیشنهاد HbA1c یکتاست و بازهٔ قند ناشتای کودک عدد صحیح است", () => {
+  // ۱) خلاصهٔ قند ۳۳۶ تیتر تکراری نسازد
+  const eHighGlu = runEngine({
+    patient: { age: 15, sex: "M", conditions: ["dm2"] },
+    tests: [{ name: "Glucose ( 2 hrs.p.p )", value: "336", unit: "mg/dl" }],
+  });
+  const pHighGlu = runPatterns(eHighGlu);
+  const sum = engineSummary(eHighGlu, pHighGlu) ?? "";
+  assert.equal((sum.match(/قند خون شما/g) ?? []).length, 1, `خلاصه نباید دو بار تیتر قند را تکرار کند: ${sum}`);
+
+  // ۲) پیشنهاد HbA1c در کنار glycosuria + glycemia فقط یک بار بیاید + بازهٔ قند ناشتای کودک 54–108 باشد
+  const eGly = runEngine({
+    patient: { age: 15, sex: "M", conditions: ["dm2"] },
+    tests: [
+      { name: "FBS", value: "155", unit: "mg/dL", reference: "70-99" },
+      { name: "Color", value: "Yellow", unit: "" },
+      { name: "Sugar", value: "3+", unit: "" },
+    ],
+  });
+  assert.equal(eGly.graded.find((g) => g.test === "GLU_F")?.range, "54–108");
+  const pGly = runPatterns(eGly);
+  const recs = buildEngineRecommendations(pGly, eGly);
+  const a1cRecs = recs.filter((r) => /HbA1c/.test(r));
+  assert.equal(a1cRecs.length, 1, `HbA1c نباید دو بار پیشنهاد شود: ${JSON.stringify(a1cRecs)}`);
 });

@@ -2376,3 +2376,42 @@ test("T247 (P247): عدم‌سازگاری سن و جنسیت — گزینهٔ �
   assert.equal(b2._engine.context.pregnant ?? false, false);
   assert.deepEqual(b2._engine.context.conditions ?? [], []);
 });
+
+test("T250 (P250): تعارض واحد/بازهٔ پرولاکتین در برگهٔ چندآزمایشی کل تفسیر را متوقف نمی‌کند و فقط تک‌ردیفی 422 VERIFY_REPORT می‌دهد", async () => {
+  // ۱) برگهٔ چندآزمایشی: PRL مبهم + دو آزمایش سالم → باید 200 برگردد، PRL تفسیر نشود، هشدار بگیرد و در notRead تکرار نشود
+  const multi = await analyzePhotoSays("x", [
+    { name: "FBS", value: "92", unit: "mg/dL", reference: "70-99" },
+    { name: "Hemoglobin", value: "13.5", unit: "g/dL", reference: "12-16" },
+    { name: "Prolactin", value: "152.2", unit: "ng/mL", reference: "33-413" },
+  ]);
+  assert.equal(multi.status, 200, JSON.stringify(multi.body));
+  const multiWarnings = (multi.body.ocr_warnings ?? []).join(" | ");
+  assert.match(multiWarnings, /پرولاکتین.*تفسیر نشد/);
+  assert.doesNotMatch(multiWarnings, /تفسیر تخصصی‌شان در حال حاضر در دسترس نیست[^|]*Prolactin/);
+  assert.ok(!(multi.body._engine?.tests ?? []).some((t) => t.key === "PRL"), "پرولاکتین مبهم نباید درجه‌بندی شود");
+  assert.ok((multi.body._engine?.tests ?? []).some((t) => t.key === "GLU_F"), "FBS باید تفسیر شود");
+  assert.ok((multi.body._engine?.tests ?? []).some((t) => t.key === "HGB"), "هموگلوبین باید تفسیر شود");
+
+  // ۲) برگهٔ تک‌ردیفی: فقط PRL مبهم → همچنان 422 VERIFY_REPORT با واحد در verification_items
+  const single = await analyzePhotoSays("x", [
+    { name: "Prolactin", value: "152.2", unit: "ng/mL", reference: "33-413" },
+  ]);
+  assert.equal(single.status, 422, JSON.stringify(single.body));
+  assert.equal(single.body?.code, "VERIFY_REPORT");
+  assert.ok(Array.isArray(single.body?.verification_items) && single.body.verification_items.some((v) => v.test === "PRL" && v.unit === "ng/mL"));
+
+  // ۳) verificationSoftNames نباید در «تفسیر تخصصی در دسترس نیست» تکرار شود و TSH mIU/ml پیام هزاربرابری بگیرد
+  const soft = await analyzePhotoSays("x", [
+    { name: "W.B.C", value: "4000", unit: "/µl", reference: "3900 - 11500" },
+    { name: "PDW", value: "16.4", unit: "µl/ml", reference: "10 - 18.7" },
+    { name: "MPV", value: "11.6", unit: "µl/ml", reference: "6.5 - 13.5" },
+    { name: "T.S.H (ELISA)", value: "3.62", unit: "mIU/ml", reference: "0.4 - 4.0" },
+  ]);
+  assert.equal(soft.status, 200, JSON.stringify(soft.body));
+  const sw = (soft.body.ocr_warnings ?? []).join(" | ");
+  assert.match(sw, /TSH \(mIU\/ml\).*هزار برابر/);
+  assert.doesNotMatch(sw, /تفسیر تخصصی‌شان در حال حاضر در دسترس نیست/);
+  assert.doesNotMatch(soft.body.interpretation ?? "", /مغز استخوان/);
+  const wbc = (soft.body._engine?.tests ?? []).find((t) => t.key === "WBC");
+  assert.equal(wbc?.ranges?.lab?.status, "normal");
+});

@@ -6131,3 +6131,16 @@ P176 **پیش از بازبینی** دلپوی شد. سپس دو بازبینِ 
   6. **پوششِ نظام‌مندِ نام‌ها و املاهای ایرانی (`adapter.js`، `serology.js`):** افزودن `CALPROTECTIN` (`Calprotectin Ag (Fecal)`)، پیشوند `helico` (`Helico Stool Ag`)، `PSA_RATIO` (`Free/Total PSA Index`)، `Sodium(Naterium),Na`، `Potassium(Kalium),K`، `WBC/RBC Counte`، `#Poly`/`%Poly`/`%Total Lymph`، `Urine Proteins`، `Alkaline P (Al.P) total`، و `Absolute Neutrophils/Monocyte/Eosinophil/Basophili Count`.
 - **آزمون‌ها:** `PROP-6` تا `PROP-10` در `khanesh-server/rules/invariants.property.test.js` و به‌روزرسانی `P216-4` در `khanesh-server/rules/p216.test.js`.
 - **تاریخ:** ۲۰۲۶-۱۲-۲۴ — به دستور مالک پروژه.
+
+### P250 — بستهٔ اصلاحی کلاسیِ بازبینی پس از P249 (۲۴ تا ۲۵ دسامبر ۲۰۲۶)
+
+- **منشأ:** بررسی ۷ تفسیر ثبت‌شده پس از استقرار P249 (کدهای `550b143f`، `6d9a2f5e`، `570d9dff` و `2c66178c`) و رفع کلاس‌های آسیب‌پذیری در `rules/` و `server.js` بدون تغییر آستانه‌های بالینی یا تضعیف دروازه‌های فوریت.
+- **کلاس‌های اصلاح‌شده:**
+  1. **جداسازی `verificationSoft` از `notRead` و غیرمسدودکننده کردن `PRL` در برگه‌های چندآزمایشی (`adapter.js`، `server.js`، `referenceContext.js`):** ردیف‌های ردشده با گارد واحد (مثل `PDW`/`MPV`/`T.S.H (ELISA)`) در `verificationSoftNames` ثبت و از پیام «تفسیر تخصصی‌شان در حال حاضر در دسترس نیست» حذف شدند تا بیمار دو پیام متناقض نگیرد؛ پیام `TSH` با `mIU/ml` تفاوت هزاربرابری با `mIU/L` / `µIU/mL` را شفاف بیان می‌کند؛ و در برگه‌هایی که آزمایش‌های معتبر دیگری کنار پرولاکتین دارند، تعارض واحد/بازهٔ `PRL` (به‌عنوان نشانگر غیراورژانسی) به `verificationSoft` می‌رود تا فقط همان ردیف با هشدار حذف شود و کل تفسیر متوقف نگردد (برگهٔ تک‌ردیفی پرولاکتین مبهم همچنان `VERIFY_REPORT` می‌ماند).
+  2. **مقایسهٔ دوبازه‌ای برای ردیف‌های تبدیل‌مقیاس‌شده (`referenceContext.js`، `patterns_hematology.js`):** افزودن `scalePrintedBounds` در `references()` و `buildRowRangeMeta()` تا ردیف‌هایی مثل `WBC 4000 /µl` کنار `3900–11500` با مقیاس هم‌واحد (`3.9–11.5`) مقایسه شوند و در شاخهٔ خفیف `leukopenia` وقتی مقدار داخل بازهٔ آزمایشگاه است، عبارت نگران‌کنندهٔ «بررسی مغز استخوان» چاپ نشود.
+  3. **هم‌خوانی `adultRangeInChild` با بازهٔ چاپی هم‌جهت (`patterns_hematology.js`):** در نوجوان/کودک وقتی بازهٔ چاپی آزمایشگاه هم‌جهت است (`printedRangeAgrees`، مثل `RBC 3.2` کنار `3.9–5.4`)، متن تفسیر دیگر ادعای «با بازهٔ بزرگسالان `4.5–5.9` سنجیده شد» نمی‌کند و با جدول یکسان است.
+  4. **پوشش سه‌بخشی CBC، گروه خونی و استون ادرار (`adapter.js`، `prompt.js`، `server.js`):** افزودن `DIFF_GRAN_RE` (`Gran%`/`Gran#` ← `ungraded.GRAN` و `granLine`)، پوشش `ABO group` / `Blood type` در `NON_INTERPRETED_ROW_RE` (با حفظ `Rh factor` = `RF`، گارد P218-3)، و نگاشت `Acetone` در برگهٔ ادرار به `Urine Ketone`.
+  5. **یکتاسازی تیتر خلاصهٔ قند بالا و پیشنهاد `HbA1c` (`prompt.js`، `patterns.js`):** حذف تکرار تیتر `severe_hyperglycemia_uncertain_ketosis` کنار `glycemia` در `engineSummary` و افزودن `"HbA1c برای پایش": ["HBA1C"]` به `SUGGEST_TESTS` تا `dropSubsumedTests` و `alreadyMeasured` همهٔ تکرارهای `HbA1c` را یکتا کنند.
+  6. **گرد کردن نمایشی بازهٔ قند ناشتای اطفال (`refs_ped.js`):** تبدیل `r(2.5, 5.5, CONV.GLU)` و `r(3.0, 6.0, CONV.GLU)` به اعداد صحیح `45–99` و `54–108` بدون تغییر آستانهٔ بالینی (حذف اعشار مصنوعی `54.05–108.11`).
+- **آزمون‌ها:** `PROP-11` تا `PROP-15` در `khanesh-server/rules/invariants.property.test.js`.
+- **تاریخ:** ۲۰۲۶-۱۲-۲۵ — به دستور مالک پروژه.

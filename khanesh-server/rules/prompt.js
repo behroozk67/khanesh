@@ -840,7 +840,14 @@ export function engineSummary(engineOut, patterns) {
     const hasGlucoseRow = (engineOut?.graded ?? []).some((g) => String(g?.test ?? "").startsWith("GLU_"))
       || Object.keys(engineOut?.ungraded ?? {}).some((k) => k.startsWith("GLU_"));
     const headOf = (f) => (hasGlucoseRow && f.rule_id === "dka_pattern" && /وجود کتون/.test(f.must_say ?? "") ? "قند خون بسیار بالا همراه با کتون؛ این ترکیب می‌تواند کتواسیدوز دیابتی باشد" : f.headline);
-    const heads = [...new Set((patterns.findings ?? []).filter((f) => f.urgency === top && !f.minor && f.headline && f.rule_id !== "unexplained_abnormal").map(headOf))];
+    const topFindings = (patterns.findings ?? []).filter((f) => f.urgency === top && !f.minor && f.headline && f.rule_id !== "unexplained_abnormal");
+    // P250: وقتی هم glycemia (diabetes_range) و هم severe_hyperglycemia_uncertain_ketosis هر دو در سطحِ top هستند،
+    // دو تیترِ هم‌معنی دربارهٔ همان عددِ قند پشتِ هم چاپ نشود.
+    const hasMarkedGlycemia = topFindings.some((f) => (f.rule_id === "glycemia" || f.pattern === "diabetes_range") && /بسیار بالاست/.test(f.headline ?? ""));
+    const filteredTop = hasMarkedGlycemia
+      ? topFindings.filter((f) => f.pattern !== "severe_hyperglycemia_uncertain_ketosis")
+      : topFindings;
+    const heads = [...new Set(filteredTop.map(headOf))];
     const act = buildEngineRecommendations(patterns, engineOut)[0];
     if (heads.length && act) return heads.join("؛ ") + ". " + act;
   }
@@ -938,6 +945,17 @@ export function mixedLine(engineOut, findings = []) {
     "که این دستگاه جدا نشمرده؛ دربارهٔ آن جداگانه حکمی نمی‌دهیم" +
     // P96: بازهٔ خودِ دستگاه/آزمایشگاه (بی‌عددِ ثابتِ موتور)؛ فقط موقعیتِ عدد نسبت به همان.
     (where ? `؛ تنها موقعیتِ عدد نسبت به بازهٔ چاپ‌شدهٔ همان آزمایشگاه (${m.reference}) گفته می‌شود: عدد ${where} آن بازه است.` : ".");
+}
+
+export function granLine(engineOut) {
+  const g = engineOut?.ungraded?.GRAN;
+  if (!g || g.reason !== "diff_gran" || !Array.isArray(g.items) || !g.items.length) return null;
+  const parts = g.items.map((it) => {
+    const val = `${it.value}${it.unit ? ` ${it.unit}` : ""}`;
+    const where = it.position === "above" ? "بالاتر از" : it.position === "below" ? "پایین‌تر از" : it.position === "within" ? "داخلِ" : null;
+    return `${it.name} (${val}${where ? `، ${where} بازهٔ چاپ‌شدهٔ ${it.reference}` : ""})`;
+  });
+  return `ردیفِ گرانولوسیت در شمارشِ افتراقیِ سه‌بخشی CBC (${parts.join(" و ")}) عمدتاً شامل نوتروفیل‌هاست؛ تفسیر دقیق آن کنار شمارش گلبول سفید با پزشک است.`;
 }
 
 // ═══ بند ۵ (تصمیمِ «الف»): همهٔ ردیف‌های خوانده‌شده منفی ═══

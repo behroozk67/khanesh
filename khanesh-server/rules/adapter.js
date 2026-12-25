@@ -969,7 +969,7 @@ const DERIVED_ROW_BASES = {
 // «تفسیر نشدند» به بیمار نشان داده شود. فقط عبارت‌های صریح؛ هر جملهٔ دیگر همان مسیرِ unmapped را دارد.
 // P218: فقط کلِ نام (لنگرِ ^…$)؛ «CBC Comment» یا «Rh Antibody» دست نمی‌خورند.
 //   ⚠️ «Rh factor» عمداً نیست: NAME_MAP آن را RF (فاکتورِ روماتوئید) می‌خواند (گارد P218-3).
-const NON_INTERPRETED_ROW_RE = /^(?:c\.?\s*b\.?\s*c\.?|complete\s+blood\s+count|blood\s*group(?:\s*(?:&|and|\/|\+)?\s*rh)?(?:\s*\(?\s*abo\s*\/?\s*rh\s*\)?)?|abo(?:\s*(?:&|and|\/|\+)?\s*rh)?|rh|گروه\s*خونی?(?:\s*و\s*rh)?)$/i;
+const NON_INTERPRETED_ROW_RE = /^(?:c\.?\s*b\.?\s*c\.?|complete\s+blood\s+count|blood\s*(?:group|type|typing)(?:\s*(?:&|and|\/|\+)?\s*rh)?(?:\s*\(?\s*abo\s*\/?\s*rh\s*\)?)?|abo(?:\s*blood)?\s*group(?:\s*(?:&|and|\/|\+)?\s*rh)?|abo(?:\s*(?:&|and|\/|\+)?\s*rh)?|rh(?:\s*(?:type|group|d))?|گروه\s*خونی?(?:\s*و\s*rh)?)$/i;
 const BOILERPLATE_RE =/بر\s*عهده|تفسیر\s*نتایج|نتیجه\s*آزمایش\s*فقط|فقط\s*جهت\s*اطلاع|جهت\s*اطلاع\s*پزشک|نظر\s*پزشک\s*معالج|interpreted\s*by|for\s*physician\s*use|results?\s*should\s*be\s*(correlated|interpreted)|this\s*report\s*is\s*not\s*a\s*diagnosis/i;
 
 // واژگانِ لامِ خون در متنِ آزاد — متنِ دارای این‌ها مالِ خوانندهٔ لام است (specs/009)، نه یادداشتِ عمومی.
@@ -1242,6 +1242,7 @@ const QUALITATIVE = new Set([
   // کتون (ادرار یا سرم)
   "urineketone", "uketone", "ketoneurine", "کتونادرار",
   "ketone", "ketones", "کتون", "betahydroxybutyrate", "bhb",
+  "acetone", "urineacetone", "acetoneurine", "استون", "استونادرار",
   // خون / RBC ادرار
   "urineblood", "urblood", "hematuria", "خونادرار",
   "urinerbc", "rbcurine", "urrbc", "rbchpf",
@@ -1308,7 +1309,7 @@ const ABG_MARKERS = new Set([
 //   نبودنش در این فهرست یعنی هر دو ردیف هویتِ یکسان می‌گرفتند و mergePages هشدارِ
 //   «Hemoglobin در صفحهٔ ۲ و ۲ با مقادیرِ متفاوت (6.4 و Negative)» می‌ساخت (N25).
 const AMBIGUOUS_URINE_KEYS = new Set([
-  "ph", "wbc", "rbc", "glucose", "hgb", "hb", "hemoglobin", "protein", "proteins", "bilirubin", "blood", "ketone", "ketones", "ob",
+  "ph", "wbc", "rbc", "glucose", "hgb", "hb", "hemoglobin", "protein", "proteins", "bilirubin", "blood", "ketone", "ketones", "acetone", "ob",
 ]);
 
 // ═══ سرتیترِ بخشِ برگه (بازبینی ۲۰۲۶-۱۰-۱۳، N25، پیشنهادِ کاربر) ═══
@@ -1407,7 +1408,7 @@ const isDipstickStrongKey = (name, k) =>
 // کلیدِ مبهمِ صفحه ⇒ نامِ ادراری‌ای که خواننده‌ها با آن جست‌وجو می‌کنند (urinePositive(e, /urine\s*blood/)، …).
 const DIPSTICK_AMBIG_NAME = {
   blood: "Urine Blood", hb: "Urine Blood", hgb: "Urine Blood",
-  protein: "Urine Protein", proteins: "Urine Protein", glucose: "Urine Glucose", bilirubin: "Urine Bilirubin", ketone: "Urine Ketone", ketones: "Urine Ketone",
+  protein: "Urine Protein", proteins: "Urine Protein", glucose: "Urine Glucose", bilirubin: "Urine Bilirubin", ketone: "Urine Ketone", ketones: "Urine Ketone", acetone: "Urine Ketone", urineacetone: "Urine Ketone",
   sugar: "Urine Glucose",   // P183-R: «Sugar: 1+» روی صفحهٔ ادرار بی‌خواننده بود؛ فقط با مقدارِ نواری (عدد همان مسیرِ عادی)
 };
 // فهرستِ بستهٔ مقدارِ نوار (N6): کلِ مقدار، نه زیررشته. «small/moderate/large» مقیاسِ نوارِ خون است.
@@ -1707,6 +1708,7 @@ export function inferAge(ocr) {
 //    «NEUT») دوقلوی مطلق است و نه کاندیدا است نه در جمع. بی‌هیچ‌کدام از دو شاهد ⇒ رفتارِ قبلی (Sysmex).
 const DIFF_PCT_KEYS = new Set(["NEUT_PCT", "LYMPH_PCT", "MONO_PCT", "EOS_PCT", "BASO_PCT", "BAND_PCT"]);
 const DIFF_MIXED_RE = /^(mixed|mxd|mid|mixedcells?|midcells?)(count|percent|pct)?$/;
+const DIFF_GRAN_RE = /^(gran|gra|granulocytes?)(count|percent|pct)?$/;
 const DIFF_ABS_UNIT_RE = /10\^?3|10\*3|10³|10e3|k\/|\/ul|\/µl|\/μl|\/mm3|\/mm³|cells|cumm/i;
 function unitlessDiffIsPercent(rows) {
   const perKey = new Map();
@@ -1721,7 +1723,7 @@ function unitlessDiffIsPercent(rows) {
     if (v == null) continue;
     const u = String(t.unit ?? "").trim();
     if (k === "WBC") { wbcs.push(v >= 1000 ? v / 1000 : v); continue; }
-    if (DIFF_MIXED_RE.test(n) && !DIFF_ABS_UNIT_RE.test(u)) { pctSum += v; pctRows++; continue; }
+    if ((DIFF_MIXED_RE.test(n) || DIFF_GRAN_RE.test(n)) && !String(t.name).includes("#") && !DIFF_ABS_UNIT_RE.test(u)) { pctSum += v; pctRows++; continue; }
     if (!DIFF_PCT_KEYS.has(k) || String(t.name).includes("#") || DIFF_ABS_UNIT_RE.test(u)) continue;
     perKey.set(k, (perKey.get(k) || 0) + 1);
     if (String(t.name).includes("%") || u.includes("%") || v >= 20) { pctSum += v; pctRows++; }
@@ -1770,7 +1772,7 @@ function cellTwinRoutes(rows) {
       if (!n?.name || (n._page ?? 0) !== (rows[i]._page ?? 0)) continue;
       const nn = norm(n.name);
       if (URINE_ONLY_MARKERS.has(nn) || URINE_MICRO_VALUE_RE.test(String(n.value ?? ""))) urine++;
-      else if (BLOOD_ONLY_MARKERS.has(nn) || DIFF_MIXED_RE.test(nn) || CBC_NEIGHBOUR_KEYS.has(mapKey(nn))) blood++;
+      else if (BLOOD_ONLY_MARKERS.has(nn) || DIFF_MIXED_RE.test(nn) || DIFF_GRAN_RE.test(nn) || CBC_NEIGHBOUR_KEYS.has(mapKey(nn))) blood++;
     }
     return { urine, net: urine - blood };
   };
@@ -1899,6 +1901,7 @@ export function ocrToEngineInput(ocr) {
   const printedUnits = {};     // واحدِ چاپ‌شدهٔ UNIT_KEPT — P49-الف
   let ckmbUnitless = null;     // بند ۵: CK-MBِ بی‌واحد ⇒ ungraded (unit_unknown) در runEngine
   let diffMixed = null;        // بند ۵: ردیفِ Mixed/MXDِ افتراقیِ CBC ⇒ ungraded (diff_mixed) در runEngine
+  const diffGran = [];         // P250: ردیف‌های Gran%/Gran# دستگاه سه‌بخشی CBC ⇒ ungraded.GRAN (diff_gran) در runEngine
   // تبدیل‌های واحدِ انجام‌شده — برای شفافیت به بیمار و برای اشکال‌زدایی.
   // «۴۸ mmol/mol → ۶.۵٪» باید جایی دیده شود، وگرنه عددِ روی برگه با عددِ
   // تفسیر نمی‌خواند و بیمار حق دارد فکر کند اشتباه شده.
@@ -1949,6 +1952,8 @@ export function ocrToEngineInput(ocr) {
   const verification = new Set();
   const verificationUnits = {};
   const verificationSoft = new Set();
+  const verificationSoftNames = new Set();
+  const prlVerificationNames = new Set();
   const printedRefsAll = {};
   // P235 (f452da18): کلیدهایی که OCR آن‌ها را با اطمینانِ کم خوانده — تا در متنِ یافته یادآوریِ تطبیق با برگه بیاید.
   const lowConfidence = new Set();
@@ -1984,6 +1989,7 @@ export function ocrToEngineInput(ocr) {
       // output (or keeps an independent emergency and drops only this row).
       if (!isEmergencyTrackedKey(key)) {
         verificationSoft.add(key);
+        verificationSoftNames.add(row.name);
         unmapped.push(row.name);
         return null;
       }
@@ -2644,6 +2650,11 @@ export function ocrToEngineInput(ocr) {
       diffMixed ??= { name: t.name, value: toNum(t.value), unit: String(t.unit ?? "").trim() || null, reference: t.reference ?? null };
       continue;
     }
+    // P250: Gran%/Gran# دستگاهِ سه‌بخشی CBC — کنارِ CBC شناخته می‌شود (ungraded.GRAN)، بی‌CBC به unmapped می‌رود.
+    if (DIFF_GRAN_RE.test(key) && toNum(t.value) != null && !/[<>≤≥]/.test(String(t.value))) {
+      diffGran.push({ name: t.name, value: toNum(t.value), unit: String(t.unit ?? "").trim() || null, reference: t.reference ?? null });
+      continue;
+    }
     // ═══ P111: مخاطِ ادرار («Mucus»، «Mucus threads») فقط-ادرار است ═══
     //   روی برگهٔ واقعی، «Mucus: Not seen» از qual جا می‌ماند و unmapped می‌شد، در حالی که Bacteria/Casts/Crystals
     //   همان ستون خوانده می‌شدند (شکستِ یک ردیف از هفت ردیفِ میکروسکوپی). این نام‌ها در هیچ برگهٔ خونی/سرمی نمی‌آیند.
@@ -2912,6 +2923,7 @@ export function ocrToEngineInput(ocr) {
         if (plateletIndexPages.has(t._page ?? 0) && pctRange?.lo > 0 && pctRange?.hi > pctRange.lo &&
             pctValue != null && pctValue >= pctRange.lo && pctValue <= pctRange.hi) {
           verificationSoft.add("PCT");
+          verificationSoftNames.add(t.name);
         }
         unmapped.push(t.name);
         continue;
@@ -3034,6 +3046,8 @@ export function ocrToEngineInput(ocr) {
         // A printed mass unit and a likely activity-scale interval conflict.
         // Neither scale is confirmed by the reference interval alone.
         verification.add("PRL");
+        if (!("PRL" in verificationUnits)) verificationUnits.PRL = String(t.unit).trim().slice(0, 32);
+        prlVerificationNames.add(t.name);
         unmapped.push(t.name);
         continue;
       }
@@ -3385,12 +3399,12 @@ export function ocrToEngineInput(ocr) {
     ckmbUnitless,
     printedRefs,
     printedRefsAll,
-    referenceRows, verification: [...verification], verificationUnits, verificationSoft: [...verificationSoft], unitlessConflicts: [...unitlessConflicts],
+    referenceRows, verification: [...verification], verificationUnits, verificationSoft: [...verificationSoft], verificationSoftNames: [...verificationSoftNames], prlVerificationNames: [...prlVerificationNames], unitlessConflicts: [...unitlessConflicts],
     lowConfidence,
     absRefs,
     derivedAbs,
     derivedAbsRefs,
-    diffMixed,
+    diffMixed, diffGran,
     printedUnits,
     unitConversions,
     diffFailed,
@@ -3583,7 +3597,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, censoredLtKeys, explicitNegRows, ocrInvariantWarnings, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationUnits, verificationSoft, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, censoredLtKeys, explicitNegRows, ocrInvariantWarnings, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationUnits, verificationSoft, verificationSoftNames, prlVerificationNames, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, diffGran, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -3811,6 +3825,20 @@ export function runEngine(ocr, opts = {}) {
     if (cbc) ungraded.MIXED = { value: diffMixed.value, unit: diffMixed.unit, reason: "diff_mixed",
       ...(diffMixed.reference && printedVerdict(diffMixed.reference, diffMixed.value, sex, age) ? { reference: String(diffMixed.reference), position: printedVerdict(diffMixed.reference, diffMixed.value, sex, age) } : {}) };
     else unmapped.push(diffMixed.name);
+  }
+  if (diffGran?.length) {
+    const cbc = tests.WBC != null || Object.keys(tests).some((k) => /^(NEUT|LYMPH|MONO|EOS|BASO)_(PCT|ABS)$/.test(k));
+    if (cbc) {
+      const items = diffGran.map((g) => ({
+        name: g.name,
+        value: g.value,
+        unit: g.unit,
+        ...(g.reference && printedVerdict(g.reference, g.value, sex, age) ? { reference: String(g.reference), position: printedVerdict(g.reference, g.value, sex, age) } : {}),
+      }));
+      ungraded.GRAN = { reason: "diff_gran", items, value: items[0].value, unit: items[0].unit, ...(items[0].reference ? { reference: items[0].reference, position: items[0].position } : {}) };
+    } else {
+      for (const g of diffGran) unmapped.push(g.name);
+    }
   }
 
   for (const [key, value] of Object.entries(tests)) {
@@ -4363,12 +4391,23 @@ export function runEngine(ocr, opts = {}) {
     psaTotal: ungraded.PSA_TOTAL?.value ?? null,
   });
   const allInvariantWarnings = [...(ocrInvariantWarnings ?? []), ...crossWarnings];
+  // P250: پرولاکتین نشانگر اورژانسی نیست؛ اگر روی برگه آزمایش‌های معتبرِ دیگری هم هست، تعارض واحد/بازهٔ PRL
+  // فقط همان ردیف را با هشدار کنار می‌گذارد (verificationSoft) و کل برگه را با 422 متوقف نمی‌کند.
+  // اگر کل برگه فقط همین ردیفِ مبهمِ PRL باشد، همچنان blocking می‌ماند (review1220additional.test.js).
+  const hasOtherInterpretable = graded.length > 0 || Object.keys(qual).length > 0 || Object.keys(ungraded).length > 0;
+  if (hasOtherInterpretable && verification.includes("PRL") && !verificationSoft.includes("PRL")) {
+    verificationSoft.push("PRL");
+    for (const n of prlVerificationNames ?? []) {
+      if (!verificationSoftNames.includes(n)) verificationSoftNames.push(n);
+    }
+  }
   const out = {
     ...(allInvariantWarnings.length ? { ocrInvariantWarnings: allInvariantWarnings } : {}),
     ...(suspectIntervals.length ? { suspectIntervals } : {}),
     ...(verification.length ? { verification } : {}),
     ...(Object.keys(verificationUnits ?? {}).length ? { verificationUnits } : {}),
     ...(verificationSoft.length ? { verificationSoft } : {}),
+    ...(verificationSoftNames.length ? { verificationSoftNames } : {}),
     ...(unitlessConflicts.length ? { unitlessConflicts } : {}),
     ...(Object.keys(referenceContext).length ? { referenceContext } : {}),
     ...(nonHdlRow ? { nonHdlPrinted: { name: nonHdlRow.name, value: toNum(nonHdlRow.value) } } : {}),

@@ -1,4 +1,4 @@
-import { CHILD_RBC_CAUSES_FA } from "./patterns_utils.js";
+import { CHILD_RBC_CAUSES_FA, printedRangeAgrees } from "./patterns_utils.js";
 import { isYoungChild } from "./neonatal.js";
 import { isthDdimerPoints, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, isthScore, ISTH_OVERT_FROM, ISTH_DDIMER_MODERATE_NGML, ISTH_PLT_1, ISTH_PLT_2, anemiaCrisisOwns, actionUnlessAnemiaCrisis as actionUnlessAnemiaCrisisBase, urineBiliSentence, crisisArm, ferritinBelowIdCut, ferritinIdCut, isPedAge, ironLowForAcd, hba2State, hba2Measured, hba2Clause, ferritinMicroClause, mayMenstruate, canBePregnant, HB_SOON_MAX, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, macroMcvCut, microMcvCut, hctRecord } from "./patterns_utils.js";
 // P117: فهرستِ بستهٔ رنگِ سیاه از یک منبع (stool.js) — قاعدهٔ ملنا و رنگِ مدفوع یک واژگان دارند.
@@ -174,7 +174,7 @@ const ironPillWarning = (fc) => (!fc || ["neutral", "masked", "low"].includes(fc
 //    کاملِ (نه‌کوتاهِ) نورموسیتیک آن‌ها را در هر جهتی «پوشش‌داده» می‌کرد بی‌آنکه نامشان را ببرد (M156).
 // job fff90f58 (E3، P58): شاخصی که در کودک بازهٔ سنی ندارد و با ردیفِ بزرگسال (هنری) سنجیده شد — مثلاً RBC و RDWِ شیرخوارِ
 //   ۶–۱۲ ماهه. چنین عددی «حد طبیعی» نامیده نمی‌شود و پایهٔ گمانه‌ای نمی‌شود؛ فقط گفته می‌شود با چه بازه‌ای سنجیده شد.
-const adultRangeInChild = (e, x) => isPediatricRCPCH(e.age) && !getPedRef(x.test, e.age);
+const adultRangeInChild = (e, x) => isPediatricRCPCH(e.age) && !getPedRef(x.test, e.age) && !printedRangeAgrees(x, e);
 const indexLabelFa = (k) => (k === "RDW_SD" ? "RDW-SD" : k === "RDW_CV" ? "RDW-CV" : faName(k));
 function adultRangeSentence(items) {
   if (!items.length) return "";
@@ -984,7 +984,9 @@ export const RULES_HEMATOLOGY = [
             //   بعد از *ماندگاری* است، نه گزینهٔ هم‌وزنِ «موقت». جمله شرطی شد، حذف نه.
             // P219: زیرِ درمانِ سرطان علتِ نزدیک شیمی‌درمانی است، نه «عفونتِ ویروسی … مغزِ استخوان».
             (onCancer(e) ? CHEMO_COUNTS_FA : wbcThyroSentence(e) ?? (lupusLinkFires(e) ? LUPUS_COUNT_FA : null) ??
-            "گلبول سفید دفاع بدن در برابر عفونت است؛ کم بودن خفیف آن اغلب موقت است (مثلاً پس از یک عفونت ویروسی یا با برخی داروها). تکرار آزمایش معمولاً اولین قدم است؛ اگر در تکرار هم پایین بماند، پزشک بررسی‌های بیشتری انجام می‌دهد که گاهی بررسی مغز استخوان را هم شامل می‌شود.") +
+            (e.referenceContext?.WBC?.labState === "within"
+              ? "گلبول سفید شما داخل محدودهٔ چاپ‌شدهٔ آزمایشگاه است اما کمی پایین‌تر از محدودهٔ مرجعِ آزمایار اپ قرار می‌گیرد؛ این اختلافِ خفیف اغلب بی‌خطر یا گذراست (مثلاً نوسان طبیعی یا پس از یک عفونت ویروسی). تکرار آزمایش در صورت صلاحدید پزشک معمولاً کافی است."
+              : "گلبول سفید دفاع بدن در برابر عفونت است؛ کم بودن خفیف آن اغلب موقت است (مثلاً پس از یک عفونت ویروسی یا با برخی داروها). تکرار آزمایش معمولاً اولین قدم است؛ اگر در تکرار هم پایین بماند، پزشک بررسی‌های بیشتری انجام می‌دهد که گاهی بررسی مغز استخوان را هم شامل می‌شود.")) +
             neutLowClause(e),
         action: severe
           ? "بدون اتلاف وقت فوراً به اورژانس مراجعه کنید."

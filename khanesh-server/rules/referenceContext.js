@@ -231,6 +231,40 @@ export function clinicalThresholdsFor(key, value, ctx = {}) {
   return out;
 }
 
+const CELL_COUNT_SCALE_KEYS = new Set(["WBC", "PLT", "RBC", "NEUT_ABS", "LYMPH_ABS", "MONO_ABS", "EOS_ABS", "BASO_ABS", "BAND_ABS", "RETIC_ABS"]);
+
+function scalePrintedBounds(key, lab, rawVal, gradedVal, engineBounds) {
+  if (!lab || !Number.isFinite(gradedVal)) return null;
+  const rv = Number(rawVal);
+  if (!Number.isFinite(rv) || rv === gradedVal) return { lab, scaled: false };
+  // فقط تبدیلِ مقیاسِ توانِ ۱۰ برای شمارش‌های سلولی (مثل WBC 4000 /µL → 4 ×10³/µL و PLT 248000 → 248).
+  // اصلاح‌های جمعی (کلسیمِ اصلاح‌شده با آلبومین، سدیمِ اصلاح‌شده با قند) و تبدیل‌های SI↔متعارف (mmol/L)
+  // هرگز نباید بازهٔ چاپ‌شده را ضرب کنند.
+  if (!CELL_COUNT_SCALE_KEYS.has(key) || rv <= 0 || gradedVal <= 0) return null;
+  const factor = gradedVal / rv;
+  const isPow10 = [1e-3, 1e3, 1e-6, 1e6].some((p) => Math.abs(factor - p) / p < 1e-6);
+  if (!isPow10) return null;
+  const round2 = (n) => +Number(n).toFixed(2);
+  const lo = lab.lo != null ? round2(lab.lo * factor) : null;
+  const hi = lab.hi != null ? round2(lab.hi * factor) : null;
+  if (lo != null && hi != null && !(hi > lo)) return null;
+  // گارد هم‌مقیاس: بازهٔ مقیاس‌شده باید در حدود منطقیِ بازهٔ مرجع موتور باشد (از ۰٫۰۵ تا ۲۰ برابر)،
+  // تا اگر برگه بازه را از قبل در واحد مقصد چاپ کرده باشد اشتباهی دوباره ضرب نشود.
+  if (engineBounds && Number.isFinite(engineBounds.hi) && engineBounds.hi > 0) {
+    const refHi = hi ?? lo;
+    const refLo = lo ?? hi;
+    if (refHi == null || refLo == null) return null;
+    if (refHi > engineBounds.hi * 20 || refHi < engineBounds.hi * 0.05) return null;
+    if (engineBounds.lo > 0 && (refLo > engineBounds.hi * 20 || refLo < engineBounds.lo * 0.05)) return null;
+  }
+  const label = lo != null && hi != null ? `${lo}–${hi}` : `${lab.op ?? (hi != null ? "≤" : "≥")}${hi ?? lo}`;
+  return {
+    lab: { ...lab, lo, hi, label },
+    scaled: true,
+    rawLabel: lab.label,
+  };
+}
+
 /**
  * مقایسهٔ بازهٔ چاپ‌شدهٔ آزمایشگاه با بازهٔ مرجع آزمایار اپ برای تمام آزمایش‌های عددی واجد شرایط.
  */
@@ -244,13 +278,16 @@ export function references(graded, rows, ctx) {
     if (!unitDisplay) continue;
     if (checkCaseSensitiveTrap(t.unit, k)) continue;
     if (unitAllowed(k, t.unit) !== true) continue;
-    if (Number(t.value) !== g.value) continue;
 
-    const lab = bounds(t.reference, ctx.sex);
+    const rawLab = bounds(t.reference, ctx.sex);
     const ref = getRef(k, ctx.sex, ctx.age);
-    if (!lab || !Array.isArray(ref) || !ref.every(Number.isFinite) || ref.length !== 2) continue;
+    if (!rawLab || !Array.isArray(ref) || !ref.every(Number.isFinite) || ref.length !== 2) continue;
     const [lo, hi] = ref;
     if (!(hi > lo)) continue;
+
+    const scaledInfo = scalePrintedBounds(k, rawLab, t.value, g.value, { lo, hi });
+    if (!scaledInfo) continue;
+    const lab = scaledInfo.lab;
 
     const engine = `${lo}–${hi}`;
     const labState = state(g.value, lab);
@@ -387,21 +424,45 @@ export function buildRowRangeMeta(graded, rows, ctx) {
         reason: "واحد چاپ‌شده مبهم یا ناسازگار با آزمایش است",
       };
     } else if (t && t.value != null && Number.isFinite(Number(t.value)) && Number(t.value) !== g.value) {
-      labObj = {
-        source: "printed",
-        sourceLabel: "بازهٔ چاپ‌شدهٔ آزمایشگاه",
-        unit: rawUnitInfo.display,
-        rawUnit: rawUnitInfo.raw,
-        low: null,
-        high: null,
-        lowInclusive: null,
-        highInclusive: null,
-        label: String(rawRef).trim(),
-        valid: false,
-        status: "not_evaluable",
-        statusFa: "تفاوت واحد چاپ‌شده و واحد ارزیابی",
-        reason: "مقدار به واحد استاندارد تبدیل شده و بازهٔ چاپ‌شده در واحد دیگری است",
-      };
+      const rawParsed = bounds(rawRef, ctx.sex);
+      const scaledInfo = rawParsed && numVal
+        ? scalePrintedBounds(k, rawParsed, t.value, g.value, engineValid ? { lo: engineObj.low, hi: engineObj.high } : null)
+        : null;
+      if (scaledInfo?.lab) {
+        const labRawState = state(g.value, scaledInfo.lab);
+        const labStatus = toStatus(labRawState);
+        labObj = {
+          source: "printed",
+          sourceLabel: "بازهٔ چاپ‌شدهٔ آزمایشگاه",
+          unit,
+          rawUnit: rawUnitInfo.raw,
+          low: scaledInfo.lab.lo,
+          high: scaledInfo.lab.hi,
+          lowInclusive: scaledInfo.lab.lowInclusive,
+          highInclusive: scaledInfo.lab.highInclusive,
+          label: scaledInfo.lab.label,
+          valid: true,
+          status: labStatus,
+          statusFa: labStatusFa(labStatus),
+          reason: null,
+        };
+      } else {
+        labObj = {
+          source: "printed",
+          sourceLabel: "بازهٔ چاپ‌شدهٔ آزمایشگاه",
+          unit: rawUnitInfo.display,
+          rawUnit: rawUnitInfo.raw,
+          low: null,
+          high: null,
+          lowInclusive: null,
+          highInclusive: null,
+          label: String(rawRef).trim(),
+          valid: false,
+          status: "not_evaluable",
+          statusFa: "تفاوت واحد چاپ‌شده و واحد ارزیابی",
+          reason: "مقدار به واحد استاندارد تبدیل شده و بازهٔ چاپ‌شده در واحد دیگری است",
+        };
+      }
     } else if (t?.confidence === "low") {
       labObj = {
         source: "printed",
@@ -570,9 +631,14 @@ export function reviewNotice(e, { blocking = false, skipValueConflicts = false }
     const isSoft = soft.has(k);
     if (blocking && isSoft) continue;
     if (isSoft) {
+      const tshMiuMl = k === "TSH" && /^m[il]u\/ml$/i.test(String(e.verificationUnits?.TSH ?? "").replace(/\s+/g, ""));
       messages.push(k === "PCT"
         ? "ردیف PCT با واحدی دیده شد که با پروکلسی‌تونین سازگار نیست و ممکن است هماتوکریت پلاکتی باشد؛ این ردیف تفسیر نشد. مقدار و واحد آن را با آزمایشگاه یا پزشک بررسی کنید."
-        : "واحد " + faName(k) + " با نوع آزمایش سازگار نیست. این ردیف تفسیر نشد؛ مقدار و واحد آن را با آزمایشگاه یا پزشک بررسی کنید.");
+        : k === "PRL"
+          ? "واحد چاپ‌شدهٔ پرولاکتین با مقیاس بازهٔ مرجع سازگار نیست. ممکن است ng/mL یا mIU/L باشد؛ این ردیف تفسیر نشد. برای جلوگیری از تفسیر اشتباه، عدد و واحد و بازه را با آزمایشگاه بررسی کنید."
+          : tshMiuMl
+            ? "واحد چاپ‌شدهٔ TSH (mIU/ml) با واحد استاندارد آن (mIU/L یا µIU/mL) هزار برابر تفاوت نمادین دارد و ممکن است خطای چاپی یا خوانشِ علامت µ باشد؛ این ردیف تفسیر نشد. عدد و واحد آن را با اصل برگه یا آزمایشگاه بررسی کنید."
+            : "واحد " + faName(k) + " با نوع آزمایش سازگار نیست. این ردیف تفسیر نشد؛ مقدار و واحد آن را با آزمایشگاه یا پزشک بررسی کنید.");
       continue;
     }
     messages.push(k === "PCT" ? "PCT نیازمند تأیید نام و واحد آزمایش است. این مخفف می‌تواند به پلاکت‌کریت یا پروکلسی‌تونین اشاره کند. از روی عدد به‌تنهایی نمی‌توان نوع آزمایش را تعیین کرد. چون ممکن است نتیجه مهم باشد، همین حالا نام کامل و واحد را با آزمایشگاه یا پزشک بررسی کنید." :

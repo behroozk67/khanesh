@@ -249,6 +249,7 @@ export const SUGGEST_TESTS = {
   "BUN": ["UREA"],
   "قند خون ناشتا": ["GLU_F"],
   "HbA1c — میانگین قند سه ماه اخیر": ["HBA1C"],
+  "HbA1c برای پایش": ["HBA1C"],
   "آنزیم‌های کبدی": ["AST", "ALT"],
   "عملکرد کبد": ["AST", "ALT"],
   "ALP و GGT": ["ALP", "GGT"],

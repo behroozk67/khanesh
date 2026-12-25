@@ -297,9 +297,9 @@ export const PED_REFS = {
           { maxAge: 16,    M: [3.5, 6.2], F: [3.2, 5.5], range: [3.2, 6.2], source: PEDIATRIC_CALIPER_USER_SOURCE } ], // ۱۳ – <۱۶ سال
 
   // ---- متابولیک (صفحه ۲) ----
-  GLU_F: [                                  // mmol/L → mg/dL
-    { maxAge: M(1),   range: r(2.5, 5.5, CONV.GLU) },   // نوزاد
-    { maxAge: 16,     range: r(3.0, 6.0, CONV.GLU) },
+  GLU_F: [                                  // mmol/L → mg/dL (گرد به عدد صحیح، بدون تغییر آستانه؛ P250)
+    { maxAge: M(1),   range: [Math.round(2.5 * CONV.GLU), Math.round(5.5 * CONV.GLU)] },   // نوزاد: 45–99
+    { maxAge: 16,     range: [Math.round(3.0 * CONV.GLU), Math.round(6.0 * CONV.GLU)] },   // کودک/نوجوان: 54–108
   ],
   HBA1C: [ { maxAge: 16, range: [4, 6] } ],  // %
   // ⚠️ کلسترول و LDLِ کودک «بازهٔ مرجع» نیستند، آستانهٔ ریسک‌اند — همان تفکیکی که
