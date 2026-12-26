@@ -148,15 +148,31 @@ export function normalRangeParagraph(engineOut, { max = Infinity, exclude = [], 
   return [main, ...shifted, ...corrected, urine].filter(Boolean).join(" ");
 }
 
-// ردیف‌های کیفیِ نوارِ ادرار (adapter ⇒ qual «Urine X»). فقط ردیفِ *منفیِ صریح* و نامِ شناخته‌شده می‌آید (N4/N8): ردیفِ مثبت/نامعلوم هرگز «طبیعی» نمی‌شود.
-const URINE_NEG_FA = { Protein: "پروتئین", Glucose: "گلوکز", Blood: "خون", Bilirubin: "بیلی‌روبین", Ketone: "کتون", Nitrite: "نیتریت", Urobilinogen: "اوروبیلینوژن", "Leukocyte Esterase": "لکوسیت استراز" };
+// ردیف‌های کیفیِ نوارِ ادرار (adapter ⇒ qual «Urine X» یا کلیدِ اختصاصیِ ادرار). فقط ردیفِ *منفیِ صریح* و نامِ شناخته‌شده می‌آید (N4/N8): ردیفِ مثبت/نامعلوم هرگز «طبیعی» نمی‌شود.
+const URINE_NEG_FA = {
+  protein: "پروتئین",
+  glucose: "گلوکز",
+  blood: "خون",
+  bilirubin: "بیلی‌روبین",
+  ketone: "کتون",
+  nitrite: "نیتریت",
+  urobilinogen: "اوروبیلینوژن",
+  "leukocyte esterase": "لکوسیت استراز",
+};
+const URINE_ONLY_BARE_NEG = new Set(["nitrite", "urobilinogen", "leukocyte esterase"]);
 const URINE_NEG_VALUE = /^(neg(ative)?|nil|none|absent|not\s*(seen|detected)|normal|منفی|دیده\s*نشد|طبیعی|-)$/i;
 function urineNegativeFa(engineOut) {
   const out = [];
+  const seen = new Set();
   for (const [name, value] of Object.entries(engineOut?.qual ?? {})) {
-    const m = /^Urine (.+)$/.exec(name);
-    const fa = m && URINE_NEG_FA[m[1]];
-    if (fa && URINE_NEG_VALUE.test(String(value ?? "").trim())) out.push(fa);
+    const clean = String(name ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+    const m = /^urine\s+(.+)$/.exec(clean);
+    const key = m ? m[1] : (URINE_ONLY_BARE_NEG.has(clean) ? clean : null);
+    const fa = key && URINE_NEG_FA[key];
+    if (fa && !seen.has(fa) && URINE_NEG_VALUE.test(String(value ?? "").trim())) {
+      seen.add(fa);
+      out.push(fa);
+    }
   }
   return out.length ? `در آزمایش ادرار، این موارد منفی بودند: ${out.join("، ")}.` : "";
 }

@@ -20,7 +20,8 @@ import { buildNormalResult, unreadOutOfRange, withUnreadOutOfRange, engineSummar
 import { FA_NAMES } from "./names.js";
 import { parseReference } from "./units.js";
 import { cleanPrintedRef, AI_KEYS } from "./serology.js";
-import { reviewNotice, requiresReview } from "./referenceContext.js";
+import { reviewNotice, requiresReview, softExcludedSummaryLine } from "./referenceContext.js";
+import { isolateUnreliableRows } from "./rowIsolation.js";
 
 // یافتن یک نام چاپی معتبر از NAME_MAP برای هر کلید در ADULT_REFS
 const KEY_TO_SAMPLE_NAME = {};
@@ -626,4 +627,157 @@ test("PROP-15 (P250): خلاصهٔ قند بالا تیتر تکراری ندا�
   const recs = buildEngineRecommendations(pGly, eGly);
   const a1cRecs = recs.filter((r) => /HbA1c/.test(r));
   assert.equal(a1cRecs.length, 1, `HbA1c نباید دو بار پیشنهاد شود: ${JSON.stringify(a1cRecs)}`);
+});
+
+test("PROP-16 (P251): ایزوله‌سازیِ سراسریِ ردیف‌های نامطمئن/ناسازگار — هرگز کل برگه را متوقف نمی‌کند مگر هیچ ردیف قابل‌تفسیری نماند", () => {
+  const validPair = [
+    { name: "Hemoglobin", value: "13.5", unit: "g/dL", reference: "12-16" },
+    { name: "FBS", value: "92", unit: "mg/dL", reference: "70-99" },
+  ];
+  const runIso = (tests, patient = { age: 40, sex: "F" }) => {
+    const input = { patient, tests };
+    const e = runEngine(input, { diagnostics: true });
+    const p = runPatterns(e);
+    return isolateUnreliableRows(input, e, p);
+  };
+
+  // ۱) واحد ناسازگار روی نشانگرِ EMERGENCY_TRACKED_KEYS غیراورژانسی (مثل پلاکت در کد 6dc3006b)
+  const pltIso = runIso([...validPair, { name: "Platelets", value: "250", unit: "mg/dL", reference: "150-450" }]);
+  assert.equal(pltIso?.blocked, false);
+  assert.ok(!pltIso.engine.graded.some((g) => g.test === "PLT"), "پلاکت با واحد ناسازگار نباید درجه‌بندی شود");
+  assert.ok(pltIso.engine.graded.some((g) => g.test === "HGB") && pltIso.engine.graded.some((g) => g.test === "GLU_F"));
+  assert.ok(pltIso.engine.unmapped.includes("Platelets"), "نام چاپ‌شدهٔ پلاکت باید در unmapped (شمارش unread) بیاید");
+  assert.ok(pltIso.engine.verificationSoftNames.includes("Platelets"));
+  assert.equal(requiresReview(pltIso.engine, pltIso.patterns), false);
+  assert.match(reviewNotice(pltIso.engine, { skipValueConflicts: true }), /پلاکت.*تفسیر نشد/);
+  assert.match(softExcludedSummaryLine(pltIso.engine), /پلاکت.*تفسیر نشد/);
+
+  // ۲) تعارضِ چند مقدارِ متفاوت (مثل پرولاکتین در کد 6bdf0ac2 و LDL 68/156) در کنار واحد ناسازگار ESR
+  const multiIso = runIso([
+    ...validPair,
+    { name: "ESR", value: "12", unit: "mg/dL", reference: "0-20" },
+    { name: "Prolactin", value: "15", unit: "ng/mL", reference: "2-25" },
+    { name: "Prolactin", value: "45", unit: "ng/mL", reference: "2-25" },
+  ]);
+  assert.equal(multiIso?.blocked, false);
+  assert.ok(!multiIso.engine.graded.some((g) => g.test === "PRL" || g.test === "ESR"));
+  assert.ok(multiIso.engine.unmapped.includes("Prolactin"));
+  assert.ok(multiIso.engine.unmapped.includes("ESR"));
+  const multiNotice = reviewNotice(multiIso.engine, { skipValueConflicts: true });
+  assert.match(multiNotice, /پرولاکتین.*چند مقدار متفاوت.*تفسیر نشد/);
+  assert.match(multiNotice, /ESR.*تفسیر نشد/);
+
+  // ۳) چند ردیفِ نامطمئنِ هم‌زمان (پلاکت + پرولاکتین متعارض + منیزیم بازه معکوس + پروتئین ۲۴ساعته + زینک)
+  const kitchenSink = runIso([
+    ...validPair,
+    { name: "Platelets", value: "250", unit: "mg/dL", reference: "150-450" },
+    { name: "Prolactin", value: "15", unit: "ng/mL", reference: "2-25" },
+    { name: "Prolactin", value: "45", unit: "ng/mL", reference: "2-25" },
+    { name: "Magnesium", value: "2.3", unit: "mg/dL", reference: "6 - 2.5", confidence: "low" },
+    { name: "Urine Protein 24 h", value: "3545.4", unit: "mg/dL" },
+    { name: "Zinc", value: "97", unit: "mL/12 hrs", reference: "70-114" },
+  ]);
+  assert.equal(kitchenSink?.blocked, false);
+  assert.deepEqual(kitchenSink.engine.graded.map((g) => g.test).sort(), ["GLU_F", "HGB"]);
+  for (const raw of ["Platelets", "Prolactin", "Magnesium", "Urine Protein 24 h", "Zinc"]) {
+    assert.ok(kitchenSink.engine.unmapped.includes(raw), `${raw} باید در unmapped (unread) باشد`);
+  }
+  const ksSummary = softExcludedSummaryLine(kitchenSink.engine);
+  assert.doesNotMatch(ksSummary, /U24_PROT/, "کلید خام U24_PROT هرگز نباید نشت کند");
+  assert.match(ksSummary, /پروتئین ادرار ۲۴ساعته/);
+
+  // ۴) برگهٔ فقط-ردیف‌های نامطمئن (هیچ ردیف قابل‌تفسیری باقی نمی‌ماند) → blocked: true
+  for (const onlyBad of [
+    [{ name: "PT", value: "13.0", unit: "mg/dL", reference: "11-14" }],
+    [{ name: "LDL", value: "68", unit: "mg/dL" }, { name: "LDL", value: "156", unit: "mg/dL" }],
+    [{ name: "Magnesium", value: "2.3", unit: "mg/dL", reference: "6 - 2.5", confidence: "low" }],
+    [{ name: "PCT", value: "4.32" }],
+    [{ name: "Urine Protein 24 h", value: "3545.4", unit: "mg/dL" }],
+    [{ name: "PT", value: "13.0", unit: "mg/dL" }, { name: "LDL", value: "68", unit: "mg/dL" }, { name: "LDL", value: "156", unit: "mg/dL" }],
+  ]) {
+    const res = runIso(onlyBad);
+    assert.equal(res?.blocked, true, `وقتی هیچ ردیف قابل‌تفسیری نمانده باید blocked شود: ${JSON.stringify(onlyBad)}`);
+  }
+
+  // ۵) تعارضِ اورژانس‌ساز (Potassium 7.0 + K 4.2 در کنار HGB) هرگز نباید اورژانس را حذف کند (VC1)
+  const kConflict = runIso([
+    ...validPair,
+    { name: "Potassium", value: "7.0", unit: "mmol/L" },
+    { name: "K", value: "4.2", unit: "mmol/L" },
+  ], { age: 50, sex: "M" });
+  assert.equal(kConflict, null, "تعارضِ اورژانس‌ساز (پتاسیم ۷٫۰ در برابر ۴٫۲) نباید کنار گذاشته شود");
+
+  // ۶) اورژانسِ تأییدشده کنارِ واحدِ ناسازگارِ غیراورژانسی: پتاسیم ۷٫۸ حفظ و پلاکتِ بدواحد حذف می‌شود
+  const emergPlusPlt = runIso([
+    { name: "Potassium", value: "7.8", unit: "mmol/L", reference: "3.5-5.1" },
+    { name: "Platelets", value: "250", unit: "mg/dL", reference: "150-450" },
+  ], { age: 50, sex: "M" });
+  assert.equal(emergPlusPlt?.blocked, false);
+  assert.equal(emergPlusPlt.patterns.overall_urgency, "emergency");
+  assert.ok(!emergPlusPlt.engine.graded.some((g) => g.test === "PLT"));
+  assert.ok(emergPlusPlt.engine.unmapped.includes("Platelets"));
+});
+
+test("PROP-17 (P251): اصلاحِ کلاسیِ بازبینی ۲۴ ساعته — پیشوندهای میکروگرم، کلاس VIT_D، نسبت‌های مشتق، و ادرار منفی (b6b4715e و 97c6e14a)", () => {
+  // ۱) کلاس پیشوندهای میکروگرم روی روی/مس + کلاس نام‌های 25-OH Vitamin D + نسبت‌های مشتق با غلط املایی
+  const eB6 = runEngine({
+    patient: { age: 17, sex: "F" },
+    tests: [
+      { name: "Cholesterol Total", value: "159", unit: "mg/dL", reference: "<200" },
+      { name: "HDLcholestrol", value: "46", unit: "mg/dL", reference: "35-55" },
+      { name: "LDL cholestrol", value: "103", unit: "mg/dL", reference: "<130" },
+      { name: "Cholestrol/HDL Ratio", value: "3.5", unit: "", reference: "<4.4" },
+      { name: "LDL Cholesterol / HDL Cholesterol", value: "2.2", unit: "Ratio", reference: "0.5-3" },
+      { name: "Total Cholesterol / HDL Cholesterol", value: "3.5", unit: "Ratio", reference: "<4.4" },
+      { name: "Zinc", value: "97", unit: "Micogr/dl", reference: "70 - 114" },
+      { name: "Copper", value: "95", unit: "Microgr/dl", reference: "70 - 140" },
+      { name: "D3(25OH Vitamin)", value: "28.2", unit: "ng/ml", reference: "Sufficient: 30-100" },
+    ],
+  });
+  assert.equal(eB6.unmapped.length, 0, `هیچ ردیفی نباید unmapped شود: ${eB6.unmapped}`);
+  assert.ok(!(eB6.verification ?? []).includes("ZINC"), "Micogr/dl برای روی باید معتبر باشد");
+  assert.ok(!(eB6.verification ?? []).includes("COPPER"), "Microgr/dl برای مس باید معتبر باشد");
+  assert.ok(eB6.graded.some((g) => g.test === "VIT_D" && g.value === 28.2), "D3(25OH Vitamin) باید به VIT_D نگاشت شود");
+  const pB6 = runPatterns(eB6);
+  assert.ok(pB6.findings.some((f) => f.rule_id === "zinc_status" && f.pattern === "zinc_ok"), "روی با Micogr/dl باید در zinc_status تفسیر شود");
+  // گارد منفی: 1,25-(OH)2 Vitamin D نباید به VIT_D برود
+  assert.equal(keyForName("1,25-Dihydroxy Vitamin D"), null);
+  assert.equal(keyForName("Vitamin D Binding Protein"), null);
+
+  // ۲) بازتولید 97c6e14a: Billirubin (دو l)، Others Negative، Urine protein منفی، Nitrite منفی و خلاصهٔ قطعی ادرار منفی
+  const eUrine = runEngine({
+    patient: { age: 62, sex: "M" },
+    tests: [
+      { name: "Color", value: "Yellow", unit: "" },
+      { name: "Appearance", value: "Clear", unit: "" },
+      { name: "PH", value: "5", unit: "" },
+      { name: "Specific gravity", value: "1.025", unit: "" },
+      { name: "Urine protein", value: "Negative", unit: "" },
+      { name: "Glucose", value: "Negative", unit: "" },
+      { name: "Billirubin", value: "Negative", unit: "" },
+      { name: "Urobilinogen", value: "Negative", unit: "" },
+      { name: "Keton", value: "Negative", unit: "" },
+      { name: "Nitrite", value: "Negative", unit: "" },
+      { name: "Blood", value: "Negative", unit: "" },
+      { name: "W.B.C", value: "0-1", unit: "" },
+      { name: "R.B.C", value: "0-1", unit: "" },
+      { name: "Mucous", value: "Not seen", unit: "" },
+      { name: "Others", value: "Negative", unit: "" },
+      { name: "Culture", value: "No growth", unit: "" },
+    ],
+  });
+  assert.equal(eUrine.unmapped.length, 0, `Billirubin و Others منفی نباید unmapped شوند: ${eUrine.unmapped}`);
+  const pUrine = runPatterns(eUrine);
+  const sumUrine = engineSummary(eUrine, pUrine) ?? "";
+  assert.match(sumUrine, /آزمایش و کشتِ ادرار.*غیرطبیعی نشان نداد/);
+  // گارد منفی: Others با مقدار مثبت نباید پنهان شود
+  const eOthersPos = runEngine({
+    patient: { age: 40, sex: "F" },
+    tests: [
+      { name: "Color", value: "Yellow", unit: "" },
+      { name: "Protein", value: "Negative", unit: "" },
+      { name: "Others", value: "Trichomonas seen", unit: "" },
+    ],
+  });
+  assert.ok(eOthersPos.unmapped.includes("Others"), "Others با یافتهٔ غیرمنفی باید در unmapped بماند");
 });

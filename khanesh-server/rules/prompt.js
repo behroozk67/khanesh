@@ -28,6 +28,7 @@ const usedConditionsFa = (engineOut, patterns, input) => {
   return activeConditionIds(input).filter((id) => used.has(id)).map(conditionFa);
 };
 import { isNeonate, neonatalVoice } from "./neonatal.js";
+import { softExcludedSummaryLine } from "./referenceContext.js";
 import { parseReference } from "./units.js";
 
 // ═══ P216 (برگهٔ S29، ۲۰۲۶-۱۲-۰۳): ردیفِ نشناخته‌ای که عددش بیرون از بازهٔ چاپیِ همان ردیف است ═══
@@ -869,6 +870,16 @@ export function engineSummary(engineOut, patterns) {
     if (clauses.length) return clauses.join("؛ ") + "." + (act ? " " + act : "");
   }
   if (patterns?.overall_urgency !== "routine") return null;
+  // P251 (97c6e14a): برگهٔ بدونِ ردیفِ نمره‌دار که همهٔ یافته‌هایش صرفاً اطلاع‌رسان/منفی هستند (مثل کشتِ ادرارِ منفی کنارِ نوارِ منفی)
+  // خلاصهٔ قطعیِ روشن می‌گیرد تا مدل عبارتِ غیرطبیعی «وضعیت کلی بیمار نوبت عادی است» نسازد.
+  const allFindings = patterns?.findings ?? [];
+  if ((engineOut?.graded?.length ?? 0) === 0 && (engineOut?.abnormal?.length ?? 0) === 0
+      && allFindings.length > 0 && allFindings.every((f) => f.info === true)) {
+    if (allFindings.every((f) => groupOf(f) === "urine")) {
+      return "آزمایش و کشتِ ادرار شما موردِ غیرطبیعی نشان نداد و رشدِ باکتری گزارش نشده است.";
+    }
+    return "در نتایج بررسی‌شده موردِ غیرطبیعی دیده نشد.";
+  }
   // P239 (کد 276dd641): در تعارضِ جنسیت، P231 عمداً TESTO را از متن و تورِ بی‌توضیح کنار می‌گذارد؛
   //   اگر در مخرجِ «X از Y» بماند، خلاصه «۲۶ از ۲۸ … ۱ نکتهٔ جزئی» می‌گوید و ۱ موردِ دوم بی‌نام می‌ماند.
   const sexConflict = !!(engineOut?.sheetSex && engineOut.sheetSex !== engineOut.sex);
@@ -1109,14 +1120,18 @@ function buildNormalResultAdult(engineOut) {
   const unjudged = [...new Set(engineOut.noRef ?? [])].map(faName);
   // specs/014 (P87، مرحلهٔ الف): ردیفِ ادرارِ ۲۴ساعته/مایعِ بدن شناخته شد ولی سنجیده نشد ⇒ «همه طبیعی» آن را نمی‌پوشاند (اصلِ II، T56).
   const specimenNames = specimenFaNames(engineOut.specimen);
+  const softExcludedLine = softExcludedSummaryLine(engineOut);
   if (unjudged.length || specimenNames.length) {
     const judged = engineOut.graded.length > 0;
     return {
       summary: judged
-        ? "نتایج ارزیابی‌شده در محدودهٔ طبیعی‌اند، ولی چند مقدارِ این برگه تفسیر نشدند."
+        ? (softExcludedLine
+          ? `نتایج ارزیابی‌شده در محدودهٔ طبیعی‌اند، ولی ${softExcludedLine} چند مقدارِ دیگر نیز تفسیر نشدند.`
+          : "نتایج ارزیابی‌شده در محدودهٔ طبیعی‌اند، ولی چند مقدارِ این برگه تفسیر نشدند.")
         : "مقادیرِ این برگه خوانده شدند، ولی هیچ‌کدام قابل تفسیر نبود.",
       interpretation:
         (judged ? "هیچ‌کدام از نتایج ارزیابی‌شده خارج از محدودهٔ مرجع نیست. " : "") +
+        (softExcludedLine ? `${softExcludedLine} جزئیات در هشدارِ همین صفحه آمده است. ` : "") +
         (unjudged.length
           ? `برای این مقادیر محدودهٔ مرجعِ تأییدشده در دسترس نیست: ${unjudged.join("، ")}. ` +
             "بالا یا پایین بودنشان با اطلاعات موجود قابل تأیید نیست؛ تفسیرشان با پزشک است."
@@ -1145,20 +1160,26 @@ function buildNormalResultAdult(engineOut) {
   // 🔴 بازبینیِ LIS ۲۰۲۶-۱۰-۰۵ (پیامدِ باگِ ۳، N4): ردیفی که موتور نشناخت (unmapped — مثلاً «Blood 2+»، «Leuko estr Positive» ِ نوارِ ادرارِ
   //   برگهٔ ترکیبی) سنجیده نشده؛ خلاصهٔ «نتایج شما طبیعی است» آن را هم می‌پوشاند، درست کنارِ هشدارِ «تفسیرشان نمی‌کند» ِ server.js.
   //   نام‌ها اینجا تکرار نمی‌شوند (خام‌اند، N8) — همان هشدار فهرستشان را دارد.
-  const unread = (engineOut.unmapped ?? []).length > 0;
+  // P251: ردیف‌هایی که به‌علت نامشخص یا ناسازگار بودن واحد/مقدار کنار گذاشته شده‌اند (`verificationSoft`) با نام فارسی در خلاصه می‌آیند.
+  const softNames = new Set(engineOut.verificationSoftNames ?? []);
+  const otherUnread = (engineOut.unmapped ?? []).filter((n) => !softNames.has(n)).length > 0;
+  const unread = otherUnread || Boolean(softExcludedLine);
   return {
-    summary: unread
-      ? "نتایج ارزیابی‌شده در محدودهٔ طبیعی‌اند، ولی چند ردیفِ این برگه تفسیر نشدند."
-      : notMeasured.length
-        ? "نتایج ارزیابی‌شده در محدودهٔ طبیعی‌اند."
-        : "نتایج آزمایش شما در محدوده طبیعی است.",
+    summary: softExcludedLine
+      ? `نتایج ارزیابی‌شده در محدودهٔ طبیعی‌اند، ولی ${softExcludedLine}${otherUnread ? " چند ردیفِ دیگر نیز تفسیر نشدند." : ""}`
+      : otherUnread
+        ? "نتایج ارزیابی‌شده در محدودهٔ طبیعی‌اند، ولی چند ردیفِ این برگه تفسیر نشدند."
+        : notMeasured.length
+          ? "نتایج ارزیابی‌شده در محدودهٔ طبیعی‌اند."
+          : "نتایج آزمایش شما در محدوده طبیعی است.",
     interpretation:
       (notMeasured.length || unread
         ? "هیچ‌کدام از نتایج ارزیابی‌شده خارج از محدودهٔ مرجع نیست." +
           (notMeasured.length
             ? ` این ردیف‌ها روی برگه هستند، ولی به‌تنهایی ارزیابی نمی‌شوند و طبیعی بودنشان با اطلاعات موجود قابل تأیید نیست: ${[...new Set(notMeasured)].join("، ")}.`
             : "") +
-          (unread ? " تفسیر تخصصی چند ردیفِ دیگرِ این برگه در حال حاضر در دسترس نیست و طبیعی بودنشان با اطلاعات موجود قابل تأیید نیست؛ فهرستشان در هشدارِ همین صفحه آمده است." : "")
+          (softExcludedLine ? ` ${softExcludedLine} جزئیات در هشدارِ همین صفحه آمده است.` : "") +
+          (otherUnread ? " تفسیر تخصصی چند ردیفِ دیگرِ این برگه در حال حاضر در دسترس نیست و طبیعی بودنشان با اطلاعات موجود قابل تأیید نیست؛ فهرستشان در هشدارِ همین صفحه آمده است." : "")
         : "هیچ‌کدام از مقادیر خارج از محدودهٔ مرجع نیست.") +
       (borderline.length
         ? ` ${borderline.length === 1 ? "یک مورد نزدیک حد محدوده است" : "چند مورد نزدیک حد محدوده هستند"}: ${borderline.map((b) => faName(b.test)).join("، ")}. این به‌خودی‌خود معنایی ندارد، ولی اگر نتیجه قبلی دارید مقایسه کنید.`

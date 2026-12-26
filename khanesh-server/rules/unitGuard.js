@@ -31,11 +31,10 @@ const famText = (unit) => clean(unit)
   .replace(/^m\.(eq|mol)\//, "m$1/")
   .replace(/^md\/dl$/, "mg/dl")
   .replace(/\/micl$/g, "/ul")
-  .replace(/^miciu\//, "uiu/")
-  .replace(/^micu\//, "uu/")
-  .replace(/^micmol\//, "umol/")
-  .replace(/^micgr\/l$/, "mcg/l")
-  .replace(/^(?:micgm|microgm)\//, "mcg/");
+  .replace(/^(?:microiu|micoiu|miciu)\//, "uiu/")
+  .replace(/^(?:microu|micou|micu)\//, "uu/")
+  .replace(/^(?:micromol|micomol|micmol)\//, "umol/")
+  .replace(/^(?:micrograms?|microgr|microgm|microg|micogr|micog|micgr|micgm|micg|mcgr|ugr)\//, "ug/");
 
 const rawCount = (u) => /^(?:\/(?:ul|mm3|cumm|cmm)|mm3|cumm|cmm|cells\/(?:ul|mm3)|cell\/(?:ul|mm3))$/.test(u);
 const countK = (u) => /^(?:x?10(?:\^?3|\*3|e3)|x?(?:1000|k|thousand))(?:\/?(?:ul|mm\^?3|cumm|cmm))$/.test(u) ||
@@ -61,7 +60,7 @@ const amh = (u) => /^(?:ng\/ml|ug\/l|mcg\/l|pmol\/l)$/.test(u);
 const pdw = (u) => /^(?:fl|flit|%)$/.test(u);
 const pltcrit = (u) => /^(?:%|percent|m?l\/l|cl\/l|ml\/dl|ml\/100ml|ratio|fraction|10\^-?[23])$/.test(u);
 const lpa = (u) => /^(?:mg\/dl|nmol\/l)$/.test(u);
-const trace = (u) => /^(?:ug\/dl|mcg\/dl|ug\/l|umol\/l)$/.test(u);
+const trace = (u) => ugdl(u) || /^(?:ug\/l|mcg\/l|umol\/l)$/.test(u);
 const cerulo = (u) => /^(?:mg\/dl|mg%|g\/l|mg\/l)$/.test(u);
 const mgg = (u) => /^(?:mg\/g(?:cr|creat|creatinine)?)$/.test(u);
 const ucop = (u) => /^(?:u?g|mcg|umol)\/(?:24h|24hr|24hrs|d|day)$/.test(u);

@@ -76,8 +76,9 @@ import { faName } from "./rules/names.js";
 import { urineAbnormalRows, isUrineFinding } from "./rules/urine_rows.js";
 import { tumorMarkerRows, thyroidAbRows, autoAbRows } from "./rules/tumor_markers.js";
 import { checkUrgency } from "./rules/urgencyEvidence.js";
+import { isolateUnreliableRows, hasInterpretableContent } from "./rules/rowIsolation.js";
 import { supplement } from "./rules/supplement.js";
-import { explain, referenceRow, reviewNotice, requiresReview } from "./rules/referenceContext.js";
+import { explain, referenceRow, reviewNotice, requiresReview, softExcludedSummaryLine } from "./rules/referenceContext.js";
 import { notNormalKeys, NOT_NORMAL_FA, pctMismatchFa, tableRangeOverride, crpQualRow, neonatalGlucoseRange } from "./rules/printed.js";
 import { sourceList } from "./rules/guidelines.js";
 import rateLimit from "express-rate-limit";
@@ -322,7 +323,8 @@ function engineDebug(engineOut, patternOut) {
     uncovered: patternOut.findings.flatMap((f) => f.uncovered ?? []),
     // P135-3: نامِ چاپ‌شدهٔ ردیف‌هایی که موتور نشناخت (متنِ برگه، نه کلیدِ موتور) — تا کارتِ نتایج آن‌ها را بی‌صدا از شمارش نیندازد.
     // P202: غلظتِ آلبومینِ ادرار کنارِ ACR در این فهرست نیست، چون پانویسِ کارت «با پزشک بررسی کنید» می‌گوید.
-    unread: splitNonHdl(splitUrineAlbumin(engineOut.unmapped ?? [], engineOut.graded).rest, engineOut, patternOut.findings),
+    // P251: یکتاسازی نام‌های چاپ‌شده (مثلاً دو ردیفِ متعارضِ یک آزمایش یک‌بار در شمارش خوانده‌نشده بیاید).
+    unread: [...new Set(splitNonHdl(splitUrineAlbumin(engineOut.unmapped ?? [], engineOut.graded).rest, engineOut, patternOut.findings))],
     // ⚠️ یافته‌هایی که زیرِ یک blocker (اورژانس) از متنِ کامل افتادند. `suppressed` تعدادِ همه‌شان (قراردادِ قدیمی: عدد)،
     //    `suppressed_ids` شناسه‌هایشان، و `supplementary` آن زیرمجموعه‌ای که به شکلِ فشردهٔ «یافتهٔ تکمیلی» نمایش داده شد
     //    چون عددی را توضیح می‌داد که متنِ دیگری نمی‌گفت. مابقی عمداً پنهان‌اند (محتوایشان را متنِ دیگری گفته).
@@ -1618,6 +1620,7 @@ const analyzeHandler = async (req, res) => {
     let unreadOor = [];   // P216: ردیف‌های نشناخته با عددِ بیرون از بازهٔ چاپیِ خودشان — همان فهرستِ هشدارِ «تفسیرشان نمی‌کند»
     let recognizedAtFallback = null;   // specs/014: خطِ «شناخته شد»ِ برگهٔ فقط-ادرارِ ۲۴ساعته/مایع (پیش از null شدنِ engineCandidate)
     let routedByQual = false;   // specs/011: برگه فقط به‌خاطرِ ردیف‌های کیفیِ صاحب‌دار در مسیرِ موتور ماند
+    let isolatedUrgent = null;  // P251: ابهامِ پرخطر (مثل PCT بی‌واحد) که کنار ردیف‌های معتبر دیگر ایزوله شده است
     if (lastMergedOcr) {
       // P108-ج: نوبتِ قبلیِ کاربرِ واردشده (فقط /start، فقط کاربرِ غیرناشناس) برای پایداریِ ALT/AST.
       // P247: وقتی کاربر «با مشخصاتِ روی برگه تفسیر کن» زده، سوابقِ قبلیِ خودِ پروفایل اعمال نمی‌شود.
@@ -1635,41 +1638,72 @@ const analyzeHandler = async (req, res) => {
       if (guard?.clean) {
         // Keep independently confirmed emergencies. Do not send the uncertain
         // raw panel back through a generative or graph path.
-        const clean=guard.clean, safety=runPatterns(clean);
-        const out=buildEngineFallbackResult(clean,safety);
-        explain(out,clean);
-        out._engine=engineDebug(clean,safety);
-        out.has_critical=safety.has_critical;
-        out.critical_verbatim=collectProtected(safety);
-        out.verification_items=guard.flagged;
-        out.requires_immediate_review=true;
-        const note=[guard.message,reviewNotice(clean)].filter(Boolean).join(" ");
-        out.summary=[out.summary,note].filter(Boolean).join(" ");
-        out.interpretation=[out.interpretation,note].filter(Boolean).join("\n\n");
-        out.ocr_warnings=[...ocrWarnings,note];
-        if(pageInfo)out.pages=pageInfo;
-        if(extractedTests.length)out.extracted_tests=extractedTests;
-        out._trace_id=tr.id;
-        supplement(out,lastMergedOcr,pageInfo);
-        tr.stage("response",{body:out,llm_called:false});
-        tr.finish({path:"verified_emergency"});
+        const remSet = new Set(guard.remaining ?? []);
+        const droppedNames = (engineInput.tests ?? [])
+          .filter((r) => r?.name && !remSet.has(r))
+          .map((r) => String(r.name).trim())
+          .filter(Boolean);
+        let clean = guard.clean;
+        let safety = runPatterns(clean);
+        const remIso = isolateUnreliableRows({ ...engineInput, tests: guard.remaining ?? [] }, clean, safety, { qualAllReadNegative });
+        if (remIso && !remIso.blocked) {
+          clean = remIso.engine;
+          safety = remIso.patterns;
+        }
+        if (droppedNames.length) {
+          clean.unmapped = [...new Set([...(clean.unmapped ?? []), ...droppedNames])];
+        }
+        const out = buildEngineFallbackResult(clean, safety);
+        explain(out, clean);
+        out._engine = engineDebug(clean, safety);
+        out.has_critical = safety.has_critical;
+        out.critical_verbatim = collectProtected(safety);
+        out.verification_items = guard.flagged;
+        out.requires_immediate_review = true;
+        const note = [guard.message, reviewNotice(clean, { skipValueConflicts: true })].filter(Boolean).join(" ");
+        out.summary = [out.summary, note].filter(Boolean).join(" ");
+        out.interpretation = [out.interpretation, note].filter(Boolean).join("\n\n");
+        out.ocr_warnings = [...ocrWarnings, note];
+        if (pageInfo) out.pages = pageInfo;
+        if (extractedTests.length) out.extracted_tests = extractedTests;
+        out._trace_id = tr.id;
+        supplement(out, lastMergedOcr, pageInfo);
+        tr.stage("response", { body: out, llm_called: false });
+        tr.finish({ path: "verified_emergency" });
         return res.json(out);
+      }
+      // P251: ایزوله‌سازیِ ردیف‌های نامطمئن/ناسازگارِ غیراورژانسی و تفسیرِ بقیهٔ برگه.
+      // خطای کامل 422 فقط وقتی برمی‌گردد که هیچ ردیفِ قابل‌تفسیر دیگری باقی نماند.
+      const buildVerifyErrorBody = (eng, errText) => {
+        const vItems = (eng.verification ?? []).map((k) => {
+          const rawU = eng.verificationUnits?.[k] ?? eng.printedUnits?.[k] ?? null;
+          return { test: k, name: faName(k), ...(rawU ? { unit: String(rawU).slice(0, 32) } : {}) };
+        });
+        return {
+          code: "VERIFY_REPORT", error: errText,
+          ...(vItems.length ? { verification_items: vItems } : {}),
+          ...(eng.verification?.includes("PCT")
+            ? { verification_required: { test: "PCT", fields: ["name", "unit"] } } : {}),
+        };
+      };
+      const safetyInitial = runPatterns(engineCandidate);
+      const iso = isolateUnreliableRows(engineInput, engineCandidate, safetyInitial, { qualAllReadNegative });
+      if (iso?.blocked) {
+        tr.finish({ path: "verify_report" });
+        return res.status(422).json(buildVerifyErrorBody(engineCandidate, reviewNotice(engineCandidate)));
+      }
+      if (iso && !iso.blocked) {
+        engineCandidate = iso.engine;
+        if (iso.urgentNotice) isolatedUrgent = { message: iso.urgentNotice, items: iso.verificationItems };
       }
       const notice = reviewNotice(engineCandidate);
       if (notice) {
         const safety = runPatterns(engineCandidate);
-        if (requiresReview(engineCandidate, safety)) {
+        const noInterpretableLeft = (engineCandidate.verification?.length ?? 0) > 0
+          && !hasInterpretableContent(engineCandidate, safety, { qualAllReadNegative });
+        if (requiresReview(engineCandidate, safety) || noInterpretableLeft) {
           tr.finish({ path: "verify_report" });
-          const vItems = (engineCandidate.verification ?? []).map((k) => {
-            const rawU = engineCandidate.verificationUnits?.[k] ?? engineCandidate.printedUnits?.[k] ?? null;
-            return { test: k, name: faName(k), ...(rawU ? { unit: String(rawU).slice(0, 32) } : {}) };
-          });
-          return res.status(422).json({
-            code: "VERIFY_REPORT", error: notice,
-            ...(vItems.length ? { verification_items: vItems } : {}),
-            ...(engineCandidate.verification?.includes("PCT")
-              ? { verification_required: { test: "PCT", fields: ["name", "unit"] } } : {}),
-          });
+          return res.status(422).json(buildVerifyErrorBody(engineCandidate, notice));
         }
         const nonConflictNotice = reviewNotice(engineCandidate, { skipValueConflicts: true });
         if (nonConflictNotice) ocrWarnings.push(nonConflictNotice);
@@ -1881,6 +1915,13 @@ const analyzeHandler = async (req, res) => {
           ? buildAllNegativeResult(engineOut)
           : buildNormalResult(engineOut);
         out.summary = withUnreadOutOfRange(out.summary, unreadOor, false);   // P216: «طبیعی» کنارِ ردیفِ بیرون از بازه نمی‌نشیند
+        if (isolatedUrgent) {
+          out.requires_immediate_review = true;
+          if (isolatedUrgent.items?.length) out.verification_items = isolatedUrgent.items;
+          if (isolatedUrgent.message && !String(out.summary ?? "").includes(isolatedUrgent.message)) {
+            out.summary = [out.summary, isolatedUrgent.message].filter(Boolean).join(" ");
+          }
+        }
         out.general_recommendations = withFarUnreadRec(out.general_recommendations, unreadOor);   // P223 (مورد ۵)
         out.extracted_tests = extractedTests;
         if (ocrWarnings.length) out.ocr_warnings = ocrWarnings;
@@ -2165,6 +2206,17 @@ const analyzeHandler = async (req, res) => {
         if (medlineSources.length) fb.sources = medlineSources;
         fb.parseErrorRecovered = true;
         explain(fb, engineOut);
+        const softLineFb = softExcludedSummaryLine(engineOut);
+        if (softLineFb && !String(fb.summary ?? "").includes(softLineFb)) {
+          fb.summary = [fb.summary, softLineFb].filter(Boolean).join(" ");
+        }
+        if (isolatedUrgent) {
+          fb.requires_immediate_review = true;
+          if (isolatedUrgent.items?.length) fb.verification_items = isolatedUrgent.items;
+          if (isolatedUrgent.message && !String(fb.summary ?? "").includes(isolatedUrgent.message)) {
+            fb.summary = [fb.summary, isolatedUrgent.message].filter(Boolean).join(" ");
+          }
+        }
         fb._engine = engineDebug(engineOut, patternOut);
         fb.critical_verbatim = collectProtected(patternOut);
         fb._trace_id = tr.id;
@@ -2427,6 +2479,17 @@ const numbered = patternOut.findings.filter(
     // خروجی موتور — برای دیباگ و شفافیت
     if (patternOut) {
       explain(parsed, engineOut);
+      const softLine = softExcludedSummaryLine(engineOut);
+      if (softLine && !String(parsed.summary ?? "").includes(softLine)) {
+        parsed.summary = [parsed.summary, softLine].filter(Boolean).join(" ");
+      }
+      if (isolatedUrgent) {
+        parsed.requires_immediate_review = true;
+        if (isolatedUrgent.items?.length) parsed.verification_items = isolatedUrgent.items;
+        if (isolatedUrgent.message && !String(parsed.summary ?? "").includes(isolatedUrgent.message)) {
+          parsed.summary = [parsed.summary, isolatedUrgent.message].filter(Boolean).join(" ");
+        }
+      }
       parsed._engine = engineDebug(engineOut, patternOut);
       // فوریت را موتور تعیین می‌کند، نه مدل
       parsed.has_critical = patternOut.has_critical;
@@ -2964,11 +3027,21 @@ app.get("/api/payment/callback", (req, res) => {
 function graphReview(input,e,p){
   const guard=checkUrgency(input,e,p);
   if(guard?.error)return {status:422,body:guard.error};
-  if(requiresReview(e,p)){const vItems=(e.verification??[]).map((k)=>{const rawU=e.verificationUnits?.[k]??e.printedUnits?.[k]??null;return {test:k,name:faName(k),...(rawU?{unit:String(rawU).slice(0,32)}:{})};});return {status:422,body:{code:"VERIFY_REPORT",error:reviewNotice(e),...(vItems.length?{verification_items:vItems}:{})}};}
-  if(!guard?.clean&&!reviewNotice(e))return null;
-  const clean=guard?.clean??e;
+  let curE=e, curP=p, isoUrgent=null;
+  if(!guard?.clean){
+    const iso=isolateUnreliableRows(input,e,p,{qualAllReadNegative});
+    if(iso?.blocked){
+      const vItems=(e.verification??[]).map((k)=>{const rawU=e.verificationUnits?.[k]??e.printedUnits?.[k]??null;return {test:k,name:faName(k),...(rawU?{unit:String(rawU).slice(0,32)}:{})};});
+      return {status:422,body:{code:"VERIFY_REPORT",error:reviewNotice(e),...(vItems.length?{verification_items:vItems}:{})}};
+    }
+    if(iso&&!iso.blocked){curE=iso.engine;curP=iso.patterns;if(iso.urgentNotice)isoUrgent=iso.urgentNotice;}
+  }
+  const noInterpretable=(curE.verification?.length??0)>0&&!hasInterpretableContent(curE,curP,{qualAllReadNegative});
+  if(requiresReview(curE,curP)||noInterpretable){const vItems=(curE.verification??[]).map((k)=>{const rawU=curE.verificationUnits?.[k]??curE.printedUnits?.[k]??null;return {test:k,name:faName(k),...(rawU?{unit:String(rawU).slice(0,32)}:{})};});return {status:422,body:{code:"VERIFY_REPORT",error:reviewNotice(curE),...(vItems.length?{verification_items:vItems}:{})}};}
+  if(!guard?.clean&&!reviewNotice(curE))return null;
+  const clean=guard?.clean??curE;
   const data=buildEngineFallbackResult(clean,runPatterns(clean));
-  const note=[guard?.message,reviewNotice(clean)].filter(Boolean).join(" ");
+  const note=[guard?.message,isoUrgent,reviewNotice(clean,{skipValueConflicts:true})].filter(Boolean).join(" ");
   data.summary=[data.summary,note].filter(Boolean).join(" ");
   data.interpretation=[data.interpretation,note].filter(Boolean).join("\n\n");
   return {status:200,body:{success:true,data,loops:0}};

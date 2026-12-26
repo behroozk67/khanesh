@@ -30,7 +30,10 @@ const CU_UGDL_PER_UMOLL = 6.355;   // جرمِ اتمیِ مس ۶۳.۵۵ ⇒ ۱ 
 const ZN_UGDL_PER_UMOLL = 6.538;   // جرمِ اتمیِ روی ۶۵.۳۸
 function ugdlOf(entry, perUmol) {
   if (!entry || typeof entry.value !== "number") return null;
-  const u = normUnit(String(entry.unit ?? "")).replace(/[µμ]|mc/g, "u");
+  const u = normUnit(String(entry.unit ?? ""))
+    .replace(/[µμ]/g, "u")
+    .replace(/^(?:micrograms?|microgr|microgm|microg|micogr|micog|micgr|micgm|micg|mcgr|mcg|ugr)\//, "ug/")
+    .replace(/^(?:micromol|micomol|micmol)\//, "umol/");
   if (/^ug\/dl$/.test(u)) return entry.value;
   if (/^umol\/l$/.test(u)) return +(entry.value * perUmol).toFixed(1);
   if (/^ug\/l$/.test(u)) return +(entry.value / 10).toFixed(1);

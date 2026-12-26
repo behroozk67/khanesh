@@ -64,9 +64,23 @@ export function stripFootnote(name) {
 //   نامِ خام ساخته می‌شود و خواننده‌های پایین‌دست (ketonuria) آن را با regex می‌خوانند.
 export const OBSERVED_SPELLINGS = {
   keton: "Ketone",                   // ۲۰۲۶-۱۲-۰۳، ادرار
+  ketons: "Ketones",                 // P251، املای رایج ادرار
   appereance: "Appearance",          // ۲۰۲۶-۱۲-۰۳، ادرار
+  appearence: "Appearance",          // P251، املای رایج ادرار
+  apperance: "Appearance",           // P251، املای رایج ادرار
   glucoseinurine: "Urine Glucose",   // ۲۰۲۶-۱۲-۰۳ «Glucose in Urine»
   zin: "Zinc",                       // ۲۰۲۶-۱۲-۰۳ «zin 193 micg/dl» با بازهٔ چاپیِ روی
+  billirubin: "Bilirubin",           // P251 (97c6e14a): غلط املایی رایج در ادرار و سرم
+  bilirobin: "Bilirubin",
+  bilirubine: "Bilirubin",
+  urobillinogen: "Urobilinogen",     // P251: همان کلاسِ l دوتایی در ادرار
+  protien: "Protein",
+  urineprotien: "Urine Protein",
+  glocose: "Glucose",
+  nitrit: "Nitrite",
+  epitelialcell: "Epithelial Cell",
+  epitelialcells: "Epithelial Cells",
+  mucous: "Mucus",                   // P251 (b6b4715e): املای رایج «Mucous: Not seen»
 };
 function norm(s) {
   const k = normRaw(s);
@@ -853,6 +867,12 @@ function resolveAlias(key) {
   if (bare !== key && (NAME_MAP[bare] === "LDL" || NAME_MAP[bare] === "HDL")) return NAME_MAP[bare];
   // «Vitamin» تنها ویتامینِ خاصی نیست؛ بدونِ این، قاعدهٔ «e پایانی» پایین آن را VIT_E می‌کرد (specs/004، M148).
   if (key === "vitamin" || key === "ویتامین") return undefined;
+  // P251 (b6b4715e): کلاسِ سراسریِ نام‌های 25-OH Vitamin D (مثل «D3(25OH Vitamin)»، «25-Hydroxy D3»، «Vit D3 25(OH)»)
+  // با گاردِ صریحِ 1,25-(OH)2 / calcitriol / binding / antibody / ratio تا تستِ دیگری اشتباه نگاشت نشود.
+  if (/(?:25oh|25hydroxy)/.test(key) && /(?:vit|vitamin|d3|d2|calciferol|cholecalciferol|ergocalciferol)/.test(key)
+      && !/(?:125|calcitriol|binding|receptor|antibod|ratio)/.test(key)) {
+    return "VIT_D";
+  }
   const q = stripNeutralQualifier(key);
   if (q) return q;
   // P202: «2 Hours Post Prandial» — جمعِ «hour» وسطِ نام است و قاعدهٔ s پایانی آن را نمی‌دید.
@@ -964,6 +984,33 @@ const DERIVED_ROW_BASES = {
   globulin: ["ALB", "TP"], serumglobulin: ["ALB", "TP"],
   fbssi: ["GLU_F"], glucosefastingsi: ["GLU_F"], fastingbloodsugarsi: ["GLU_F"],
 };
+
+/**
+ * P251: تشخیصِ کلاسیِ ردیف‌های نسبتِ مشتق (LDL/HDL، Total Cholesterol/HDL، TG/HDL، BUN/Cr، A/G، AST/ALT)
+ * مستقل از غلط املاییِ رایجِ «Cholestrol» یا آوردنِ نامِ بلندِ «Cholesterol» در هر دو طرفِ کسر.
+ * فقط وقتی هر دو جزء روی همان برگه حضور دارند کنار گذاشته می‌شود (N4).
+ */
+function derivedRowBases(rawName, key) {
+  const normChol = key.replace(/cholestrol|colesterol|cholesterole|cholestérol/g, "cholesterol");
+  if (DERIVED_ROW_BASES[normChol]) return DERIVED_ROW_BASES[normChol];
+  const s = String(rawName ?? "").toLowerCase()
+    .replace(/cholestrol|colesterol|cholesterole|cholestérol/g, "cholesterol")
+    .replace(/\b(?:ratio|index)\b/g, " ")
+    .trim();
+  const slash = s.split("/");
+  if (slash.length === 2) {
+    const a = slash[0].replace(/[^a-z0-9]/g, "");
+    const b = slash[1].replace(/[^a-z0-9]/g, "");
+    const isHdl = /^(?:hdl|hdlc|hdlchol|hdlcholesterol)$/.test(b);
+    if (isHdl && /^(?:ldl|ldlc|ldlchol|ldlcholesterol)$/.test(a)) return ["LDL", "HDL"];
+    if (isHdl && /^(?:tc|chol|cholesterol|totalchol|totalcholesterol|cholesteroltotal)$/.test(a)) return ["CHOL", "HDL"];
+    if (isHdl && /^(?:tg|trig|triglycerides?)$/.test(a)) return ["TG", "HDL"];
+    if (/^(?:bun|urea)$/.test(a) && /^(?:cr|creat|creatinine)$/.test(b)) return ["UREA|UREA_N", "CREAT"];
+    if (/^(?:a|alb|albumin|albumen)$/.test(a) && /^(?:g|glob|globulin)$/.test(b)) return ["ALB", "TP"];
+    if (/^(?:ast|sgot)$/.test(a) && /^(?:alt|sgpt)$/.test(b)) return ["AST", "ALT"];
+  }
+  return null;
+}
 
 // متنِ چاپیِ غیرآزمایش روی برگه (سلبِ مسئولیت، پانویسِ آزمایشگاه) — ردیفِ آزمایش نیست و نباید در
 // «تفسیر نشدند» به بیمار نشان داده شود. فقط عبارت‌های صریح؛ هر جملهٔ دیگر همان مسیرِ unmapped را دارد.
@@ -1862,9 +1909,37 @@ function possibleValue(key, v) {
 
 // فوترِ چاپیِ دستگاه/امضا («Analysed by flowcytometric sysmex X series cell counter»، «Reported by …») آزمایش نیست؛ unmapped نمی‌شود.
 const DEVICE_FOOTER_RE = /^\s*(?:analy[sz]ed|reported|verified|validated|printed|checked|authori[sz]ed|approved)\s+by\b|\b(?:cell\s*counter|sysmex|flow\s*cytometr\w*)\b/i;
+const ROW_SOURCES_CACHE = new WeakMap();
+
+/** نگاشتِ کلیدِ موتور → [{ idx, name }] در آرایهٔ ورودیِ ocr.tests (برای ایزوله‌سازیِ دقیقِ ردیف‌های نامطمئن، P251). */
+export function getKeyRowSources(engineOut) {
+  return engineOut ? (ROW_SOURCES_CACHE.get(engineOut) ?? null) : null;
+}
+
 export function ocrToEngineInput(ocr) {
+  const origTests = Array.isArray(ocr?.tests) ? ocr.tests : null;
   ocr = fixObservedSpellings(splitHpfFromName(stripFootnotesFromNames(ocr)));
-  if (Array.isArray(ocr?.tests)) ocr = { ...ocr, tests: ocr.tests.filter((t) => !(t?.name && DEVICE_FOOTER_RE.test(String(t.name)) && !/\d/.test(String(t.value ?? "")) || (/^[-–—]+$/.test(String(t.value ?? "").trim()) && /^(?:c\.?b\.?c\.?|urine\s*analysis|urine\s*\(?\s*culture.*)$/i.test(String(t?.name ?? "").trim())))) };
+  let origIndices = Array.isArray(ocr?.tests) ? ocr.tests.map((_, i) => i) : [];
+  if (Array.isArray(ocr?.tests)) {
+    const kept = [];
+    const keptIdx = [];
+    for (let i = 0; i < ocr.tests.length; i++) {
+      const t = ocr.tests[i];
+      const drop = (t?.name && DEVICE_FOOTER_RE.test(String(t.name)) && !/\d/.test(String(t.value ?? "")))
+        || (/^[-–—]+$/.test(String(t.value ?? "").trim()) && /^(?:c\.?b\.?c\.?|urine\s*analysis|urine\s*\(?\s*culture.*)$/i.test(String(t?.name ?? "").trim()));
+      if (!drop) { kept.push(t); keptIdx.push(i); }
+    }
+    ocr = { ...ocr, tests: kept };
+    origIndices = keptIdx;
+  }
+  const rowSources = new Map();
+  const addRowSource = (key, idx, name) => {
+    if (!key || idx == null || idx < 0) return;
+    let m = rowSources.get(key);
+    if (!m) { m = new Map(); rowSources.set(key, m); }
+    const origName = String(origTests?.[idx]?.name ?? name ?? "").trim();
+    if (!m.has(idx)) m.set(idx, origName);
+  };
   // ═══ دو ردیف، دو عدد، یک آزمایش (۲۰۲۶-۱۰-۰۶، تصمیمِ کاربر) ═══
   // 🔴 اندازه‌گیری‌شده: «Potassium 7.0» + «K 4.2» ⇒ K=4.2؛ اورژانسِ هیپرکالمی بی‌صدا گم می‌شد. هر نقطهٔ نوشتن «آخری برنده» بود
   //    و mergePages فقط نام‌های یکسان را می‌گرفت. این ردیاب همهٔ نوشتن‌های حلقهٔ اصلی را می‌بیند (یک گلوگاه، نه بیست ویرایش).
@@ -1876,6 +1951,7 @@ export function ocrToEngineInput(ocr) {
   const tests = new Proxy(testsObj, {
     set(o, k, v) {
       if (curRow && typeof k === "string" && !k.startsWith("_") && typeof v === "number") {
+        addRowSource(k, curRow.origIdx, curRow.name);
         if (writer[k] && writer[k] !== curRow && typeof o[k] === "number") {
           (candidates[k] ??= [{ name: writer[k].name, value: o[k] }]).push({ name: curRow.name, value: v });
         }
@@ -1974,6 +2050,7 @@ export function ocrToEngineInput(ocr) {
   const unitlessConflicts = new Set();
   const resolveRowUnit = (key, row, v) => {
     if (!normUnit(row.unit) && Number.isFinite(v) && ["GLU_F","LDL","HDL","TG","CHOL"].includes(key)) {
+      addRowSource(key, curRow?.origIdx, row.name);
       if (unitlessSeen.has(key) && unitlessSeen.get(key) !== v) unitlessConflicts.add(key);
       unitlessSeen.set(key,v);
     }
@@ -1983,6 +2060,7 @@ export function ocrToEngineInput(ocr) {
     // of the sheet continue. Missing units keep their existing inference path.
     if (row.unit && isUnitGuardCandidate(key) && unitAllowed(key, row.unit) === false) {
       verification.add(key);
+      addRowSource(key, curRow?.origIdx, row.name);
       if (!(key in verificationUnits)) verificationUnits[key] = String(row.unit).trim().slice(0, 32);
       // Emergency-capable markers still need a graded shadow value for
       // checkUrgency(); the publication gate withholds them from the patient
@@ -2093,8 +2171,12 @@ export function ocrToEngineInput(ocr) {
   for (let rowIdx = 0; rowIdx < rawRows.length; rowIdx++) {
     let t = rawRows[rowIdx];
     if (!t?.name) continue;
-    if (copyCheck.suppressedIndices.has(rowIdx)) continue;
-    curRow = { name: t.name };
+    if (copyCheck.suppressedIndices.has(rowIdx)) {
+      verificationSoftNames.add(t.name);
+      if (!unmapped.includes(t.name)) unmapped.push(t.name);
+      continue;
+    }
+    curRow = { name: t.name, origIdx: origIndices[rowIdx] };
     {
       const tw = twinRoutes.get(t);
       if (tw === "conflict") { unmapped.push(t.name); continue; }
@@ -2149,6 +2231,7 @@ export function ocrToEngineInput(ocr) {
         }
         if (sc.fluid !== undefined) item.fluid = sc.fluid;
         const list = sc.id.startsWith("FL_") ? specimen.fluid : specimen.u24;
+        if (sc.id === "U24_PROT") addRowSource("U24_PROT", curRow?.origIdx, t.name);
         const prev = list.find((x) => x.id === item.id && (x.fluid?.type ?? null) === (item.fluid?.type ?? null));
         // R7: دو مقدارِ ناهم‌خوان برای یک هویت ⇒ اولی می‌ماند، دومی «تفسیر نشدند» (قاعدهٔ هموستاز).
         if (!prev) list.push(item);
@@ -2236,13 +2319,14 @@ export function ocrToEngineInput(ocr) {
     }
 
 
-    // ═══ P111: ردیف‌های مشتق، وقتی اجزایشان روی همین برگه‌اند ═══
-    if (DERIVED_ROW_BASES[key]) {
+    // ═══ P111 / P251: ردیف‌های مشتق، وقتی اجزایشان روی همین برگه‌اند ═══
+    const derivedBases = derivedRowBases(t.name, key);
+    if (derivedBases) {
       const present = (k) => (ocr?.tests ?? []).some((x) => {
         const xk = norm(x?.name ?? "");
         return (NAME_MAP[xk] ?? resolveAlias(xk)) === k && String(x?.value ?? "").trim() !== "";
       });
-      if (DERIVED_ROW_BASES[key].every((spec) => spec.split("|").some(present))) continue;
+      if (derivedBases.every((spec) => spec.split("|").some(present))) continue;
     }
 
     // «Hémoglobine 14 g/dL» / «Hemoglobina 6.1 g/dL»: خودِ هموگلوبین — به مسیرِ عادیِ HGB (CR9/CR10).
@@ -2681,6 +2765,12 @@ export function ocrToEngineInput(ocr) {
         continue;
       }
       if (URINE_MICRO_ONLY_RE.test(key) && raw) { qual[`Urine ${t.name}`] = raw; continue; }
+      // P251 (97c6e14a): ردیفِ «Others: Negative / Not seen» روی برگهٔ ادرار یافتهٔ مثبتی ندارد و نباید در unread بیفتد؛
+      // اگر مقدارِ غیرمنفی/مثبت (مثل Trichomonas) داشت همچنان در unmapped می‌ماند تا پنهان نشود (N4).
+      if (/^(?:urine)?others?$/.test(key) && /^(?:neg(?:ative)?|nil|none|absent|not\s*(?:seen|detected)|منفی|دیده\s*نشد|-)$/i.test(raw)) {
+        qual["Urine Others"] = raw;
+        continue;
+      }
     }
 
     // ═══ لایه ۳: کلید مبهم روی برگهٔ ادرارِ خالص → ادراری تلقی شود ═══
@@ -2914,6 +3004,7 @@ export function ocrToEngineInput(ocr) {
       engineKey = pctKey(t, plateletIndexPages.has(t._page ?? 0));
       if (!engineKey) {
         verification.add("PCT");
+        addRowSource("PCT", curRow?.origIdx, t.name);
         // A low value inside a positive printed range (0.17–0.35) on a
         // platelet/CBC page is most likely plateletcrit, not procalcitonin.
         // It still needs confirmation, but it must not block the rest of the
@@ -3046,6 +3137,7 @@ export function ocrToEngineInput(ocr) {
         // A printed mass unit and a likely activity-scale interval conflict.
         // Neither scale is confirmed by the reference interval alone.
         verification.add("PRL");
+        addRowSource("PRL", curRow?.origIdx, t.name);
         if (!("PRL" in verificationUnits)) verificationUnits.PRL = String(t.unit).trim().slice(0, 32);
         prlVerificationNames.add(t.name);
         unmapped.push(t.name);
@@ -3399,7 +3491,7 @@ export function ocrToEngineInput(ocr) {
     ckmbUnitless,
     printedRefs,
     printedRefsAll,
-    referenceRows, verification: [...verification], verificationUnits, verificationSoft: [...verificationSoft], verificationSoftNames: [...verificationSoftNames], prlVerificationNames: [...prlVerificationNames], unitlessConflicts: [...unitlessConflicts],
+    referenceRows, verification: [...verification], verificationUnits, verificationSoft: [...verificationSoft], verificationSoftNames: [...verificationSoftNames], prlVerificationNames: [...prlVerificationNames], unitlessConflicts: [...unitlessConflicts], rowSources,
     lowConfidence,
     absRefs,
     derivedAbs,
@@ -3597,7 +3689,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, censoredLtKeys, explicitNegRows, ocrInvariantWarnings, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationUnits, verificationSoft, verificationSoftNames, prlVerificationNames, unitlessConflicts, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, diffGran, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, censoredLtKeys, explicitNegRows, ocrInvariantWarnings, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationUnits, verificationSoft, verificationSoftNames, prlVerificationNames, unitlessConflicts, rowSources, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, diffGran, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -4488,6 +4580,7 @@ export function runEngine(ocr, opts = {}) {
     abnormal: graded.filter((g) => g.abnormal),
     ...(tests._ddimer_ratio != null ? { _ddimer_uln_ratio: tests._ddimer_ratio } : {}),
   };
+  if (rowSources?.size) ROW_SOURCES_CACHE.set(out, rowSources);
   return attachRowRangeMeta(out, rowRangeMeta);
 }
 

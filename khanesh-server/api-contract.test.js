@@ -2415,3 +2415,95 @@ test("T250 (P250): تعارض واحد/بازهٔ پرولاکتین در برگ
   const wbc = (soft.body._engine?.tests ?? []).find((t) => t.key === "WBC");
   assert.equal(wbc?.ranges?.lab?.status, "normal");
 });
+
+test("T251 (P251): کنار گذاشتنِ ردیف‌های نامطمئن/ناسازگار و تفسیرِ بقیهٔ برگه؛ خطای کامل فقط وقتی هیچ ردیف قابل‌تفسیری نماند", async () => {
+  const valid = [
+    { name: "FBS", value: "92", unit: "mg/dL", reference: "70-99" },
+    { name: "Hemoglobin", value: "13.5", unit: "g/dL", reference: "12-16" },
+  ];
+
+  // ۱) بازتولید 6dc3006b: واحد ناسازگار پلاکت کنار ردیف‌های سالم → 200 OK، پلاکت کنار می‌رود، در unread و خلاصه و هشدار می‌آید
+  const plt = await analyzePhotoSays("x", [
+    ...valid,
+    { name: "Platelets", value: "250", unit: "mg/dL", reference: "150-450" },
+  ]);
+  assert.equal(plt.status, 200, JSON.stringify(plt.body));
+  assert.ok(!(plt.body._engine?.tests ?? []).some((t) => t.key === "PLT"), "پلاکت با واحد ناسازگار نباید درجه‌بندی شود");
+  assert.ok((plt.body._engine?.tests ?? []).some((t) => t.key === "HGB") && (plt.body._engine?.tests ?? []).some((t) => t.key === "GLU_F"));
+  assert.ok((plt.body._engine?.unread ?? []).includes("Platelets"), "پلاکت باید در شمارش unread باشد");
+  assert.match(plt.body.summary, /پلاکت.*تفسیر نشد/);
+  const pltW = (plt.body.ocr_warnings ?? []).join(" | ");
+  assert.match(pltW, /پلاکت.*تفسیر نشد/);
+  assert.doesNotMatch(pltW, /تفسیر تخصصی‌شان در حال حاضر در دسترس نیست[^|]*Platelets/);
+
+  // ۲) بازتولید 6bdf0ac2: واحد ناسازگار ESR + دو مقدار متفاوت پرولاکتین کنار TSH بالا و هموگلوبین → 200 OK
+  const esrPrl = await analyzePhotoSays("تیروئید شما کم‌کار است.", [
+    { name: "TSH", value: "12.5", unit: "uIU/mL", reference: "0.4-5" },
+    { name: "Hemoglobin", value: "13.5", unit: "g/dL", reference: "12-16" },
+    { name: "ESR", value: "12", unit: "mg/dL", reference: "0-20" },
+    { name: "Prolactin", value: "15", unit: "ng/mL", reference: "2-25" },
+    { name: "Prolactin", value: "45", unit: "ng/mL", reference: "2-25" },
+  ]);
+  assert.equal(esrPrl.status, 200, JSON.stringify(esrPrl.body));
+  assert.ok((esrPrl.body._engine?.tests ?? []).some((t) => t.key === "TSH" && t.abnormal));
+  assert.ok(!(esrPrl.body._engine?.tests ?? []).some((t) => t.key === "PRL" || t.key === "ESR"));
+  assert.deepEqual([...(esrPrl.body._engine?.unread ?? [])].sort(), ["ESR", "Prolactin"]);
+  assert.match(esrPrl.body.summary, /پرولاکتین/);
+  assert.match(esrPrl.body.summary, /ESR/);
+  const esrPrlW = (esrPrl.body.ocr_warnings ?? []).join(" | ");
+  assert.match(esrPrlW, /پرولاکتین.*چند مقدار متفاوت.*تفسیر نشد/);
+  assert.match(esrPrlW, /ESR.*تفسیر نشد/);
+  assert.doesNotMatch(esrPrlW, /تفسیر تخصصی‌شان در حال حاضر در دسترس نیست/);
+
+  // ۳) PCT مبهمِ پرخطر (4.32 بی‌واحد) کنار ردیف‌های معتبر → 200 OK + هشدار فوری در خلاصه و requires_immediate_review
+  const pctMulti = await analyzePhotoSays("x", [
+    ...valid,
+    { name: "PCT", value: "4.32" },
+  ]);
+  assert.equal(pctMulti.status, 200, JSON.stringify(pctMulti.body));
+  assert.equal(pctMulti.body.requires_immediate_review, true);
+  assert.ok((pctMulti.body._engine?.unread ?? []).includes("PCT"));
+  assert.ok((pctMulti.body._engine?.tests ?? []).some((t) => t.key === "HGB"));
+  assert.match(pctMulti.body.summary, /PCT.*همین حالا/);
+  assert.match((pctMulti.body.ocr_warnings ?? []).join(" | "), /PCT.*تفسیر نشد/);
+
+  // ۴) پروتئین ادرار ۲۴ساعتهٔ تأییدنشده + منیزیمِ بازه معکوسِ کم‌اطمینان کنار ردیف‌های سالم → 200 OK بدون نشت کلید خام
+  const u24Mg = await analyzePhotoSays("x", [
+    ...valid,
+    { name: "Magnesium", value: "2.3", unit: "mg/dL", reference: "6 - 2.5", confidence: "low" },
+    { name: "Urine Protein 24 h", value: "3545.4", unit: "mg/dL" },
+  ]);
+  assert.equal(u24Mg.status, 200, JSON.stringify(u24Mg.body));
+  assert.ok(!(u24Mg.body._engine?.tests ?? []).some((t) => t.key === "MG"));
+  assert.ok((u24Mg.body._engine?.unread ?? []).includes("Magnesium"));
+  assert.ok((u24Mg.body._engine?.unread ?? []).includes("Urine Protein 24 h"));
+  assert.doesNotMatch(JSON.stringify(u24Mg.body.summary) + JSON.stringify(u24Mg.body.ocr_warnings), /U24_PROT/);
+
+  // ۵) وقتی هیچ ردیف قابل‌تفسیری باقی نمی‌ماند (مثلاً فقط زینک با واحد ناسازگار یا فقط دو ردیف متعارض) → 422 VERIFY_REPORT
+  const onlyZincBad = await analyzePhotoSays("x", [
+    { name: "Zinc", value: "97", unit: "mL/12 hrs", reference: "70-114" },
+  ]);
+  assert.equal(onlyZincBad.status, 422, JSON.stringify(onlyZincBad.body));
+  assert.equal(onlyZincBad.body?.code, "VERIFY_REPORT");
+  assert.match(onlyZincBad.body?.error ?? "", /روی/);
+
+  // ۶) بازتولید 97c6e14a در API: ادرار و کشت منفی با Billirubin/Others/Urine protein → خلاصهٔ قطعی و فهرست کامل منفی‌ها
+  const cleanUrine = await analyzePhotoSays("وضعیت کلی بیمار نوبت عادی است.", [
+    { name: "Color", value: "Yellow", unit: "" },
+    { name: "Appearance", value: "Clear", unit: "" },
+    { name: "Urine protein", value: "Negative", unit: "" },
+    { name: "Glucose", value: "Negative", unit: "" },
+    { name: "Billirubin", value: "Negative", unit: "" },
+    { name: "Urobilinogen", value: "Negative", unit: "" },
+    { name: "Nitrite", value: "Negative", unit: "" },
+    { name: "Blood", value: "Negative", unit: "" },
+    { name: "Others", value: "Negative", unit: "" },
+    { name: "Culture", value: "No growth", unit: "" },
+  ]);
+  assert.equal(cleanUrine.status, 200, JSON.stringify(cleanUrine.body));
+  assert.deepEqual(cleanUrine.body._engine?.unread ?? [], []);
+  assert.doesNotMatch(cleanUrine.body.summary, /وضعیت کلی بیمار/);
+  assert.match(cleanUrine.body.summary, /آزمایش و کشتِ ادرار/);
+  assert.match(cleanUrine.body.interpretation, /پروتئین.*بیلی‌روبین|بیلی‌روبین.*پروتئین/);
+  assert.match(cleanUrine.body.interpretation, /نیتریت/);
+});

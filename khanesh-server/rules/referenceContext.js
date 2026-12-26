@@ -630,7 +630,26 @@ export function reviewNotice(e, { blocking = false, skipValueConflicts = false }
   for (const k of e.verification ?? []) {
     const isSoft = soft.has(k);
     if (blocking && isSoft) continue;
+    const reasonInfo = e.verificationReasons?.[k];
     if (isSoft) {
+      if (reasonInfo?.reason === "conflict") {
+        const vals = Array.isArray(reasonInfo.values) && reasonInfo.values.length
+          ? ` (${reasonInfo.values.join("، ")})` : "";
+        messages.push(`برای ${faName(k)} چند مقدار متفاوت روی برگه آمده است${vals}. این ردیف تفسیر نشد؛ تاریخ، مشخصات و مقدار آن را با اصل برگه یا آزمایشگاه بررسی کنید.`);
+        continue;
+      }
+      if (reasonInfo?.reason === "suspect_interval") {
+        messages.push("عدد " + faName(k) + " با اطمینان پایین خوانده شده و بازهٔ روی برگه نامعتبر به نظر می‌رسد. این ردیف تفسیر نشد؛ عدد، واحد و دو حد بازه را با اصل برگه یا آزمایشگاه بررسی کنید.");
+        continue;
+      }
+      if (reasonInfo?.reason === "pct_ambiguous") {
+        messages.push("PCT نیازمند تأیید نام و واحد آزمایش است. این مخفف می‌تواند به پلاکت‌کریت یا پروکلسی‌تونین اشاره کند و از روی عدد به‌تنهایی نمی‌توان نوع آزمایش را تعیین کرد؛ این ردیف تفسیر نشد. چون ممکن است نتیجه مهم باشد، همین حالا نام کامل و واحد را با آزمایشگاه یا پزشک بررسی کنید.");
+        continue;
+      }
+      if (reasonInfo?.reason === "u24_unverified") {
+        messages.push("مقدار یا واحد پروتئین ادرار ۲۴ساعته نیازمند تأیید است؛ این ردیف تفسیر نشد و از روی آن نمی‌توان میزان دفع را تعیین کرد. چون ممکن است نتیجه مهم باشد، اصل برگه را با پزشک یا آزمایشگاه بررسی کنید.");
+        continue;
+      }
       const tshMiuMl = k === "TSH" && /^m[il]u\/ml$/i.test(String(e.verificationUnits?.TSH ?? "").replace(/\s+/g, ""));
       messages.push(k === "PCT"
         ? "ردیف PCT با واحدی دیده شد که با پروکلسی‌تونین سازگار نیست و ممکن است هماتوکریت پلاکتی باشد؛ این ردیف تفسیر نشد. مقدار و واحد آن را با آزمایشگاه یا پزشک بررسی کنید."
@@ -652,6 +671,19 @@ export function reviewNotice(e, { blocking = false, skipValueConflicts = false }
     }
   }
   return messages.join(" ");
+}
+
+/** جملهٔ کوتاهِ خلاصه برای ردیف‌هایی که به‌علت ناسازگار یا نامشخص بودن واحد/مقدار کنار گذاشته شده‌اند (P251). */
+export function softExcludedSummaryLine(e) {
+  const keys = [...new Set(e?.verificationSoft ?? [])];
+  if (!keys.length) return "";
+  const names = keys.map((k) => faName(k));
+  const list = names.length === 1
+    ? names[0]
+    : `${names.slice(0, -1).join("، ")} و ${names[names.length - 1]}`;
+  return names.length === 1
+    ? `${list} به‌دلیل نامشخص یا ناسازگار بودن واحد یا مقدار تفسیر نشد.`
+    : `${list} به‌دلیل نامشخص یا ناسازگار بودن واحد یا مقدار تفسیر نشدند.`;
 }
 
 export function requiresReview(e, patterns) {
