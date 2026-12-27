@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-import { GUIDES, testPath, catPath, extraBySlug, catOfTest, relatedBlock } from "../src/testCatalog.js";
+import { GUIDES, testPath, catPath, extraBySlug, catOfTest, relatedBlock, guideArticles } from "../src/testCatalog.js";
 import { REF } from "../src/labRefs.js";
 import { CATEGORY_PAGES } from "../src/guideContent.js";
 import { EXTRA_TESTS } from "../src/content/extraTests.js";
@@ -389,6 +389,7 @@ function renderTestPage(key) {
 
       ${x.questions?.length ? `<section style="margin-bottom:2.5rem">${h2("پرسش‌هایی برای پزشک")}${list(x.questions)}</section>` : ""}
 
+      ${guideArticles(key).map(({ to, title }) => `<p>مطالعهٔ بیشتر <a href="${escapeHtml(to)}">${escapeHtml(title)}</a></p>`).join("")}
       ${(() => { const r = relatedBlock(x.related, testName); return r ? `<section style="margin-bottom:2.5rem">${h2(escapeHtml(r.h))}<div style="display:flex;gap:0.5rem;flex-wrap:wrap">${r.items.map((it) => `<a href="${it.to}" style="padding:0.4rem 0.8rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:0.375rem;font-size:0.875rem;color:#334155;text-decoration:none">${escapeHtml(it.n)}</a>`).join("")}</div></section>` : ""; })()}
 
       ${srcIds.length ? `<section style="margin-bottom:2.5rem">${h2("منابع")}
