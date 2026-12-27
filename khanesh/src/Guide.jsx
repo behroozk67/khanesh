@@ -1,4 +1,4 @@
-import { guideArticles } from "./testCatalog.js";
+import { guideArticles } from "./guideArticles.js";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Nav, Footer } from "./Landing.jsx";
