@@ -1,3 +1,4 @@
+import { guideArticles } from "./guideArticles.js";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Nav, Footer } from "./Landing.jsx";
@@ -179,6 +180,7 @@ export default function Guide({ c }) {
   const isTest = pathname.startsWith("/test/");
   const testKey = isTest ? pathname.slice("/test/".length) : "";
 
+  const articles = guideArticles(testKey);
   const seoTitle = isTest
     ? buildTestSeoTitle(testKey, c.title, c.seo?.title, c.aka, false)
     : c.seo?.title || (isCat ? buildCategorySeoTitle(c.title, false) : c.title);
@@ -360,6 +362,14 @@ export default function Guide({ c }) {
           )}
 
           {/* P230: پیوندِ داخلی به آزمایش‌هایی که معمولاً کنارِ همین آزمایش خوانده می‌شوند (content/enrich.js). */}
+          {articles.length > 0 && (
+            <section className="site-art-more">
+              <h2 className="site-h2">مطالعهٔ بیشتر</h2>
+              <ul className="site-art-more-list">
+                {articles.map(({ to, title }) => <li key={to}><Link to={to}>{title}</Link></li>)}
+              </ul>
+            </section>
+          )}
           {c.related && (
             <section className="site-art-more" id="related">
               <h2 className="site-h2">{c.related.h}</h2>

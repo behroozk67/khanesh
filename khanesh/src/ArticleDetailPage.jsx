@@ -24,20 +24,42 @@ function resolveTestLabel(key) {
   return key.toUpperCase();
 }
 
+function publishedArticle(slug) {
+  if (typeof document === "undefined") return null;
+  const node = document.getElementById("published-article");
+  if (!node) return null;
+  try {
+    const data = JSON.parse(node.textContent);
+    return data?.slug === slug ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ArticleDetailPage() {
   const { slug } = useParams();
-  const [article, setArticle] = useState(null);
+  return <ArticleView key={slug} />;
+}
+
+function ArticleView() {
+  const { slug } = useParams();
+  const [initial] = useState(() => publishedArticle(slug));
+  const [article, setArticle] = useState(initial);
+  const [unavailable, setUnavailable] = useState(false);
   const [relatedArticles, setRelatedArticles] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initial);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    setLoading(true);
+    setLoading(!initial);
     setNotFound(false);
     fetch(`/api/articles/by-slug/${encodeURIComponent(slug || "")}`)
-      .then((r) => {
+      .then(async (r) => {
         if (r.status === 404) {
+          // A proxy/static HTML 404 is not the API’s confirmed missing article.
+          const result = await r.json().catch(() => null);
+          if (result?.error !== "مقالهٔ موردنظر یافت نشد.") throw new Error("Unexpected 404 response");
           if (alive) setNotFound(true);
           return null;
         }
@@ -46,20 +68,21 @@ export default function ArticleDetailPage() {
       })
       .then((d) => {
         if (!alive || !d) return;
-        setArticle(d.article || null);
+        if (d.article?.slug !== slug) throw new Error("Unexpected article response");
+        setArticle(d.article);
         setRelatedArticles(Array.isArray(d.relatedArticles) ? d.relatedArticles.slice(0, 3) : []);
       })
       .catch(() => {
-        if (alive) setNotFound(true);
+        if (alive && !initial) setUnavailable(true);
       })
       .finally(() => {
         if (alive) setLoading(false);
       });
     return () => { alive = false; };
-  }, [slug]);
+  }, [slug, initial]);
 
   const dept = article ? deptById(article.department) : null;
-  const canonical = article ? `/articles/${encodeURIComponent(article.slug)}` : "/articles";
+  const canonical = `/articles/${encodeURIComponent(slug)}`;
 
   // فهرست مطالب صرفاً برای مقالات بلند (حداقل ۳ تیتر H2/H3 — بخش ۶)
   const tocItems = useMemo(() => {
@@ -78,6 +101,7 @@ export default function ArticleDetailPage() {
       : `تازه‌های دنیای آزمایشگاه — ${SEO_BRAND_FA}`,
     description: article ? cleanSeoDesc(article.meta_description || article.summary) : undefined,
     canonical,
+    robots: notFound || unavailable ? "noindex,follow" : "index,follow",
     ogType: article ? "article" : "website",
     ogImage: article?.cover_image
       ? (article.cover_image.startsWith("http") ? article.cover_image : `${SEO_ORIGIN}${article.cover_image}`)
@@ -129,6 +153,12 @@ export default function ArticleDetailPage() {
   return (
     <div className="site" dir="rtl">
       <Nav />
+
+      {unavailable && (
+        <main className="art-empty" role="alert">
+          دریافت مقاله موقتاً امکان‌پذیر نیست. <a href={canonical}>تلاش دوباره</a>
+        </main>
+      )}
 
       {loading && (
         <main className="art-detail-layout art-detail-layout--single">

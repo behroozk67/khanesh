@@ -1083,6 +1083,10 @@ export function mountArticleSeoRoutes(app) {
         ? `<section><h2>منابع علمی</h2><ol>${article.sources.map((s) => `<li>${esc([s.title, s.organization, s.year].filter(Boolean).join(" — "))}${s.url ? ` (<a href="${esc(s.url)}">${esc(s.url)}</a>)` : ""}</li>`).join("")}</ol></section>`
         : "";
 
+      // Keep the published page usable when the public API is unavailable to the renderer.
+      const fields = "slug department body conclusion seo_title title meta_description summary cover_image published_at updated_at author_name reviewer_name read_minutes cover_alt sources related_tests".split(" ");
+      const initial = Object.fromEntries(fields.map((key) => [key, article[key]]));
+      const seed = JSON.stringify(initial).replace(/</g, "\\u003c");
       const bodyHtml = `<article dir="rtl" style="max-width:740px;margin:2rem auto;padding:0 1rem"><p>${esc(dept?.title || "")}${ctype ? ` · ${esc(ctype.title)}` : ""}</p><h1>${esc(article.title)}</h1><p><strong>${esc(article.summary)}</strong></p>${kpHtml}${renderBodyParagraphsHtml(article.body)}${article.lab_impact ? `<section><h2>کاربرد بالینی و تفسیر نتایج</h2>${renderBodyParagraphsHtml(article.lab_impact)}</section>` : ""}${article.limitations ? `<section><h2>محدودیت‌ها، تداخل‌ها و عوامل خطا</h2>${renderBodyParagraphsHtml(article.limitations)}</section>` : ""}${article.conclusion ? `<section><h2>جمع‌بندی</h2>${renderBodyParagraphsHtml(article.conclusion)}</section>` : ""}${srcHtml}</article>`;
 
       applyHtmlHeaders(res);
@@ -1095,7 +1099,7 @@ export function mountArticleSeoRoutes(app) {
           ogImage: article.cover_image || OG_DEFAULT,
           jsonLd,
           bodyHtml,
-        })
+        }).replace(/<\/head>/i, () => `<script id="published-article" type="application/json">${seed}</script></head>`)
       );
     } catch (err) {
       console.error("[SSR /articles/:slug ERROR]", err?.message || err);

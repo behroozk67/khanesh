@@ -257,8 +257,14 @@ test("مسیرهای HTTP عمومی، مدیریت، آپلود تصویر ام
   assert.match(ssrDetail.text, /آنالایزر تمام‌خودکار نسل جدید بیوشیمی/);
   assert.match(ssrDetail.text, /"@type":"Article"/);
 
+  const seed = ssrDetail.text.match(/<script id="published-article" type="application\/json">([^<]+)<\/script>/);
+  assert.ok(seed);
+  assert.equal(JSON.parse(seed[1]).slug, slug);
+  assert.match(ssrDetail.text, /name="robots" content="index,follow"/);
+
   const ssr404 = await invokeApp(app, { method: "GET", url: "/articles/does-not-exist-xyz" });
   assert.equal(ssr404.status, 404);
+  assert.doesNotMatch(ssr404.text, /published-article/);
 
   // نقشهٔ سایت زندهٔ مقالات
   const sm = await invokeApp(app, { method: "GET", url: "/sitemap-articles.xml" });
