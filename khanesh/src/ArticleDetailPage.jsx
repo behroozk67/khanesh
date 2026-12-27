@@ -55,8 +55,11 @@ function ArticleView() {
     setLoading(!initial);
     setNotFound(false);
     fetch(`/api/articles/by-slug/${encodeURIComponent(slug || "")}`)
-      .then((r) => {
+      .then(async (r) => {
         if (r.status === 404) {
+          // A proxy/static HTML 404 is not the API’s confirmed missing article.
+          const result = await r.json().catch(() => null);
+          if (result?.error !== "مقالهٔ موردنظر یافت نشد.") throw new Error("Unexpected 404 response");
           if (alive) setNotFound(true);
           return null;
         }
