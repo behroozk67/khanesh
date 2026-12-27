@@ -5,7 +5,8 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-import { GUIDES, testPath, catPath, extraBySlug, catOfTest, relatedBlock, guideArticles } from "../src/testCatalog.js";
+import { GUIDES, testPath, catPath, extraBySlug, catOfTest, relatedBlock } from "../src/testCatalog.js";
+import { guideArticles } from "../src/guideArticles.js";
 import { REF } from "../src/labRefs.js";
 import { CATEGORY_PAGES } from "../src/guideContent.js";
 import { EXTRA_TESTS } from "../src/content/extraTests.js";
