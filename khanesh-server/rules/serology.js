@@ -321,8 +321,8 @@ const AI_RE = {
   // specs/023 (P136، G2): «ANA (IIF)» ⇒ k0 «anaiif» و «FANA» (Fluorescent ANA) پیش‌تر unmapped بودند.
   ANA: /^(f?ana|antinuclearantibod(y|ies)|antinuclearab|antinuclear|anf|آنتیبادیضدهسته|آنتینوکلئار)(ifa|if|iif|hep2|hep2iif|iifhep2|titer|titre|screen|screening|test|qualitative|cl|clia|cia|elisa|eia)?$/,   // P149: «ANA (CL)»
   ANTI_DSDNA: /^(anti)?(dsdna|doublestrandeddna|dna)(ab|antibody|antibodies|igg|elisa|ifa|clift|crithidia|cliftifa|iif)?$/,
-  ANTI_RO: /^(antiro|antiroab|antirossa|antissaro|antissa|ssa|rossa|antiro52|antiro60)$/,
-  ANTI_LA: /^(antila|antilaab|antilassb|antissbla|antissb|ssb|lassb)$/,
+  ANTI_RO: /^(?:anti(?:ro|rossa|ssaro|ssa|ro52|ro60)|(?:rossa|ssaro|ssa|ro52|ro60)|ro(?:ab|antibody|antibodies))(?:ab|antibody|antibodies|igg|elisa|imblot|blot|immunoblot|lineblot)?$/,
+  ANTI_LA: /^(?:anti(?:la|lassb|ssbla|ssb)|(?:lassb|ssbla|ssb)|la(?:ab|antibody|antibodies))(?:ab|antibody|antibodies|igg|elisa|imblot|blot|immunoblot|lineblot)?$/,
   C_ANCA: /^(canca|cancaifa|cancaigg|cytoplasmicanca)$/,
   P_ANCA: /^(panca|pancaifa|pancaigg|perinuclearanca)$/,
   ANCA: /^(anca|ancaigg|ancaifa|ancascreen|antineutrophilcytoplasmicantibod(y|ies)|antineutrophilcytoplasmicab)$/,
@@ -336,9 +336,9 @@ const AI_RE = {
   // P77 (سند مرجعِ کاربر، ۲۰۲۶-۱۰-۰۴): بقیهٔ پنلِ خودایمنی/آنتی‌فسفولیپید
   ANTI_SM: /^(antism|smith|antismith|antismithab|antismab|antismantibody|smab|antismigg)$/,
   ANTI_RNP: /^(antirnp|antiu1rnp|u1rnp|rnp|antirnpab|antirnpantibody|antiu1rnpab|rnpab)$/,
-  SCL70: /^(scl70|antiscl70|antitopoisomerasei|antitopoi|topoisomerasei|antitopo1|antiscl70ab|scl70ab)$/,
-  ANTI_CENTROMERE: /^(anticentromereb?|anticentromerebab|anticentromereab|centromereb?ab|centromereb|anticenpb|cenpb|anticentromereantibody)$/,
-  JO1: /^(jo1|antijo1|antijo1ab|jo1ab|antijo1antibody)$/,
+  SCL70: /^(?:anti)?(?:scl70|topoisomerasei|topoi|topo1)(?:ab|antibody|antibodies|igg|imblot|blot|immunoblot|lineblot)?$/,
+  ANTI_CENTROMERE: /^(?:anti)?(?:centromere?b?|cenpb)(?:ab|antibody|antibodies|igg|imblot|blot|immunoblot|lineblot)?$/,
+  JO1: /^(?:anti)?jo1(?:ab|antibody|antibodies|igg|imblot|blot|immunoblot|lineblot)?$/,
   // P143 (specs/025): islet autoantibodies. The verdict comes only from the printed cut-off or a qualitative word; without
   //   one the row is «read, not interpreted» (AI_NOREF). Before this they were unmapped (N2).
   ANTI_GAD: /^(anti)?gad(65)?(ab|antibody|antibodies|igg)?$|^antiglutamicaciddecarboxylase(65)?(ab|antibody|antibodies)?$/,
@@ -354,7 +354,7 @@ const AI_RE = {
   APL_IGM: /^(anti)?phospholipids?(ab|antibody|antibodies)?igm$/,
   // بی «anti» یا «antibody»، «Phospholipids» آزمایشِ چربی است (N25).
   APL: /^(antiphospholipids?(ab|antibody|antibodies)?|phospholipids?(ab|antibody|antibodies))$/,
-  LUPUS_AC: /^(lupusanticoagulant|lac|lupusac|drvvt|dilutedrussellsviperventime|lupusanticoagulantscreen)$/,
+  LUPUS_AC: /^(?:lupusanticoagulant|lac|lupusac|drvvt|dilutedrussellsviperventime)(?:screen|confirm|ratio|test|ab|igg|igm|la1|la2)?$/,
   // ═══ specs/023 (P136، راهنمای گوگل‌درایوِ کاربر): کلیدهای تازهٔ خودایمنی — همه فقط در برابرِ بازهٔ چاپ‌شدهٔ همان ردیف (C1) ═══
   // 🔴 پیش از این همه unmapped بودند («تفسیر نشدند»)، حتی tTG-IgAِ ۱۵ برابرِ حدِ بالا (N2).
   ACL_IGA: /^((anti)?cardiolipin(ab|antibody|antibodies)?|acl)iga$/,

@@ -64,8 +64,8 @@ export const STOOL_FIELD_RULES = [
   ["STOOL_UNDIGESTED", /^(?:stool)?(undigestedfood|undigestedfoods|undigestedfoodstuff|undigestedfoodparticles|undigestedfibers?|vegetablefibers?|foodremnants?|fatdroplets?|بقایایغذایی|هضمنشده)$/],
   ["STOOL_MUCUS", /^(?:stool)?(mucus|mucous|mucusthreads?|mucousthreads?|مخاط|مخاطمدفوع)$/],
   ["STOOL_BLOOD", /^(?:stool|fecal|faecal)?(grossblood|visibleblood|blood|خونآشکار|خون)$/],
-  ["STOOL_OVA", /^(?:stool)?(ova|ovaofparasites|ovaofworms|ovaandparasites|ovaandparasite|parasiteova|parasitesova|ovaandcyst|تخمانگل)$/],
-  ["STOOL_CYST", /^(?:stool)?(protozoacyst|protozoacysts|protozoa|cysts?|parasitecysts?|کیست|کیستپروتوزوآ)$/],
+  ["STOOL_OVA", /^(?:stool)?(ova|ovaofparasites?|ovaofparasits?|ovaofworms?|ovaandparasites?|ovaandparasits?|parasiteova|parasitesova|ovaandcyst|تخمانگل)$/],
+  ["STOOL_CYST", /^(?:stool)?(protozoacysts?|protozoatroph(?:ozoites?)?|trophozoites?|protozoa|cysts?|parasitecysts?|کیست|کیستپروتوزوآ)$/],
 ];
 /** کلیدِ مشاهدهٔ مدفوع برای یک نامِ چاپی (یا null). پسوند نوبت نمونه («1stspecimen»/«2ndspecimen») را نادیده می‌گیرد. */
 export function stoolFieldOf(normName) {

@@ -26,10 +26,10 @@ import { conditionIds } from "./conditions.js";
 import { faName } from "./names.js";
 import { computePhenoAge } from "./pheno_age.js";
 // سیلندرِ ادرار (specs/005). patterns_utils.js هم چیزی از adapter.js نمی‌خواند.
-import { routeSerology, isFecalBloodName, autoKeyOf, thyroidAbKeyFor } from "./serology.js";
+import { routeSerology, isFecalBloodName, isHpyloriKey, isHpyloriIgmKey, autoKeyOf, thyroidAbKeyFor } from "./serology.js";
 import { detectOcrRowCopies, checkCrossFieldInvariants } from "./ocrInvariants.js";
 // P117: کانالِ مشاهده‌های توصیفیِ مدفوع (رنگ/قوام/بقایای غذایی/مخاط/خونِ آشکار/تخم/کیست).
-import { stoolFieldOf } from "./stool.js";
+import { stoolFieldOf, STOOL_NEGATIVE_RE } from "./stool.js";
 import { isPrenatalSheet, prenatalClaim, prenatalItem, parseRiskDenominator, parseRiskCategory, parseGaDays, parseNasalBone } from "./prenatal.js";
 import { specimenSheetEvidence, specimenClaim, BARE_FLUID_LOOKALIKES, UNIT_24H, fluidNamed } from "./specimen.js";
 import { parseSampleDate } from "./sampledate.js";
@@ -392,7 +392,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   antitpo: "ANTI_TPO", antitpoab: "ANTI_TPO", tpoab: "ANTI_TPO", tpoantibody: "ANTI_TPO", "anti-tpo": "ANTI_TPO", thyroidperoxidaseantibody: "ANTI_TPO", antithyroidperoxidaseantibody: "ANTI_TPO", antithyroidperoxidasetpoantibody: "ANTI_TPO", antithyroidperoxidaseab: "ANTI_TPO", antithyroidperoxidasetpoab: "ANTI_TPO", antithyroidperoxidase: "ANTI_TPO",
   t4: "T4", totalt4: "T4", tt4: "T4",
   // «Total Thyroxine (T4) (CLIA)» روی برگهٔ زنده unmapped بود؛ «thyroxine» تنها عمداً نیست (FT4 نیست، T4 هم نباید حدس شود).
+  // P252 (5a8f1db8): «Thyroxine (T4)» نامِ صریحِ T4 تام را کنارش دارد (FT4 نیست).
   totalthyroxine: "T4", totalthyroxin: "T4", thyroxinetotal: "T4", thyroxintotal: "T4", t4total: "T4",
+  thyroxinet4: "T4", thyroxint4: "T4", t4thyroxine: "T4", serumthyroxinet4: "T4",
   // ⚠️ املاهای واقعیِ برگه‌های ایرانی. این‌ها تایپیِ ما نیستند — عیناً روی
   //    برگه چاپ شده‌اند و بدونشان تست «خوانده ولی تفسیرنشده» می‌ماند.
   chol: "CHOL", cholesterol: "CHOL", totalcholesterol: "CHOL",
@@ -502,20 +504,24 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   //    و چون هیچ‌کدام به abnormal نمی‌رسیدند، برگه‌ای که تنها ایرادش «رایت ۱/۳۲۰»
   //    بود پاسخِ آمادهٔ «نتایج شما طبیعی است» می‌گرفت.
   wright: "WRIGHT", wrighttest: "WRIGHT", wrighttube: "WRIGHT",
-  wrightagglutination: "WRIGHT", standardtubeagglutination: "WRIGHT",
-  brucellaagglutination: "WRIGHT", brucellawright: "WRIGHT",
+  wrightagglutination: "WRIGHT", wrightagglutinationtest: "WRIGHT",
+  wrighttubeagglutination: "WRIGHT", wrighttubeagglutinationtest: "WRIGHT",
+  standardtubeagglutination: "WRIGHT", standardtubeagglutinationtest: "WRIGHT",
+  brucellaagglutination: "WRIGHT", brucellaagglutinationtest: "WRIGHT", brucellawright: "WRIGHT",
   tubeagglutinationtest: "WRIGHT", رایت: "WRIGHT", تسترایت: "WRIGHT",
   آزمایشرایت: "WRIGHT", آگلوتیناسیون: "WRIGHT",
 
   // ⚠️ norm() رقم را نگه می‌دارد، پس کلید واقعاً «2me» است.
   "2me": "ME2", "2mercaptoethanol": "ME2", "2mercaptoetanol": "ME2",
   mercaptoethanol: "ME2", me2: "ME2", "2mewright": "ME2", wright2me: "ME2",
+  "2meagglutination": "ME2", "2meagglutinationtest": "ME2",
   مرکاپتواتانول: "ME2", دومرکاپتواتانل: "ME2", "۲امای": "ME2",
 
   // ⚠️ هرگز روی «coombs» تنها تطبیق نده: کومبس مستقیم/غیرمستقیم (DAT/IAT)
   //    آزمایشِ کاملاً دیگری‌اند و روی همان بلوکِ سرولوژی می‌نشینند.
   coombswright: "COOMBS_WRIGHT", combswright: "COOMBS_WRIGHT",
-  coombswrighttest: "COOMBS_WRIGHT", coombsbrucella: "COOMBS_WRIGHT",
+  coombswrighttest: "COOMBS_WRIGHT", coombswrightagglutination: "COOMBS_WRIGHT",
+  coombswrightagglutinationtest: "COOMBS_WRIGHT", coombsbrucella: "COOMBS_WRIGHT",
   brucellacoombs: "COOMBS_WRIGHT", کومبسرایت: "COOMBS_WRIGHT",
   کمبسرایت: "COOMBS_WRIGHT",
 
@@ -650,7 +656,8 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   // ═══ P111 (بازبینیِ ۲۰۲۶-۱۰-۲۰، برگه‌های واقعی): هر نگاشت صریح است، نه حدسِ فازی (N2) ═══
   //  • «Platlet» — غلطِ املاییِ رایجِ LIS؛ بی‌آن پلاکتِ ۳۰۹ هرگز وارد CBC نمی‌شد (N28: ردیفِ شناخته‌شدهٔ بی‌خواننده = افتِ خاموش).
   platlet: "PLT", platlets: "PLT", plts: "PLT",
-  plateletes: "PLT",   // P218: «Plateletes» روی برگهٔ واقعی
+  platelete: "PLT", plateletes: "PLT",   // P218/P252: «Plateletes» و «Platelete Count» روی برگه‌های واقعی
+  plateletcount: "PLT", plateletscount: "PLT", plateletecount: "PLT", plateletescount: "PLT", platletcount: "PLT", platletscount: "PLT",
   //  • «U.AC» = Uric Acid؛ بی‌آن اسید اوریکِ ۸٫۰ بالای برگه «تفسیر نشد».
   uac: "URIC", uacid: "URIC",
   //  • «Phosphorus.P» و «Mg +2»: نقطه و بارِ یونی بخشی از *نام* تست است، نه شناسه‌اش. norm() نقطه را برمی‌دارد
@@ -852,8 +859,8 @@ function gluQualifiedKey(x, y) {
   return x === "random" ? "GLU_RANDOM" : x === "fasting" ? "GLU_F" : x === "two_hour" ? "GLU_2H" : null;
 }
 function resolveAlias(key) {
-  // هیچ تستِ دیگری با esr شروع نمی‌شود؛ «ESR 1hrs»، «ESR 1st hour»، «ESR 2hrs»
-  if (/^esr/.test(key)) return "ESR";
+  // هیچ تستِ دیگری با esr یا erythrocytesedimentationrate شروع نمی‌شود (P252: «Erythrocyte Sedimentation Rate(ESR 1 hrs)»).
+  if (/^(?:esr|erythrocytesedimentationrate)/.test(key)) return "ESR";
   // P111: پسوندِ چسبیدهٔ متد — پیش از قاعده‌های املایی، چون «vitdcl» باید VIT_D شود نه چیزِ دیگر.
   for (const sfx of GLUED_METHOD_SUFFIXES) {
     if (key.length > sfx.length + 2 && key.endsWith(sfx)) {
@@ -997,13 +1004,17 @@ function derivedRowBases(rawName, key) {
     .replace(/cholestrol|colesterol|cholesterole|cholestérol/g, "cholesterol")
     .replace(/\b(?:ratio|index)\b/g, " ")
     .trim();
-  const slash = s.split("/");
-  if (slash.length === 2) {
+  // P252 (5a8f1db8): «Risk Factor (T.Chol/HDL.)» و «Atherogenic Index (LDL/HDL.)» — کسرِ داخل پرانتز را هم می‌سنجیم.
+  const candidates = [s];
+  for (const pm of s.matchAll(/\(([^()]*\/[^()]*)\)/g)) candidates.push(pm[1]);
+  for (const cand of candidates) {
+    const slash = cand.split("/");
+    if (slash.length !== 2) continue;
     const a = slash[0].replace(/[^a-z0-9]/g, "");
     const b = slash[1].replace(/[^a-z0-9]/g, "");
     const isHdl = /^(?:hdl|hdlc|hdlchol|hdlcholesterol)$/.test(b);
     if (isHdl && /^(?:ldl|ldlc|ldlchol|ldlcholesterol)$/.test(a)) return ["LDL", "HDL"];
-    if (isHdl && /^(?:tc|chol|cholesterol|totalchol|totalcholesterol|cholesteroltotal)$/.test(a)) return ["CHOL", "HDL"];
+    if (isHdl && /^(?:tc|tchol|chol|cholesterol|totalchol|totalcholesterol|cholesteroltotal)$/.test(a)) return ["CHOL", "HDL"];
     if (isHdl && /^(?:tg|trig|triglycerides?)$/.test(a)) return ["TG", "HDL"];
     if (/^(?:bun|urea)$/.test(a) && /^(?:cr|creat|creatinine)$/.test(b)) return ["UREA|UREA_N", "CREAT"];
     if (/^(?:a|alb|albumin|albumen)$/.test(a) && /^(?:g|glob|globulin)$/.test(b)) return ["ALB", "TP"];
@@ -1389,7 +1400,7 @@ const BLOOD_PH_RANGE_CENTRE = 7.40;   // P173: میانهٔ بازهٔ ۷٫۳۵�
 //   پیش‌تر برگهٔ بیوشیمیِ کوتاه («Glucose 600 mg/dL · Hb 5.0 g/dL · Creatinine» + نوار) چون هیچ نامی از فهرستِ خون نداشت «ادرارِ خالص»
 //   می‌شد و Hb 5 به «Urine Blood» و قندِ ۶۰۰ به «Urine Glucose» می‌رفت. فقط واحدهای بی‌ابهام: g/dL، fL، pg و شمارشِ ×10³/×10⁶ در µL.
 //   «/µL» تنها نه (شمارشِ خودکارِ ادرار همان را چاپ می‌کند)، mg/dL و g/L نه (پروتئین/قندِ نوار).
-const BLOOD_ONLY_UNIT_RE = /^(g\/dl|fl|pg|(?:[x×*]?10(?:\^|\*\*)?[36]|10[³⁶]|[km]|thou|mill?)\/(?:[uµμ]l|mm3|cumm))$/i;
+const BLOOD_ONLY_UNIT_RE = /^(g\/dl|fl|flt|flit|pg|(?:[x×*]?(?:10(?:\^|\*\*)?[36]|10[³⁶]|1000)|[km]|thou(?:sand)?|mill?(?:ion)?|milion)\/(?:[uµμ]l|mic[il]|mcl|mm3?|cumm|unit))$/i;
 function isBloodOnlyUnit(unit) {
   return BLOOD_ONLY_UNIT_RE.test(String(unit ?? "").replace(/\s+/g, ""));
 }
@@ -1410,7 +1421,7 @@ const STOOL_PAGE_RE = /^(stool|feces|faeces|fecal|faecal|(fecal|faecal|stool)?ca
 //   isFecalBloodName در serology.js)، کالرکتانتین/کالپروتکتین و رنگ. ردیف‌های دیگر (W.B.C، RBC، مخاط …) خواننده
 //   ندارند و باید در «تفسیر نشدند» بنشینند، نه در ادرار یا CBC (N25/N4).
 //   پیش‌تر این فهرست جدا از AI_IDSِ سروالوژی نگه‌داری می‌شد و دو بار از هم جدا افتاد (N3).
-const STOOL_OTHER_ROW_RE = /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|calprotectinag|calprotectinagfecal|calprotectinagstool|fecalcalprotectinag|stoolcalprotectinag|colou?r|رنگ|consist[ae]ncy|stoolconsist[ae]ncy|قوام|undigestedfoods?|undigestedfoodstuff|undigestedfibers?|vegetablefibers?|foodremnants?|بقایایغذایی|هضمنشده|mucus|mucous|mucusthreads?|مخاط|blood|grossblood|visibleblood|stoolblood|fecalblood|ova|ovaofparasites|ovaofworms|ovaandparasites?|parasiteova|protozoa|protozoacysts?|parasitecysts?|cysts?|تخمانگل|کیست)/;
+const STOOL_OTHER_ROW_RE = /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|calprotectinag|calprotectinagfecal|calprotectinagstool|fecalcalprotectinag|stoolcalprotectinag|colou?r|رنگ|consist[ae]ncy|stoolconsist[ae]ncy|قوام|undigestedfoods?|undigestedfoodstuff|undigestedfibers?|vegetablefibers?|foodremnants?|بقایایغذایی|هضمنشده|mucus|mucous|mucusthreads?|مخاط|blood|grossblood|visibleblood|stoolblood|fecalblood|ova|ovaofparasites?|ovaofparasits?|ovaofworms?|ovaandparasites?|ovaandparasits?|parasiteova|protozoa|protozoacysts?|protozoatroph(?:ozoites?)?|trophozoites?|parasitecysts?|cysts?|تخمانگل|کیست)/;
 const isStoolReaderRow = (key) => isFecalBloodName(key) || STOOL_OTHER_ROW_RE.test(key);
 function detectStoolPages(ocrTests) {
   const pages = new Set();
@@ -1454,7 +1465,7 @@ const isDipstickStrongKey = (name, k) =>
   isSgKey(name) || k === "nitrite" || k === "nitrites" || isLeKey(k) || /^(urine)?urobilinogen$/.test(k);
 // کلیدِ مبهمِ صفحه ⇒ نامِ ادراری‌ای که خواننده‌ها با آن جست‌وجو می‌کنند (urinePositive(e, /urine\s*blood/)، …).
 const DIPSTICK_AMBIG_NAME = {
-  blood: "Urine Blood", hb: "Urine Blood", hgb: "Urine Blood",
+  blood: "Urine Blood", hb: "Urine Blood", hgb: "Urine Blood", bloodhb: "Urine Blood", hbblood: "Urine Blood", bloodhgb: "Urine Blood", hgbblood: "Urine Blood",
   protein: "Urine Protein", proteins: "Urine Protein", glucose: "Urine Glucose", bilirubin: "Urine Bilirubin", ketone: "Urine Ketone", ketones: "Urine Ketone", acetone: "Urine Ketone", urineacetone: "Urine Ketone",
   sugar: "Urine Glucose",   // P183-R: «Sugar: 1+» روی صفحهٔ ادرار بی‌خواننده بود؛ فقط با مقدارِ نواری (عدد همان مسیرِ عادی)
 };
@@ -1990,6 +2001,15 @@ export function ocrToEngineInput(ocr) {
   const hco3OnlyPages = detectHco3OnlyPages(ocr?.tests || []);
   let ambiguousPh = null;   // P107j
   const stoolPages = detectStoolPages(ocr?.tests || []);   // P111: صاحبِ «Color»ِ برهنه روی صفحهٔ مدفوع
+  // P252 (5a8f1db8): در صفحهٔ ترکیبی ادرار+مدفوع، ردیف‌های پس از لنگرِ مدفوع (Occult Blood/Consistency/Ova…)
+  //   متعلق به بخش مدفوع‌اند و نباید qual["Urine RBC"] یا رنگ/مخاط ادرار را رونویسی کنند.
+  const stoolSectionActive = new Set();
+  const setUrineQual = (qKey, val) => {
+    const s = String(val ?? "").trim();
+    if (!s) return;
+    if (qual[qKey] != null && !valueSaysExplicitNeg(qual[qKey]) && valueSaysExplicitNeg(s)) return;
+    qual[qKey] = s;
+  };
   // P173: صفحه‌ای که ردیفِ مایعِ بدن دارد (CSF، پلور، مفصل …)؛ pHِ برهنهٔ آن با بازهٔ «خونی» هم pHِ خون نیست (N25).
   const fluidPages = new Set((ocr?.tests || []).filter((t) => t?.name && fluidNamed(norm(t.name))).map((t) => t._page ?? 0));
   const dipstickPages = detectDipstickPages(ocr?.tests || []);   // باگِ ۵
@@ -2168,6 +2188,7 @@ export function ocrToEngineInput(ocr) {
 
   const diffPctOnSheet = (ocr?.tests || []).some((x) => /^(neut|neutrophils?|lymph|lymphocytes?|mono|monocytes?|eos|eosinophils?|baso|basophils?|seg|segmented)/.test(norm(x.name)));
   const rawRows = ocr?.tests || [];
+  const shiftedDiffIdx = detectShiftedDiffRowIndices(rawRows);
   for (let rowIdx = 0; rowIdx < rawRows.length; rowIdx++) {
     let t = rawRows[rowIdx];
     if (!t?.name) continue;
@@ -2339,25 +2360,44 @@ export function ocrToEngineInput(ocr) {
     // P111: بخشِ مدفوع برای *همهٔ* کلیدها سنجیده می‌شود، چون ردیف‌های میکروسکوپیِ مدفوع هم‌نامِ ادرارند
     //   («W.B.C /hpf»، «R.B.C»، «Color») و بی‌این پرچم به موتورِ CBC/ادرار می‌رفتند (N25).
     const secStool = sectionKind(t.section) === "stool";
-    // P111: ردیف‌های بخشِ مدفوع باید *پیش از* لایه‌های ادرار/CBC کنار بروند، چون «W.B.C /hpf» و «R.B.C»ِ
-    //   مدفوع هم‌نامِ ادرارند و پیش‌تر به qualِ ادرار می‌رفتند (مقدارِ مدفوع جای ادرار می‌نشست: «No Seen»).
-    //   فقط ردیف‌هایی که خوانندهٔ خودشان را دارند می‌گذرند (خونِ مخفی/FIT، کالپروتکتین، رنگ)؛ بقیه با
-    //   نامِ خودشان در «تفسیر نشدند» می‌مانند — نه سکوت (N4)، نه خواندن به‌عنوانِ ادرار/CBC (N25).
-    if (secStool && !isStoolReaderRow(key)) {
-      unmapped.push(t.name);
-      continue;
+    const rowPage = t._page ?? 0;
+    const isCombinedUrineStool = stoolPages.has(rowPage) && (urineOnlyPages.has(rowPage) || dipstickPages.has(rowPage));
+    const isUrineOnlyAnchor = sectionKind(t.section) === "urine" || /^(urine|ادرار)/.test(key) || isDipstickStrongKey(t.name, key);
+    const isBloodSectionAnchor = sectionKind(t.section) === "blood" || isBloodOnlyUnit(t.unit) || BLOOD_ONLY_MARKERS.has(key) || BLOOD_BIOCHEM_MARKERS.has(key);
+    const isStoolExamAnchor = secStool || isFecalBloodName(key) || (!isHpyloriKey(key) && !isHpyloriIgmKey(key) && (() => {
+      const f = stoolFieldOf(key);
+      return !!f && f !== "STOOL_BLOOD" && f !== "STOOL_MUCUS";
+    })());
+    if (isUrineOnlyAnchor || isBloodSectionAnchor) {
+      stoolSectionActive.delete(rowPage);
+    } else if (isStoolExamAnchor) {
+      stoolSectionActive.add(rowPage);
+    }
+    const inStoolSection = secStool || (isCombinedUrineStool && !secKind && !isUrineOnlyAnchor && !isBloodSectionAnchor && !isHpyloriKey(key) && !isHpyloriIgmKey(key) && stoolSectionActive.has(rowPage));
+    // P111 + P252: ردیف‌های بخشِ مدفوع باید *پیش از* لایه‌های ادرار/CBC کنار بروند، چون «W.B.C /hpf» و «R.B.C»ِ
+    //   مدفوع هم‌نامِ ادرارند و پیش‌تر به qualِ ادرار می‌رفتند (مقدارِ مدفوع جای ادرار می‌نشست: «Not Seen» جای «5-10»).
+    if (inStoolSection && !isStoolReaderRow(key)) {
+      const stoolNeg = valueSaysExplicitNeg(t.value) || STOOL_NEGATIVE_RE.test(String(t.value ?? "").trim());
+      if (!secStool && stoolNeg && /^(?:rbc|wbc|pus|puscells?|yeasts?|bacteria|epithelial(?:cells?)?|casts?|crystals?|redbloodcells?|whitebloodcells?)$/.test(key)) {
+        qual[`Stool ${t.name}`] = String(t.value).trim();
+        continue;
+      }
+      if (secStool || /^(?:rbc|wbc|pus|puscells?|yeasts?|bacteria|epithelial(?:cells?)?|casts?|crystals?|redbloodcells?|whitebloodcells?)$/.test(key)) {
+        unmapped.push(t.name);
+        continue;
+      }
     }
     // بی‌سرتیتر: «Glucose 106» (عددِ ساده) کنارِ «Glucose Negative» (مقدارِ نوار) روی همان صفحه — نوار کیفی است، پس عدد مالِ سرم است.
     //   پیش‌تر هر دو «Urine Glucose» می‌شدند و قندِ خون بی‌صدا گم می‌شد (آخری می‌برد).
-    const serumTwin = !secKind && stripTwinKeys.has(`${t._page ?? 0}|${key}`) && isPlainNumber(t.value);
-    const onUrinePage = secStool ? false
+    const serumTwin = !secKind && stripTwinKeys.has(`${rowPage}|${key}`) && isPlainNumber(t.value);
+    const onUrinePage = inStoolSection ? false
       : secKind === "urine" ? true
       : secKind === "blood" || serumTwin ? false
       // P111: ردیفی که خودش «Urine …»/«ادرار …» نام دارد صاحبِ صفحه‌اش را لازم ندارد. پیش‌تر
       //   «Urine Color: Yellow» روی صفحه‌ای با کمتر از دو نشانگرِ ادرار به «تفسیر نشدند» می‌رفت (N4/N25).
       : /^(urine|ادرار)/.test(norm(t.name)) ? true
-      : urineOnlyPages.has(t._page ?? 0);
-    const onStripPage = secStool ? false : secKind === "blood" || serumTwin ? false : secKind === "urine" || dipstickPages.has(t._page ?? 0);
+      : urineOnlyPages.has(rowPage);
+    const onStripPage = inStoolSection ? false : secKind === "blood" || serumTwin ? false : secKind === "urine" || dipstickPages.has(rowPage);
 
     // ═══ specs/008: لایهٔ الکتروفورزِ هموگلوبین — پیش از qual، چون «hbs» را الگوی anti-HBs می‌گرفت ═══
     //  • hbs/hbc/hbe فقط با واحدِ ٪ یا شاهدِ الکتروفورز روی برگه واریانتِ هموگلوبین‌اند؛ بی‌شاهد ⇒ «تفسیر نشدند».
@@ -2504,7 +2544,7 @@ export function ocrToEngineInput(ocr) {
       // و هیچ قاعده‌ای نمی‌خواندش (research R1، M171b) — به «تفسیر نشدند» می‌رود.
       if (isCrystalKey(t.name) && crystalRoute(t.name, t.value) === "unmapped") { unmapped.push(t.name); continue; }
       if (epithelialKind(t.name) && epithelialRoute(t.name, t.value) === "unmapped") { unmapped.push(t.name); continue; }
-      qual[/urine|ادرار|^u/i.test(t.name) ? t.name : `Urine ${t.name}`] = String(t.value);
+      setUrineQual(/urine|ادرار|^u/i.test(t.name) ? t.name : `Urine ${t.name}`, t.value);
       continue;
     }
 
@@ -2679,7 +2719,7 @@ export function ocrToEngineInput(ocr) {
     //   بیمار هشدارِ «رنگِ ادرارِ شما قهوه‌ای است» می‌داد؛ حالا خوانندهٔ رنگِ مدفوع (melena) صاحبش است (N25).
     //   ⚠️ اگر خودِ ردیف سرتیترِ «Urine …» دارد مالِ ادرار است؛ پس fallbackِ صفحه‌ای فقط وقتی به کار می‌رود
     //   که ردیف هیچ سرتیترِ شناخته‌شده‌ای ندارد (secKind خالی).
-    if (/^(colou?r|رنگ)$/.test(key) && (secStool || (!secKind && stoolPages.has(t._page ?? 0))) && String(t.value ?? "").trim()) {
+    if (/^(colou?r|رنگ)$/.test(key) && (secStool || (!secKind && (isCombinedUrineStool ? inStoolSection : stoolPages.has(rowPage)))) && String(t.value ?? "").trim()) {
       if (!noReader.includes("STOOL_COLOR")) noReader.push("STOOL_COLOR");
       if (noReaderValues.STOOL_COLOR == null) noReaderValues.STOOL_COLOR = String(t.value).trim();
       continue;
@@ -2693,9 +2733,9 @@ export function ocrToEngineInput(ocr) {
     {
       const field = stoolFieldOf(key);
       const rawText = String(t.value ?? "").trim();
-      // «Blood»/«Mucus»ِ برهنه فقط با شاهدِ مدفوع (سرتیتر یا صفحهٔ مدفوع) — مالکیتِ ردیف حدس زده نمی‌شود (N25).
+      // «Blood»/«Mucus»ِ برهنه فقط با شاهدِ مدفوع (سرتیتر یا صفحهٔ مدفوع؛ در صفحهٔ ترکیبی ادرار+مدفوع فقط پس از لنگر مدفوع — P252).
       const needsWitness = field === "STOOL_BLOOD" || field === "STOOL_MUCUS";
-      const hasWitness = secStool || stoolPages.has(t._page ?? 0);
+      const hasWitness = secStool || (isCombinedUrineStool ? inStoolSection : stoolPages.has(rowPage));
       if (field && rawText && (!needsWitness || hasWitness)) {
         if (!noReader.includes(field)) noReader.push(field);
         if (noReaderValues[field] == null) noReaderValues[field] = rawText;
@@ -2761,14 +2801,23 @@ export function ocrToEngineInput(ocr) {
       if (/^leu[ck]ocytes?$/.test(key) && DIPSTICK_VALUE_RE.test(raw)) { qual["Leukocyte Esterase"] = raw; continue; }
       const dn = onUrinePage ? null : DIPSTICK_AMBIG_NAME[key];   // صفحهٔ ادرارِ خالص: لایهٔ ۳ (پایین) همین را می‌کند
       if (dn && (key === "bilirubin" ? urineBiliValueState(raw) !== "unknown" : DIPSTICK_VALUE_RE.test(raw))) {
-        qual[dn] = raw;
+        setUrineQual(dn, raw);
         continue;
       }
-      if (URINE_MICRO_ONLY_RE.test(key) && raw) { qual[`Urine ${t.name}`] = raw; continue; }
+      if (URINE_MICRO_ONLY_RE.test(key) && raw) { setUrineQual(`Urine ${t.name}`, raw); continue; }
+      // P252 (b45f7eb8, 0045449d): ردیف‌های میکروسکوپیِ رایج ادرار («Pus» / «Pus cells» و «Sperm: Negative») نباید در unread بیفتند.
+      if (/^(?:urine)?pus(?:cells?)?$/.test(key) && raw) {
+        setUrineQual("Urine Pus", raw);
+        continue;
+      }
+      if (/^(?:urine)?sperm(?:atozoa)?$/.test(key) && valueSaysExplicitNeg(raw)) {
+        setUrineQual("Urine Sperm", raw);
+        continue;
+      }
       // P251 (97c6e14a): ردیفِ «Others: Negative / Not seen» روی برگهٔ ادرار یافتهٔ مثبتی ندارد و نباید در unread بیفتد؛
       // اگر مقدارِ غیرمنفی/مثبت (مثل Trichomonas) داشت همچنان در unmapped می‌ماند تا پنهان نشود (N4).
       if (/^(?:urine)?others?$/.test(key) && /^(?:neg(?:ative)?|nil|none|absent|not\s*(?:seen|detected)|منفی|دیده\s*نشد|-)$/i.test(raw)) {
-        qual["Urine Others"] = raw;
+        setUrineQual("Urine Others", raw);
         continue;
       }
     }
@@ -2778,14 +2827,14 @@ export function ocrToEngineInput(ocr) {
     // (قبلاً این‌ها unmapped می‌شدند و کلاً از دست می‌رفتند).
     // P183-R: «Sugar»ِ برهنه روی صفحهٔ ادرار با مقدارِ نواری همان قندِ ادرار است (پیش‌تر «تفسیر نشدند»)؛ عدد دست نمی‌خورد.
     if (onUrinePage && key === "sugar" && DIPSTICK_VALUE_RE.test(String(t.value ?? "").trim())) {
-      qual["Urine Glucose"] = String(t.value).trim();
+      setUrineQual("Urine Glucose", t.value);
       continue;
     }
     if (onUrinePage && AMBIGUOUS_URINE_KEYS.has(key)) {
       // specs/006 (بازبینیِ پزشکی B3/B4): «Bilirubin» روی صفحهٔ ادرار فقط با فهرستِ بستهٔ نوار خوانده می‌شود. عدد
       // («0.8 mg/dL» — اغلب بیلی‌روبینِ سرمی که آشکارساز صفحه را از دست داده) یا «+/-» مبهم است ⇒ «تفسیر نشدند».
       if (key === "bilirubin" && urineBiliValueState(t.value) === "unknown") { unmapped.push(t.name); continue; }
-      qual[DIPSTICK_AMBIG_NAME[key] ?? (/urine|ادرار/i.test(t.name) ? t.name : `Urine ${t.name}`)] = String(t.value);
+      setUrineQual(DIPSTICK_AMBIG_NAME[key] ?? (/urine|ادرار/i.test(t.name) ? t.name : `Urine ${t.name}`), t.value);
       continue;
     }
 
@@ -3048,8 +3097,8 @@ export function ocrToEngineInput(ocr) {
     // بازهٔ ردیفِ درصدی (۲–۵٪) مالِ کلیدِ *_ABS نیست؛ فقط ردیف‌های غیرِ دیفرانسیل.
     if (t.reference && !/_ABS$|_PCT$/.test(engineKey) && !(engineKey in printedRefsAll)) printedRefsAll[engineKey] = String(t.reference);
     if (t.confidence === "low" && !/_ABS$|_PCT$/.test(engineKey)) lowConfidence.add(engineKey);
-    if (t.reference && /(_ABS|_PCT)$/.test(engineKey) && !(engineKey in absRefs)) absRefs[engineKey] = String(t.reference);   // P113
-    if (t.reference && /_PCT$/.test(engineKey) && !(engineKey in pctRefs)) pctRefs[engineKey] = String(t.reference);
+    if (t.reference && /(_ABS|_PCT)$/.test(engineKey) && !shiftedDiffIdx.has(rowIdx) && !(engineKey in absRefs)) absRefs[engineKey] = String(t.reference);   // P113 + P252
+    if (t.reference && /_PCT$/.test(engineKey) && !shiftedDiffIdx.has(rowIdx) && !(engineKey in pctRefs)) pctRefs[engineKey] = String(t.reference);
 
     let v = toNum(t.value);
     if (v == null) {
@@ -3609,6 +3658,102 @@ function liverYearEvent(ocr, sex, age) {
   return best;
 }
 
+// P252 (89126db4): حدود فیزیولوژیک بازهٔ چاپ‌شده برای رده‌های شمارش افتراقی CBC (بالای ۶ سال).
+//   وقتی OCR ستون بازهٔ مرجع را یک ردیف شیفت می‌دهد (مثلاً بازهٔ مونوسیت «0.2-0.9» روی لنفوسیت می‌نشیند)،
+//   این حدود از درجه‌بندیِ غلط در برابر بازهٔ سلولِ مجاور جلوگیری می‌کنند (بازگشت به بازهٔ موتور).
+const DIFF_ABS_PLAUSIBLE = {
+  NEUT_ABS:  { minHi: 3000, maxLo: 5000, maxHi: 18000 },
+  LYMPH_ABS: { minHi: 1500, maxLo: 3500, maxHi: 16000 },
+  MONO_ABS:  { minHi: 300,  maxLo: 1000, maxHi: 2500 },
+  EOS_ABS:   { minHi: 150,  maxLo: 600,  maxHi: 1500 },
+  BASO_ABS:  { minHi: 50,   maxLo: 300,  maxHi: 500 },
+};
+const DIFF_PCT_PLAUSIBLE = {
+  NEUT_PCT:  { minHi: 40,  maxLo: 70, maxHi: 95 },
+  LYMPH_PCT: { minHi: 20,  maxLo: 50, maxHi: 80 },
+  MONO_PCT:  { minHi: 4,   maxLo: 15, maxHi: 25 },
+  EOS_PCT:   { minHi: 2,   maxLo: 10, maxHi: 20 },
+  BASO_PCT:  { minHi: 0.5, maxLo: 5,  maxHi: 10 },
+};
+
+function diffRangePlausible(key, lo, hi) {
+  const b = DIFF_ABS_PLAUSIBLE[key] ?? DIFF_PCT_PLAUSIBLE[key];
+  if (!b) return true;
+  if (hi < b.minHi || hi > b.maxHi || lo > b.maxLo) return false;
+  return true;
+}
+
+const DIFF_ROW_MATCH = [
+  [/^(?:neut|neutrophils?|seg)$/, "NEUT"],
+  [/^(?:lymph|lymphocytes?)$/, "LYMPH"],
+  [/^(?:mono|monocytes?)$/, "MONO"],
+  [/^(?:eo|eos|eosinophils?)$/, "EOS"],
+  [/^(?:baso|basophils?)$/, "BASO"],
+];
+
+function diffRowKey(t) {
+  if (!t?.name) return null;
+  const rawName = String(t.name);
+  const base = rawName.toLowerCase().replace(/[#%]|abs(?:olute)?|count|[^a-z]/g, "");
+  const hit = DIFF_ROW_MATCH.find(([re]) => re.test(base));
+  if (!hit) return null;
+  const unit = String(t.unit ?? "").trim();
+  const isPct = /%|٪/.test(rawName) || /^%|٪$/.test(unit) || /%/.test(String(t.value ?? ""));
+  const isAbs = /#|\babs\b/i.test(rawName) || /10\s*[\^*]\s*3|k\s*\/|×\s*10|\/(?:µl|ul|μl|mm3|cumm)/i.test(unit);
+  if (isPct && !isAbs) return `${hit[1]}_PCT`;
+  if (isAbs && !isPct) return `${hit[1]}_ABS`;
+  return null;
+}
+
+function hasMergedMultiRange(ref) {
+  const parts = String(ref ?? "").split(/[;\n]/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length < 2) return false;
+  let rangeParts = 0;
+  for (const p of parts) if (/\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?/.test(p)) rangeParts++;
+  return rangeParts >= 2;
+}
+
+/**
+ * P252 (89126db4): تشخیصِ شیفتِ ستونِ بازهٔ مرجع در بلوکِ شمارش افتراقی CBC (هم `#` و هم `%`).
+ * اگر ردیفی بازهٔ غیرممکن برای ردهٔ خودش داشته باشد (مثل `0.2-0.9` برای لنفوسیت) یا ردیفِ بالایی دو بازه را
+ * در هم ادغام کرده و ردیفِ بعدی بازهٔ سلولِ مجاور را گرفته باشد، ایندکسِ ردیف‌های شیفت‌خورده برگردانده می‌شود.
+ */
+export function detectShiftedDiffRowIndices(rows) {
+  const shifted = new Set();
+  if (!Array.isArray(rows) || !rows.length) return shifted;
+  const groups = new Map(); // `${page}|abs|pct` -> [{ idx, key, ref, pair, plausible, merged }]
+  for (let i = 0; i < rows.length; i++) {
+    const t = rows[i];
+    const key = diffRowKey(t);
+    if (!key) continue;
+    const kind = key.endsWith("_PCT") ? "pct" : "abs";
+    const gKey = `${t._page ?? 0}|${kind}`;
+    const ref = String(t.reference ?? "").trim();
+    const pair = ref ? printedRangePair(ref) : null;
+    let plausible = true;
+    if (pair) {
+      const scale = kind === "pct" ? 1 : (pair[1] < 100 ? 1000 : 1);
+      const lo = /^(BASO|EOS)_/.test(key) ? 0 : pair[0] * scale;
+      plausible = diffRangePlausible(key, lo, pair[1] * scale);
+    }
+    if (!groups.has(gKey)) groups.set(gKey, []);
+    groups.get(gKey).push({ idx: i, key, ref, pair, plausible, merged: hasMergedMultiRange(ref) });
+  }
+  for (const list of groups.values()) {
+    for (const item of list) {
+      if (item.pair && !item.plausible) shifted.add(item.idx);
+    }
+    for (let i = 0; i < list.length; i++) {
+      if (!list[i].merged) continue;
+      const tailHasImplausible = list.slice(i + 1).some((x) => x.pair && !x.plausible);
+      if (tailHasImplausible) {
+        for (let j = i; j < list.length; j++) if (list[j].ref) shifted.add(list[j].idx);
+      }
+    }
+  }
+  return shifted;
+}
+
 /** P113: بازهٔ چاپ‌شدهٔ ردیفِ *_ABS را به واحدِ موتور (/µL) می‌برد.
  *  برگه‌ها این بازه را در ۱۰³/µL می‌چاپند («0.10 - 1.20») و موتور مقدار را در /µL نگه می‌دارد؛
  *  اگر هر دو کران زیرِ ۱۰۰ باشند مقیاس ۱۰³ است. بی‌بازه یا نامعتبر ⇒ null (بازهٔ داخلی می‌ماند). */
@@ -3619,7 +3764,10 @@ function absPrintedRange(printed, key = "") {
   const scale = /_PCT$/.test(key) ? 1 : (p[1] < 100 ? 1000 : 1);
   // P241 (کد 2a599e27): بازوفیل و ائوزینوفیلِ صفر در CBC کاملاً طبیعی‌اند؛ کفِ ۰٫۰۱ یا ۰٫۰۳ دستگاه نباید بازوفیل ۰ را «پایین» کند.
   const lo = /^(BASO|EOS)_(ABS|PCT)$/.test(key) ? 0 : p[0] * scale;
-  return [lo, p[1] * scale];
+  const hi = p[1] * scale;
+  // P252 (89126db4): بازهٔ غیرممکن (شیفت‌خورده از ردهٔ دیگر در OCR) کنار گذاشته می‌شود.
+  if (!diffRangePlausible(key, lo, hi)) return null;
+  return [lo, hi];
 }
 
 /** P114: بازهٔ چاپ‌شدهٔ یک ردیف → [lo, hi] در واحدِ موتور؛ یک‌طرفهٔ «< 530» با کفِ ۰.

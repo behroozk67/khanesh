@@ -744,6 +744,18 @@ export function condenseRecommendations(list) {
     const keep = meds.reduce((a, b) => (String(items[b]).length > String(items[a]).length ? b : a));
     meds.forEach((i) => { if (i !== keep) drop.add(i); });
   }
+  // P252 (0045449d): ادغام هشدارهای تکراریِ منع مصرف خودسرانهٔ مکمل/قرص آهن از دو الگوی هم‌زمان.
+  const ironSelf = items.map((r, i) => (!drop.has(i) && /(?:قرصِ?\s*آهن|مکملِ?\s*آهن)/.test(String(r)) && /شروع نکنید/.test(String(r)) ? i : -1)).filter((i) => i >= 0);
+  if (ironSelf.length >= 2) {
+    const keep = ironSelf.reduce((a, b) => (String(items[b]).length > String(items[a]).length ? b : a));
+    ironSelf.forEach((i) => { if (i !== keep) drop.add(i); });
+  }
+  // P252 (5a8f1db8): ادغام توصیه‌های تکراریِ تکرار آزمایش با نمونهٔ وسط ادرار.
+  const midstream = items.map((r, i) => (!drop.has(i) && /نمونهٔ?\s*وسطِ?\s*ادرار/.test(String(r)) && /تکرار/.test(String(r)) ? i : -1)).filter((i) => i >= 0);
+  if (midstream.length >= 2) {
+    const keep = midstream.reduce((a, b) => (String(items[b]).length > String(items[a]).length ? b : a));
+    midstream.forEach((i) => { if (i !== keep) drop.add(i); });
+  }
   return items.filter((_, i) => !drop.has(i));
 }
 

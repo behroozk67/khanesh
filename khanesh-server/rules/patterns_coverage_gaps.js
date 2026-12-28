@@ -44,6 +44,9 @@ const NAMES_FA = { NEUT: "نوتروفیل", LYMPH: "لنفوسیت", MONO: "م�
 const PCT_USUAL = { NEUT: [40, 75], LYMPH: [20, 45], MONO: [2, 10], EOS: [0, 6], BASO: [0, 2], BAND: [0, 10] };
 
 // ── ۱) درصدِ افتراقی بدونِ WBC ──
+function wbcRejectedOnSheet(e) {
+  return (e.verification ?? []).includes("WBC") || (e.verificationSoft ?? []).includes("WBC") || e.ungraded?.WBC != null;
+}
 function diffNoWbcText(e) {
   const rows = ungradedBy(e, "diff_pct_no_wbc");
   const parts = rows.map(([key, u]) => {
@@ -52,6 +55,11 @@ function diffNoWbcText(e) {
     const pos = lo == null ? "" : u.value > hi ? " (بالاتر از نسبتِ معمول)" : u.value < lo ? " (پایین‌تر از نسبتِ معمول)" : " (در نسبتِ معمول)";
     return `${NAMES_FA[base] ?? base} ${u.value}٪${pos}`;
   });
+  if (wbcRejectedOnSheet(e)) {
+    return `درصدِ انواعِ گلبولِ سفید روی برگه خوانده شد: ${parts.join("، ")}. ` +
+      "درصد فقط سهمِ هر نوع را نشان می‌دهد، نه تعدادِ واقعی‌اش؛ چون واحد یا مقدارِ شمارشِ کلِ گلبول‌های سفید (WBC) روی این برگه تأیید نشد، " +
+      "نتوانستیم تعدادِ واقعی هر نوع سلول را حساب کنیم. مقدار و واحدِ WBC را با برگهٔ اصلی یا پزشک تطبیق دهید.";
+  }
   return `روی این برگه فقط درصدِ انواعِ گلبولِ سفید آمده: ${parts.join("، ")}. ` +
     "درصد فقط سهمِ هر نوع را نشان می‌دهد، نه تعدادِ واقعی‌اش؛ بدونِ شمارشِ کلِ گلبول‌های سفید (WBC) نمی‌شود گفت تعدادِ این سلول‌ها کم است، زیاد است یا طبیعی " +
     "(۸۰٪ از یک WBCِ بسیار پایین با ۸۰٪ از یک WBCِ طبیعی خیلی فرق دارد). برای همین چیزی دربارهٔ «کم یا زیاد بودنِ تعداد» نمی‌گوییم و WBC را از همان آزمایشگاه یا برگهٔ CBC بگیرید.";
@@ -571,15 +579,20 @@ export const RULES_COVERAGE_GAPS = [
   {
     id: "differential_without_wbc",
     match: (e) => ungradedBy(e, "diff_pct_no_wbc").length > 0,
-    build: (e) => ({
-      pattern: "differential_without_wbc",
-      urgency: "routine",
-      headline: "درصدِ انواعِ گلبولِ سفید آمده ولی شمارشِ کلِ گلبولِ سفید (WBC) نیست",
-      must_say: diffNoWbcText(e),
-      action: ACTION.routine,
-      suggest: ["CBC کامل با شمارش گلبول‌های سفید"],
-      warnings: [],
-    }),
+    build: (e) => {
+      const rejected = wbcRejectedOnSheet(e);
+      return {
+        pattern: "differential_without_wbc",
+        urgency: "routine",
+        headline: rejected
+          ? "درصدِ انواعِ گلبولِ سفید آمده ولی شمارشِ کلِ گلبولِ سفید (WBC) قابلِ تفسیر نبود"
+          : "درصدِ انواعِ گلبولِ سفید آمده ولی شمارشِ کلِ گلبولِ سفید (WBC) نیست",
+        must_say: diffNoWbcText(e),
+        action: ACTION.routine,
+        suggest: rejected ? [] : ["CBC کامل با شمارش گلبول‌های سفید"],
+        warnings: [],
+      };
+    },
   },
   // P96 (تصمیمِ بازبین ۲۰۲۶-۱۰-۰۶، [75]): باند > نوتروفیل ⇒ «مشکوک به خطای ثبت یا جابه‌جاییِ ستون»؛ به بازبینیِ خودِ آزمایشگاه می‌رود، نه به فوریتِ بالینی.
   //   فوریت routine است و بیمار را به نوبتِ عادی/بازبینیِ لام می‌فرستد؛ هیچ ادعایی دربارهٔ عفونت یا کم‌شدنِ نوتروفیل نمی‌کند (کلیدها را هر دو نام می‌برد: M156).

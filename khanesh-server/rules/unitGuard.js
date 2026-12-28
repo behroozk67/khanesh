@@ -30,16 +30,20 @@ const famText = (unit) => clean(unit)
   .replace(/cumi(?=$|\/)/g, "cumm")
   .replace(/^m\.(eq|mol)\//, "m$1/")
   .replace(/^md\/dl$/, "mg/dl")
-  .replace(/\/micl$/g, "/ul")
+  .replace(/\/lit(?:er|re)?s?(?=$|\/)/g, "/l")
+  .replace(/\/(?:micl|mici|mcl|microlit(?:er|re)?s?)$/g, "/ul")
+  .replace(/^(?:flt|f\.l\.?|femtolit(?:er|re)?s?)$/, "fl")
+  .replace(/(?<![a-z])(?:milion|millon|miliion|mln)(?![a-z])/g, "million")
   .replace(/^(?:microiu|micoiu|miciu)\//, "uiu/")
   .replace(/^(?:microu|micou|micu)\//, "uu/")
   .replace(/^(?:micromol|micomol|micmol)\//, "umol/")
   .replace(/^(?:micrograms?|microgr|microgm|microg|micogr|micog|micgr|micgm|micg|mcgr|ugr)\//, "ug/");
 
 const rawCount = (u) => /^(?:\/(?:ul|mm3|cumm|cmm)|mm3|cumm|cmm|cells\/(?:ul|mm3)|cell\/(?:ul|mm3))$/.test(u);
-const countK = (u) => /^(?:x?10(?:\^?3|\*3|e3)|x?(?:1000|k|thousand))(?:\/?(?:ul|mm\^?3|cumm|cmm))$/.test(u) ||
+const countK = (u) => /^(?:x?10(?:\^?3|\*3|e3)|x?(?:1000|k|thousand))(?:\/?(?:ul|mm\^?3|cumm|cmm|unit))$/.test(u) ||
   /^x?10(?:\^?9|\*9|e9)\/l$/.test(u) || rawCount(u);
-const countM = (u) => /^(?:x?10(?:\^?6|\*6|e6)|x?(?:1000000|m|mil|million|mill))(?:\/?(?:ul|mm\^?3|cumm|cmm))$/.test(u) ||
+const countM = (u) => /^(?:x?10(?:\^?6|\*6|e6)|x?(?:1000000|m|mil|million|mill))(?:\/?(?:ul|mm\^?3|cumm|cmm|unit))$/.test(u) ||
+  /^x?(?:million|mill|mil)\/mm?$/.test(u) ||
   /^x?10(?:\^?12|\*12|e12)\/l$/.test(u) || rawCount(u);
 const percent = (u) => /^(?:%|٪|％|percent|pct|\/100wbc|per100wbc|per100wbcs?)$/.test(u);
 const enzyme = (u) => /^(?:i?u|mu)\/(?:l|liter|litre)$/.test(u) || /^mu\/ml$/.test(u);

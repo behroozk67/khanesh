@@ -874,7 +874,9 @@ function giBuild(e) {
   return {
     pattern: "gi_stool_result", urgency, action: ACTION[urgency],
     headline: isPos(fit) ? "آزمایش خونِ مخفی در مدفوع (FIT/FOBT) شما مثبت یا بالاتر از مرز است"
-      : isPos(cal) ? "کالپروتکتینِ مدفوعِ شما بالاتر از محدودهٔ چاپ‌شده است" : "نتیجهٔ آزمایش مدفوعِ شما (کالپروتکتین / خونِ مخفی)",
+      : isPos(cal) ? "کالپروتکتینِ مدفوعِ شما بالاتر از محدودهٔ چاپ‌شده است"
+      : [cal, fit].some(isUnsure) ? "نتیجهٔ آزمایش مدفوعِ شما (کالپروتکتین / خونِ مخفی) نیازمند بررسی با برگه است"
+      : "آزمایش مدفوعِ شما (کالپروتکتین / خونِ مخفی) منفی یا در محدودهٔ چاپ‌شده است",
     must_say: parts.join(" "),
     suggest: isPos(fit) ? (iron?.ida ? ["کولونوسکوپی", "آندوسکوپیِ فوقانی", "مشاوره با متخصص گوارش"] : ["کولونوسکوپی"]) : [],
     warnings: pos ? ["اگر خونریزیِ آشکار از مقعد، سیاه‌شدنِ مدفوع یا دردِ شدیدِ شکم پیدا کردید، همان روز به اورژانس مراجعه کنید."] : [],
@@ -983,7 +985,9 @@ function celiacBuild(e) {
   else parts.push("اگر اسهال یا نفخِ طولانی، کاهشِ وزن، کم‌خونیِ فقرِ آهن، یا (در کودک) کندیِ رشد دارید، آن را به پزشک بگویید.");
   return {
     pattern: "celiac_serology_result", urgency, action: (urgency === "this_week" && celiacAction(e)) || ACTION[urgency],
-    headline: pos ? "آنتی‌بادی‌های سلیاک در آزمایش شما مثبت یا بالاتر از مرز است" : "نتیجهٔ آزمایش‌های سلیاک شما",
+    headline: pos ? "آنتی‌بادی‌های سلیاک در آزمایش شما مثبت یا بالاتر از مرز است"
+      : CELIAC_IDS.some((id) => isUnsure(st[id])) ? "نتیجهٔ آزمایش‌های سلیاک شما نیازمند بررسی با برگه است"
+      : "آزمایش‌های سلیاک شما منفی یا در محدودهٔ چاپ‌شده است",
     must_say: parts.filter(Boolean).join(" "),
     suggest, warnings: pos ? ["پیش از نظرِ متخصص رژیمِ بدونِ گلوتن را شروع نکنید؛ نتیجهٔ بررسی‌ها را مخدوش می‌کند."] : [],
     explains: [...CELIAC_IDS.filter((id) => present(st[id])), ...(present(iga) ? ["IGA_TOTAL"] : [])],
@@ -1025,7 +1029,9 @@ function liverAbBuild(e) {
   }
   return {
     pattern: "liver_autoantibody_result", urgency, action: ACTION[urgency],
-    headline: pos ? "آنتی‌بادی‌های مرتبط با بیماریِ خودایمنِ کبد در آزمایش شما مثبت یا بالاتر از مرز است" : "نتیجهٔ آنتی‌بادی‌های کبدِ خودایمن",
+    headline: pos ? "آنتی‌بادی‌های مرتبط با بیماریِ خودایمنِ کبد در آزمایش شما مثبت یا بالاتر از مرز است"
+      : LIVER_AB_IDS.some((id) => isUnsure(st[id])) ? "نتیجهٔ آنتی‌بادی‌های کبدِ خودایمن نیازمند بررسی با برگه است"
+      : "آنتی‌بادی‌های کبدِ خودایمن شما منفی یا در محدودهٔ چاپ‌شده است",
     must_say: parts.filter(Boolean).join(" "),
     suggest: pos ? ["بررسی توسط متخصص گوارش"] : [], warnings: pos ? [CAUTION_DRUG] : [],
     explains: LIVER_AB_IDS.filter((id) => present(st[id])),
@@ -1068,7 +1074,9 @@ function mgBuild(e) {
   const suggest = pos ? ["بررسی توسط متخصص مغز و اعصاب"] : isNeg(achr) && !present(musk) ? ["Anti-MuSK"] : [];
   return {
     pattern: "mg_antibody_result", urgency, action: ACTION[urgency],
-    headline: pos ? "آنتی‌بادی‌های میاستنی گراویس در آزمایش شما مثبت یا بالاتر از مرز است" : "نتیجهٔ آنتی‌بادی‌های میاستنی گراویس",
+    headline: pos ? "آنتی‌بادی‌های میاستنی گراویس در آزمایش شما مثبت یا بالاتر از مرز است"
+      : [achr, musk].some(isUnsure) ? "نتیجهٔ آنتی‌بادی‌های میاستنی گراویس نیازمند بررسی با برگه است"
+      : "آنتی‌بادی‌های میاستنی گراویس شما منفی یا در محدودهٔ چاپ‌شده است",
     must_say: parts.join(" "), suggest,
     warnings: ["اگر تنگیِ نفس یا اختلالِ بلع دارید، فوراً به اورژانس بروید."],
     explains: ["ACHR", "ANTI_MUSK"].filter((id) => e.ungraded?.[id]?.reason === "assay_printed"),
@@ -1098,7 +1106,10 @@ function igBuild(e) {
   if (!low.length && !high.length && st.IGE?.state !== "above") parts.push(items.some((id) => isUnsure(st[id])) ? UNSURE_NOTE : "این فقط دربارهٔ همین اعداد است.");
   return {
     pattern: "immunoglobulin_result", urgency: "routine", action: ACTION.routine,
-    headline: low.length ? "یک یا چند ایمونوگلوبولینِ سرمِ شما پایین‌تر از بازهٔ چاپ‌شده است" : "نتیجهٔ ایمونوگلوبولین‌های سرم",
+    headline: low.length ? "یک یا چند ایمونوگلوبولینِ سرمِ شما پایین‌تر از بازهٔ چاپ‌شده است"
+      : high.length || st.IGE?.state === "above" ? "یک یا چند ایمونوگلوبولینِ سرمِ شما بالاتر از بازهٔ چاپ‌شده است"
+      : items.some((id) => isUnsure(st[id])) ? "نتیجهٔ ایمونوگلوبولین‌های سرم نیازمند بررسی با برگه است"
+      : "ایمونوگلوبولین‌های سرمِ شما در محدودهٔ چاپ‌شده قرار دارند",
     must_say: parts.join(" "), suggest: [], warnings: [],
     explains: items,
   };
@@ -1120,7 +1131,9 @@ function dnasebBuild(e) {
   const aso = Object.keys(e.qual ?? {}).some((n) => /^(aso|antistreptolysin)/.test(String(n).toLowerCase().replace(/[\s.\-_()/]/g, "")));
   return {
     pattern: "dnaseb_result", urgency: "routine", action: ACTION.routine,
-    headline: high ? "آنتی‌دی‌اِن‌آز B بالاتر از حدِ معمول است" : "نتیجهٔ آنتی‌دی‌اِن‌آز B",
+    headline: high ? "آنتی‌دی‌اِن‌آز B بالاتر از حدِ معمول است"
+      : isUnsure(a) ? "نتیجهٔ آنتی‌دی‌اِن‌آز B نیازمند بررسی با برگه است"
+      : "آنتی‌دی‌اِن‌آز B شما در محدودهٔ معمول قرار دارد",
     must_say: `${line} ` + (high
       ? "این آنتی‌بادی مثلِ ASO نشانِ برخوردِ چند هفته تا چند ماهِ اخیرِ بدن با استرپتوکوکِ گروه A است؛ مدتِ بیشتری بالا می‌ماند و در عفونت‌های پوستی هم بالا می‌رود که ASO گاهی بالا نمی‌رود. خودش بیماری را ثابت نمی‌کند و فقط کنارِ علائمی مثل دردِ مفاصل، تب، ادرارِ تیره یا تورمِ صورت و پا معنا پیدا می‌کند؛ در کودکانِ مدرسه‌ای سطحِ طبیعی بالاتر است."
       : isUnsure(a) ? UNSURE_NOTE : "یعنی در این آزمایش شواهدی از برخوردِ اخیر با استرپتوکوکِ گروه A دیده نشد.") +
@@ -1151,7 +1164,9 @@ function isletBuild(e) {
       : `${assay ? "یعنی منفی است؛ " : ""}منفی‌بودنِ این آنتی‌بادی نوعِ خودایمنیِ دیابت را کاملاً رد نمی‌کند.`;
   return {
     pattern: "islet_autoantibody_result", urgency, action: ACTION[urgency],
-    headline: pos ? "آنتی‌بادیِ مرتبط با دیابتِ خودایمنی مثبت است" : "نتیجهٔ آنتی‌بادیِ مرتبط با دیابتِ خودایمنی",
+    headline: pos ? "آنتی‌بادیِ مرتبط با دیابتِ خودایمنی مثبت است"
+      : unsure ? "نتیجهٔ آنتی‌بادیِ مرتبط با دیابتِ خودایمنی نیازمند بررسی با برگه است"
+      : "آنتی‌بادیِ مرتبط با دیابتِ خودایمنی شما منفی یا در محدودهٔ چاپ‌شده است",
     must_say: `${lines} ${tail}`,
     suggest: pos && !t.C_PEPTIDE ? ["سی‌پپتید"] : [], warnings: [],
     ...(pos ? {} : { score_neutral: true }),   // P143: read only by score.js (negative or uninterpreted ⇒ no score cap)

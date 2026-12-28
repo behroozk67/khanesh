@@ -35,8 +35,11 @@ export function supplement(out,ocr,pages){
     notes.add(marker+" با مقدار "+x+" mg/dL "+pos+" محدودهٔ چاپ‌شده ("+b.label+") است. این مقایسه فقط بر اساس برگه است.");
   }
   if(!notes.size)return;
-  const scope="این جمع‌بندی فقط ردیف‌های تفسیرشده را پوشش می‌دهد.";
-  out.summary=out.urgency==="emergency" || out.urgency==="soon" || out.has_critical ? [out.summary,scope].filter(Boolean).join(" ") : [scope,out.summary].filter(Boolean).join(" ");
+  const uninterpreted = !out._engine && /این برگه تفسیر نشد/.test(String(out.summary ?? ""));
+  if(!uninterpreted){
+    const scope="این جمع‌بندی فقط ردیف‌های تفسیرشده را پوشش می‌دهد.";
+    out.summary=out.urgency==="emergency" || out.urgency==="soon" || out.has_critical ? [out.summary,scope].filter(Boolean).join(" ") : [scope,out.summary].filter(Boolean).join(" ");
+  }
   out.interpretation=[out.interpretation,...notes].filter(Boolean).join("\n\n");
   out.supplemental_notes=[...notes];
 }

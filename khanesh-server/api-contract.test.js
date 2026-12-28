@@ -2507,3 +2507,46 @@ test("T251 (P251): کنار گذاشتنِ ردیف‌های نامطمئن/نا
   assert.match(cleanUrine.body.interpretation, /پروتئین.*بیلی‌روبین|بیلی‌روبین.*پروتئین/);
   assert.match(cleanUrine.body.interpretation, /نیتریت/);
 });
+
+test("T252 (8fe849a4/f3a159bb/37cd815e/5a8f1db8): سند غیرآزمایشگاهی پیش از PATIENT_MISMATCH رد می‌شود، سرتیتر خالی هشدار نمی‌سازد و Ep.Cells تکراری نیست", async () => {
+  // ۱) سند غیرآزمایشگاهی با جنسیت/سن متفاوت از پروفایل باید فوراً NOT_LAB_SHEET بگیرد (نه PATIENT_MISMATCH)
+  llmPayload = {
+    tests: [],
+    patient: { sex: "زن", age: "21 سال" },
+    unreadable_notes: [],
+    not_lab_sheet: true,
+  };
+  llmRawContent = null;
+  const r = await realFetch(`${baseUrl}/api/analyze`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      imageDataUrls: ["data:image/png;base64,iVBORw0KGgo="],
+      patient: { sex: "مرد", age: "2 سال" },
+    }),
+  });
+  const body = await r.json();
+  assert.equal(r.status, 422, JSON.stringify(body));
+  assert.equal(body?.code, "NOT_LAB_SHEET", `نباید PATIENT_MISMATCH بدهد: ${JSON.stringify(body)}`);
+
+  // ۲) سرتیتر بخشِ بدون مقدار («C.B.C») هشدار «مقدار خوانا نبود» نمی‌سازد؛ ردیف تست واقعی بی‌مقدار همچنان هشدار می‌گیرد
+  const { ocrToText, unreadQualRows } = await import("./server.js");
+  const ot = ocrToText({
+    tests: [
+      { name: "C.B.C", value: "" },
+      { name: "Biochemistry", value: "---" },
+      { name: "Hemoglobin", value: "" },
+      { name: "FBS", value: "95", unit: "mg/dL" },
+    ],
+  });
+  assert.ok(!ot.warnings.some((w) => /C\.B\.C|Biochemistry/.test(w)), `سرتیتر خالی نباید هشدار بدهد: ${ot.warnings}`);
+  assert.ok(ot.warnings.some((w) => /Hemoglobin.*مقدار خوانا نبود/.test(w)), `ردیف تست واقعی بی‌مقدار باید هشدار بگیرد: ${ot.warnings}`);
+
+  // ۳) Ep.Cells وقتی urine_squamous_contamination فعال است نباید دوباره در unreadQualRows بیاید
+  const uq = unreadQualRows(
+    { qual: { "Urine Ep.Cells": "5-20" } },
+    { findings: [{ headline: "نمونهٔ ادرارِ شما احتمالاً هنگامِ جمع‌آوری آلوده شده است", must_say: "در ادرارِ شما تعدادِ زیادی سلولِ سنگفرشی گزارش شده است." }] },
+    { onlyUrineDipstick: true },
+  );
+  assert.deepEqual(uq, []);
+});

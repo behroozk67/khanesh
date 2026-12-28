@@ -262,6 +262,9 @@ export function isolateUnreliableRows(input, engine, patterns, { qualAllReadNega
   curEngine.verificationSoftNames = verificationSoftNames;
   if (Object.keys(verificationUnits).length) curEngine.verificationUnits = verificationUnits;
   if (Object.keys(verificationReasons).length) curEngine.verificationReasons = verificationReasons;
+  // P252: بازاجرای runPatterns پس از الصاق verificationSoft تا الگوهایی مثل differential_without_wbc
+  // بدانند WBC روی برگه بوده ولی به‌دلیل واحد نامعتبر کنار گذاشته شده است.
+  curPatterns = runPatterns(curEngine);
 
   let urgentNotice = null;
   if (urgentKeys.length) {

@@ -40,7 +40,7 @@ import { parseSampleDate } from "./rules/sampledate.js";
 import { priorFromStoredResult } from "./rules/priorStored.js";
 export { priorFromStoredResult };
 import jpeg from "jpeg-js";
-import { runEngine, splitUrineAlbumin, splitNonHdl, isSemenPage, isHbElectroPage, isHbAmbiguousName, isPlaceholderValue, inferAge, inferSex, mergeIdentityTag } from "./rules/adapter.js";
+import { runEngine, splitUrineAlbumin, splitNonHdl, isSemenPage, isHbElectroPage, isHbAmbiguousName, isPlaceholderValue, inferAge, inferSex, mergeIdentityTag, detectShiftedDiffRowIndices } from "./rules/adapter.js";
 import { bareUrineShape } from "./rules/specimen.js";
 // P117: کلیدهای مشاهدهٔ برگهٔ مدفوع (یک منبع با موتور) — برای جداکردنِ خطِ «مشاهدهٔ چاپ‌شده» از «بی‌بازه»ها.
 import { STOOL_OBS_KEYS, stoolFieldOf } from "./rules/stool.js";
@@ -177,13 +177,13 @@ const QUAL_WORDS = [
   [/vdrl|rpr/i, /سیفلیس/], [/rubella|سرخجه/i, /سرخجه/], [/coombs|antibody ?screen|کومبس/i, /کومبس/],
   // P76: خودایمنی — همین N28: بی‌این جفت‌ها ردیفِ ANA/ANCA «ردیفِ ادرارِ توضیح‌داده‌نشده» گزارش می‌شد.
   [/\bana\b|antinuclear|dsdna|ds ?dna|\bssa\b|\bssb\b|anti.?(ro|la)\b/i, /ANA|هسته‌ای|anti-dsDNA|Ro|La/], [/anca|\bmpo\b|\bpr3\b/i, /ANCA|MPO|PR3/], [/b27/i, /HLA-B27/], [/ccp|acpa/i, /CCP/],
-  [/\bsm\b|smith|rnp|scl.?70|jo.?1|centromere/i, /Sm|RNP|Scl|Jo|سانترومر/], [/cardiolipin|\bacl\b|glycoprotein|b2gpi|lupus ?anticoag|drvvt/i, /آنتی‌فسفولیپید|کاردیولیپین|لوپوس‌آنتی‌کوآگولان/],
+  [/\bsm\b|smith|rnp|scl.?70|jo.?1|centromer/i, /Sm|RNP|Scl|Jo|سانترومر/], [/cardiolipin|\bacl\b|glycoprotein|b2gpi|lupus[\s-]*anti[\s-]*coag|drvvt/i, /آنتی‌فسفولیپید|کاردیولیپین|لوپوس‌آنتی‌کوآگولان/],
   [/\bcea\b|\bafp\b|ca ?125|ca ?19|ca ?15|b2m|microglobulin|calcitonin|chromogranin|\bcga\b|\bpsa\b/i, /تومورمارکر|PSA|Free PSA|CEA|AFP|CA|بتا|کلسی‌تونین|کروموگرانین/],  [/calprotectin|\bfit\b|fobt|fob|\bob\b|\bobt\b|occult|خون مخفی/i, /کالپروتکتین|خونِ مخفی|FIT|FOBT/],
   [/pylori|helicobacter|\bubt\b|breath|هلیکوباکتر/i, /هلیکوباکتر/], [/thyroglobulin|anti.?tg|trab|\btsi\b|tbii|tsh ?receptor|تیروگلوبولین/i, /تیروگلوبولین|TRAb/],
   [/nitrit/i, /نیتریت/], [/leuk|w\.?b\.?c\.?|pus/i, /گلبول سفید|لکوسیت|چرک|عفونت/], [/r\.?b\.?c\.?|blood|hgb|hemo/i, /خون|گلبول قرمز/],
   [/protein|alb/i, /پروتئین|آلبومین/], [/glu|sugar/i, /قند/], [/keton/i, /کتون/], [/gravity|\bsg\b/i, /وزن مخصوص|غلظت/],
   [/bili/i, /بیلی/], [/urobil/i, /اوروبیلینوژن/], [/cast/i, /سیلندر/], [/crystal|oxalat|urat/i, /کریستال/],
-  [/epithel/i, /اپیتلیال|سنگفرشی|کلیه/], [/bacter/i, /باکتری/], [/yeast|candida/i, /قارچ|مخمر/],
+  [/epithel|\bep\.?\s*cells?\b/i, /اپیتلیال|سنگفرشی|کلیه/], [/bacter/i, /باکتری/], [/yeast|candida/i, /قارچ|مخمر/],
 ];
 
 /**
@@ -203,7 +203,7 @@ const COMBINED_URINE_ROW = /^urine\s|leukocyte\s*esterase|^nitrit|^bacteri/i;
 const URINE_LOOK_FA = { "Urine Color": "رنگِ ادرار", "Urine Appearance": "ظاهرِ ادرار" };
 const URINE_LOOK_NORMAL = /^((pale|light|dark)[\s-]*)?yellow$|^straw$|^colou?rless$|^(semi[\s-]*)?clear$|^(زرد|زرد\s*روشن|زرد\s*پررنگ|کم‌?رنگ|بی‌?رنگ|شفاف|نیمه\s*شفاف)$/i;
 // ردیفِ شمارشِ میکروسکوپیِ ادرار با عدد یا بازه («1-2»): قاعده‌های ادرار آن را می‌خوانند؛ اگر یافته‌ای نساختند، موتور آن را غیرعادی ندید.
-const URINE_COUNT_ROW = /w\.?b\.?c\.?|r\.?b\.?c\.?|pus|leuk|epithel/i;
+const URINE_COUNT_ROW = /w\.?b\.?c\.?|r\.?b\.?c\.?|pus|leuk|epithel|\bep\.?\s*cells?\b/i;
 const URINE_COUNT_VALUE = /^\d+(\.\d+)?(\s*-\s*\d+(\.\d+)?)?$/;
 function qualRowIsQuiet(name, v) {
   if (!v || QUAL_NEGATIVE.test(v)) return true;
@@ -1114,6 +1114,9 @@ export async function readPage(src, label, upright = uprightImage, read = readIm
 // ============================================================
 // [۱۱] تبدیل خروجی OCR به متن برای مرحله تحلیل
 // ============================================================
+// P252 (37cd815e): سرتیترِ بخشِ آزمایشگاهی («C.B.C»، «Biochemistry»، «Urinalysis»…) وقتی مقدار ندارد ردیفِ ناخوانا نیست.
+const EMPTY_SECTION_HEADER_RE = /^(?:c\.?\s*b\.?\s*c\.?|complete\s+blood\s+count|hematology|haematology|biochemistry|clinical\s+chemistry|chemistry|urinalysis|urine\s+analysis|u\s*\/\s*a|stool\s+exam(?:ination)?|s\s*\/\s*e|hormones?|endocrinology|serology|immunology|coagulation|lipid\s+profile|liver\s+function(?:\s+tests?)?|kidney\s+function(?:\s+tests?)?|thyroid\s+(?:panel|function(?:\s+tests?)?)|electrolytes?|microbiology|هماتولوژی|بیوشیمی|آزمایش\s*(?:خون|ادرار|مدفوع)|هورمون(?:\s*شناسی)?|سرولوژی|ایمونولوژی|انگل\s*شناسی|میکروب\s*شناسی)\s*[:.]?$/i;
+
 // export فقط برای T29 (job fff90f58).
 export function ocrToText(ocr) {
   if (!ocr || !Array.isArray(ocr.tests)) return { text: "", warnings: [] };
@@ -1126,7 +1129,9 @@ export function ocrToText(ocr) {
 
     // job fff90f58 (E2): «---.-» (جای‌نگهدارِ دستگاه) هم مثلِ خالی ناخواناست — همان قاعدهٔ adapter.js.
     if (t.value === null || t.value === undefined || t.value === "" || isPlaceholderValue(t.value)) {
-      warnings.push(`${t.name}: مقدار خوانا نبود و در تحلیل لحاظ نشد.`);
+      if (!EMPTY_SECTION_HEADER_RE.test(String(t.name).trim())) {
+        warnings.push(`${t.name}: مقدار خوانا نبود و در تحلیل لحاظ نشد.`);
+      }
       continue;
     }
 
@@ -1204,6 +1209,11 @@ export function fixShiftedDiffRefs(tests) {
     const pct = rows.find((x) => x !== t && isPctRow(x) && diffBase(x.name) === base);
     if (pct && (!pct.reference || /^[\s—-]*$/.test(String(pct.reference)))) pct.reference = t.reference;
     t.reference = "";
+  }
+  // P252 (89126db4): پس از جابه‌جاییِ بازهٔ ٪→# (T27)، هر بازهٔ شیفت‌خوردهٔ باقی‌مانده در بلوک افتراقی پاک می‌شود.
+  const shiftedIdx = detectShiftedDiffRowIndices(rows);
+  for (const idx of shiftedIdx) {
+    if (rows[idx]) rows[idx].reference = "";
   }
   return rows;
 }
@@ -1381,6 +1391,16 @@ const analyzeHandler = async (req, res) => {
             "لطفاً فقط صفحات یک برگه آزمایش را با هم آپلود کنید.",
           code: "PATIENT_MISMATCH",
           detail: merged.mismatch,
+        });
+      }
+
+      // P252 (8fe849a4/e29c7c82 و f3a159bb/67008270): اگر سند اصلاً برگهٔ آزمایش نیست، پیش از پرسشِ
+      //   ناسازگاری سن/جنسیت رد شود تا کاربر یک بار OCR اضافی پرداخت نکند و بعد تازه NOT_LAB_SHEET بگیرد.
+      if (merged.notLabSheet && !ocrToText({ tests: merged.tests, unreadable_notes: merged.unreadableNotes }).text) {
+        return res.status(422).json({
+          error: "این سند برگهٔ آزمایش نیست (مثلاً گزارشِ پاتولوژی، کولونوسکوپی یا سونوگرافی). آزمایار اپ فقط برگهٔ آزمایش (مثلِ خون و ادرار) را تفسیر می‌کند؛ این گزارش را به پزشکِ خود نشان دهید.",
+          code: "NOT_LAB_SHEET",
+          failed_pages: merged.failedPages,
         });
       }
 

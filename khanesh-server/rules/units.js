@@ -239,6 +239,8 @@ export function normUnit(u) {
   for (const [re, en] of FA_UNITS) if (re.test(s)) return en;
   // P110-ج (برگهٔ واقعی): «micg/dl» (T4) و «microg/dl» همان mcg ⇒ µg/dL؛ پیش‌تر ناشناخته بود و واحد «چاپ‌نشده» گزارش می‌شد.
   s = s.replace(/^(micg|microg(?:ram)?s?)(?=\/)/, 'mcg');
+  // P252: «/Lit», «/Liter», «/Litre» در همهٔ خانواده‌های واحدی (/L) یکسان نرمال می‌شوند (مثلاً TSH mIU/Lit).
+  s = s.replace(/\/lit(?:er|re)?s?$/, '/l');
   s = s.replace(/^(mg|g|µg|μg|ug|mcg|ng|pg)\/di$/, '$1/dl')
     .replace(/^(mg|g|µg|μg|ug|mcg|ng|pg)(dl|ml)$/, '$1/$2')
     .replace(/^(mmol|µmol|μmol|umol|nmol|pmol)l$/, '$1/l');

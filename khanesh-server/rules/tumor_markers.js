@@ -107,7 +107,7 @@ function ageBands(s) {
   // و جلوگیری از مخلوط شدن عدد مقدار یا ردیف مجاور با بازهٔ سنی).
   const lead = s.slice(0, headers[0].index).trim();
   if (/\d/.test(lead)) return null;
-  if (lead && !/^(?:age|ages|سن|male|men|مرد|female|women|زن|reference|ref|normal|محدوده)?\s*:?$/i.test(lead)) return null;
+  if (lead && !/^(?:(?:adult|adults|بزرگسال(?:ان)?)\s+)?(?:age|ages|سن|male|males|men|مرد(?:ان)?|female|females|women|زن(?:ان)?|adult|adults|بزرگسال(?:ان)?|reference|ref|normal|محدوده)?(?:\s*[:;：\-–—]\s*)*$/i.test(lead)) return null;
 
   const out = [];
   for (let i = 0; i < headers.length; i++) {

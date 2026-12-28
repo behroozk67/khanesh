@@ -20,7 +20,7 @@ export function scrub(s) {
 
 // ردیفی که برچسبش هویتی است (اگر OCR آن را به‌عنوانِ «آزمایش» خوانده باشد) کلاً حذف می‌شود.
 // سن و جنس مجازند و عمداً اینجا نیستند (Sex Hormone Binding Globulin هم نباید بیفتد).
-const IDENTITY_LABEL = /نام|ملی|پزشک|بیمار|شماره|موبایل|تلفن|آدرس|پذیرش|بیمه|رهگیری|تولد|\b(name|national|doctor|dr|patient|tel|phone|mobile|address|insurance|birth|dob|id)\b/i;
+const IDENTITY_LABEL = /نام|ملی|پزشک|بیمار|شماره|موبایل|تلفن|آدرس|پذیرش|بیمه|رهگیری|تولد|\b(name|national|doctor|(?<!hla[-\s])dr|patient|tel|phone|mobile|address|insurance|birth|dob|id)\b/i;
 
 // فقط کلیدِ داخلیِ موتور (با «_»، مثل NEUT_ABS و GLU_F) که روی هیچ برگه‌ای چاپ نمی‌شود خطاست (N8).
 // اختصارِ استانداردی که برگه هم چاپ می‌کند (ALP، FT4، HGB) را خودِ موتور عمداً می‌نویسد («آنزیم ALP»، «هورمون تیروئید (FT4)»).
