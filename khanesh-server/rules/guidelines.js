@@ -963,6 +963,47 @@ export const GUIDELINES = {
       'M = 1 − exp(−1.51714 × exp(xb) / 0.0076927)؛ بدونِ این مرحله معادلهٔ چاپ‌شده حل‌شدنی نیست. ' +
       '⚠️ بعضی بازنویسی‌ها 0.090165 دارند و اختلافشان در ۴۰ سالگی ≈ ۲ سال است.',
   },
+
+  // ---- فلوسیتومتری و ایمونوفنوتایپینگ (P253) ----
+  WHO_HAEM5_2022: {
+    org: 'WHO',
+    fa: 'طبقه‌بندی ویرایش پنجم سازمان جهانی بهداشت — تومورهای هماتولنفوئید (۲۰۲۲)',
+    title: 'The 5th edition of the World Health Organization Classification of Haematolymphoid Tumours (Khoury et al. & Alaggio et al., Leukemia 2022;36:1703-1748)',
+    year: 2022,
+    url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9296660/',
+    access: 'open',
+    scope: 'تعریف رده‌های سلولی (B: CD19+CD10/CD22/CD79a؛ T: CD3+CD2/CD4/CD5/CD7/CD8؛ میلوئید/مونوسیتی: MPO/CD13/CD33/CD11b/CD14/CD15/CD64؛ نابالغ: CD34/CD117/TdT) و آستانه‌های بلاست (۵–۱۹٪ و ≥۲۰٪)',
+  },
+
+  ELN_AML_2022: {
+    org: 'ELN',
+    fa: 'شبکهٔ اروپایی لوسمی (ELN 2022) — تشخیص و مدیریت لوسمی حاد میلوئیدی',
+    title: 'Diagnosis and management of AML in adults: 2022 recommendations from an international expert panel on behalf of the ELN (Döhner et al., Blood 2022;140:1345-1377)',
+    year: 2022,
+    url: 'https://ashpublications.org/blood/article/140/12/1345/485817/',
+    access: 'open',
+    scope: 'پنل ایمونوفنوتایپینگ فلوسیتومتری، آستانهٔ ۲۰٪ بلاست، و الزام تلفیق گزارش فلوسیتومتری با لام خون/مغز استخوان، CBC و ژنتیک',
+  },
+
+  EUROFLOW_2012: {
+    org: 'EuroFlow',
+    fa: 'کنسرسیوم EuroFlow — پنل‌های استاندارد آنتی‌بادی فلوسیتومتری',
+    title: 'EuroFlow antibody panels for standardized n-dimensional flow cytometric immunophenotyping of normal, reactive and malignant leukocytes (van Dongen et al., Leukemia 2012;26:1908-1975)',
+    year: 2012,
+    url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3437410/',
+    access: 'open',
+    scope: 'گروه‌بندی استاندارد نشانگرهای سطحی و سیتوپلاسمی CD در رده‌های بنیادی، B، T/NK، میلوئید/مونوسیتی و پلاسماسل',
+  },
+
+  BETHESDA_FLOW_2006: {
+    org: 'Bethesda / ICCS',
+    fa: 'توصیه‌های اجماعی بتسدا و انجمن بین‌المللی سیتومتری بالینی (ICCS)',
+    title: '2006 Bethesda International Consensus Recommendations on the Immunophenotypic Analysis of Hematolymphoid Neoplasia by Flow Cytometry (Wood et al., Cytometry Part B 2007;72B Suppl 1:S14-S22)',
+    year: 2007,
+    url: 'https://pubmed.ncbi.nlm.nih.gov/17803188/',
+    access: 'open',
+    scope: 'اصول گزارش‌دهی فلوسیتومتری، وابستگی درصدها به نوع نمونه و گیت (CD45 vs SSC)، کلونالیتی کاپا/لامبدا و نسبت CD4/CD8',
+  },
 };
 
 /** یک شناسهٔ منبع → رکورد. شناسهٔ ناشناس → null (نه پرتاب خطا؛ متن نباید بشکند). */

@@ -207,7 +207,8 @@ export function rubellaRead(raw, reference) {
  */
 export function abVerdict(value, cmp, reference, sexHint = null) {
   if (!reference) return "unknown";
-  const c = labelledCuts(reference, "positive|reactive|مثبت", "negative|non[- ]?reactive|منفی");
+  // P253 (7babd884): «Normal<12; Equivocal 12-18; Positive >18» — برچسب «Normal/طبیعی» هم مرز منفی/طبیعی است.
+  const c = labelledCuts(reference, "positive|reactive|مثبت", "negative|non[- ]?reactive|normal|منفی|طبیعی");
   let pos = c.pos, neg = c.neg;
   if (!pos && !neg) {
     const pr = parseReference(reference, sexHint);
@@ -239,9 +240,9 @@ export function abVerdict(value, cmp, reference, sexHint = null) {
 export function cleanPrintedRef(raw) {
   const s0 = String(raw ?? "").trim();
   if (!s0) return "";
-  // P249: مرجعِ دارای برچسبِ مثبت+منفی («Positive: >=20; Negative: <20» یا «Nonreactive < 1; Reactive >= 1»)
-  //   نباید به یکی از دو نیمه («Positive: >=20») بریده شود؛ هر دو سر باید دست‌نخورده بمانند.
-  if (/(?<![a-z])(?:positive|reactive|مثبت|واکنش[‌ ]?گر)/i.test(s0) && /(?:non[- ]?reactive|negative|منفی|غیر\s*واکنش[‌ ]?گر)/i.test(s0)) {
+  // P249 / P253: مرجعِ دارای برچسبِ مثبت+منفی/طبیعی («Positive: >=20; Negative: <20» یا «Normal<12; Equivocal 12-18; Positive >18»)
+  //   نباید به یکی از دو نیمه بریده شود؛ هر دو سر باید دست‌نخورده بمانند.
+  if (/(?<![a-z])(?:positive|reactive|مثبت|واکنش[‌ ]?گر)/i.test(s0) && /(?:non[- ]?reactive|negative|normal|منفی|طبیعی|غیر\s*واکنش[‌ ]?گر)/i.test(s0)) {
     return s0;
   }
   if (parseReference(s0, null)) return s0;
@@ -263,7 +264,7 @@ export function numericCutVerdict(raw, reference) {
   if (!reference) return "unknown";
   const q = qualState(faDigits(raw));
   if (q.state !== "num") return "unknown";
-  const c = labelledCuts(reference, "positive|pos|reactive|مثبت|واکنش ?گر", "negative|neg|non[- ]?reactive|منفی|غیر ?واکنش ?گر");
+  const c = labelledCuts(reference, "positive|pos|reactive|مثبت|واکنش ?گر", "negative|neg|non[- ]?reactive|normal|منفی|طبیعی|غیر ?واکنش ?گر");
   if (c.pos || c.neg) {
     if (q.cmp === "<" || q.cmp === "≤") {
       const negLine = c.neg ?? (c.pos ? { op: c.pos.op === ">" ? "≤" : "<", cut: c.pos.cut } : null);

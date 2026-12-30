@@ -146,9 +146,13 @@ function surfaceForms(key, name) {
  * @param {object}   names        نگاشتِ کلید→نام (پیش‌فرض FA_NAMES)
  * @returns {string} همان متن، منهای جمله‌های ادعای کاذب
  */
-export function stripUnmeasuredClaims(text, measuredKeys, names = FA_NAMES) {
+export function stripUnmeasuredClaims(text, measuredKeys, names = FA_NAMES, allowedText = "") {
   if (!text) return text ?? "";
   const measured = new Set(measuredKeys ?? []);
+  // P253 (fcafd2d0): واژه‌هایی که خودِ یافته‌های فعالِ موتور در headline/must_say آورده‌اند
+  // (مثل «ذخیره آهن» / «کمبود آهن» وقتی فقط فریتین روی برگه بوده و IRON سرم نبوده)
+  // ادعای اختراعی مدل نیستند و نباید باعث حذف جملهٔ خلاصه یا تفسیر شوند.
+  const allowedNorm = allowedText ? ` ${normalizeFa(allowedText)} ` : "";
 
   // فقط کلیدهایی که *نامِ* قابلِ تطبیق دارند. کلیدِ بدونِ نام در FA_NAMES
   // اصلاً نباید در متن باشد (کلاسِ N8) و اینجا هم قضاوتش نمی‌کنیم.
@@ -166,6 +170,9 @@ export function stripUnmeasuredClaims(text, measuredKeys, names = FA_NAMES) {
     if (hit.some(({ key }) => measured.has(key))) return true;
     const unmeasured = hit.filter(({ key }) => !measured.has(key));
     if (!unmeasured.length) return true;
+    if (allowedNorm && unmeasured.every(({ forms }) => forms.some((f) => norm.includes(` ${f} `) && allowedNorm.includes(` ${f} `)))) {
+      return true;
+    }
 
     // ⚠️ نامِ دو تستِ هم‌خانواده می‌تواند تا یک واژه به هم نزدیک باشد:
     //    «قند خون» (GLU_RANDOM) و «قند ناشتا» (GLU_F). اگر برگه فقط قند ناشتا

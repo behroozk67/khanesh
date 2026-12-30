@@ -165,7 +165,7 @@ export function engineContext(engineOut, patternOut) {
 
 // ردیفِ کیفیِ ادرار که «چیزی دیده شد» می‌گوید. منفی/صفر/طبیعی نه؛ pH و وزنِ مخصوصِ عددی هم نه (اندازه‌اند، نه یافته).
 // بندِ ۵ (LIS ۲۰۲۶-۱۰-۰۶): «Urine Culture (No growth)» «چیزی نشان می‌دهد» نامیده می‌شد — کشتِ بی‌رشد منفی است.
-const QUAL_NEGATIVE = /^\s*(neg|negative|nil|none|absent|not\s*(seen|detected)|normal|trace\s*neg|no\s*growth|بدون\s*رشد|رشد\s*نکرد|منفی|ندارد|دیده\s*نشد|طبیعی|-|0|0\s*-\s*[0-2])\s*$/i;
+const QUAL_NEGATIVE = /^\s*(neg|negative|-ve|nil|none|absent|not\s*(seen|detected|found)|undetected|non[\s-]*reactive|normal|trace\s*neg|no\s*growth|بدون\s*رشد|رشد\s*نکرد|منفی|ندارد|(?:دیده|مشاهده)\s*نشد|طبیعی|-|0|0\s*-\s*[0-2])\.?\s*$/i;
 // نامِ ردیف → واژهٔ فارسی‌ای که یافتهٔ مربوط به آن در متنش می‌آورد. ردیفی که در متنِ هیچ یافته‌ای نیامده «توضیح داده نشد» است.
 const QUAL_WORDS = [
   // P220 (S31): «ظاهرِ ادرار کدر» وقتی یافتهٔ عفونت کدر بودن را گفته، «توضیح‌داده‌نشده» نیست.
@@ -183,7 +183,7 @@ const QUAL_WORDS = [
   [/nitrit/i, /نیتریت/], [/leuk|w\.?b\.?c\.?|pus/i, /گلبول سفید|لکوسیت|چرک|عفونت/], [/r\.?b\.?c\.?|blood|hgb|hemo/i, /خون|گلبول قرمز/],
   [/protein|alb/i, /پروتئین|آلبومین/], [/glu|sugar/i, /قند/], [/keton/i, /کتون/], [/gravity|\bsg\b/i, /وزن مخصوص|غلظت/],
   [/bili/i, /بیلی/], [/urobil/i, /اوروبیلینوژن/], [/cast/i, /سیلندر/], [/crystal|oxalat|urat/i, /کریستال/],
-  [/epithel|\bep\.?\s*cells?\b/i, /اپیتلیال|سنگفرشی|کلیه/], [/bacter/i, /باکتری/], [/yeast|candida/i, /قارچ|مخمر/],
+  [/epithel|\bepi?\.?\s*cells?\b|(?<=^|\s)ep(?=\s|\/|$)/i, /اپیتلیال|سنگفرشی|کلیه/], [/bacter/i, /باکتری/], [/yeast|candida/i, /قارچ|مخمر/],
 ];
 
 /**
@@ -203,7 +203,7 @@ const COMBINED_URINE_ROW = /^urine\s|leukocyte\s*esterase|^nitrit|^bacteri/i;
 const URINE_LOOK_FA = { "Urine Color": "رنگِ ادرار", "Urine Appearance": "ظاهرِ ادرار" };
 const URINE_LOOK_NORMAL = /^((pale|light|dark)[\s-]*)?yellow$|^straw$|^colou?rless$|^(semi[\s-]*)?clear$|^(زرد|زرد\s*روشن|زرد\s*پررنگ|کم‌?رنگ|بی‌?رنگ|شفاف|نیمه\s*شفاف)$/i;
 // ردیفِ شمارشِ میکروسکوپیِ ادرار با عدد یا بازه («1-2»): قاعده‌های ادرار آن را می‌خوانند؛ اگر یافته‌ای نساختند، موتور آن را غیرعادی ندید.
-const URINE_COUNT_ROW = /w\.?b\.?c\.?|r\.?b\.?c\.?|pus|leuk|epithel|\bep\.?\s*cells?\b/i;
+const URINE_COUNT_ROW = /w\.?b\.?c\.?|r\.?b\.?c\.?|pus|leuk|epithel|\bepi?\.?\s*cells?\b|(?<=^|\s)ep(?=\s|\/|$)/i;
 const URINE_COUNT_VALUE = /^\d+(\.\d+)?(\s*-\s*\d+(\.\d+)?)?$/;
 function qualRowIsQuiet(name, v) {
   if (!v || QUAL_NEGATIVE.test(v)) return true;
@@ -739,7 +739,7 @@ const OCR_PROMPT = `تو یک استخراج‌کنندهٔ دقیق داده ا
   "not_lab_sheet": false
 }
 
-not_lab_sheet فقط وقتی true است که در کلِ سند هیچ ردیفِ آزمایشی نیست و سند چیزِ دیگری است (مثلاً گزارشِ پاتولوژی، پاپ‌اسمیر/سیتولوژی، کولونوسکوپی، آندوسکوپی، سونوگرافی، رادیولوژی، نوار عصب و عضله EMG/NCS یا نسخه). اگر سند هم ردیفِ آزمایش دارد و هم گزارشِ دیگری، ردیف‌ها را مثلِ همیشه بخوان و false بگذار.
+not_lab_sheet فقط وقتی true است که در کلِ سند هیچ ردیفِ آزمایشی نیست و سند چیزِ دیگری است (مثلاً گزارشِ پاتولوژی، پاپ‌اسمیر/سیتولوژی، کولونوسکوپی، آندوسکوپی، سونوگرافی، رادیولوژی، سی‌تی‌اسکن، سی‌تی‌آنژیوگرافی کرونر یا Calcium Score، ام‌آرآی، اکوکاردیوگرافی، ماموگرافی، سنجش تراکم استخوان DEXA، نوار عصب و عضله EMG/NCS یا نسخه). در این موارد آرایهٔ tests را خالی ([]) و not_lab_sheet را true بگذار. اگر سند هم ردیفِ آزمایش دارد و هم گزارشِ دیگری، ردیف‌ها را مثلِ همیشه بخوان و false بگذار.
 flag یکی از "H" | "L" | null است.
 confidence یکی از "high" | "low" است.`;
 
@@ -1114,8 +1114,24 @@ export async function readPage(src, label, upright = uprightImage, read = readIm
 // ============================================================
 // [۱۱] تبدیل خروجی OCR به متن برای مرحله تحلیل
 // ============================================================
-// P252 (37cd815e): سرتیترِ بخشِ آزمایشگاهی («C.B.C»، «Biochemistry»، «Urinalysis»…) وقتی مقدار ندارد ردیفِ ناخوانا نیست.
-const EMPTY_SECTION_HEADER_RE = /^(?:c\.?\s*b\.?\s*c\.?|complete\s+blood\s+count|hematology|haematology|biochemistry|clinical\s+chemistry|chemistry|urinalysis|urine\s+analysis|u\s*\/\s*a|stool\s+exam(?:ination)?|s\s*\/\s*e|hormones?|endocrinology|serology|immunology|coagulation|lipid\s+profile|liver\s+function(?:\s+tests?)?|kidney\s+function(?:\s+tests?)?|thyroid\s+(?:panel|function(?:\s+tests?)?)|electrolytes?|microbiology|هماتولوژی|بیوشیمی|آزمایش\s*(?:خون|ادرار|مدفوع)|هورمون(?:\s*شناسی)?|سرولوژی|ایمونولوژی|انگل\s*شناسی|میکروب\s*شناسی)\s*[:.]?$/i;
+// P252 / P253 (37cd815e، be0da353): سرتیترِ بخشِ آزمایشگاهی و کانال‌های نمودار دستگاه (WDF/WNR/WPC/PLT-F) وقتی مقدار ندارند ردیفِ ناخوانا نیستند.
+const EMPTY_SECTION_HEADER_RE = /^(?:c\.?\s*b\.?\s*c\.?|complete\s+blood\s+count|hematology|haematology|biochemistry|clinical\s+chemistry|chemistry|urinalysis|urine\s+analysis|u\s*\/\s*a|stool\s+exam(?:ination)?|s\s*\/\s*e|hormones?|endocrinology|serology|immunology|coagulation|lipid\s+profile|liver\s+function(?:\s+tests?)?|kidney\s+function(?:\s+tests?)?|thyroid\s+(?:panel|function(?:\s+tests?)?)|electrolytes?|microbiology|microscopic|macroscopic|physical|chemical|dipstick|wdf|wnr|wpc|plt-?f|ret|diff|scattergram|هماتولوژی|بیوشیمی|آزمایش\s*(?:خون|ادرار|مدفوع)|هورمون(?:\s*شناسی)?|سرولوژی|ایمونولوژی|انگل\s*شناسی|میکروب\s*شناسی)\s*[:.]?$/i;
+
+// P253 (d50dd3bd / dea8586d): تشخیص قطعی گزارش‌های تصویربرداری/رادیولوژی/پاتولوژی/اکو که با وجود ده‌ها ردیفِ جدولی
+// (مثل سی‌تی‌آنژیوگرافی کرونر و Calcium Score) هیچ تست آزمایشگاهی شناخته‌شده‌ای ندارند تا به‌جای no_engine با NOT_LAB_SHEET رد شوند.
+const NON_LAB_STRONG_RE = /\b(?:calcium\s*score|coronary|calcified\s*plaque|non-?calcified\s*plaque|left\s*main|left\s*anterior\s*descending|left\s*circumflex|right\s*coronary|descending\s*aorta|atelecta(?:tic|sis)|echocardiograph|ejection\s*fraction|\blvef\b|histopatholog|biopsy|colonoscop|endoscop|mammograph|sonograph|ultrasound|bone\s*mineral\s*density|\bdexa\b)\b/i;
+const NON_LAB_VESSEL_RE = /\b(?:stenosis|plaque|dominancy|lingula|proximal\s*portion|mid\s*portion|distal\s*portion|equiv\.?\s*mass|number\s*of\s*lesions|mg\s*caha|mild\s*cad|mitral\s*valve|aortic\s*valve|tricuspid\s*valve|pericardial\s*effusion|\b(?:lad|lcx|rca|lm|om1|pda|plv|rv\s*branch)\b)\b/i;
+export function looksLikeNonLabReport(tests = []) {
+  if (!Array.isArray(tests) || !tests.length) return false;
+  let strong = 0;
+  let vessel = 0;
+  for (const t of tests) {
+    const blob = `${t?.name ?? ""} ${t?.value ?? ""} ${t?.unit ?? ""}`;
+    if (NON_LAB_STRONG_RE.test(blob)) strong++;
+    if (NON_LAB_VESSEL_RE.test(blob)) vessel++;
+  }
+  return strong >= 2 || (strong >= 1 && vessel >= 2) || vessel >= 4;
+}
 
 // export فقط برای T29 (job fff90f58).
 export function ocrToText(ocr) {
@@ -1775,6 +1791,8 @@ const analyzeHandler = async (req, res) => {
       //   patterns_prenatal.js است، نه «تفسیر نشد». گارد T53.
       const hasPrenatal = Object.keys(engineCandidate.prenatal?.markers ?? {}).length > 0 ||
         Object.keys(engineCandidate.prenatal?.risk ?? {}).length > 0;
+      // P253: برگهٔ فلوسیتومتری (CD Markers) تست نمره‌دار ندارد ولی مالکش patterns_flow_cytometry.js است.
+      const hasFlow = (engineCandidate.flow?.markers?.length ?? 0) > 0;
       // specs/011 (N18، مسیریابی): برگهٔ فقط-ادرار (عکس یا دستی) هیچ تستِ نمره‌داری ندارد و به مسیرِ قدیم می‌افتاد —
       //   مدل خودش «خون در ادرار» را قضاوت می‌کرد. فقط وقتی در مسیرِ موتور می‌ماند که قاعده‌ای واقعاً یافته‌ای ساخت؛
       //   ردیفِ کیفیِ بی‌خواننده همان رفتارِ قبلی را دارد (نه «همه‌چیز طبیعی است»). گارد T37.
@@ -1787,7 +1805,17 @@ const analyzeHandler = async (req, res) => {
       routedByQual = ownedQual && engineCandidate.graded.length === 0;
       // بند ۵: همهٔ ردیف‌ها خوانده شد و منفی بود ⇒ مسیرِ موتور با نتیجهٔ «همه منفی»، نه «تفسیر نشد» (T59).
       const allReadNegative = engineCandidate.graded.length === 0 && qualAllReadNegative(engineCandidate, runPatterns(engineCandidate));
-      if (engineCandidate.graded.length === 0 && !ownedUngraded && !(engineCandidate.noRef?.length) && !hasHemostasis && !hasPrenatal && !ownedQual && !ownedSpecimen && !allReadNegative) {
+      if (engineCandidate.graded.length === 0 && !ownedUngraded && !(engineCandidate.noRef?.length) && !hasHemostasis && !hasPrenatal && !hasFlow && !ownedQual && !ownedSpecimen && !allReadNegative) {
+        // P253 (d50dd3bd / dea8586d): گزارش‌های رادیولوژی/سی‌تی‌آنژیوگرافی کرونر/اکوکاردیوگرافی که هیچ ردیفِ
+        // آزمایشگاهیِ شناخته‌شده‌ای ندارند به‌جای no_engine با 422 NOT_LAB_SHEET رد می‌شوند.
+        if (looksLikeNonLabReport(lastMergedOcr?.tests ?? [])) {
+          tr.finish({ path: "not_lab_sheet" });
+          return res.status(422).json({
+            error: "این سند برگهٔ آزمایش نیست (مثلاً گزارشِ پاتولوژی، کولونوسکوپی، سونوگرافی یا سی‌تی‌آنژیوگرافی). آزمایار اپ فقط برگهٔ آزمایش (مثلِ خون و ادرار) را تفسیر می‌کند؛ این گزارش را به پزشکِ خود نشان دهید.",
+            code: "NOT_LAB_SHEET",
+            failed_pages: pageInfo?.failed_pages ?? [],
+          });
+        }
         console.warn(
           "⚠️ موتور هیچ تستی را نگاشت نکرد — برگشت به مسیر قدیم. " +
           `نگاشت‌نشده: ${engineCandidate.unmapped.join(", ") || "—"}`
@@ -2126,6 +2154,14 @@ const analyzeHandler = async (req, res) => {
         const dropped = before - parsed.general_recommendations.length;
         if (dropped) console.warn(`${dropped} توصیه حذف شد — تست ممنوع برای این الگو`);
       }
+      // P253 (fcafd2d0): اگر هر تورِ حذفی جملهٔ آغازینِ summary را برداشت و جملهٔ باقیمانده خالی یا با ربط‌دهندهٔ معلق
+      // («همچنین…»، «علاوه بر این…») شروع شد، خلاصه از سرتیترهای قطعی موتور بازسازی می‌شود تا یافته‌های اصلی گم نشوند.
+      const DANGLING_SUMMARY_START = /^(?:همچنین|علاوه\s*بر\s*این|در\s*کنار\s*این|در\s*ضمن|افزون\s*بر\s*این|ضمناً|نیز\b|و\s+)/;
+      if (typeof parsed.summary === "string" && (!parsed.summary.trim() || DANGLING_SUMMARY_START.test(parsed.summary.trim()))) {
+        const rebuilt = buildEngineFallbackResult(engineOut, patternOut).summary;
+        tr.net("summary:danglingRebuild", parsed.summary, rebuilt, {});
+        parsed.summary = rebuilt;
+      }
     }
 
     // خروجی موتور — برای دیباگ و شفافیت
@@ -2281,11 +2317,12 @@ const analyzeHandler = async (req, res) => {
         ...(engineOut.noRef ?? []),
         ...Object.keys(engineOut.prenatal?.markers ?? {}),
       ])];
+      const allowedText = (patternOut?.findings ?? []).map((f) => `${f.headline ?? ""} ${f.must_say ?? ""}`).join(" ");
       for (const [k, v] of Object.entries(parsed)) {
         if (typeof v !== "string") continue;
         const after = k === "interpretation" && gt
-          ? gt.transform((t) => stripUnmeasuredClaims(t, measured)).render()
-          : stripUnmeasuredClaims(v, measured);
+          ? gt.transform((t) => stripUnmeasuredClaims(t, measured, undefined, allowedText)).render()
+          : stripUnmeasuredClaims(v, measured, undefined, allowedText);
         // ⚠️ این تور متن *حذف* می‌کند، برخلاف بقیه که اضافه می‌کنند. پس
         //    وقتی یک جملهٔ درست گم می‌شود، اینجا جای اولِ نگاه‌کردن است —
         //    و بدونِ ثبتِ before/after هیچ ردی از حذف نمی‌ماند.
@@ -2493,6 +2530,14 @@ const numbered = patternOut.findings.filter(
           bad.map((b) => b.match).join(" | "),
         );
         tr.net(`inventedDosage:${field}`, beforeInv, parsed[field], { signals: bad });
+      }
+      // P253 (fcafd2d0): اگر هر تورِ حذفی جملهٔ آغازینِ summary را برداشت و جملهٔ باقیمانده خالی یا با ربط‌دهندهٔ معلق
+      // («همچنین…»، «علاوه بر این…») شروع شد، خلاصه از سرتیترهای قطعی موتور بازسازی می‌شود تا یافته‌های اصلی گم نشوند.
+      const DANGLING_SUMMARY_START = /^(?:همچنین|علاوه\s*بر\s*این|در\s*کنار\s*این|در\s*ضمن|افزون\s*بر\s*این|ضمناً|نیز\b|و\s+)/;
+      if (typeof parsed.summary === "string" && (!parsed.summary.trim() || DANGLING_SUMMARY_START.test(parsed.summary.trim()))) {
+        const rebuilt = buildEngineFallbackResult(engineOut, patternOut).summary;
+        tr.net("summary:danglingRebuild", parsed.summary, rebuilt, {});
+        parsed.summary = rebuilt;
       }
     }
 

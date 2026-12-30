@@ -136,6 +136,33 @@ const has = (key) => Boolean(
 export function unitAllowed(key, unit) {
   const raw = String(unit ?? "").trim();
   if (!raw) return null;
+  // P253 (62056345): واحدهای هم‌ارزِ دوتایی با پرانتز — مثل «mEq/L (mmol/L)» برای سدیم/پتاسیم/کلر،
+  // «U/L (IU/L)» برای آنزیم‌ها یا «ng/mL (µg/L)» برای فریتین. فقط وقتی هر دو بخش برای همین کلید
+  // مجاز و هم‌مقیاس باشند (نه «mg/dL (mmol/L)» روی قند که دو مقیاس متفاوت دارد).
+  const dual = raw.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+  if (dual) {
+    const p1 = dual[1].trim(), p2 = dual[2].trim();
+    if (p1 && p2) {
+      const a1 = unitAllowed(key, p1);
+      const a2 = unitAllowed(key, p2);
+      if (a1 === true && a2 === true) {
+        if (UNIT_PROFILE[key]) {
+          const r1 = recognizedUnit(key, p1.replace(/⚠️?/g, ""));
+          const r2 = recognizedUnit(key, p2.replace(/⚠️?/g, ""));
+          if (r1 && r2 && r1.id === r2.id) return true;
+          return false;
+        }
+        const pr = PRINTED_ONLY_CONVERSIONS[key];
+        if (pr) {
+          const s1 = pr.si.test(famText(p1));
+          const s2 = pr.si.test(famText(p2));
+          return s1 === s2;
+        }
+        return true;
+      }
+      return false;
+    }
+  }
   if (checkCaseSensitiveTrap(raw, key)) return false;
   const u = famText(raw);
   const canon = clean(getUnit(key));

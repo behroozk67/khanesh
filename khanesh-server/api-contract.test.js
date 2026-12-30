@@ -2550,3 +2550,69 @@ test("T252 (8fe849a4/f3a159bb/37cd815e/5a8f1db8): سند غیرآزمایشگا�
   );
   assert.deepEqual(uq, []);
 });
+
+test("T253 (d50dd3bd/fcafd2d0/df5974c9/97d2abc9/aeced8c0/be0da353): سی‌تی‌آنژیوگرافی NOT_LAB_SHEET، محافظ خلاصهٔ معلق، فلوسیتومتری در API، و EP/Negative.", async () => {
+  // ۱) گزارش سی‌تی‌آنژیوگرافی کرونر و Calcium Score حتی با not_lab_sheet:false از OCR باید 422 NOT_LAB_SHEET بدهد
+  llmPayload = {
+    tests: [
+      { name: "Left main coronary", value: "Calcified plaque with minimal stenosis" },
+      { name: "LAD - Proximal portion", value: "Calcified plaque with mild stenosis" },
+      { name: "LM - Calcium Score", value: "0.5" },
+      { name: "TOTAL - Calcium Score", value: "20" },
+      { name: "Results", value: "Mild CAD" },
+    ],
+    patient: { sex: "مرد", age: "55 سال" },
+    unreadable_notes: [],
+    not_lab_sheet: false,
+  };
+  llmRawContent = null;
+  const rCt = await realFetch(`${baseUrl}/api/analyze`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      imageDataUrls: ["data:image/png;base64,iVBORw0KGgo="],
+      patient: { sex: "مرد", age: "55 سال" },
+    }),
+  });
+  const ctBody = await rCt.json();
+  assert.equal(rCt.status, 422, JSON.stringify(ctBody));
+  assert.equal(ctBody?.code, "NOT_LAB_SHEET");
+
+  // ۲) برگهٔ فلوسیتومتری (df5974c9) باید با موتور و الگوی flow_cytometry_panel تفسیر شود (نه differential_without_wbc و نه no_engine)
+  const flowRes = await analyzePhotoSays("گزارش فلوسیتومتری خوانده شد.", [
+    { name: "Granulocytes (%)", value: "46", unit: "%" },
+    { name: "Monocytes (%)", value: "4", unit: "%" },
+    { name: "Lymphocytes (%)", value: "50", unit: "%" },
+    { name: "CD34", value: "Neg" },
+    { name: "CD117", value: "Neg" },
+    { name: "CD10", value: "Neg" },
+    { name: "CD4", value: "25", unit: "%" },
+    { name: "CD8", value: "18", unit: "%" },
+    { name: "CD19", value: "21", unit: "%" },
+    { name: "CD20", value: "21", unit: "%" },
+    { name: "CD13", value: "20", unit: "%" },
+    { name: "CD33", value: "20", unit: "%" },
+  ]);
+  assert.equal(flowRes.status, 200, JSON.stringify(flowRes.body));
+  assert.ok(flowRes.body._engine, "فلوسیتومتری باید در مسیر موتور اجرا شود");
+  assert.ok(flowRes.body._engine.patterns?.includes("flow_cytometry_panel"));
+  assert.ok(!flowRes.body._engine.patterns?.includes("differential_without_wbc"));
+
+  // ۳) محافظ خلاصهٔ معلق (fcafd2d0): اگر خلاصه با «همچنین…» آغاز شد، از سرتیترهای قطعی موتور بازسازی شود
+  const dangRes = await analyzePhotoSays("همچنین سطح ویتامین D کمی کمتر از حد مطلوب است.", [
+    { name: "Ferritin", value: "12.9", unit: "ng/mL", reference: "10-100" },
+    { name: "TSH", value: "9.5", unit: "uIU/ml", reference: "0.4-5.5" },
+    { name: "Free T4", value: "1.2", unit: "ng/dL", reference: "0.7-1.8" },
+    { name: "25 OH Vitamin D", value: "29.1", unit: "ng/ml", reference: "30-100" },
+  ], { sex: "F", age: 20 });
+  assert.equal(dangRes.status, 200, JSON.stringify(dangRes.body));
+  assert.doesNotMatch(dangRes.body.summary, /^همچنین/, "خلاصه هرگز نباید با «همچنین…» معلق بماند");
+  assert.match(dangRes.body.summary, /آهن|تیروئید/, "یافته‌های اصلی this_week باید در خلاصه باشند");
+
+  // ۴) unreadQualRows برای Urine Glucose (Negative.) و Urine EP (1-2) و ocrToText برای WDF
+  const { ocrToText, unreadQualRows, looksLikeNonLabReport } = await import("./server.js");
+  assert.deepEqual(unreadQualRows({ qual: { "Urine Glucose": "Negative.", "Urine EP": "1-2" } }, { findings: [] }, { onlyUrineDipstick: true }), []);
+  const otWdf = ocrToText({ tests: [{ name: "WDF", value: "" }, { name: "WBC", value: "6.2", unit: "10*3/uL" }] });
+  assert.ok(!otWdf.warnings.some((w) => /WDF/.test(w)));
+  assert.equal(looksLikeNonLabReport([{ name: "Plasma Direct Renin (Upright)", value: "120.2", unit: "pg/mL" }]), false);
+});

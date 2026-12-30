@@ -495,9 +495,18 @@ export const REFERENCE_DECISIVE_RATIO = 1.5;   // ریاضی، نه بالینی
 /** آیا واحدِ چاپ‌شده یکی از سیستم‌های این کلید است؟ (اگر آری، adapter همان راهِ امروز را می‌رود) */
 export function recognizedUnit(key, unit) {
   const p = UNIT_PROFILE[key];
+  if (!p) return null;
+  const raw = String(unit ?? "").trim();
+  // P253: واحدِ هم‌ارزِ دوتایی در پرانتز (مثل «g/dL (gr/dL)» یا «ng/mL (µg/L)») فقط وقتی هر دو بخش یک سیستم بدهند.
+  const dual = raw.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+  if (dual) {
+    const r1 = recognizedUnit(key, dual[1].trim());
+    const r2 = recognizedUnit(key, dual[2].trim());
+    return r1 && r2 && r1.id === r2.id ? r1 : null;
+  }
   if (checkCaseSensitiveTrap(unit, key)) return null;
   const u = normUnit(unit);
-  if (!p || !u) return null;
+  if (!u) return null;
   return p.systems.find((s) => s.match(u)) ?? null;
 }
 

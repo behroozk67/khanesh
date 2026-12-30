@@ -263,7 +263,7 @@ export function valueSaysExplicitNeg(raw) {
 // N6: کیفی یک مجموعهٔ بسته از کلمه است، نه الگوی زیررشته (undetected ⊃ detected، «+/-» ⊃ «+»). کلِ مقدار باید جور شود.
 // specs/012: از patterns_coverage_gaps.js به این‌جا آمد (بی‌تغییر) تا patterns_serology.js هم همین یک فهرست را بخواند — دو فهرست drift می‌کنند.
 export function qualState(raw) {
-  const s = String(raw).toLowerCase().replace(/\s+/g, " ").trim();
+  const s = String(raw).toLowerCase().replace(/\s+/g, " ").trim().replace(/[.,;:،؛!]+$/, "").trim();
   if (/^(neg|negative|non[- ]?reactive|nonreactive|not[- ]?reactive|not[- ]?positive|not detected|undetected|nondetected|undetectable|not detectable|absent|nil|none|دیده[‌ ]?نشد|مشاهده[‌ ]?نشد|یافت[‌ ]?نشد|وجود ندارد|ندارد|منفی|غیر ?واکنش[‌ ]?گر|واکنش[‌ ]?گر نیست|مثبت نیست|نگاتیو|منفی است|-ve|-)$/.test(s)) return { state: "neg" };
   if (/^(pos|positive|reactive|detected|present|\+ve|repeat(?:ed)?[- ]reactive)$|^(مثبت|مثبت است|پوزیتیو|واکنش[‌ ]?گر|پازیتیو|\+{1,4}|[1-4]\+)$/.test(s)) return { state: "pos" };
   // «+/-»، «±»، مرزی، نامشخص: نه مثبت نه منفی — جدا از «unknown» تا خواننده‌ها نتوانند آن را مثبت بخوانند (N6)
@@ -1111,7 +1111,7 @@ function crystalAxis(e) {
 //    سلولِ سنگفرشیِ زیاد (≥۱۵ در میدانِ پربزرگ‌نمایی، یا «Many») یعنی نمونه هنگامِ جمع‌آوری آلوده شده.
 const RTEC_UPPER_HPF = 2;
 const SQUAMOUS_CONTAM_HPF = 15;
-const EPI_KEY_RE = /epithel|\bepi?\.?\s*cells?\b|اپی\s*تلیال|اپیتلیال|squam|سنگفرش|\brtec?\b|renal\s*tubular\s*cell/i;
+const EPI_KEY_RE = /epithel|\bepi?\.?\s*cells?\b|(?<=^|\s)ep(?=\s|\/|$)|اپی\s*تلیال|اپیتلیال|squam|سنگفرش|\brtec?\b|renal\s*tubular\s*cell/i;
 /** "renal_tubular" | "transitional" | "squamous" | null. برگه‌های ایرانی سنگفرشی را «Epithelial cells» می‌نویسند. */
 function epithelialKind(name) {
   const s = String(name);

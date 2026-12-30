@@ -160,7 +160,7 @@ const URINE_NEG_FA = {
   "leukocyte esterase": "لکوسیت استراز",
 };
 const URINE_ONLY_BARE_NEG = new Set(["nitrite", "urobilinogen", "leukocyte esterase"]);
-const URINE_NEG_VALUE = /^(neg(ative)?|nil|none|absent|not\s*(seen|detected)|normal|منفی|دیده\s*نشد|طبیعی|-)$/i;
+const URINE_NEG_VALUE = /^(neg(ative)?|-ve|nil|none|absent|not\s*(seen|detected|found)|undetected|non[\s-]*reactive|normal|منفی|ندارد|(?:دیده|مشاهده)\s*نشد|طبیعی|-)\.?$/i;
 function urineNegativeFa(engineOut) {
   const out = [];
   const seen = new Set();

@@ -30,6 +30,8 @@ import { routeSerology, isFecalBloodName, isHpyloriKey, isHpyloriIgmKey, autoKey
 import { detectOcrRowCopies, checkCrossFieldInvariants } from "./ocrInvariants.js";
 // P117: کانالِ مشاهده‌های توصیفیِ مدفوع (رنگ/قوام/بقایای غذایی/مخاط/خونِ آشکار/تخم/کیست).
 import { stoolFieldOf, STOOL_NEGATIVE_RE } from "./stool.js";
+// P253: کانالِ فلوسیتومتری و ایمونوفنوتایپینگ (CD Markers — WHO 5th / ELN 2022 / EuroFlow / Bethesda).
+import { detectFlowPages, flowClaim, parseFlowValue } from "./flow_cytometry.js";
 import { isPrenatalSheet, prenatalClaim, prenatalItem, parseRiskDenominator, parseRiskCategory, parseGaDays, parseNasalBone } from "./prenatal.js";
 import { specimenSheetEvidence, specimenClaim, BARE_FLUID_LOOKALIKES, UNIT_24H, fluidNamed } from "./specimen.js";
 import { parseSampleDate } from "./sampledate.js";
@@ -68,6 +70,7 @@ export const OBSERVED_SPELLINGS = {
   appereance: "Appearance",          // ۲۰۲۶-۱۲-۰۳، ادرار
   appearence: "Appearance",          // P251، املای رایج ادرار
   apperance: "Appearance",           // P251، املای رایج ادرار
+  appeerance: "Appearance",          // P253 (7babd884)، املای OCR ادرار
   glucoseinurine: "Urine Glucose",   // ۲۰۲۶-۱۲-۰۳ «Glucose in Urine»
   zin: "Zinc",                       // ۲۰۲۶-۱۲-۰۳ «zin 193 micg/dl» با بازهٔ چاپیِ روی
   billirubin: "Bilirubin",           // P251 (97c6e14a): غلط املایی رایج در ادرار و سرم
@@ -163,13 +166,18 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   img: "IMG_ABS", imgabs: "IMG_ABS", immaturegranulocytes: "IMG_ABS", imgpct: "IMG_PCT",
   plcc: "P_LCC", plcr: "P_LCR",
   neutrophilsabs: "NEUT_ABS", neutrophilabs: "NEUT_ABS", absneutrophil: "NEUT_ABS", absneutrophils: "NEUT_ABS",
-  absoluteneutrophil: "NEUT_ABS", absneut: "NEUT_ABS", absneu: "NEUT_ABS",
+  absoluteneutrophil: "NEUT_ABS", absoluteneutrophilcount: "NEUT_ABS", absoluteneutrophilscount: "NEUT_ABS",
+  absoluteneut: "NEUT_ABS", absoluteneutcount: "NEUT_ABS", absolutenocotrophilscount: "NEUT_ABS", absolutenocotrophilcount: "NEUT_ABS",
+  absneut: "NEUT_ABS", absneu: "NEUT_ABS",
   lymphocytesabs: "LYMPH_ABS", lymphocyteabs: "LYMPH_ABS", abslymphocyte: "LYMPH_ABS", abslymphocytes: "LYMPH_ABS",
   absolutelymphocytecount: "LYMPH_ABS", absolutelymphocytescount: "LYMPH_ABS", absolutelymphocytes: "LYMPH_ABS", lymphocytesabsolute: "LYMPH_ABS",
   abslymph: "LYMPH_ABS", abslym: "LYMPH_ABS", absolutelymphcount: "LYMPH_ABS", absolutelymph: "LYMPH_ABS",
   absmono: "MONO_ABS", absmon: "MONO_ABS", absolutemonocyte: "MONO_ABS", absolutemonocytecount: "MONO_ABS", absolutemonocytescount: "MONO_ABS", absolutemonocytes: "MONO_ABS", monocytesabs: "MONO_ABS",
+  absolutemono: "MONO_ABS", absolutemonocount: "MONO_ABS",
   abseos: "EOS_ABS", abseosi: "EOS_ABS", absoluteeosinophil: "EOS_ABS", absoluteeosinophilcount: "EOS_ABS", absoluteeosinophilscount: "EOS_ABS", absoluteeosinophils: "EOS_ABS", eosinophilsabs: "EOS_ABS",
+  absoluteeosin: "EOS_ABS", absoluteeosincount: "EOS_ABS", absoluteeoscount: "EOS_ABS",
   absbaso: "BASO_ABS", absbas: "BASO_ABS", absolutebasophil: "BASO_ABS", absolutebasophilcount: "BASO_ABS", absolutebasophilscount: "BASO_ABS", absolutebasophilicount: "BASO_ABS", absolutebasophils: "BASO_ABS", basophilsabs: "BASO_ABS",
+  absolutebaso: "BASO_ABS", absolutebasocount: "BASO_ABS",
   absolutebandcount: "BAND_ABS", absolutebandscount: "BAND_ABS",
   lymph: "LYMPH_PCT", lym: "LYMPH_PCT", lymphocyte: "LYMPH_PCT", lymphocytes: "LYMPH_PCT",
   totallymph: "LYMPH_PCT", totallymphocyte: "LYMPH_PCT", totallymphocytes: "LYMPH_PCT",
@@ -217,6 +225,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   "2hourglucose": "GLU_2H", "2hrglucose": "GLU_2H", glucose2hr: "GLU_2H", glucose2hour: "GLU_2H",
   glucose2hrpp: "GLU_2H", glucose2hpp: "GLU_2H", "2hrpp": "GLU_2H", bloodsugar2hpp: "GLU_2H",
   postprandialglucose: "GLU_2H", glucosepostprandial: "GLU_2H", ppbs: "GLU_2H",
+  bs120min: "GLU_2H", bs120minafterbreakfast: "GLU_2H", bs2hafterbreakfast: "GLU_2H", bs2hrafterbreakfast: "GLU_2H",
+  bloodsugar120min: "GLU_2H", bloodsugar120minafterbreakfast: "GLU_2H", bloodsugar2hafterbreakfast: "GLU_2H",
+  glucose120min: "GLU_2H", glucose120minafterbreakfast: "GLU_2H", bsafterbreakfast2h: "GLU_2H", "2hppafterbreakfast": "GLU_2H",
   "قندخون۲ساعته": "GLU_2H", "قندخون2ساعته": "GLU_2H", "قند۲ساعتبعدازغذا": "GLU_2H", "قند2ساعتبعدازغذا": "GLU_2H",
   // قندِ یک‌ساعتهٔ OGTT — بیرونِ بارداری معیاری ندارد ⇒ noRef (نام برده می‌شود، بی‌حکم)؛ در بارداری قاعدهٔ gestational_diabetes_range.
   gtt1h: "GLU_1H", gtt1hr: "GLU_1H", gtt1hour: "GLU_1H", ogtt1h: "GLU_1H", ogtt1hr: "GLU_1H", ogtt1hour: "GLU_1H",
@@ -263,8 +274,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   //    ۱۶.۲ دقیقاً همان ستونی است که PTH را از PTH-rP جدا می‌کند. نگاشتِ اشتباه
   //    یعنی هایپرکلسمیِ بدخیمی «پرکاریِ پاراتیروئید» خوانده شود.
   pth: "PTH", parathyroidhormone: "PTH", intactpth: "PTH", ipth: "PTH",
-  pthintact: "PTH", parathormone: "PTH", parathyrin: "PTH",
-  "pth-intact": "PTH", pthi: "PTH",
+  pthintact: "PTH", parathormone: "PTH", parathyrin: "PTH", pthi: "PTH",
   پاراتورمون: "PTH", هورمونپاراتیروئید: "PTH", پاراتیروئید: "PTH",
   // ── کلسیم ادرارِ ۲۴ ساعته ──
   // ⚠️ «calcium» تنها به CA (سرم) می‌رود؛ فقط نام‌هایی که صریحاً ادرار را
@@ -284,7 +294,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   alt: "ALT", sgpt: "ALT", altsgpt: "ALT",
   serumglutamicpyruvictransaminase: "ALT", serumglutamicpyruvictransaminasesgptalt: "ALT",
   "serumglutamicpyruvictransaminase:sgptalt": "ALT",
-  alkp: "ALP", alp: "ALP", alptotal: "ALP", alkptotal: "ALP", alkalineptotal: "ALP", alkalinepalptotal: "ALP", alkalinephosphatase: "ALP", alkalinephosphatasetotal: "ALP", totalalkalinephosphatase: "ALP", alkalinphosphatase: "ALP", alkalinephosphatasealk: "ALP", alkalinphosphatasealk: "ALP", alkalinephosphatasealkp: "ALP",
+  alkp: "ALP", alp: "ALP", alptotal: "ALP", alkptotal: "ALP", alkalineptotal: "ALP", alkalinepalptotal: "ALP", alkalinephosphatase: "ALP", alkalinephosphatasetotal: "ALP", totalalkalinephosphatase: "ALP", alkalinphosphatase: "ALP", alkalanphosphatase: "ALP", alkalainphosphatase: "ALP", alkalinephosphatas: "ALP", alkalinephosphatasealk: "ALP", alkalinphosphatasealk: "ALP", alkalinephosphatasealkp: "ALP",
   bilit: "BILI_T", bilid: "BILI_D",   // P111: املاي واقعیِ برگه («BILIT»/«BILID» چاپ می‌شود)
   ggt: "GGT", gammagt: "GGT", gamagt: "GGT",   // P111: «Gama GT» با یک m
   // P230: برگه‌ها نامِ بلند را هم چاپ می‌کنند («GAMMA GLUTAMYL TRANSFERASE»). بی‌این کلید، ردیف unmapped
@@ -389,7 +399,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   ft4: "FT4", freet4: "FT4",
   ft3: "FT3", freet3: "FT3",
   t3: "T3", totalt3: "T3", tt3: "T3",
-  antitpo: "ANTI_TPO", antitpoab: "ANTI_TPO", tpoab: "ANTI_TPO", tpoantibody: "ANTI_TPO", "anti-tpo": "ANTI_TPO", thyroidperoxidaseantibody: "ANTI_TPO", antithyroidperoxidaseantibody: "ANTI_TPO", antithyroidperoxidasetpoantibody: "ANTI_TPO", antithyroidperoxidaseab: "ANTI_TPO", antithyroidperoxidasetpoab: "ANTI_TPO", antithyroidperoxidase: "ANTI_TPO",
+  antitpo: "ANTI_TPO", antitpoab: "ANTI_TPO", tpoab: "ANTI_TPO", tpoantibody: "ANTI_TPO", thyroidperoxidaseantibody: "ANTI_TPO", antithyroidperoxidaseantibody: "ANTI_TPO", antithyroidperoxidasetpoantibody: "ANTI_TPO", antithyroidperoxidaseab: "ANTI_TPO", antithyroidperoxidasetpoab: "ANTI_TPO", antithyroidperoxidase: "ANTI_TPO",
   t4: "T4", totalt4: "T4", tt4: "T4",
   // «Total Thyroxine (T4) (CLIA)» روی برگهٔ زنده unmapped بود؛ «thyroxine» تنها عمداً نیست (FT4 نیست، T4 هم نباید حدس شود).
   // P252 (5a8f1db8): «Thyroxine (T4)» نامِ صریحِ T4 تام را کنارش دارد (FT4 نیست).
@@ -402,8 +412,8 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   cholesterole: "CHOL", cholestérol: "CHOL", کلسترول: "CHOL",
   // P113 (۲۰۲۶-۱۰-۲۷): برگه‌ها «HDL-chol/LDL-chol/VLDL-chol» چاپ می‌کنند (norm نقطه‌خط را می‌زد ⇒ hdlchol).
   //   بی‌این، LDL و HDLِ واقعیِ بیمار نادیده می‌رفت و در «تفسیر نشدند» می‌نشست (پنلِ چربیِ رانِ ۴۶).
-  hdl: "HDL", hdlc: "HDL", hdlcholesterol: "HDL", "hdl-c": "HDL", hdlcholestrol: "HDL", hdlchol: "HDL", hdlcholest: "HDL",
-  ldl: "LDL", ldlc: "LDL", ldlcholesterol: "LDL", "ldl-c": "LDL", ldlcholestrol: "LDL", ldlchol: "LDL", ldlcholest: "LDL",
+  hdl: "HDL", hdlc: "HDL", hdlcholesterol: "HDL", hdlcholestrol: "HDL", hdlchol: "HDL", hdlcholest: "HDL",
+  ldl: "LDL", ldlc: "LDL", ldlcholesterol: "LDL", ldlcholestrol: "LDL", ldlchol: "LDL", ldlcholest: "LDL",
   // P230: نامِ بلندِ «LOW DENSITY LIPOPROTEIN(LDL)» (برگه‌های واقعیِ ۲۰۲۶-۱۲-۰۶). بی‌این، LDL درجه‌بندی
   //   نمی‌شد و متنِ چربی می‌گفت «LDL روی این برگه نیست»، در حالی که همان ردیف با عدد چاپ شده بود.
   lowdensitylipoprotein: "LDL", lowdensitylipoproteinldl: "LDL",
@@ -423,7 +433,8 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   tg: "TG", triglyceride: "TG", triglycerides: "TG",
   triglicerde: "TG", triglicerid: "TG", triglicerides: "TG", trigliserid: "TG",
   triglycerid: "TG", تریگلیسیرید: "TG", تریگلیسرید: "TG",
-  ldh: "LDH",
+  ldh: "LDH", lactatdehydrogenase: "LDH", lactatdehydrogenaseldh: "LDH", lactatedehydrogenaseldh: "LDH", ldhlactatedehydrogenase: "LDH",
+  iidl: "HDL",
   haptoglobin: "HAPTO",
   pt: "PT", prothrombintime: "PT",
   ptpatient: "PT", patientpt: "PT",   // P109: «PT Patient» کنارِ «PT Control» (کنترل در کانالِ hemostasis است)
@@ -493,9 +504,9 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   plasmaosmolality: "OSM", plasmaosmolarity: "OSM",
   osmolalityserum: "OSM", osmolalityplasma: "OSM",
   osmserum: "OSM", sosm: "OSM",
-  "اسمولالیتهسرم": "OSM", "اسمولالیتهٔسرم": "OSM",
-  "اسمولاریتهسرم": "OSM", "اسمولاریتهٔسرم": "OSM",
-  "اسمولالیتهپلاسما": "OSM", "اسمولالیتهٔپلاسما": "OSM",
+  "اسمولالیتهسرم": "OSM",
+  "اسمولاریتهسرم": "OSM",
+  "اسمولالیتهپلاسما": "OSM",
   inr: "INR",
   esrfirsthour: "ESR",
 
@@ -528,6 +539,8 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   // فاکتور روماتوئید — هم شکل کمی (IU/mL) هم تیتر/کیفی
   rheumatoidfactor: "RF", rafactor: "RF", ralatex: "RF", rflatex: "RF",
   rfquantitative: "RF", rfquant: "RF", rhfactor: "RF",
+  rheumatoidfactorquantitative: "RF", rheumatoidfactorquant: "RF", rheumatoidfactorqualitative: "RF", rheumatoidfactorqual: "RF",
+  rfqualitative: "RF", rfqual: "RF",
   فاکتورروماتوئید: "RF", فاکتورروماتیسمی: "RF", رومافاکتور: "RF", آرافاکتور: "RF",
 
   crplatex: "CRP_Q", creactiveprotein: "CRP_Q", crpqualitative: "CRP_Q", crpqualitive: "CRP_Q",
@@ -597,6 +610,7 @@ export const NAME_MAP = {   // export فقط برای metamorphic.test.js (هم�
   plasmareninactivity: "RENIN_PRA", reninactivity: "RENIN_PRA", reninactivityplasma: "RENIN_PRA",
   "فعالیترنینپلاسما": "RENIN_PRA", "فعالیترنین": "RENIN_PRA",
   directrenin: "RENIN_DRC", directreninconcentration: "RENIN_DRC", drc: "RENIN_DRC", reninmass: "RENIN_DRC",
+  plasmadirectrenin: "RENIN_DRC", directreninplasma: "RENIN_DRC", serumdirectrenin: "RENIN_DRC", directreninserum: "RENIN_DRC",
   reninconcentration: "RENIN_DRC", "رنینمستقیم": "RENIN_DRC", "غلظتمستقیمرنین": "RENIN_DRC",
   aldosteronereninratio: "ARR_PRINTED", aldosteronetoreninratio: "ARR_PRINTED", arr: "ARR_PRINTED", pacpraratio: "ARR_PRINTED",
   "نسبتآلدوسترونبهرنین": "ARR_PRINTED",
@@ -884,6 +898,15 @@ function resolveAlias(key) {
   if (q) return q;
   // P202: «2 Hours Post Prandial» — جمعِ «hour» وسطِ نام است و قاعدهٔ s پایانی آن را نمی‌دید.
   const oneHour = key.replace(/([123])(hour|hr)s/, "$1$2");
+  // P253 (5320f8fd): پسوند وضعیت بدنی (Upright/Supine/Standing/Seated/Recumbent) روی آلدوسترون و رنین هویت آزمایش را عوض نمی‌کند.
+  const postureStripped = key.replace(/(?:upright|supine|standing|seated|sitting|recumbent|ambulatory|resting|rest)$/, "");
+  if (postureStripped !== key && ["ALDO", "RENIN_PRA", "RENIN_DRC"].includes(NAME_MAP[postureStripped])) {
+    return NAME_MAP[postureStripped];
+  }
+  // P253 (62056345): الگوی کلاسی قند ۲ ساعتهٔ بعد از غذا (مثلاً «BS (120 min) after breakfast»، «Glucose 2hr after meal»).
+  if (/^(?:bs|bloodsugar|glucose|sugar)(?:120min(?:utes?)?|2h(?:r|rs|our|ours)?)(?:after(?:breakfast|meal|food)|pp|postprandial)$/.test(key)) {
+    return "GLU_2H";
+  }
   if (oneHour !== key) return NAME_MAP[oneHour] ?? resolveAlias(oneHour);
   // جمعِ انگلیسی و «e» پایانیِ اختیاری: cholesterols → cholesterol
   if (key.endsWith("s") && NAME_MAP[key.slice(0, -1)]) return NAME_MAP[key.slice(0, -1)];
@@ -970,7 +993,7 @@ export function stripHisAffixes(key) {
 
 // ═══ specs/004 (FR-011): مخففِ دوحرفی فقط با واحدِ غلظتِ سرم/پلاسما ═══
 // «Cu»/«Zn» در کشت یا میکروسکوپیِ ادرار بی‌واحد یا /hpf می‌آیند؛ نگاشتِ غلط بدتر از نگاشت‌نکردن است (N2).
-const TRACE_CONC_UNIT = /^(µg|μg|ug|mcg|ng|mg)\/(dl|l|ml)$|^(µmol|μmol|umol|nmol)\/l$/;
+const TRACE_CONC_UNIT = /^(?:µg|μg|ug|ugr|mcg|mcgr|micg|micgr|micog|micogr|microg|microgr|micrograms?|ng|mg)\/(?:dl|l|ml)$|^(?:µmol|μmol|umol|micromol|nmol)\/l$/;
 const UNIT_GATED_ALIASES = { zn: "ZINC", cu: "COPPER", se: "SELENIUM" };
 
 // ═══ P111 (بازبینیِ ۲۰۲۶-۱۰-۲۰): ردیف‌های *مشتق* که برگه کنارِ اجزای خودشان چاپ می‌کند ═══
@@ -1027,6 +1050,9 @@ function derivedRowBases(rawName, key) {
 // «تفسیر نشدند» به بیمار نشان داده شود. فقط عبارت‌های صریح؛ هر جملهٔ دیگر همان مسیرِ unmapped را دارد.
 // P218: فقط کلِ نام (لنگرِ ^…$)؛ «CBC Comment» یا «Rh Antibody» دست نمی‌خورند.
 //   ⚠️ «Rh factor» عمداً نیست: NAME_MAP آن را RF (فاکتورِ روماتوئید) می‌خواند (گارد P218-3).
+// P253: تفکیکِ ردیفِ Rh factorِ کنار گروه خونی (Blood Group / ABO) از RF روماتوئید.
+const BLOOD_GROUP_ROW_RE = /^(?:blood\s*(?:group|type|typing)(?:\s*(?:&|and|\/|\+)?\s*rh)?(?:\s*\(?\s*abo\s*\/?\s*rh\s*\)?)?|abo(?:\s*blood)?\s*group(?:\s*(?:&|and|\/|\+)?\s*rh)?|abo(?:\s*(?:&|and|\/|\+)?\s*rh)?|گروه\s*خونی?(?:\s*و\s*rh)?)$/i;
+const RH_BLOOD_GROUP_VAL_RE = /^(?:pos(?:itive)?|neg(?:ative)?|\+|-|مثبت|منفی|rh\s*[+-])$/i;
 const NON_INTERPRETED_ROW_RE = /^(?:c\.?\s*b\.?\s*c\.?|complete\s+blood\s+count|blood\s*(?:group|type|typing)(?:\s*(?:&|and|\/|\+)?\s*rh)?(?:\s*\(?\s*abo\s*\/?\s*rh\s*\)?)?|abo(?:\s*blood)?\s*group(?:\s*(?:&|and|\/|\+)?\s*rh)?|abo(?:\s*(?:&|and|\/|\+)?\s*rh)?|rh(?:\s*(?:type|group|d))?|گروه\s*خونی?(?:\s*و\s*rh)?)$/i;
 const BOILERPLATE_RE =/بر\s*عهده|تفسیر\s*نتایج|نتیجه\s*آزمایش\s*فقط|فقط\s*جهت\s*اطلاع|جهت\s*اطلاع\s*پزشک|نظر\s*پزشک\s*معالج|interpreted\s*by|for\s*physician\s*use|results?\s*should\s*be\s*(correlated|interpreted)|this\s*report\s*is\s*not\s*a\s*diagnosis/i;
 
@@ -1404,6 +1430,17 @@ const BLOOD_ONLY_UNIT_RE = /^(g\/dl|fl|flt|flit|pg|(?:[x×*]?(?:10(?:\^|\*\*)?[3
 function isBloodOnlyUnit(unit) {
   return BLOOD_ONLY_UNIT_RE.test(String(unit ?? "").replace(/\s+/g, ""));
 }
+// P253: «W.B.C 7200 /ul (ref 4000-10500)» شمارشِ خونِ کامل است، نه پیوری ادرار؛ هرگز نباید به qual["Urine W.B.C"] منحرف شود.
+function isBloodCountRow(t, k) {
+  if (k !== "wbc" && k !== "rbc") return false;
+  if (sectionKind(t.section) === "urine" || /^(urine|ادرار)/.test(norm(t.name))) return false;
+  if (isBloodOnlyUnit(t.unit)) return true;
+  if (!rawCountUnit(t.unit)) return false;
+  const v = toNum(t.value);
+  if (v != null && v >= 1000) return true;
+  const pr = t.reference ? parseReference(t.reference, null) : null;
+  return (pr?.lo != null && pr.lo >= 1000) || (pr?.hi != null && pr.hi >= 2000);
+}
 
 /**
  * کدام صفحه‌ها «برگهٔ ادرارِ خالص»‌اند؟/**
@@ -1422,7 +1459,7 @@ const STOOL_PAGE_RE = /^(stool|feces|faeces|fecal|faecal|(fecal|faecal|stool)?ca
 //   ندارند و باید در «تفسیر نشدند» بنشینند، نه در ادرار یا CBC (N25/N4).
 //   پیش‌تر این فهرست جدا از AI_IDSِ سروالوژی نگه‌داری می‌شد و دو بار از هم جدا افتاد (N3).
 const STOOL_OTHER_ROW_RE = /^(calprotectin|fecalcalprotectin|faecalcalprotectin|stoolcalprotectin|calprotectinag|calprotectinagfecal|calprotectinagstool|fecalcalprotectinag|stoolcalprotectinag|colou?r|رنگ|consist[ae]ncy|stoolconsist[ae]ncy|قوام|undigestedfoods?|undigestedfoodstuff|undigestedfibers?|vegetablefibers?|foodremnants?|بقایایغذایی|هضمنشده|mucus|mucous|mucusthreads?|مخاط|blood|grossblood|visibleblood|stoolblood|fecalblood|ova|ovaofparasites?|ovaofparasits?|ovaofworms?|ovaandparasites?|ovaandparasits?|parasiteova|protozoa|protozoacysts?|protozoatroph(?:ozoites?)?|trophozoites?|parasitecysts?|cysts?|تخمانگل|کیست)/;
-const isStoolReaderRow = (key) => isFecalBloodName(key) || STOOL_OTHER_ROW_RE.test(key);
+const isStoolReaderRow = (key) => isFecalBloodName(key) || STOOL_OTHER_ROW_RE.test(key) || Boolean(stoolFieldOf(key));
 function detectStoolPages(ocrTests) {
   const pages = new Set();
   for (const t of ocrTests) {
@@ -1442,7 +1479,7 @@ function detectUrineOnlyPages(ocrTests) {
     const p = t._page ?? 0;
     const k = norm(t.name);
     if (URINE_ONLY_MARKERS.has(k)) urineCount.set(p, (urineCount.get(p) ?? 0) + 1);
-    if (BLOOD_ONLY_MARKERS.has(k) || BLOOD_BIOCHEM_MARKERS.has(k) || isBloodOnlyUnit(t.unit)) {
+    if (BLOOD_ONLY_MARKERS.has(k) || BLOOD_BIOCHEM_MARKERS.has(k) || isBloodOnlyUnit(t.unit) || isBloodCountRow(t, k) || NAME_MAP[k]?.endsWith("_ABS")) {
       bloodCount.set(p, (bloodCount.get(p) ?? 0) + 1);
     }
   }
@@ -1471,7 +1508,7 @@ const DIPSTICK_AMBIG_NAME = {
 };
 // فهرستِ بستهٔ مقدارِ نوار (N6): کلِ مقدار، نه زیررشته. «small/moderate/large» مقیاسِ نوارِ خون است.
 // P241 (کد 9c3d5f55): پرانتز دور درجهٔ مثبت («(+++)» برای Blood/Hb) روی برگه‌های ایرانی رایج است.
-const DIPSTICK_VALUE_RE = /^(?:neg|negative|منفی|nil|trace|رگه|(?:(?:weakly|weak|strongly|strong)\s+)?(?:pos|positive|مثبت)(?:\s*\(\s*(?:[1-4]\s*\+|\+\s*[1-4]|\+{1,4})\s*\))?|small|moderate|large|\(?\s*(?:\+\s*\/\s*-|±|[1-4]\s*\+|\+\s*[1-4]|\+{1,4})\s*\)?)$/i;
+const DIPSTICK_VALUE_RE = /^(?:neg|negative|-ve|منفی|nil|trace|رگه|(?:(?:weakly|weak|strongly|strong)\s+)?(?:pos|positive|مثبت)(?:\s*\(\s*(?:[1-4]\s*\+|\+\s*[1-4]|\+{1,4})\s*\))?|small|moderate|large|\(?\s*(?:\+\s*\/\s*-|±|[1-4]\s*\+|\+\s*[1-4]|\+{1,4})\s*\)?)\.?$/i;
 const isPlainNumber = (v) => /^\s*[\d۰-۹٠-٩]+(?:[.,٫][\d۰-۹٠-٩]+)?\s*$/.test(String(v ?? ""));
 /**
  * پسوندِ هویتِ ادغام برای mergePages (N25): «Glucose 106» (بیوشیمی) و «Glucose Negative» (ادرار) روی یک صفحه دو ردیف‌اند،
@@ -1765,8 +1802,10 @@ export function inferAge(ocr) {
 //    از WBC بیشتر نمی‌شوند. هر کدام برقرار باشد ⇒ ردیف‌های بی‌واحدِ < ۲۰ درصدند. ردیفی که کلیدش ردیفِ دیگری هم دارد («NEUT%» کنارِ
 //    «NEUT») دوقلوی مطلق است و نه کاندیدا است نه در جمع. بی‌هیچ‌کدام از دو شاهد ⇒ رفتارِ قبلی (Sysmex).
 const DIFF_PCT_KEYS = new Set(["NEUT_PCT", "LYMPH_PCT", "MONO_PCT", "EOS_PCT", "BASO_PCT", "BAND_PCT"]);
-const DIFF_MIXED_RE = /^(mixed|mxd|mid|mixedcells?|midcells?)(count|percent|pct)?$/;
+const DIFF_MIXED_RE = /^(mix|mixed|mxd|mid|mixedcells?|midcells?)(count|percent|pct)?$/;
 const DIFF_GRAN_RE = /^(gran|gra|granulocytes?)(count|percent|pct)?$/;
+// P253 (aeced8c0): ردیف‌های LUC# و LUC% دستگاه Siemens Advia (سلول‌های بزرگ رنگ‌نگرفته) در CBC طبیعی (≤4% یا ≤0.4)
+const DIFF_LUC_RE = /^(?:luc|largeunstainedcells?)(?:count|percent|pct)?$/;
 const DIFF_ABS_UNIT_RE = /10\^?3|10\*3|10³|10e3|k\/|\/ul|\/µl|\/μl|\/mm3|\/mm³|cells|cumm/i;
 function unitlessDiffIsPercent(rows) {
   const perKey = new Map();
@@ -1888,11 +1927,12 @@ function hgbSystemFromIndices(rows) {
   return ok.length === 1 ? ok[0] : null;
 }
 
-/** واحدِ شمارشِ خام (/µL، /mm³، cells، cumm) بدونِ هیچ نشانهٔ 10³/10⁶. */
+/** واحدِ شمارشِ خام (/µL، /mm³، mm3، cells، cumm، cmm) بدونِ هیچ نشانهٔ 10³/10⁶. */
 function rawCountUnit(unit) {
   const u = String(unit || "").toLowerCase().replace(/\s+/g, "");
   // «x1000/mm³» و «Mill/mm³» (برگهٔ واقعی job 40b8a901) ضریب دارند، پس خام نیستند.
-  return /(\/ul|\/µl|\/μl|\/mm3|\/mm³|cells|cumm|\/cmm)/.test(u) &&
+  // P253: «mm3»/«mm³»/«cmm»/«cu.mm» بدون اسلش هم (هم‌تراز با unitGuard.js) شمارشِ خام در میکرولیترند.
+  return /(?:\/(?:ul|µl|μl|mm3|mm³|cmm)|^(?:mm3|mm³|cmm|cu\.?mm)$|cells|cu\.?mm)/.test(u) &&
     // 🔴 بازبینیِ کد (P84، H1): «x10E3/uL» (املای رایجِ دستگاه) ضریب است، نه خام — بی‌این، پلاکتِ ۱۵ unmapped می‌شد.
     !/(10\^?\d|10\*\d|10e\d|10[³⁶⁹]|1000|k\/|m\/|mill|thou|lac|lakh)/.test(u);
 }
@@ -2031,6 +2071,9 @@ export function ocrToEngineInput(ocr) {
   // specs/014 (P87، مرحلهٔ الف): ادرارِ ۲۴ساعته و مایعاتِ بدن — فقط شناخته می‌شوند. هیچ قاعده‌ای نمی‌خواندش (گارد U14)؛
   //   مصرف‌کننده فقط specimenLine() است. به مدل و گراف نمی‌رود (N13).
   const specimen = { u24: [], fluid: [], bareServingFluidNames: [], bareServingFluidKeys: [] };
+  // P253: کانالِ فلوسیتومتری و ایمونوفنوتایپینگ (CD Markers — WHO 5th / ELN 2022 / EuroFlow / Bethesda) — ایزوله‌شده در سطحِ صفحه.
+  const flowPages = detectFlowPages(ocr?.tests || []);
+  const flow = { markers: [], populations: [] };
   // ردیف‌هایی که واحدشان نه چاپ شده، نه از محدودهٔ مرجع/اندازه تعیین شد (specs/003، P48):
   //   کلید → عددِ خام. سنجیده نمی‌شوند؛ مالک: unit_unknown_values.
   const unitUnknown = {};
@@ -2132,7 +2175,11 @@ export function ocrToEngineInput(ocr) {
   // همان احتیاطِ صفحهٔ ادرار: «هر شاهدی از خون، دست نزن».
   const bloodPages = new Set();
   for (const t of ocr?.tests || []) {
-    if (t?.name && BLOOD_ONLY_MARKERS.has(norm(t.name))) bloodPages.add(t._page ?? 0);
+    if (!t?.name) continue;
+    const k = norm(t.name);
+    if (BLOOD_ONLY_MARKERS.has(k) || isBloodOnlyUnit(t.unit) || isBloodCountRow(t, k) || NAME_MAP[k]?.endsWith("_ABS")) {
+      bloodPages.add(t._page ?? 0);
+    }
   }
 
   // ═══ specs/008 (R4، N25): آیا این برگه الکتروفورزِ هموگلوبین دارد؟ — شاهدی بی‌ابهام (HbA2/HbF/HbA) ═══
@@ -2198,6 +2245,22 @@ export function ocrToEngineInput(ocr) {
       continue;
     }
     curRow = { name: t.name, origIdx: origIndices[rowIdx] };
+    // ═══ P253: کانالِ فلوسیتومتری و ایمونوفنوتایپینگ (CD Markers) — پیش از CBC و سرولوژی ═══
+    // ردیف‌های CD* (و فقط روی همان صفحهٔ فلوسیتومتری بدون CBC خونی، Granulocytes/Lymphocytes/Monocytes/MPO/Kappa/Lambda/HLA-DR)
+    // در کانالِ خودشان (`e.flow`) خوانده می‌شوند تا اشتباهاً الگوی CBC یا unread نسازند.
+    {
+      const pg = t._page ?? 0;
+      const fc = flowClaim(t, flowPages.has(pg), { hasBloodCbcOnPage: bloodPages.has(pg) });
+      if (fc) {
+        const parsed = parseFlowValue(t.value, t.unit);
+        const list = fc.kind === "population" ? flow.populations : flow.markers;
+        const prevIdx = list.findIndex((x) => x.id === fc.id);
+        const entry = { id: fc.id, label: fc.label, group: fc.group, name: t.name, parsed };
+        if (prevIdx < 0) list.push(entry);
+        else if (list[prevIdx].parsed?.state === "unreadable" && parsed.state !== "unreadable") list[prevIdx] = entry;
+        continue;
+      }
+    }
     {
       const tw = twinRoutes.get(t);
       if (tw === "conflict") { unmapped.push(t.name); continue; }
@@ -2324,6 +2387,12 @@ export function ocrToEngineInput(ocr) {
     // P218: سرتیترِ «C.B.C.» و گروهِ خونی ردیفِ قابلِ تفسیر نیستند؛ در «تفسیر نشدند» به بیمار نشان داده نمی‌شوند.
     //   مقدارشان در فهرستِ «خوانده‌شده» (extracted_tests، مستقیم از OCR) می‌ماند.
     if (NON_INTERPRETED_ROW_RE.test(String(t.name ?? "").trim())) continue;
+    // P253: «Rh factor: Positive/Negative» بدون واحد کنارِ «Blood Group» / «ABO» روی همان صفحه گروهِ خونی Rh(D) است، نه فاکتور روماتوئید (RF).
+    if (key === "rhfactor" && !String(t.unit ?? "").trim()
+        && RH_BLOOD_GROUP_VAL_RE.test(String(t.value ?? "").trim())
+        && (ocr?.tests ?? []).some((x) => (x._page ?? 0) === (t._page ?? 0) && BLOOD_GROUP_ROW_RE.test(String(x?.name ?? "").trim()))) {
+      continue;
+    }
     // P241 (کد 9c3d5f55): ردیفِ برچسبِ نوعِ نمونه («Specimen: Urine Culture») تستِ آزمایشگاهی نیست (مایعاتِ بدن قبلاً در specimenEv دیده شده‌اند).
     if (/^(specimen|specimentype|sampletype|نوعنمونه)$/.test(key)
         && /^(urine(\s*(culture|analysis|sample))?|serum|plasma|whole\s*blood|blood|stool|feces|faeces|ادرار|کشت\s*ادرار|سرم|پلاسما|خون|مدفوع)$/i.test(String(t.value ?? "").trim())) continue;
@@ -2368,7 +2437,13 @@ export function ocrToEngineInput(ocr) {
       const f = stoolFieldOf(key);
       return !!f && f !== "STOOL_BLOOD" && f !== "STOOL_MUCUS";
     })());
-    if (isUrineOnlyAnchor || isBloodSectionAnchor) {
+    // P253: در صفحهٔ ترکیبی مدفوع+ادرار وقتی بخش مدفوع پیش از ادرار آمده، «Color: Yellow» (پس از ثبت رنگ مدفوع یا با رنگِ اختصاصی ادرار)
+    // و «Appearance» (مدفوع Consistency دارد نه Appearance) نشانهٔ شروع بخش ادرارند و باید stoolSectionActive را ببندند.
+    const isUrineStartAfterStool = isCombinedUrineStool && !secStool && stoolSectionActive.has(rowPage) && (
+      (/^(colou?r|رنگ)$/.test(key) && (noReaderValues.STOOL_COLOR != null || /^(?:(?:pale|light|dark)[\s-]*)?yellow$|^straw$|^colou?rless$|^amber$/i.test(String(t.value ?? "").trim()))) ||
+      /^(appearance|turbidity|clarity|ظاهر|کدورت)$/.test(key)
+    );
+    if (isUrineOnlyAnchor || isBloodSectionAnchor || isUrineStartAfterStool) {
       stoolSectionActive.delete(rowPage);
     } else if (isStoolExamAnchor) {
       stoolSectionActive.add(rowPage);
@@ -2517,6 +2592,16 @@ export function ocrToEngineInput(ocr) {
     //   فقط ردیف‌های میکروسکوپی (سلول/مخاط/کریستال)؛ آنتی‌ژنِ هلیکوباکتر، خونِ مخفی و کالپروتکتین کانالِ خودشان را دارند (S01).
     if (/stool|feces|faeces|fa?ecal|مدفوع/i.test(t.name)
         && /r\.?b\.?c\.?|w\.?b\.?c\.?|pus|leuk|erythro|blood\s*cells?|epithel|bacteri|yeast|crystal|cast|گلبول|چرک/i.test(t.name)) {
+      // P253 (be0da353): اگر ردیف میکروسکوپی مدفوع صریحاً منفی است («Not Seen»/«Negative») و در stoolFieldOf
+      //   شناخته می‌شود (STOOL_WBC/STOOL_RBC/STOOL_YEAST)، به کانال مشاهدهٔ مدفوع می‌رود؛ مقادیر مثبت/عددی (مثل 5-10 /hpf)
+      //   همچنان به unmapped می‌روند تا M26 حفظ شود و هرگز به ادرار نروند.
+      const stField = stoolFieldOf(key);
+      const rawStool = String(t.value ?? "").trim();
+      if (stField && rawStool && (STOOL_NEGATIVE_RE.test(rawStool) || valueSaysExplicitNeg(rawStool))) {
+        if (!noReader.includes(stField)) noReader.push(stField);
+        if (noReaderValues[stField] == null) noReaderValues[stField] = rawStool;
+        continue;
+      }
       unmapped.push(t.name);
       continue;
     }
@@ -2779,6 +2864,14 @@ export function ocrToEngineInput(ocr) {
       diffGran.push({ name: t.name, value: toNum(t.value), unit: String(t.unit ?? "").trim() || null, reference: t.reference ?? null });
       continue;
     }
+    // P253 (aeced8c0): ردیفِ LUC# و LUC% در دستگاه Advia وقتی در محدودهٔ طبیعی دستگاه است (≤4% یا ≤0.4×10^3/µL) و روی صفحهٔ خون قرار دارد
+    //   نباید لیستِ unread را شلوغ کند؛ مقادیر بالا (>4% یا >0.4) همچنان به unmapped و unreadOutOfRange می‌روند.
+    if (DIFF_LUC_RE.test(key) && toNum(t.value) != null
+        && (bloodPages.has(rowPage) || (ocr?.tests ?? []).some((x) => (x._page ?? 0) === rowPage && isBloodOnlyUnit(x?.unit)))) {
+      const lv = toNum(t.value);
+      const isPctLuc = String(t.name).includes("%") || /%|٪/.test(String(t.unit ?? ""));
+      if ((isPctLuc && lv >= 0 && lv <= 4.0) || (!isPctLuc && lv >= 0 && lv <= 0.4)) continue;
+    }
     // ═══ P111: مخاطِ ادرار («Mucus»، «Mucus threads») فقط-ادرار است ═══
     //   روی برگهٔ واقعی، «Mucus: Not seen» از qual جا می‌ماند و unmapped می‌شد، در حالی که Bacteria/Casts/Crystals
     //   همان ستون خوانده می‌شدند (شکستِ یک ردیف از هفت ردیفِ میکروسکوپی). این نام‌ها در هیچ برگهٔ خونی/سرمی نمی‌آیند.
@@ -2830,7 +2923,7 @@ export function ocrToEngineInput(ocr) {
       setUrineQual("Urine Glucose", t.value);
       continue;
     }
-    if (onUrinePage && AMBIGUOUS_URINE_KEYS.has(key)) {
+    if (onUrinePage && AMBIGUOUS_URINE_KEYS.has(key) && !isBloodCountRow(t, key)) {
       // specs/006 (بازبینیِ پزشکی B3/B4): «Bilirubin» روی صفحهٔ ادرار فقط با فهرستِ بستهٔ نوار خوانده می‌شود. عدد
       // («0.8 mg/dL» — اغلب بیلی‌روبینِ سرمی که آشکارساز صفحه را از دست داده) یا «+/-» مبهم است ⇒ «تفسیر نشدند».
       if (key === "bilirubin" && urineBiliValueState(t.value) === "unknown") { unmapped.push(t.name); continue; }
@@ -3274,7 +3367,11 @@ export function ocrToEngineInput(ocr) {
     //    🔴 بازبینیِ کد (P84، H2): صحیحِ < ۱۰ با واحدِ خام پیش‌تر unmapped می‌شد؛ شمارشِ خامِ زیرِ ۱۰ عملاً گزارش نمی‌شود، پس همان ×۱۰۰۰ِ HEAD.
     if (engineKey.endsWith("_ABS")) {
       const rawU = rawCountUnit(t.unit);
-      if (v < 100 && !(rawU && Number.isInteger(v) && v >= 10)) {
+      // P253: اگر واحدِ شمارشِ خام (/µL، mm3، cumm) یا بازهٔ چاپ‌شده در مقیاس /µL (مثل 200-950) حضور دارد،
+      // عددِ صحیحِ ≥ ۱۰ شمارش خام است و هرگز نباید ×۱۰۰۰ شود (جلوگیری از وارونگی monocytopenia → monocytosis).
+      const prAbs = t.reference ? parseReference(t.reference, sexHint) : null;
+      const refIsRawUl = prAbs?.hi != null && prAbs.hi >= 100;
+      if (v < 100 && !((rawU || refIsRawUl) && Number.isInteger(v) && v >= 10)) {
         tests[engineKey] = Math.round(v * 1000);
         continue;
       }
@@ -3526,6 +3623,7 @@ export function ocrToEngineInput(ocr) {
     hemostasis,
     prenatal,
     specimen,
+    flow,
     labComments,
     serologyRef,
     serologyAssay,
@@ -3837,7 +3935,7 @@ export function runEngine(ocr, opts = {}) {
   // P113 (۲۰۲۶-۱۰-۲۷): `{ diagnostics: true }` کلیدِ `phenoAgeDiag` را اضافه می‌کند (چرا سنِ زیستی ساخته نشد).
   //   ⚠️ پیش‌فرض خاموش است تا خروجیِ موتور برای همهٔ فراخوان‌های دیگر — و همهٔ فریزهای بایت‌به‌بایت — دست‌نخورده بمانَد.
   const wantDiag = opts?.diagnostics === true;
-  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, labComments, serologyRef, serologyAssay, unitUnknown, rawText, censoredLtKeys, explicitNegRows, ocrInvariantWarnings, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationUnits, verificationSoft, verificationSoftNames, prlVerificationNames, unitlessConflicts, rowSources, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, diffGran, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
+  const { tests, qual, semenQual, smear, rbcMorph, hemostasis, prenatal, specimen, flow, labComments, serologyRef, serologyAssay, unitUnknown, rawText, censoredLtKeys, explicitNegRows, ocrInvariantWarnings, unmapped, noReader, noReaderValues, ckmbUnitless, printedRefs, printedRefsAll, referenceRows, verification, verificationUnits, verificationSoft, verificationSoftNames, prlVerificationNames, unitlessConflicts, rowSources, lowConfidence, absRefs, derivedAbs, derivedAbsRefs, diffMixed, diffGran, printedUnits, unitConversions, diffFailed, unreadableKeys, sex, age, pregnant, gestWeeks, birthGA, valueConflicts, ambiguousPh, glucoseNames, glu2hPostprandial, ogtt100g } = ocrToEngineInput(ocr);
   const pregnantF = pregnant && sex === "F";
   const gestWeeksF = pregnantF ? gestWeeks : null;
   // P227 (تفسیرِ 3b7b14b1): برگه «زن»، پروفایل «مرد» و کاربر «ادامه بده» زد. بازهٔ بی‌برچسبِ چاپی («Hb 12–15») مالِ جنسِ دیگر است،
@@ -4702,6 +4800,8 @@ export function runEngine(ocr, opts = {}) {
     ...(ambiguousPh ? { ambiguousPh } : {}),
     // P165: فقط وقتی آلدوسترون/رنین روی برگه هست (تا فریزها دست نخورند). خواننده: aldosterone_renin_result.
     ...(aldoRenin ? { aldoRenin } : {}),
+    // P253: فقط وقتی پنل فلوسیتومتری (CD Markers) روی برگه هست (فریزهای دیگر دست نمی‌خورند).
+    ...(flow.markers.length ? { flow } : {}),
     // P93: فقط در بارداریِ اعلام‌شده (تا فریزهای غیرباردار دست نخورند).
     ...(pregnantF ? { glucoseNames, ogtt100g } : {}),
     ...(glu2hPostprandial ? { glu2hPostprandial } : {}),

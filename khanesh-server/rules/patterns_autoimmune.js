@@ -907,6 +907,8 @@ export const TTG_NO_BIOPSY_ULN_MULTIPLE = 10;   // P136: ≥ ۱۰×ULN + EMA د�
 const CELIAC_IDS = ["TTG_IGA", "TTG_IGG", "DGP_IGA", "DGP_IGG", "EMA_IGA"];
 const celiacPresent = (e) => CELIAC_IDS.some((id) => present(autoAbState(e, id)));
 const GLUTEN_NOTE = "همهٔ این آزمایش‌ها فقط وقتی معتبرند که هنوز گلوتن (نان و غذاهای گندمی، جو) می‌خورید؛ پیش از تمام شدنِ بررسی‌ها رژیمِ بدونِ گلوتن را شروع نکنید.";
+const GLUTEN_NOTE_CHILD = "همهٔ این آزمایش‌ها فقط وقتی معتبرند که فرزندتان هنوز گلوتن (نان و غذاهای گندمی، جو) می‌خورد؛ پیش از تمام شدنِ بررسی‌ها رژیمِ بدونِ گلوتن را برای او شروع نکنید.";
+const glutenNoteFor = (e) => (e?.age != null && e.age < 12 ? GLUTEN_NOTE_CHILD : GLUTEN_NOTE);
 // «4-10 Weak positive» روی همان ردیف: عددِ داخلِ این باند مرزی است، نه «بازه خوانده نشد» (US2-5).
 const WEAK_BAND_RE = /([\d.]+)\s*[-–]\s*([\d.]+)\s*:?\s*(weak(ly)?\s*positive|borderline|equivocal|grey|gray|مرزی|ضعیف)/i;
 function weakBand(a) {
@@ -979,7 +981,7 @@ function celiacBuild(e) {
     parts.push("این فقط دربارهٔ همین آزمایش‌هاست.");
   }
   if (typeof e.age === "number" && e.age < 2) parts.push("در کودکِ زیرِ ۲ سال tTG-IgA حساسیتِ کمتری دارد و معمولاً همراهِ DGP-IgG سنجیده می‌شود.");
-  parts.push(GLUTEN_NOTE);
+  parts.push(glutenNoteFor(e));
   // P212: کمبودِ آهنِ همین برگه «اگر دارید» پرسیده نمی‌شود.
   if (ferritinBelowIdCut(e)) parts.push("کمبودِ آهنِ همین برگه را هم به پزشک نشان دهید. اگر اسهال یا نفخِ طولانی، کاهشِ وزن، یا (در کودک) کندیِ رشد دارید، آن را هم بگویید.");
   else parts.push("اگر اسهال یا نفخِ طولانی، کاهشِ وزن، کم‌خونیِ فقرِ آهن، یا (در کودک) کندیِ رشد دارید، آن را به پزشک بگویید.");

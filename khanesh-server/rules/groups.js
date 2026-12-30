@@ -66,7 +66,8 @@ const GROUP_BY_ID = Object.fromEntries(INTERP_GROUPS.map((g) => [g.id, g]));
 const T = (s) => s.trim().split(/\s+/);
 const RULE_GROUP_LISTS = {
   marrow: T(`pancytopenia cytopenia_triplet peripheral_smear_findings mds_suspicion acute_leukemia_suspicion
-    leukocytosis_with_cytopenia reactive_leukocytosis_with_cytopenia schistocytes_screen maha_ttp_suspicion anemia_macrocytic_mds`),
+    leukocytosis_with_cytopenia reactive_leukocytosis_with_cytopenia schistocytes_screen maha_ttp_suspicion anemia_macrocytic_mds
+    flow_cytometry_panel`),
   anemia: T(`thal_trait_no_anemia microcytosis_no_anemia macrocytosis_no_anemia hba2_elevated hba2_low hbf_elevated hb_variant
     zpp_high stfr_index hgb_sex_unknown erythrocytosis erythrocytosis_who_screen severe_anemia_crisis macrocytic_anemia
     folate_deficiency microcytic_anemia normocytic_anemia low_rbc_hct_without_anemia spherocytes_dat spherocytosis_likely

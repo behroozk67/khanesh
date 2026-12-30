@@ -16,6 +16,8 @@ import { RULES_TRACE_ELEMENTS } from "./patterns_trace_elements.js";
 import { RULES_P109 } from "./patterns_p109.js";
 // P117: مشاهده‌های توصیفیِ برگهٔ مدفوع (رنگ/قوام/بقایای غذایی/مخاط/خونِ آشکار/تخم/کیست).
 import { RULES_STOOL } from "./patterns_stool.js";
+// P253: فلوسیتومتری و ایمونوفنوتایپینگ (CD Markers — WHO 5th / ELN 2022 / EuroFlow / Bethesda).
+import { RULES_FLOW } from "./patterns_flow_cytometry.js";
 import { RULES_URINE_CASTS } from "./patterns_urine_casts.js";
 import { RULES_URINALYSIS } from "./patterns_urinalysis.js";
 import { RULES_LEUKOCYTE } from "./patterns_leukocyte.js";
@@ -79,7 +81,9 @@ export const RULES = [
   // P109: eAG، شاخصِ آتروژنیک، IgMِ هلیکوباکتر، اندازه/رنگِ گلبول در لام.
   ...RULES_P109,
   // P117: کانالِ مدفوع — بی‌بازه، از e.ungraded.STOOL_*.
-  ...RULES_STOOL
+  ...RULES_STOOL,
+  // P253: کانالِ فلوسیتومتری (CD Markers) — از e.flow، بی‌نمره.
+  ...RULES_FLOW,
 ];
 bindP73Owners(RULES);
 // specs/016 (P100): متنِ تخصصیِ کادرِ درمان روی شیءِ قاعده. فقط rules/expert.js آن را می‌خواند؛ به حکم، فوریت و پرامپت نمی‌رسد.
@@ -99,6 +103,8 @@ export const SUGGEST_TESTS = {
   // P73 + P72: ارجاع و آزمایشِ ژنتیکی هیچ‌وقت «اندازه‌گیری‌شده» نمی‌شوند؛ کلیدِ ساختگی که روی برگه نمی‌آید جلوی حذفِ ناخواسته را می‌گیرد
   //   ([] یعنی every ⇒ true ⇒ همیشه حذف). S11 وجودِ ردیف را می‌خواهد.
   "بررسی توسط متخصص غدد": ["_REFERRAL_ENDO"],
+  "بررسی توسط فوق‌تخصص خون (هماتولوژیست)": ["_REFERRAL_HEME"],
+  "CBC کامل همراه با لام خون محیطی (PBS)": ["_PBS_SMEAR"],
   "ژن HFE (هموکروماتوز)": ["_GENE_HFE"],
   // specs/024 (P141): پیشنهادهای sweat_chloride_result؛ کلیدِ ساختگی ⇒ هرگز «اندازه‌گیری‌شده» نیست.
   "تکرار کلرید عرق": ["_REPEAT_SWEAT_CL"],

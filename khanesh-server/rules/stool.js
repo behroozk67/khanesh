@@ -53,25 +53,44 @@ export function stoolConsistency(value) {
 /** ردیف‌های این کانال — adapter با این مجموعه آن‌ها را از «تفسیرنشده‌ها» بیرون می‌برد. */
 export const STOOL_OBS_KEYS = new Set([
   "STOOL_COLOR", "STOOL_CONSISTENCY", "STOOL_UNDIGESTED", "STOOL_MUCUS", "STOOL_BLOOD", "STOOL_OVA", "STOOL_CYST",
+  "STOOL_WBC", "STOOL_RBC", "STOOL_YEAST",
 ]);
 
 /**
  * نامِ چاپی (پس از norm: بی‌فاصله/کوچک) → کلیدِ مشاهده. فهرستِ صریح؛ هیچ حدسِ فازی (N2).
  * «Blood» و «Mucus»ِ برهنه فقط روی شاهدی از مدفوع پذیرفته می‌شوند (N25).
+ * P253 (be0da353): پیشوندِ بخشِ مدفوع («Stool Examination - ...»، «Stool Analysis - ...») پیش از تطبیق برداشته می‌شود.
  */
+const STOOL_SECTION_PREFIX_RE = /^(?:(?:stool|fecal|faecal|مدفوع)(?:exam(?:ination)?|analysis|test|routine|re|macro(?:scop(?:y|ic))?|micro(?:scop(?:y|ic))?)?)/;
 export const STOOL_FIELD_RULES = [
-  ["STOOL_CONSISTENCY", /^(?:stool)?(consist[ae]ncy|قوام|قواممدفوع)$/],
-  ["STOOL_UNDIGESTED", /^(?:stool)?(undigestedfood|undigestedfoods|undigestedfoodstuff|undigestedfoodparticles|undigestedfibers?|vegetablefibers?|foodremnants?|fatdroplets?|بقایایغذایی|هضمنشده)$/],
-  ["STOOL_MUCUS", /^(?:stool)?(mucus|mucous|mucusthreads?|mucousthreads?|مخاط|مخاطمدفوع)$/],
-  ["STOOL_BLOOD", /^(?:stool|fecal|faecal)?(grossblood|visibleblood|blood|خونآشکار|خون)$/],
-  ["STOOL_OVA", /^(?:stool)?(ova|ovaofparasites?|ovaofparasits?|ovaofworms?|ovaandparasites?|ovaandparasits?|parasiteova|parasitesova|ovaandcyst|تخمانگل)$/],
-  ["STOOL_CYST", /^(?:stool)?(protozoacysts?|protozoatroph(?:ozoites?)?|trophozoites?|protozoa|cysts?|parasitecysts?|کیست|کیستپروتوزوآ)$/],
+  ["STOOL_CONSISTENCY", /^(?:consist[ae]ncy|قوام|قواممدفوع)$/],
+  ["STOOL_UNDIGESTED", /^(?:undigestedfood|undigestedfoods|undigestedfoodstuff|undigestedfoodparticles|undigestedfibers?|vegetablefibers?|foodremnants?|fatdroplets?|fatglobules?|بقایایغذایی|هضمنشده)$/],
+  ["STOOL_MUCUS", /^(?:mucus|mucous|mucusthreads?|mucousthreads?|مخاط|مخاطمدفوع)$/],
+  ["STOOL_BLOOD", /^(?:grossblood|visibleblood|blood|خونآشکار|خون)$/],
+  ["STOOL_OVA", /^(?:ova|ovaofparasites?|ovaofparasits?|ovaofworms?|ovaandparasites?|ovaandparasits?|parasiteova|parasitesova|ovaandcyst|تخمانگل)$/],
+  ["STOOL_CYST", /^(?:protozoacysts?|protozoatroph(?:ozoites?)?|trophozoites?|protozoa|cysts?|parasitecysts?|کیست|کیستپروتوزوآ)$/],
+];
+// فیلدهایی که فقط با پیشوندِ صریح مدفوع («Stool Examination - Color / W.B.C. / R.B.C. / Yeast») به کانال مدفوع می‌روند
+// تا با Color/WBC/RBC/Yeastِ ادرار یا خون قاطی نشوند (N25).
+const STOOL_EXPLICIT_PREFIX_RULES = [
+  ["STOOL_COLOR", /^(?:colou?r|رنگ)$/],
+  ["STOOL_WBC", /^(?:wbc|wbcs|puscells?|leukocytes?|گلبولسفید)$/],
+  ["STOOL_RBC", /^(?:rbc|rbcs|erythrocytes?|گلبولقرمز)$/],
+  ["STOOL_YEAST", /^(?:yeast|yeasts|yeastcells?|مخمر|قارچ)$/],
 ];
 /** کلیدِ مشاهدهٔ مدفوع برای یک نامِ چاپی (یا null). پسوند نوبت نمونه («1stspecimen»/«2ndspecimen») را نادیده می‌گیرد. */
 export function stoolFieldOf(normName) {
-  const clean = String(normName ?? "").replace(/(?:1st|2nd|3rd|\d+(?:st|nd|rd|th)?)specimen$/i, "");
+  const raw = String(normName ?? "").replace(/(?:1st|2nd|3rd|\d+(?:st|nd|rd|th)?)specimen$/i, "");
+  const hasExplicitStoolLead = STOOL_SECTION_PREFIX_RE.test(raw) && raw !== raw.replace(STOOL_SECTION_PREFIX_RE, "");
+  const clean = hasExplicitStoolLead ? raw.replace(STOOL_SECTION_PREFIX_RE, "") : raw;
+  if (!clean) return null;
   const hit = STOOL_FIELD_RULES.find(([, re]) => re.test(clean));
-  return hit ? hit[0] : null;
+  if (hit) return hit[0];
+  if (hasExplicitStoolLead) {
+    const exp = STOOL_EXPLICIT_PREFIX_RULES.find(([, re]) => re.test(clean));
+    if (exp) return exp[0];
+  }
+  return null;
 }
 
 /** برچسبِ فارسی برای پیامِ «مشاهدهٔ چاپ‌شده» (names.js هم همین‌ها را دارد؛ این‌جا برای مصرفِ سمتِ سرور). */
@@ -83,4 +102,7 @@ export const STOOL_OBS_FA = {
   STOOL_BLOOD: "خونِ آشکار در مدفوع",
   STOOL_OVA: "تخمِ انگل در مدفوع",
   STOOL_CYST: "کیستِ پروتوزوآ در مدفوع",
+  STOOL_WBC: "گلبول سفیدِ مدفوع",
+  STOOL_RBC: "گلبول قرمزِ مدفوع",
+  STOOL_YEAST: "مخمر/قارچ در مدفوع",
 };

@@ -33,6 +33,7 @@ export function hasInterpretableContent(engine, patterns, { qualAllReadNegative 
   if ((engine.noRef?.length ?? 0) > 0) return true;
   if (Object.keys(engine.hemostasis ?? {}).some((k) => k !== "PT_CONTROL")) return true;
   if (Object.keys(engine.prenatal?.markers ?? {}).length > 0 || Object.keys(engine.prenatal?.risk ?? {}).length > 0) return true;
+  if ((engine.flow?.markers?.length ?? 0) > 0) return true;
   const p = patterns ?? runPatterns(engine);
   if (Object.keys(engine.qual ?? {}).length > 0) {
     if ((p.findings?.length ?? 0) > 0) return true;
