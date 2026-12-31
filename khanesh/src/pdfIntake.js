@@ -17,6 +17,7 @@
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { fitScale, encodeCanvas } from "./imageIntake.js";
+import { pdfOpenErrorCode } from "./pdfOpenError.js";
 
 // fallback: اگر ساختِ کارگر از Blob ممکن نشد، pdf.js خودش همین URL را بار می‌کند
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -84,8 +85,8 @@ export async function openPdf(file) {
       made = null;
     }
   }
-  if(!import.meta.env.DEV) {
-
+  // در محیط توسعه، خود pdf.js کارگر را از نشانیِ Vite بار می‌کند.
+  if (!import.meta.env.DEV) {
     try {
       made = await makeWorker();
       GlobalWorkerOptions.workerPort = made.worker;
@@ -95,21 +96,16 @@ export async function openPdf(file) {
     }
   }
 
-  const task = getDocument({ data: bytes, wasmUrl, standardFontDataUrl });
-  let doc;
+  let task, doc;
   try {
+    task = getDocument({ data: bytes, wasmUrl, standardFontDataUrl });
     doc = await task.promise;
   } catch (e) {
-    const hadMade = !!made;
     // task.destroy کارگر را آزاد می‌کند؛ بدونش هر تلاشِ ناموفق یک worker جا می‌گذارد
-    try { await task.destroy(); } catch { /* ignore */ }
+    try { await task?.destroy(); } catch { /* ignore */ }
     cleanupWorker();
     console.error("[pdf] open failed:", e?.name, e?.message || e);
-    // تازه وقتی کارگرِ خودمان ساخته نشده، شکست را به گردنِ استقرار می‌نویسیم
-    const code = !hadMade
-      ? "worker"
-      : e?.name === "PasswordException" ? "password" : "unreadable";
-    throw new PdfIntakeError(code, e);
+    throw new PdfIntakeError(pdfOpenErrorCode(e), e);
   }
 
   const numPages = doc.numPages || 0;
