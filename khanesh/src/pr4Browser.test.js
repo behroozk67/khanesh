@@ -11,22 +11,44 @@ test("PDF upload in Chrome using pinned project dependencies", {timeout:150000},
     const config={build:{outDir:".pdf-smoke",rollupOptions:{input:resolve("pdf-check.html")}},server:{host:"127.0.0.1",port:5198},preview:{host:"127.0.0.1",port:4198}};
     if(!dev)await build(config);
     const server=dev?await createServer(config):await preview(config);
-    let finish;
-    server.middlewares.use("/__pdf_result",(req,res)=>{let body="";req.on("data",c=>body+=c);req.on("end",()=>{res.end("ok");finish(JSON.parse(body))})});
     if(dev)await server.listen();
+    const profile=await mkdtemp(join(tmpdir(),"pdf-check-"));
+    const proc=spawn("google-chrome",["--headless","--disable-dev-shm-usage","--no-first-run","--user-data-dir="+profile,"--remote-debugging-port=9299","about:blank"],{stdio:"ignore"});
+    const delay=ms=>new Promise(r=>setTimeout(r,ms));
     try{
-      for(const width of [1280,390]){
-        const profile=await mkdtemp(join(tmpdir(),"pdf-check-"));
-        const done=new Promise(r=>{finish=r});
-        const proc=spawn("google-chrome",["--headless","--disable-dev-shm-usage","--no-first-run","--user-data-dir="+profile,"--window-size="+width+",844",server.resolvedUrls.local[0]+"pdf-check.html"],{stdio:["ignore","ignore","pipe"]});
-        let log="";proc.stderr.on("data",s=>log=(log+s).slice(-1300));proc.on("error",e=>finish({error:String(e)}));proc.on("exit",code=>finish({error:"chrome exit "+code+" "+log}));
-        let timer;
-        try{
-          const outcome=await Promise.race([done,new Promise(r=>{timer=setTimeout(()=>r({error:"timeout "+log}),28000)})]);
-          console.log("PDF BROWSER",dev?"dev":"preview",width,JSON.stringify(outcome));
-          assert.ok(outcome.result,outcome.error);
-        }finally{clearTimeout(timer);proc.removeAllListeners("exit");proc.kill();await rm(profile,{recursive:true,force:true,maxRetries:5}).catch(()=>{});}
+      let target;
+      for(let i=0;i<100&&!target;i++){
+        await delay(100);
+        try{target=(await (await fetch("http://127.0.0.1:9299/json/list")).json()).find(t=>t.type==="page")}catch{}
       }
-    }finally{await server.close()}
+      assert.ok(target);
+      const ws=new WebSocket(target.webSocketDebuggerUrl);
+      await new Promise(r=>ws.onopen=r);
+      let id=0;
+      const replies=new Map();
+      ws.onmessage=e=>{
+        const msg=JSON.parse(e.data);
+        if(msg.id){replies.get(msg.id)?.(msg.result??msg.error);replies.delete(msg.id)}
+        if(msg.method==="Runtime.exceptionThrown")console.log("BROWSER_EXCEPTION",msg.params.exceptionDetails.exception?.description?.slice(0,330));
+        if(msg.method==="Runtime.consoleAPICalled")console.log("BROWSER_CONSOLE",msg.params.args.map(a=>a.value).join(" ").slice(0,290));
+      };
+      function command(method,params={}){return new Promise(r=>{replies.set(++id,r);ws.send(JSON.stringify({id,method,params}))})}
+      await command("Runtime.enable");
+      for(const width of [1280,390]){
+        await command("Emulation.setDeviceMetricsOverride",{width,height:844,mobile:width===390,deviceScaleFactor:width===390?2:1});
+        await command("Emulation.setTouchEmulationEnabled",{enabled:width===390});
+        await command("Page.navigate",{url:server.resolvedUrls.local[0]+"pdf-check.html?width="+width});
+        let ready;
+        for(let i=0;i<100&&!ready;i++){
+          await delay(150);
+          ready=(await command("Runtime.evaluate",{expression:"typeof window.runPdfCheck==='function' && location.search==='?width="+width+"'"}))?.result?.value;
+        }
+        assert.ok(ready,"test module failed to load");
+        const outcome=await command("Runtime.evaluate",{expression:'Promise.race([window.runPdfCheck(),new Promise(r=>setTimeout(()=>r(["timeout"]),18000))])',awaitPromise:true,returnByValue:true});
+        console.log("PDF BROWSER",dev?"dev":"preview",width,JSON.stringify(outcome).slice(0,620));
+        assert.deepEqual(outcome.result?.value,["selection/focus "+width,"valid","password","unreadable","unreadable","valid"]);
+      }
+      ws.close();
+    }finally{proc.kill();await server.close();await rm(profile,{recursive:true,force:true,maxRetries:5}).catch(()=>{});}
   }
 });
