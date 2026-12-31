@@ -1,0 +1,41 @@
+<!doctype html><html lang="fa" dir="rtl"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div>
+<script type="module">
+import React from "react";
+import {createRoot} from "react-dom/client";
+import UploadCard from "./src/UploadCard.jsx";
+import "./src/index.css";
+import "./src/ui.css";
+import {openPdf} from "./src/pdfIntake.js";
+const check=(ok,msg)=>{if(!ok)throw new Error(msg)};
+const file=(b64)=>new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],"sample.pdf",{type:"application/pdf"});
+const good=file("JVBERi0xLjcKJcK1wrYKCjEgMCBvYmoKPDwvVHlwZS9DYXRhbG9nL1BhZ2VzIDIgMCBSPj4KZW5kb2JqCgoyIDAgb2JqCjw8L1R5cGUvUGFnZXMvQ291bnQgMi9LaWRzWzQgMCBSIDcgMCBSXT4+CmVuZG9iagoKMyAwIG9iago8PD4+CmVuZG9iagoKNCAwIG9iago8PC9UeXBlL1BhZ2UvTWVkaWFCb3hbMCAwIDMyMCA0NDBdL1JvdGF0ZSAwL1Jlc291cmNlcyAzIDAgUi9QYXJlbnQgMiAwIFIvQ29udGVudHNbNSAwIFJdPj4KZW5kb2JqCgo1IDAgb2JqCjw8L0xlbmd0aCA0Mz4+CnN0cmVhbQoKcQoxMCAzNjAgNzAgNjAgcmUKaAoxIDAgMCBSRyAwIDAgMSByZyBCClEKCmVuZHN0cmVhbQplbmRvYmoKCjYgMCBvYmoKPDw+PgplbmRvYmoKCjcgMCBvYmoKPDwvVHlwZS9QYWdlL01lZGlhQm94WzAgMCAzMjAgNDQwXS9Sb3RhdGUgMC9SZXNvdXJjZXMgNiAwIFIvUGFyZW50IDIgMCBSL0NvbnRlbnRzWzggMCBSXT4+CmVuZG9iagoKOCAwIG9iago8PC9MZW5ndGggNDQ+PgpzdHJlYW0KCnEKMTAgMzYwIDE1MCA2MCByZQpoCjEgMCAwIFJHIDAgMCAxIHJnIEIKUQoKZW5kc3RyZWFtCmVuZG9iagoKeHJlZgowIDkKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDE2IDAwMDAwIG4gCjAwMDAwMDAwNjIgMDAwMDAgbiAKMDAwMDAwMDEyMCAwMDAwMCBuIAowMDAwMDAwMTQxIDAwMDAwIG4gCjAwMDAwMDAyNDggMDAwMDAgbiAKMDAwMDAwMDM0MCAwMDAwMCBuIAowMDAwMDAwMzYxIDAwMDAwIG4gCjAwMDAwMDA0NjggMDAwMDAgbiAKCnRyYWlsZXIKPDwvU2l6ZSA5L1Jvb3QgMSAwIFI+PgpzdGFydHhyZWYKNTYxCiUlRU9GCg=="),locked=file("JVBERi0xLjcKJcK1wrYKCjEgMCBvYmoKPDwvVHlwZS9DYXRhbG9nL1BhZ2VzIDIgMCBSPj4KZW5kb2JqCgoyIDAgb2JqCjw8L1R5cGUvUGFnZXMvQ291bnQgMi9LaWRzWzQgMCBSIDcgMCBSXT4+CmVuZG9iagoKMyAwIG9iago8PD4+CmVuZG9iagoKNCAwIG9iago8PC9UeXBlL1BhZ2UvTWVkaWFCb3hbMCAwIDMyMCA0NDBdL1JvdGF0ZSAwL1Jlc291cmNlcyAzIDAgUi9QYXJlbnQgMiAwIFIvQ29udGVudHNbNSAwIFJdPj4KZW5kb2JqCgo1IDAgb2JqCjw8L0xlbmd0aCA2ND4+CnN0cmVhbQoAS1+TFF+tWuA+NqBvabVhriw2EyBINMqz/Alm4+n8xsJipyms9leGqWQljOZ667+88Ub9ZBztc/KRHqvaGdWFCmVuZHN0cmVhbQplbmRvYmoKCjYgMCBvYmoKPDw+PgplbmRvYmoKCjcgMCBvYmoKPDwvVHlwZS9QYWdlL01lZGlhQm94WzAgMCAzMjAgNDQwXS9Sb3RhdGUgMC9SZXNvdXJjZXMgNiAwIFIvUGFyZW50IDIgMCBSL0NvbnRlbnRzWzggMCBSXT4+CmVuZG9iagoKOCAwIG9iago8PC9MZW5ndGggNjQ+PgpzdHJlYW0Kfy5nZw1tpth4dybpVBLKsS4j1h1WJjbzbYLzQP46Fx813PLA1kL+qGOhjYAvY3z4dmyilhnU0FgMDDzZ9mfN2wplbmRzdHJlYW0KZW5kb2JqCgp4cmVmCjAgOQowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMTYgMDAwMDAgbiAKMDAwMDAwMDA2MiAwMDAwMCBuIAowMDAwMDAwMTIwIDAwMDAwIG4gCjAwMDAwMDAxNDEgMDAwMDAgbiAKMDAwMDAwMDI0OCAwMDAwMCBuIAowMDAwMDAwMzYxIDAwMDAwIG4gCjAwMDAwMDAzODIgMDAwMDAgbiAKMDAwMDAwMDQ4OSAwMDAwMCBuIAoKdHJhaWxlcgo8PC9TaXplIDkvUm9vdCAxIDAgUi9JRFs8NzJDMkFCQzNBM0MyQkZDMjlEMDU0QTQ1QzM4RjZFQzI+PEE4MEJDMUUzM0U2QzJBQjQ2RkQ4RTNGMzVGQUMxQkE1Pl0vRW5jcnlwdDw8L0ZpbHRlci9TdGFuZGFyZC9SIDQvViA0L0xlbmd0aCAxMjgvUCAtNC9FbmNyeXB0TWV0YWRhdGEgdHJ1ZS9TdG1GL1N0ZENGL1N0ckYvU3RkQ0YvQ0Y8PC9TdGRDRjw8L0F1dGhFdmVudC9Eb2NPcGVuL0NGTS9BRVNWMi9MZW5ndGggMTY+Pj4+L088OTkyOUMxQzA3Q0MyQjA3NzlFRUQ5RkM5ODRDMkFBNEMwMkUwQjZFQTE2Qzc0NjMyNTk5RTBBQTUwRDc5ODg0NT4vVTwxRDk0QTBEMzMzNjA5MEY0NzY4QjU0NzI2QkYwQTk0QzI4QkY0RTVFNEU3NThBNDE2NDAwNEU1NkZGRkEwMTA4Pj4+Pj4Kc3RhcnR4cmVmCjYwMgolJUVPRgo=");
+async function run(){
+  const result=[];
+  let resolve;
+  const uploaded=new Promise(r=>{resolve=r});
+  createRoot(document.querySelector("#root")).render(React.createElement(UploadCard,{images:[],mode:"pdf",canRun:false,onFile:e=>resolve(e.target.files[0])}));
+  await new Promise(r=>setTimeout(r,180));
+  const input=document.querySelector("#lab-photos");
+  input.focus();
+  const label=document.querySelector(".dropzone--pdf");
+  check(label.control===input && getComputedStyle(label).outlineStyle==="solid","focus");
+  check(label.querySelector(".pdf-select").textContent.includes("PDF"),"button");
+  check(label.getBoundingClientRect().width<=innerWidth && label.scrollWidth<=label.clientWidth,"width");
+  const transfer=new DataTransfer();transfer.items.add(good);
+  input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+  const valid=await uploaded;
+  result.push("selection/focus "+innerWidth);
+  for(const [f,want] of [[valid,"valid"],[locked,"password"],[new File(["%PDF-1.6\ncorrupt"],"bad.pdf"),"unreadable"],[new File(["text"],"fake.pdf"),"unreadable"],[valid,"valid"]]){
+    let code="valid",doc;
+    try{
+      doc=await openPdf(f);check(doc.numPages===2,"page count");
+      for(const n of [1,2]){const image=await doc.renderPage(n);check(image.startsWith("data:image/jpeg")&&image.length>3000,"JPEG");}
+    }catch(e){code=e.code||e.message}
+    finally{await doc?.close()}
+    check(want===code,want+" got "+code);
+    result.push(code);
+  }
+  return result;
+}
+run().then(result=>fetch("/__pdf_result",{method:"POST",body:JSON.stringify({result})})).catch(e=>fetch("/__pdf_result",{method:"POST",body:JSON.stringify({error:String(e)})}));
+</script></html>
