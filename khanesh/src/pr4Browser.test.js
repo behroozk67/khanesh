@@ -44,7 +44,14 @@ test("PDF upload in Chrome using pinned project dependencies", {timeout:150000},
           ready=(await command("Runtime.evaluate",{expression:"typeof window.runPdfCheck==='function' && location.search==='?width="+width+"'"}))?.result?.value;
         }
         assert.ok(ready,"test module failed to load");
-        const outcome=await command("Runtime.evaluate",{expression:'Promise.race([window.runPdfCheck(),new Promise(r=>setTimeout(()=>r(["timeout"]),18000))])',awaitPromise:true,returnByValue:true});
+        await command("Page.bringToFront");
+        await command("Runtime.evaluate",{expression:"window.report=window.runPdfCheck();void 0"});
+        for(let i=0;i<40;i++){
+          await delay(60);
+          if((await command("Runtime.evaluate",{expression:"window.readyForTab"})).result?.value)break;
+        }
+        for(const type of ["keyDown","keyUp"])await command("Input.dispatchKeyEvent",{type,key:"Tab",code:"Tab",windowsVirtualKeyCode:9,nativeVirtualKeyCode:9});
+        const outcome=await command("Runtime.evaluate",{expression:'Promise.race([window.report,new Promise(r=>setTimeout(()=>r(["timeout"]),18000))])',awaitPromise:true,returnByValue:true});
         console.log("PDF BROWSER",dev?"dev":"preview",width,JSON.stringify(outcome).slice(0,620));
         assert.deepEqual(outcome.result?.value,["selection/focus "+width,"valid","password","unreadable","unreadable","valid"]);
       }

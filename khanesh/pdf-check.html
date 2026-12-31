@@ -16,15 +16,17 @@ async function run(){
   createRoot(document.querySelector("#root")).render(React.createElement(UploadCard,{images:[],mode:"pdf",canRun:false,onFile:e=>resolve(e.target.files[0])}));
   await new Promise(r=>setTimeout(r,180));
   const input=document.querySelector("#lab-photos");
-  input.focus();
+  window.readyForTab=true;
+  for(let i=0;i<60 && document.activeElement!==input;i++)await new Promise(r=>setTimeout(r,50));
   const label=document.querySelector(".dropzone--pdf");
-  check(label.control===input && getComputedStyle(label).outlineStyle==="solid","focus");
+  console.log("keyboard",label.control===input,document.activeElement.id,input.matches(":focus-visible"),getComputedStyle(label).outlineStyle,innerWidth);
+  const focused=label.control===input && document.activeElement===input && getComputedStyle(label).outlineStyle==="solid";
   check(label.querySelector(".pdf-select").textContent.includes("PDF"),"button");
   check(label.getBoundingClientRect().width<=innerWidth && label.scrollWidth<=label.clientWidth,"width");
   const transfer=new DataTransfer();transfer.items.add(good);
   input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
   const valid=await uploaded;
-  result.push("selection/focus "+innerWidth);
+  result.push((focused?"selection/focus ":"focus failed ")+innerWidth);
   for(const [f,want] of [[valid,"valid"],[locked,"password"],[new File(["%PDF-1.6\ncorrupt"],"bad.pdf"),"unreadable"],[new File(["text"],"fake.pdf"),"unreadable"],[valid,"valid"]]){
     let code="valid",doc;
     try{
