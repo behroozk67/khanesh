@@ -498,13 +498,14 @@
 .dropzone-icon { font-size: var(--t-2xl); }
 .dropzone-main { font-size: var(--t-xs); color: var(--ink); font-weight: var(--w-semibold); }
 .dropzone-sub { font-size: var(--t-2xs); color: var(--ink-3); }
-.dropzone--pdf { background: #effaf7; border-color: #71c9b5; }
+.dropzone--pdf { background: var(--brand-soft); border-color: var(--brand); }
 .dropzone--pdf .pdf-select {
-  padding: 8px 20px;
-  border-radius: 8px;
-  background: #00695c;
-  color: #fff;
+  padding: var(--s4) var(--s9);
+  border-radius: var(--r-sm);
+  background: var(--brand);
+  color: var(--on-brand);
 }
+.dropzone--pdf:hover .pdf-select { background: var(--brand-deep); }
 #lab-photos:focus-visible + .dropzone {
   outline: 3px solid var(--brand);
   outline-offset: var(--s1);
