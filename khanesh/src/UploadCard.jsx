@@ -64,16 +64,16 @@ export default function UploadCard({
         onChange={onFile}
         className="sr-only"
       />
-      <label htmlFor="lab-photos" className="dropzone">
+      <label htmlFor="lab-photos" className={isPdf ? "dropzone dropzone--pdf" : "dropzone"}>
         {images.length === 0 ? (
           <>
             <span className="dropzone-icon" aria-hidden="true">{isPdf ? "📑" : "📄"}</span>
-            <span className="dropzone-main">
-              {imgBusy ? busyText(imgProgress) : isPdf ? "فایل PDF برگهٔ آزمایش را انتخاب کنید" : "عکس یا PDF برگهٔ آزمایش را انتخاب کنید"}
+            <span className={isPdf && !imgBusy ? "dropzone-main pdf-select" : "dropzone-main"}>
+              {imgBusy ? busyText(imgProgress) : isPdf ? "انتخاب فایل PDF" : "عکس یا PDF برگهٔ آزمایش را انتخاب کنید"}
             </span>
             <span className="dropzone-sub">
               {isPdf
-                ? `فایل دانلودی از آزمایشگاه را انتخاب کنید (حداکثر ${toFaDigits(MAX_IMAGES)} صفحه)`
+                ? `فایل آزمایشگاه را انتخاب کنید (حداکثر ${toFaDigits(MAX_IMAGES)} صفحه)`
                 : `اگر برگه چند صفحه است، همه را با هم انتخاب کنید (حداکثر ${toFaDigits(MAX_IMAGES)} صفحه)`}
             </span>
           </>
