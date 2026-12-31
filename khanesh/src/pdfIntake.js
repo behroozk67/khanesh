@@ -84,12 +84,15 @@ export async function openPdf(file) {
       made = null;
     }
   }
-  try {
-    made = await makeWorker();
-    GlobalWorkerOptions.workerPort = made.worker;
-  } catch (e) {
-    // رها می‌کنیم تا pdf.js با workerSrc تصمیم بگیرد (مسیرِ fallback)
-    console.warn("[pdf] blob worker unavailable, falling back to workerSrc:", e?.message || e);
+  if(!import.meta.env.DEV) {
+
+    try {
+      made = await makeWorker();
+      GlobalWorkerOptions.workerPort = made.worker;
+    } catch (e) {
+      // رها می‌کنیم تا pdf.js با workerSrc تصمیم بگیرد (مسیرِ fallback)
+      console.warn("[pdf] blob worker unavailable, falling back to workerSrc:", e?.message || e);
+    }
   }
 
   const task = getDocument({ data: bytes, wasmUrl, standardFontDataUrl });
