@@ -2400,12 +2400,12 @@ test("T250 (P250): تعارض واحد/بازهٔ پرولاکتین در برگ
   assert.equal(single.body?.code, "VERIFY_REPORT");
   assert.ok(Array.isArray(single.body?.verification_items) && single.body.verification_items.some((v) => v.test === "PRL" && v.unit === "ng/mL"));
 
-  // ۳) verificationSoftNames نباید در «تفسیر تخصصی در دسترس نیست» تکرار شود و TSH mIU/ml پیام هزاربرابری بگیرد
+  // ۳) verificationSoftNames نباید در «تفسیر تخصصی در دسترس نیست» تکرار شود و TSH mIU/ml (بدون بازهٔ تأییدکننده) پیام هزاربرابری بگیرد
   const soft = await analyzePhotoSays("x", [
     { name: "W.B.C", value: "4000", unit: "/µl", reference: "3900 - 11500" },
     { name: "PDW", value: "16.4", unit: "µl/ml", reference: "10 - 18.7" },
     { name: "MPV", value: "11.6", unit: "µl/ml", reference: "6.5 - 13.5" },
-    { name: "T.S.H (ELISA)", value: "3.62", unit: "mIU/ml", reference: "0.4 - 4.0" },
+    { name: "T.S.H (ELISA)", value: "3.62", unit: "mIU/ml", reference: "" },
   ]);
   assert.equal(soft.status, 200, JSON.stringify(soft.body));
   const sw = (soft.body.ocr_warnings ?? []).join(" | ");
@@ -2615,4 +2615,62 @@ test("T253 (d50dd3bd/fcafd2d0/df5974c9/97d2abc9/aeced8c0/be0da353): سی‌تی�
   const otWdf = ocrToText({ tests: [{ name: "WDF", value: "" }, { name: "WBC", value: "6.2", unit: "10*3/uL" }] });
   assert.ok(!otWdf.warnings.some((w) => /WDF/.test(w)));
   assert.equal(looksLikeNonLabReport([{ name: "Plasma Direct Renin (Upright)", value: "120.2", unit: "pg/mL" }]), false);
+});
+
+test("T254 (P254): گیت سن اطفال (۳۷ روز vs ۱۲ سال ⇒ ۴۲۲)، نجات TSH mIU/mL با بازهٔ چاپی، و بازسازی خلاصهٔ مبهم/شروع‌شده با «این معمولاً یعنی»", async () => {
+  const { ageBandMismatch } = await import("./server.js");
+  // ۱) تفکیک زیرگروه‌های اطفال در ageBandMismatch
+  assert.ok(ageBandMismatch({ age: "12 سال" }, { age: "37 روز" }), "شیرخوار ۳۷ روزه و کودک ۱۲ ساله هم‌گروه نیستند");
+  assert.ok(ageBandMismatch({ age: "12 سال" }, { age: "2 سال" }), "اختلاف ≥۴ سال در اطفال باید تأیید بخواهد");
+  assert.equal(ageBandMismatch({ age: "1 سال" }, { age: "11 ماه" }), null);
+  assert.equal(ageBandMismatch({ age: "6 سال" }, { age: "5 سال" }), null);
+  assert.equal(ageBandMismatch({ age: "19 سال" }, { age: "33 سال" }), null);
+
+  // ۱-ب) درخواست واقعی /api/analyze با برگهٔ ۱۲ ساله روی پروفایل ۳۷ روزه باید 422 PATIENT_MISMATCH بدهد
+  llmPayload = {
+    patient: { age: "12 سال", sex: "زن" },
+    tests: [
+      { name: "Creatinine", value: "0.82", unit: "mg/dL", reference: "0.6 - 1.3" },
+      { name: "BUN", value: "11", unit: "mg/dL", reference: "7 - 17" },
+    ],
+    unreadable_notes: [],
+    not_lab_sheet: false,
+  };
+  llmRawContent = null;
+  const rMismatch = await realFetch(`${baseUrl}/api/analyze`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      imageDataUrls: ["data:image/png;base64,iVBORw0KGgo="],
+      patient: { sex: "زن", age: "37 روز" },
+    }),
+  });
+  const mmBody = await rMismatch.json();
+  assert.equal(rMismatch.status, 422, JSON.stringify(mmBody));
+  assert.equal(mmBody?.code, "PATIENT_MISMATCH");
+
+  // ۲) نجاتِ امن TSH mIU/mL وقتی بازهٔ چاپی استاندارد (0.5 - 5.0) دارد
+  const tshRes = await analyzePhotoSays("نتایج تیروئید طبیعی است.", [
+    { name: "TSH", value: "2.17", unit: "mIU/mL", reference: "0.5 - 5.0" },
+    { name: "F-T4", value: "1.30", unit: "ng/dL", reference: "0.89 - 1.76" },
+  ], { sex: "F", age: 30 });
+  assert.equal(tshRes.status, 200, JSON.stringify(tshRes.body));
+  const tshRow = (tshRes.body._engine?.tests ?? []).find((t) => t.key === "TSH");
+  assert.equal(tshRow?.value, 2.17);
+  assert.doesNotMatch((tshRes.body.ocr_warnings ?? []).join(" | "), /هزار برابر/);
+
+  // ۳) بازسازی خلاصهٔ شروع‌شده با «این معمولاً یعنی» (1eb58a56) یا «چندین مشکل در سلامت» (e6c32024)
+  const badLead = await analyzePhotoSays("این معمولاً یعنی شما کم‌خونی خفیف دارید و نیاز به بررسی بیشتر دارد.", [
+    { name: "Hemoglobin", value: "11.9", unit: "g/dl", reference: "12.3 - 15.3" },
+    { name: "MCV", value: "91.4", unit: "fL", reference: "80 - 96.1" },
+  ], { sex: "F", age: 23 });
+  assert.equal(badLead.status, 200, JSON.stringify(badLead.body));
+  assert.doesNotMatch(badLead.body.summary, /^این معمولاً یعنی/, "خلاصه نباید با «این معمولاً یعنی» شروع شود");
+
+  const badAlarm = await analyzePhotoSays("فرزندتان دارای چندین مشکل در سلامت است که نیاز به پیگیری دارد.", [
+    { name: "Hemoglobin", value: "11.9", unit: "g/dl", reference: "12.3 - 15.3" },
+    { name: "MCV", value: "91.4", unit: "fL", reference: "80 - 96.1" },
+  ], { sex: "F", age: 23 });
+  assert.equal(badAlarm.status, 200, JSON.stringify(badAlarm.body));
+  assert.doesNotMatch(badAlarm.body.summary, /چندین مشکل در سلامت/, "خلاصهٔ هراس‌آور و کلی باید بازسازی شود");
 });

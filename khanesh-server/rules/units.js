@@ -612,14 +612,20 @@ export function parseReference(str, sex = null, age = null) {
 //   و کسرِ امتیاز. قاعده (N50): هر باندی که با سن/جنسِ بیمار *ناسازگار نیست* نامزد است؛ فقط اگر همهٔ نامزدها یک بازه بدهند
 //   همان برگردانده می‌شود، وگرنه null («شاهد نیست»). سن به سالِ کامل است (N53): «>65» برای ۶۵ ساله «شاید» است.
 // فقط وقتی دست‌کم یک برچسبِ سنی و دو باند هست؛ وگرنه `undefined` ⇒ مسیرِ قبلی دست‌نخورده.
-const AGE_LABEL_SRC = String.raw`adults?|بزرگسال(?:ان)?|child(?:ren)?|kids?|کودک(?:ان)?|infants?|شیرخوار(?:ان)?|newborns?|neonates?|نوزاد(?:ان)?|(?:<=|>=|<|>|≤|≥)\s*\d+\s*(?:years?|yrs?|y|سال)(?![a-z])|\d+\s*(?:-|to|تا)\s*\d+\s*(?:years?|yrs?|y|سال)(?![a-z])`;
+// P254 (d2af7eae): زیرباندهای یائسگی (Premenopause / Postmenopausal) برای پرولاکتین و هورمون‌ها؛
+// زیر ۴۵ سال پیش از یائسگی، بالای ۵۵ سال پس از یائسگی، و ۴۵ تا ۵۵ سال مبهم (maybe → حدس نمی‌زنیم).
+const AGE_LABEL_SRC = String.raw`adults?|بزرگسال(?:ان)?|child(?:ren)?|kids?|کودک(?:ان)?|infants?|شیرخوار(?:ان)?|newborns?|neonates?|نوزاد(?:ان)?|pre[\s-]*menopaus(?:e|al)|non[\s-]*menopaus(?:e|al)|post[\s-]*menopaus(?:e|al)|پیش\s*از\s*یائسگی|قبل\s*از\s*یائسگی|غیر\s*یائسه|پس\s*از\s*یائسگی|بعد\s*از\s*یائسگی|(?:<=|>=|<|>|≤|≥)\s*\d+\s*(?:years?|yrs?|y|سال)(?![a-z])|\d+\s*(?:-|to|تا)\s*\d+\s*(?:years?|yrs?|y|سال)(?![a-z])`;
 const SEX_LABEL_SRC = String.raw`female|male|(?<![a-z])(?:women|men)(?![a-z])|(?<![a-z])[mf](?![a-z])|مرد|زن`;
 const BAND_LABEL_RE = new RegExp(`(${AGE_LABEL_SRC})|(${SEX_LABEL_SRC})`, 'g');
 const CHILD_AGE = /^(child|kid|کودک)/, NEWBORN_AGE = /^(newborn|neonate|نوزاد)/, INFANT_AGE = /^(infant|شیرخوار)/, ADULT_AGE = /^(adult|بزرگسال)/;
+const PREMENOP_AGE = /^(?:pre[\s-]*menopaus|non[\s-]*menopaus|پیش\s*از\s*یائسگی|قبل\s*از\s*یائسگی|غیر\s*یائسه)/;
+const POSTMENOP_AGE = /^(?:post[\s-]*menopaus|پس\s*از\s*یائسگی|بعد\s*از\s*یائسگی)/;
 
 /** یک شرطِ سنی برای سنِ `age` (سالِ کامل): 'yes' | 'no' | 'maybe'. */
 function ageFits(label, age, hasYoung) {
   if (age == null) return 'maybe';
+  if (PREMENOP_AGE.test(label)) return age < 45 ? 'yes' : age > 55 ? 'no' : 'maybe';
+  if (POSTMENOP_AGE.test(label)) return age > 55 ? 'yes' : age < 45 ? 'no' : 'maybe';
   if (ADULT_AGE.test(label)) return age >= 18 ? 'yes' : age < 12 ? 'no' : 'maybe';
   if (NEWBORN_AGE.test(label)) return age < 1 ? 'maybe' : 'no';
   if (INFANT_AGE.test(label)) return age < 1 ? 'yes' : 'no';
@@ -649,8 +655,11 @@ function parseLabelledBands(s, sex, age) {
   let cur = { ages: [], sex: null };
   for (let i = 0; i < labels.length; i++) {
     const l = labels[i];
-    if (l[1]) cur.ages.push(l[1].trim());
-    else cur.sex = /^(m|male|men|مرد)$/.test(l[2]) ? 'M' : 'F';
+    if (l[1]) {
+      const lbl = l[1].trim();
+      cur.ages.push(lbl);
+      if (PREMENOP_AGE.test(lbl) || POSTMENOP_AGE.test(lbl)) cur.sex ??= 'F';
+    } else cur.sex = /^(m|male|men|مرد)$/.test(l[2]) ? 'M' : 'F';
     const seg = s.slice(l.index + l[0].length, i + 1 < labels.length ? labels[i + 1].index : s.length);
     if (!/\d/.test(seg)) continue;   // «Adult : <65year:» — برچسب‌های پشتِ‌سرِهم یک باند‌اند
     const range = parseSegment(seg.replace(/^[\s:：\-=]+/, ''));

@@ -1,4 +1,4 @@
-import { CHILD_RBC_CAUSES_FA, printedRangeAgrees } from "./patterns_utils.js";
+import { CHILD_RBC_CAUSES_FA, TEEN_RBC_CAUSES_FA, printedRangeAgrees } from "./patterns_utils.js";
 import { isYoungChild } from "./neonatal.js";
 import { isthDdimerPoints, serologyReactive, qualPositive, qualValue, titreFa, hasInflammation, whoFerritinThreshold, whoInflamIronDeficiency, urinePositive, urineCellCount, urineGrade, isNephrotic, isGlomerulonephritis, isDIC, val, rankOf, isthScore, ISTH_OVERT_FROM, ISTH_DDIMER_MODERATE_NGML, ISTH_PLT_1, ISTH_PLT_2, anemiaCrisisOwns, actionUnlessAnemiaCrisis as actionUnlessAnemiaCrisisBase, urineBiliSentence, crisisArm, ferritinBelowIdCut, ferritinIdCut, isPedAge, ironLowForAcd, hba2State, hba2Measured, hba2Clause, ferritinMicroClause, mayMenstruate, canBePregnant, HB_SOON_MAX, stfrIndex, stfrIndexHigh, STFR_INDEX_ID_ABOVE, zppState, ZPP_HIGH_ABOVE, hbVariantState, HB_VARIANT_FA, macroMcvCut, microMcvCut, hctRecord } from "./patterns_utils.js";
 // P117: فهرستِ بستهٔ رنگِ سیاه از یک منبع (stool.js) — قاعدهٔ ملنا و رنگِ مدفوع یک واژگان دارند.
@@ -1839,23 +1839,28 @@ export const RULES_HEMATOLOGY = [
       const hgb = e.graded.find((g) => g.test === "HGB");
       const soon = erythroSoon(e);
       const ped = isPedAge(e);
+      const youngChild = ped && e.age < 12;
       return {
         pattern: "erythrocytosis",
         urgency: soon ? "soon" : "this_week",
         headline: "تعداد گلبول‌های قرمز و هموگلوبین شما بالاست",
         must_say:
           (hgb ? `هموگلوبین شما ${hgb.value} است (حد طبیعی ${hgb.range})${erythroCompanionsFa(e)}؛ ` : "") +
-          (ped
+          (youngChild
             ? "یعنی خون غلیظ‌تر از حد معمول است. " + CHILD_RBC_CAUSES_FA
-            : "یعنی خون غلیظ‌تر از حد معمول است. علت‌های شایع: کم‌آبی (که موقت است)، سیگار، آپنهٔ خواب، یا زندگی در ارتفاع. کمتر پیش می‌آید که از یک اختلال مغز استخوان (پلی‌سیتمی) باشد."),
-        action: soon ? ERYTHRO_SOON_ACTION : (ped
+            : ped
+              ? "یعنی خون غلیظ‌تر از حد معمول است. " + TEEN_RBC_CAUSES_FA
+              : "یعنی خون غلیظ‌تر از حد معمول است. علت‌های شایع: کم‌آبی (که موقت است)، سیگار، آپنهٔ خواب، یا زندگی در ارتفاع. کمتر پیش می‌آید که از یک اختلال مغز استخوان (پلی‌سیتمی) باشد."),
+        action: soon ? ERYTHRO_SOON_ACTION : (youngChild
           ? "این هفته با پزشک وقت بگیرید. اگر کودک کم‌آب بوده، آزمایش پس از آب‌رسانی کافی تکرار شود."
           : "این هفته با پزشک وقت بگیرید. اگر کم‌آب هستید، آزمایش پس از آب‌رسانی کافی تکرار شود."),
         // اشباع اکسیژن روی برگه هست ⇒ دوباره درخواست نشود (N8)
         suggest: ["تکرار CBC", "اریتروپویتین", ...(o2SatOnSheet(e) ? [] : ["اشباع اکسیژن خون"])],
-        warnings: [ped
+        warnings: [youngChild
           ? "اگر کودک سردرد شدید، تاری دید یا خوابالودگیِ غیرعادی دارد، زودتر مراجعه کنید."
-          : "اگر سردرد شدید، تاری دید، یا درد و تورم یک‌طرفهٔ ساق پا دارید، زودتر مراجعه کنید — خون غلیظ خطر لخته را کمی بالا می‌برد."],
+          : ped
+            ? "اگر سردرد شدید، تاری دید یا خوابالودگیِ غیرعادی دارید، زودتر مراجعه کنید."
+            : "اگر سردرد شدید، تاری دید، یا درد و تورم یک‌طرفهٔ ساق پا دارید، زودتر مراجعه کنید — خون غلیظ خطر لخته را کمی بالا می‌برد."],
       };
     },
   },

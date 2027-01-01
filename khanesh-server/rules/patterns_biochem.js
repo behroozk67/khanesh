@@ -1780,6 +1780,14 @@ export const RULES_BIOCHEM = [
     match: (e) => {
       if (gdmState(e) != null) return false;   // P93: در بارداری مالکِ قند gestational_diabetes_range است (N20)
       const t = val(e);
+      // P254 (e6c32024): در شیرخواران زیر ۲ سال معیار «پیش‌دیابتِ بزرگسالان» (قند ناشتای ۱۰۰–۱۲۵ / HbA1c ۵٫۷–۶٫۴)
+      // و توصیهٔ «رژیم غذایی و تحرک» کاربرد ندارد؛ فقط مقادیرِ محدودهٔ دیابت (≥۱۲۶ / ≥۶٫۵ / ≥۲۰۰) فعال می‌شوند.
+      if (e.age != null && e.age < 2) {
+        return (t.GLU_F != null && t.GLU_F >= 126) ||
+               (t.HBA1C != null && t.HBA1C >= 6.5) ||
+               (t.GLU_2H != null && t.GLU_2H >= 200) ||
+               (t.GLU_RANDOM != null && t.GLU_RANDOM >= 200);
+      }
       return (t.GLU_F != null && t.GLU_F >= 100) ||
              (t.HBA1C != null && t.HBA1C >= 5.7) ||
              (t.GLU_2H != null && t.GLU_2H >= 140) ||
@@ -1922,17 +1930,33 @@ export const RULES_BIOCHEM = [
       }
       // P148 (برگهٔ گریوز): بی‌HbA1c، متن «این در محدودهٔ پیش‌دیابت است» می‌گفت بی‌آنکه بگوید «این» کدام عدد است (N5)، و همان صفحه
       //   FBS 106 را «در محدودهٔ طبیعی» شمرد. حالا عددِ هر آزمایشِ در محدودهٔ پیش‌دیابت گفته می‌شود.
+      // P254 (1b0d2996): وقتی HbA1c طبیعی است (<5.7٪، مثل 5.3٪)، هرگز نباید همراه با قند ناشتای 103
+      //   به‌صورت جمع «این عددها در محدودهٔ پیش‌دیابت هستند» بیاید؛ همچنین کلیدهای واقعاً در محدودهٔ پیش‌دیابت
+      //   در not_normal می‌آیند تا در پاراگراف «مواردی که در محدودهٔ طبیعی‌اند» تناقض نسازند.
       const preNums = [["GLU_F", "قندِ ناشتای شما", 100, 126], ["GLU_2H", "قندِ دو ساعتهٔ شما", 140, 200]]
         .filter(([k, , lo, hi]) => t[k] != null && t[k] >= lo && t[k] < hi)
         .map(([k, fa]) => `${fa} ${t[k]} است. `);
       const preGlucose = preNums.length > 0;
+      const a1cPre = t.HBA1C != null && !a1cBad && t.HBA1C >= 5.7;
       if (t.HBA1C != null && eag == null && t.HBA1C >= 5.7) preNums.push(`HbA1c شما ${t.HBA1C}٪ است. `);
+      const a1cLead = eagPhrase
+        ? (a1cPre || known
+            ? eagPhrase
+            : `HbA1c شما ${t.HBA1C}٪ و در محدودهٔ طبیعی است (میانگین قند خون سه‌ماهه حدود ${eag}). `)
+        : "";
+      const preCount = preNums.length + (a1cPre && eagPhrase ? 1 : 0);
+      const preNotNormal = [
+        ...(t.GLU_F != null && t.GLU_F >= 100 && t.GLU_F < 126 ? ["GLU_F"] : []),
+        ...(t.GLU_2H != null && t.GLU_2H >= 140 && t.GLU_2H < 200 ? ["GLU_2H"] : []),
+        ...(a1cPre ? ["HBA1C"] : []),
+      ];
       return {
         pattern: "prediabetes_range",
         urgency: "routine",
+        ...(preNotNormal.length && !known ? { not_normal: preNotNormal } : {}),
         headline: known && t.HBA1C != null && !a1cBad && t.HBA1C < A1C_TARGET ? "HbA1c شما در محدودهٔ هدفِ رایجِ درمان است" : "بررسی قند ناشتا یا میانگین قند خون نیاز به پیگیری دارد",
-        must_say: eagPhrase + (known ? dmClause
-          : preNums.join("") + (preNums.length + (eagPhrase ? 1 : 0) > 1 ? "این عددها در محدودهٔ «پیش‌دیابت» هستند." : "این در محدودهٔ «پیش‌دیابت» است.") + " در این مرحله تغییر رژیم غذایی و تحرک بیشترین اثر را دارد و می‌تواند از پیشرفت به دیابت جلوگیری کند." +
+        must_say: a1cLead + (known ? dmClause
+          : preNums.join("") + (preCount > 1 ? "این عددها در محدودهٔ «پیش‌دیابت» هستند." : "این در محدودهٔ «پیش‌دیابت» است.") + " در این مرحله تغییر رژیم غذایی و تحرک بیشترین اثر را دارد و می‌تواند از پیشرفت به دیابت جلوگیری کند." +
             // P148 (تصمیمِ کاربر): پرکاریِ آشکارِ تیروئید قند را کمی بالا می‌برد (Tietz/Williams)؛ برچسب می‌ماند، با قید.
             (preGlucose && overtThyrotoxicosis(e) ? ` پرکاری تیروئید (که روی همین برگه هست) می‌تواند قند را کمی بالا ببرد؛ قضاوتِ نهایی دربارهٔ قند پس از کنترلِ تیروئید است.` : "")),
         action: "نوبت عادی با پزشک.",

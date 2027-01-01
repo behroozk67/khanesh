@@ -274,21 +274,35 @@ export function profileMismatchNotes(sheet, form) {
   return notes;
 }
 
-/** گروهِ سنیِ هم‌بازه در موتور: نوزاد (< ۲۸ روز)، کودک (< ۱۶)، بزرگسال، سالمند (≥ ۷۵). */
+/** گروهِ سنیِ هم‌بازه در موتور: نوزاد (< ۲۸ روز)، شیرخوار (< ۱ سال)، کودک/نوجوان (< ۱۶)، بزرگسال، سالمند (≥ ۷۵). */
 function ageBand(years) {
   if (years == null) return null;
-  return years < 28 / 365.25 ? "neonate" : years < 16 ? "child" : years < 75 ? "adult" : "geriatric";
+  return years < 28 / 365.25 ? "neonate" : years < 1 ? "infant" : years < 16 ? "child" : years < 75 ? "adult" : "geriatric";
 }
 
 /**
- * specs/011 (بازبینیِ کد #2): سنِ برگه و سنِ پروفایل در دو گروهِ سنیِ متفاوت‌اند — احتمالاً برگهٔ کسِ دیگری
- * (مثلاً مادری که برگهٔ نوزادش را با پروفایلِ خودش می‌فرستد). FR-017 پروفایل را برنده می‌کند، ولی در این حالت
- * بی‌صدا برنده‌کردن یعنی نوزادِ با قندِ ۳۸ با بازهٔ بزرگسال سنجیده شود. پس اول تأیید گرفته می‌شود.
+ * specs/011 (بازبینیِ کد #2) + P254 (e6c32024): سنِ برگه و سنِ پروفایل در دو گروهِ سنیِ متفاوت‌اند — احتمالاً برگهٔ کسِ دیگری
+ * (مثلاً مادری که برگهٔ نوزادش را با پروفایلِ خودش می‌فرستد، یا برگهٔ کودک ۱۲ ساله با پروفایل شیرخوار ۳۷ روزه).
+ * FR-017 پروفایل را برنده می‌کند، ولی در این حالت بی‌صدا برنده‌کردن یعنی کراتینینِ ۰٫۸۲ کودک ۱۲ ساله با بازهٔ شیرخوار
+ * (۰٫۱۵–۰٫۴۴) نارسایی کلیه بخورد. پس اول تأیید گرفته می‌شود.
+ * برای جلوگیری از مزاحمت روی کهنگیِ ۱ سالهٔ پروفایل در مرزِ ۱ سالگی (۱۱ ماه vs ۱ سال)، اختلاف ≤ ۱٫۱ سال بالای ۶ ماه رد نمی‌شود؛
+ * ولی درون گروه child (۱ تا ۱۶ سال) اختلاف ≥ ۴ سال (مثل ۲ سال vs ۱۲ سال) هم تأیید می‌خواهد.
  */
 export function ageBandMismatch(sheet, form) {
   const s = inferAge({ patient: sheet }), f = inferAge({ patient: form });
   const sb = ageBand(s), fb = ageBand(f);
-  return sb && fb && sb !== fb ? { sheet: ageText(s), profile: ageText(f) } : null;
+  if (!sb || !fb) return null;
+  if (sb !== fb) {
+    if ((sb === "infant" && fb === "child" || sb === "child" && fb === "infant")
+        && Math.min(s, f) >= 0.5 && Math.abs(s - f) <= 1.1) {
+      return null;
+    }
+    return { sheet: ageText(s), profile: ageText(f) };
+  }
+  if (sb === "child" && Math.abs(s - f) >= 4) {
+    return { sheet: ageText(s), profile: ageText(f) };
+  }
+  return null;
 }
 
 /**
@@ -2156,8 +2170,9 @@ const analyzeHandler = async (req, res) => {
       }
       // P253 (fcafd2d0): اگر هر تورِ حذفی جملهٔ آغازینِ summary را برداشت و جملهٔ باقیمانده خالی یا با ربط‌دهندهٔ معلق
       // («همچنین…»، «علاوه بر این…») شروع شد، خلاصه از سرتیترهای قطعی موتور بازسازی می‌شود تا یافته‌های اصلی گم نشوند.
-      const DANGLING_SUMMARY_START = /^(?:همچنین|علاوه\s*بر\s*این|در\s*کنار\s*این|در\s*ضمن|افزون\s*بر\s*این|ضمناً|نیز\b|و\s+)/;
-      if (typeof parsed.summary === "string" && (!parsed.summary.trim() || DANGLING_SUMMARY_START.test(parsed.summary.trim()))) {
+      const DANGLING_SUMMARY_START = /^(?:همچنین|علاوه\s*بر\s*این|در\s*کنار\s*این|در\s*ضمن|افزون\s*بر\s*این|ضمناً|نیز(?=\s|$)|و\s+|این\s+معمولاً\s+یعنی(?=\s|$))/;
+      const GENERIC_ALARMIST_SUMMARY = /چندین\s+مشکل\s+در\s+سلامت/;
+      if (typeof parsed.summary === "string" && (!parsed.summary.trim() || DANGLING_SUMMARY_START.test(parsed.summary.trim()) || GENERIC_ALARMIST_SUMMARY.test(parsed.summary))) {
         const rebuilt = buildEngineFallbackResult(engineOut, patternOut).summary;
         tr.net("summary:danglingRebuild", parsed.summary, rebuilt, {});
         parsed.summary = rebuilt;
@@ -2533,8 +2548,9 @@ const numbered = patternOut.findings.filter(
       }
       // P253 (fcafd2d0): اگر هر تورِ حذفی جملهٔ آغازینِ summary را برداشت و جملهٔ باقیمانده خالی یا با ربط‌دهندهٔ معلق
       // («همچنین…»، «علاوه بر این…») شروع شد، خلاصه از سرتیترهای قطعی موتور بازسازی می‌شود تا یافته‌های اصلی گم نشوند.
-      const DANGLING_SUMMARY_START = /^(?:همچنین|علاوه\s*بر\s*این|در\s*کنار\s*این|در\s*ضمن|افزون\s*بر\s*این|ضمناً|نیز\b|و\s+)/;
-      if (typeof parsed.summary === "string" && (!parsed.summary.trim() || DANGLING_SUMMARY_START.test(parsed.summary.trim()))) {
+      const DANGLING_SUMMARY_START = /^(?:همچنین|علاوه\s*بر\s*این|در\s*کنار\s*این|در\s*ضمن|افزون\s*بر\s*این|ضمناً|نیز(?=\s|$)|و\s+|این\s+معمولاً\s+یعنی(?=\s|$))/;
+      const GENERIC_ALARMIST_SUMMARY = /چندین\s+مشکل\s+در\s+سلامت/;
+      if (typeof parsed.summary === "string" && (!parsed.summary.trim() || DANGLING_SUMMARY_START.test(parsed.summary.trim()) || GENERIC_ALARMIST_SUMMARY.test(parsed.summary))) {
         const rebuilt = buildEngineFallbackResult(engineOut, patternOut).summary;
         tr.net("summary:danglingRebuild", parsed.summary, rebuilt, {});
         parsed.summary = rebuilt;

@@ -10,7 +10,7 @@
 //    مالک‌ها صریحاً فهرست شده‌اند، نه با «قاعده این کلید را خواند» (N18: خواندن ≠ گفتن) — `M313` وجودشان را می‌سنجد.
 // ⚠️ هر جمله‌ای که از آزمایشِ دیگر حرف می‌زند سه‌حالته است (بالا/پایین/طبیعی/غایب) — `comp()` (N4، M156).
 // ============================================================
-import { isPedAge, CHILD_RBC_CAUSES_FA, mayMenstruate, ckPrintedNote } from "./patterns_utils.js";
+import { isPedAge, CHILD_RBC_CAUSES_FA, TEEN_RBC_CAUSES_FA, mayMenstruate, ckPrintedNote } from "./patterns_utils.js";
 import { onCancer, CHEMO_COUNTS_FA, ONCO_ACTION_WEEK } from "./oncology.js";
 import { isYoungChild } from "./neonatal.js";
 import { acidBaseDoubt, acidBaseNeutralFa, levelGrade, anemiaInflammationFa, anemiaInflammationSuggest, anemiaSeverityFa, infantAnemiaNoGrade, ckChildFlag, CK_CHILD_SENTENCE, CK_CHILD_ACTION, ungradedFa, ketoneReading, bicarbKetoneClauseFa } from "./patterns_utils.js";
@@ -131,6 +131,8 @@ const hctRbcHigh = {
     // نوزاد جداست: نه علت‌های بزرگسال، نه علت‌های کودک، نه آستانهٔ WHO دربارهٔ او گفته می‌شود.
     const newborn = isNeonate(e.age);
     const child = isPedAge(e) && !newborn;
+    // P254 (42b7e6e2): زیر ۱۲ سال خطاب به والد («کودک»)، ۱۲ تا ۱۵ سال خطاب به خود نوجوان («شما» + علت‌های اطفال بدون سیگار/تستوسترون).
+    const youngChild = child && e.age < 12;
     const hctText = hctHi
       ? `هماتوکریت شما ${hct.value}٪ است (حد طبیعی ${hct.range}). هماتوکریت یعنی چند درصدِ حجمِ خون را گلبول‌های قرمز تشکیل می‌دهند؛ مقدارِ بالا یعنی خون غلیظ‌تر از معمول است. ` +
         (child || newborn ? "" : cut == null
@@ -149,15 +151,15 @@ const hctRbcHigh = {
       headline: hctHi ? "هماتوکریت شما بالاتر از حد طبیعی است" : "تعداد گلبول قرمز شما بالاتر از حد طبیعی است",
       must_say:
         hctText + rbcText +
-        (newborn ? "" : child ? CHILD_RBC_CAUSES_FA + " " : "شایع‌ترین علت‌ها کم‌آبی، سیگار، آپنهٔ خواب، زندگی در ارتفاع و بعضی داروها (مثل تستوسترون) هستند؛ کمتر پیش می‌آید علت یک اختلالِ مغز استخوان باشد. ") +
+        (newborn ? "" : youngChild ? CHILD_RBC_CAUSES_FA + " " : child ? TEEN_RBC_CAUSES_FA + " " : "شایع‌ترین علت‌ها کم‌آبی، سیگار، آپنهٔ خواب، زندگی در ارتفاع و بعضی داروها (مثل تستوسترون) هستند؛ کمتر پیش می‌آید علت یک اختلالِ مغز استخوان باشد. ") +
         (rbcHi && !hctHi
           ? `اگر گلبول‌ها کوچک باشند، صفتِ تالاسمی هم می‌تواند تعدادشان را بالا ببرد؛ ${comp(e, K.MCV, "حجم گلبول قرمز (MCV)")} `
           : "") +
         comp(e, K.HGB, "هموگلوبین") + (hctHi ? " هماتوکریتِ خیلی بالا خون را غلیظ می‌کند و خطرِ لخته را بالا می‌برد." : ""),
-      action: ACT[urgency] + (child ? " اگر کودک کم‌آب بوده، آزمایش پس از آب‌رسانیِ کافی تکرار شود." : " اگر کم‌آب بودید، آزمایش پس از آب‌رسانیِ کافی تکرار شود."),
+      action: ACT[urgency] + (youngChild ? " اگر کودک کم‌آب بوده، آزمایش پس از آب‌رسانیِ کافی تکرار شود." : " اگر کم‌آب بودید، آزمایش پس از آب‌رسانیِ کافی تکرار شود."),
       suggest: ["تکرار CBC", "اریتروپویتین"],
       warnings: hctHi && !newborn
-        ? [child
+        ? [youngChild
           ? "اگر کودک سردردِ شدید، تاری دید، دردِ قفسهٔ سینه، تنگیِ نفس یا ضعف و بی‌حسیِ ناگهانی دارد، همان لحظه به اورژانس بروید."
           : "اگر سردردِ شدید، تاری دید، دردِ قفسهٔ سینه، تنگیِ نفس یا ضعف و بی‌حسیِ ناگهانی دارید، همان لحظه به اورژانس بروید."]
         : [],

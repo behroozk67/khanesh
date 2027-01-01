@@ -20,6 +20,10 @@ const clean = (unit) => normUnit(String(unit ?? "").replace(/⚠️?/g, ""));
 // Normalize only the spellings that matter for recognition. Do not alter the
 // value that is stored or shown to the patient.
 const famText = (unit) => clean(unit)
+  // P254 (1eb58a56): خطای چرخش اسلش/جهتِ OCR در واحد شمارش خام («µl/»، «µ/l»، «mm3/»):
+  // پیش از تبدیل [µμ]→u نرمال می‌شود تا «µ/l» هرگز با واحد آنزیمی «U/L» اشتباه نشود.
+  .replace(/^[µμ]\/l$/, "/ul")
+  .replace(/^(?:[µμu]l|mm\^?3|mm³|cumm|cu\.?mm|cmm)\/$/, (m) => "/" + m.slice(0, -1))
   .replace(/[µμ]/g, "u")
   .replace(/×/g, "x")
   .replace(/10³/g, "10^3").replace(/10⁶/g, "10^6").replace(/10⁹/g, "10^9").replace(/10¹²/g, "10^12")

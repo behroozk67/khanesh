@@ -1279,9 +1279,16 @@ const NON_HDL_NAME = /non[\s_-]*hdl/i;
 export function splitNonHdl(unmapped, engineOut, findings) {
   const calc = engineOut?.indices?.non_hdl;
   const row = engineOut?.nonHdlPrinted;
-  const covered = row && calc != null && Math.abs(row.value - calc) <= 1 &&
+  const matches = row && calc != null && Math.abs(row.value - calc) <= 1;
+  const covered = matches &&
     (findings ?? []).some((f) => String(f.must_say ?? "").includes(`(کلسترول تام منهای HDL) ${calc}`));
-  return covered ? unmapped.filter((n) => n !== row.name) : unmapped;
+  // P254 (e6c32024، 1b0d2996): وقتی کلسترول تام و HDL هر دو روی برگه درجه‌بندی شده‌اند و Non-HDLِ چاپ‌شده
+  // دقیقاً برابرِ تفاضلِ آن‌ها و در محدودهٔ مطلوب (<130) است، هشدار «تفسیر تخصصی در دسترس نیست» ندهد.
+  // مقادیر ناهم‌خوان (|row - calc| > 1) یا بالاتر از حد (≥130) بدون توضیح در findings همچنان در unmapped می‌مانند (P205-2).
+  const normalDerived = matches && calc < 130
+    && (engineOut?.graded ?? []).some((g) => g.test === "CHOL")
+    && (engineOut?.graded ?? []).some((g) => g.test === "HDL");
+  return (covered || normalDerived) ? unmapped.filter((n) => n !== row.name) : unmapped;
 }
 export const keyForName = (name) => mapKey(norm(name)) ?? null;
 
@@ -1802,7 +1809,8 @@ export function inferAge(ocr) {
 //    از WBC بیشتر نمی‌شوند. هر کدام برقرار باشد ⇒ ردیف‌های بی‌واحدِ < ۲۰ درصدند. ردیفی که کلیدش ردیفِ دیگری هم دارد («NEUT%» کنارِ
 //    «NEUT») دوقلوی مطلق است و نه کاندیدا است نه در جمع. بی‌هیچ‌کدام از دو شاهد ⇒ رفتارِ قبلی (Sysmex).
 const DIFF_PCT_KEYS = new Set(["NEUT_PCT", "LYMPH_PCT", "MONO_PCT", "EOS_PCT", "BASO_PCT", "BAND_PCT"]);
-const DIFF_MIXED_RE = /^(mix|mixed|mxd|mid|mixedcells?|midcells?)(count|percent|pct)?$/;
+// P254 (1eb58a56): املاهای دستگاهی سه‌بخشی شامل پرانتزِ اجزا مثل «MIX(MON&ESO*» یا «MID(MON+EOS+BAS)».
+const DIFF_MIXED_RE = /^(?:(?:mix|mixed|mxd|mid)(?:cells?)?(?:count|percent|pct)?|(?:mix|mixed|mxd|mid)(?:mon|eos|eso|bas)[a-z&+]*)$/;
 const DIFF_GRAN_RE = /^(gran|gra|granulocytes?)(count|percent|pct)?$/;
 // P253 (aeced8c0): ردیف‌های LUC# و LUC% دستگاه Siemens Advia (سلول‌های بزرگ رنگ‌نگرفته) در CBC طبیعی (≤4% یا ≤0.4)
 const DIFF_LUC_RE = /^(?:luc|largeunstainedcells?)(?:count|percent|pct)?$/;
@@ -1929,7 +1937,10 @@ function hgbSystemFromIndices(rows) {
 
 /** واحدِ شمارشِ خام (/µL، /mm³، mm3، cells، cumm، cmm) بدونِ هیچ نشانهٔ 10³/10⁶. */
 function rawCountUnit(unit) {
-  const u = String(unit || "").toLowerCase().replace(/\s+/g, "");
+  const rawCompact = String(unit || "").replace(/\s+/g, "");
+  // P254 (1eb58a56): چرخش اسلش/جهتِ OCR در شمارش خام («µl/»، «µ/l»، «mm3/») — فقط میکروی واقعی [µμ] برای «µ/l» تا با U/L تداخل نکند.
+  if (/^[µμ]\/[lL]$/.test(rawCompact) || /^(?:[µμu]l|mm\^?3|mm³|cumm|cu\.?mm|cmm)\/$/i.test(rawCompact)) return true;
+  const u = rawCompact.toLowerCase();
   // «x1000/mm³» و «Mill/mm³» (برگهٔ واقعی job 40b8a901) ضریب دارند، پس خام نیستند.
   // P253: «mm3»/«mm³»/«cmm»/«cu.mm» بدون اسلش هم (هم‌تراز با unitGuard.js) شمارشِ خام در میکرولیترند.
   return /(?:\/(?:ul|µl|μl|mm3|mm³|cmm)|^(?:mm3|mm³|cmm|cu\.?mm)$|cells|cu\.?mm)/.test(u) &&
@@ -2111,6 +2122,31 @@ export function ocrToEngineInput(ocr) {
   const BRANCH_KEYS = new Set(["TROPONIN_I", "CRP_Q", "TESTO", "T3"]);
   const unitlessSeen = new Map();
   const unitlessConflicts = new Set();
+  // P254 (1b0d2996، 245cb10c): نجاتِ امنِ واحدهای چاپی/OCR شناخته‌شده فقط وقتی بازهٔ چاپ‌شدهٔ همان ردیف
+  // مقیاسِ استاندارد را بی‌ابهام تأیید کند (مشابه مسیرِ FT4 ng/mL در decideUnit):
+  //   • TSH با «mIU/mL» (خطای رایج چاپ/OCR به‌جای mIU/L یا µIU/mL) فقط با بازهٔ استاندارد mIU/L (مثل 0.4-4.0 یا 0.5-5.0).
+  //   • Beta-HCG با «ng/mL» فقط با بازهٔ صریح mIU/mL (مثل «<10: Negative; 10-25: Equivocal; >25: Positive»).
+  // بدون بازهٔ تأییدکننده، هر دو همچنان در verificationSoft رد می‌شوند.
+  const rescuePrintedUnitByRef = (key, row, v) => {
+    const rawU = String(row.unit ?? "").trim();
+    const refStr = String(row.reference ?? "").trim();
+    if (!rawU || !refStr || !Number.isFinite(v) || v < 0) return null;
+    const nu = normUnit(rawU);
+    if (key === "TSH" && /^m[il]u\/ml$/i.test(nu) && v <= 500) {
+      const pr = parseReference(refStr, sexHint, ageHint);
+      if (pr && pr.lo != null && pr.hi != null && pr.lo >= 0.05 && pr.lo <= 1.5 && pr.hi >= 2.0 && pr.hi <= 10.0) {
+        return { unit: "µIU/mL", from: rawU };
+      }
+    }
+    if (key === "HCG" && /^ng\/ml$/i.test(nu)) {
+      const pr = parseReference(refStr, sexHint, ageHint);
+      const refConfirmsMiu =
+        (pr && pr.hi != null && pr.hi >= 1 && pr.hi <= 25 && (pr.lo == null || pr.lo <= 5)) ||
+        /(?:neg(?:ative)?|non[\s-]*pregnant|منفی)\s*[:\-]?\s*(?:<|<=|≤|up\s*to|0\s*[-–—])?\s*(?:[1-9]|10|15)\b|(?:<|<=|≤)\s*(?:[1-9]|10)\s*[:\-]?\s*(?:neg|منفی)/i.test(refStr);
+      if (refConfirmsMiu) return { unit: "mIU/mL", from: rawU };
+    }
+    return null;
+  };
   const resolveRowUnit = (key, row, v) => {
     if (!normUnit(row.unit) && Number.isFinite(v) && ["GLU_F","LDL","HDL","TG","CHOL"].includes(key)) {
       addRowSource(key, curRow?.origIdx, row.name);
@@ -2122,6 +2158,13 @@ export function ocrToEngineInput(ocr) {
     // number. Keep the original row, ask for confirmation, and let the rest
     // of the sheet continue. Missing units keep their existing inference path.
     if (row.unit && isUnitGuardCandidate(key) && unitAllowed(key, row.unit) === false) {
+      const rescued = rescuePrintedUnitByRef(key, row, v);
+      if (rescued) {
+        if (referenceRows[key]) referenceRows[key] = { ...referenceRows[key], unit: rescued.unit };
+        unitResolved[key] = { basis: "reference", raw: v, from: rescued.from, printedUnit: rescued.from };
+        unitConversions.push({ test: key, raw: v, from: rescued.from, value: v, to: rescued.unit, basis: "reference" });
+        return { ...row, unit: rescued.unit, _basis: "reference" };
+      }
       verification.add(key);
       addRowSource(key, curRow?.origIdx, row.name);
       if (!(key in verificationUnits)) verificationUnits[key] = String(row.unit).trim().slice(0, 32);
@@ -2401,7 +2444,7 @@ export function ocrToEngineInput(ocr) {
     //   ⚠️ اگر متن واژگانِ لامِ خون دارد («Blasts»، «Toxic granulation»، «Pelger»…)، مالکش خوانندهٔ لام است
     //   (specs/009: M202i/M203d) — اینجا دست نمی‌زنیم، وگرنه «Blasts not evaluated» به‌جای «تفسیر نشدند» یک
     //   یادداشتِ خوش‌خط می‌شد. فقط متنِ آزادی که هیچ نشانگرِ لام ندارد (تشخیصِ پاتولوژیست) اینجا گرفته می‌شود.
-    if (/^(comments?|remarks?|notes?|labcomments?|pathologistcomment|interpretation|نظر|توضیح|توضیحات|یادداشت)$/.test(key)
+    if (/^(comments?|remarks?|notes?|labcomments?|labremarks?|labnotes?|pathologistcomments?|hematologistcomments?|clinicalcomments?|microscopiccomments?|interpretation|نظر|توضیح|توضیحات|یادداشت)$/.test(key)
         && String(t.value ?? "").trim().length >= 4
         && !SMEAR_VOCAB_RE.test(String(t.value ?? ""))) {
       labComments.push({ name: String(t.name ?? "").trim(), text: String(t.value).trim() });
@@ -2417,6 +2460,36 @@ export function ocrToEngineInput(ocr) {
         return (NAME_MAP[xk] ?? resolveAlias(xk)) === k && String(x?.value ?? "").trim() !== "";
       });
       if (derivedBases.every((spec) => spec.split("|").some(present))) continue;
+    }
+    // P254 (e6c32024، 1b0d2996): ردیفِ «Risk Factor» (نسبت کلسترول تام/HDL یا LDL/HDL در برگه‌های چربی)
+    // فقط وقتی اجزا روی همان برگه‌اند و عددِ چاپی با نسبتِ محاسبه‌شده هم‌خوان است (تا مقدارِ نامرتبط پنهان نشود).
+    if (/^(?:cardiac|coronary|atherogenic)?riskfactor$|^cardiacrisk$/.test(key)) {
+      const rfVal = toNum(t.value);
+      if (rfVal != null && rfVal > 0) {
+        const valOf = (target) => {
+          const hit = (ocr?.tests ?? []).find((x) => {
+            const xk = norm(x?.name ?? "");
+            return (NAME_MAP[xk] ?? resolveAlias(xk)) === target && toNum(x?.value) != null;
+          });
+          return hit ? toNum(hit.value) : null;
+        };
+        const chol = valOf("CHOL"), hdl = valOf("HDL"), ldl = valOf("LDL");
+        const matchesCholHdl = chol != null && hdl > 0 && Math.abs(rfVal - chol / hdl) <= 0.5;
+        const matchesLdlHdl = ldl != null && hdl > 0 && Math.abs(rfVal - ldl / hdl) <= 0.5;
+        if (matchesCholHdl || matchesLdlHdl) continue;
+      }
+    }
+    // P254 (1b0d2996، 7babd884): شاخصِ مشتقِ FIB-4 (Fibrosis-4) فقط وقتی اجزای AST/ALT/PLT روی همین برگه‌اند
+    // و عدد در محدودهٔ کم‌خطر (<1.3، بدون شواهد فیبروز پیشرفته در EASL/AASLD) است؛ مقادیر ≥1.3 همچنان در unmapped می‌مانند.
+    if (/^(?:fib4|fibrosis4)(?:index|score|fib4)?$/.test(key)) {
+      const fibVal = toNum(t.value);
+      const hasComp = (target) => (ocr?.tests ?? []).some((x) => {
+        const xk = norm(x?.name ?? "");
+        return (NAME_MAP[xk] ?? resolveAlias(xk)) === target && toNum(x?.value) != null;
+      });
+      if (fibVal != null && fibVal >= 0 && fibVal < 1.3 && hasComp("AST") && hasComp("ALT") && hasComp("PLT")) {
+        continue;
+      }
     }
 
     // «Hémoglobine 14 g/dL» / «Hemoglobina 6.1 g/dL»: خودِ هموگلوبین — به مسیرِ عادیِ HGB (CR9/CR10).
@@ -2856,7 +2929,18 @@ export function ocrToEngineInput(ocr) {
     }
     // بند ۵ (تصمیمِ «الف»): Mixed/MXDِ عددی ⇒ runEngine تصمیم می‌گیرد (کنارِ CBC ⇒ ungraded.MIXED، وگرنه unmapped).
     if (DIFF_MIXED_RE.test(key) && toNum(t.value) != null && !/[<>≤≥]/.test(String(t.value))) {
-      diffMixed ??= { name: t.name, value: toNum(t.value), unit: String(t.unit ?? "").trim() || null, reference: t.reference ?? null };
+      const mv = toNum(t.value);
+      let mUnit = String(t.unit ?? "").trim() || null;
+      // P254 (1eb58a56): خطای OCR واحد «[fL]» روی ردیف درصدی MIX(MON&ESO* کنار NEUT% و LYMPH% که جمعشان ~100٪ است.
+      if (mUnit && /^\[?\s*fl\s*\]?$/i.test(mUnit) && mv >= 0 && mv <= 50) {
+        const findPct = (target) => {
+          const hit = (ocr?.tests ?? []).find((x) => (x._page ?? 0) === rowPage && (NAME_MAP[norm(x?.name ?? "")] ?? resolveAlias(norm(x?.name ?? ""))) === target && toNum(x?.value) != null);
+          return hit ? toNum(hit.value) : null;
+        };
+        const np = findPct("NEUT_PCT"), lp = findPct("LYMPH_PCT");
+        if (np != null && lp != null && Math.abs(np + lp + mv - 100) <= 3) mUnit = "%";
+      }
+      diffMixed ??= { name: t.name, value: mv, unit: mUnit, reference: t.reference ?? null };
       continue;
     }
     // P250: Gran%/Gran# دستگاهِ سه‌بخشی CBC — کنارِ CBC شناخته می‌شود (ungraded.GRAN)، بی‌CBC به unmapped می‌رود.
@@ -3403,7 +3487,8 @@ export function ocrToEngineInput(ocr) {
       const rawCount = rawUnit && RAW_FLOOR != null && Number.isInteger(v) && v >= RAW_FLOOR;
       if (v >= RAW_MIN || rawCount) {
         const scaled = v / DIVISOR;
-        tests[engineKey] = engineKey === "RBC" ? +scaled.toFixed(2) : (scaled < 1 ? +scaled.toFixed(2) : +scaled.toFixed(1));
+        // P254 (67ef9aab): برای WBC دو رقم اعشار حفظ می‌شود (10,040 → 10.04، نه 10)؛ برای اعداد گردمثل 7200 همان 7.2 می‌ماند.
+        tests[engineKey] = (engineKey === "RBC" || engineKey === "WBC") ? +scaled.toFixed(2) : (scaled < 1 ? +scaled.toFixed(2) : +scaled.toFixed(1));
         continue;
       }
       tests[engineKey] = v;

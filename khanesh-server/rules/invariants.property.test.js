@@ -496,7 +496,8 @@ test("PROP-11 (P250): ردیف‌های verificationSoft در verificationSoftNa
     tests: [
       { name: "PDW", value: "16.4", unit: "µl/ml", reference: "10 - 18.7" },
       { name: "MPV", value: "11.6", unit: "µl/ml", reference: "6.5 - 13.5" },
-      { name: "T.S.H (ELISA)", value: "3.62", unit: "mIU/ml", reference: "0.4 - 4.0" },
+      // P254: TSH mIU/ml بدون بازهٔ تأییدکنندهٔ mIU/L همچنان در verificationSoft با پیام هزاربرابری رد می‌شود.
+      { name: "T.S.H (ELISA)", value: "3.62", unit: "mIU/ml", reference: "" },
     ],
   });
   for (const name of ["PDW", "MPV", "T.S.H (ELISA)"]) {

@@ -7,6 +7,7 @@ import { canonicalUnitForTest, normalizeUnitDisplay, checkCaseSensitiveTrap } fr
 import { sourceList } from "./guidelines.js";
 import { protein24mg } from "./patterns_specimen.js";
 import { neonatalGlucoseRange } from "./printed.js";
+import { parseReference } from "./units.js";
 
 const FA_DIGITS_RE = /[۰-۹]/g;
 const AR_DIGITS_RE = /[٠-٩]/g;
@@ -24,7 +25,7 @@ function normalizeDigits(raw) {
  * پارس بازهٔ عددی دو‌طرفه یا یک‌طرفه با حفظ دقیق شمول/عدم شمول مرزها.
  * @returns {{ lo: number|null, hi: number|null, lowInclusive: boolean|null, highInclusive: boolean|null, op?: string, label: string }|undefined}
  */
-export function bounds(raw, sex) {
+export function bounds(raw, sex, age = null) {
   let s = normalizeDigits(raw);
   if (!s) return undefined;
   const label = s.match(/^(male|female|men|women|مرد|زن)\s*:\s*(.*)$/i);
@@ -41,6 +42,19 @@ export function bounds(raw, sex) {
       highInclusive: true,
       label: `${pair[1]}–${pair[2]}`,
     };
+  }
+  // P254 (d2af7eae): زیرباندهای یائسگی (Premenopause / Postmenopausal) توسط parseReference پارس می‌شوند.
+  if (/menopaus|یائسگی|یائسه/i.test(s)) {
+    const pr = parseReference(raw, sex, age);
+    if (pr && pr.lo != null && pr.hi != null && pr.lo < pr.hi) {
+      return {
+        lo: pr.lo,
+        hi: pr.hi,
+        lowInclusive: true,
+        highInclusive: true,
+        label: `${pr.lo}–${pr.hi}`,
+      };
+    }
   }
   const one = s.match(/^(<=|=<|>=|=>|[<>≤≥]|up\s*to|کمتر\s*از|زیر|تا|حداکثر|بیشتر\s*از|بالای|حداقل)\s*:?\s*(\d+(?:\.\d+)?)$/i);
   if (!one || +one[2] <= 0) return undefined;
@@ -233,20 +247,45 @@ export function clinicalThresholdsFor(key, value, ctx = {}) {
 
 const CELL_COUNT_SCALE_KEYS = new Set(["WBC", "PLT", "RBC", "NEUT_ABS", "LYMPH_ABS", "MONO_ABS", "EOS_ABS", "BASO_ABS", "BAND_ABS", "RETIC_ABS"]);
 
+// P254 (67ef9aab): مقدار چاپ‌شده روی برگه ممکن است کامای هزارگان یا رقم فارسی داشته باشد («10,040»، «267,000»).
+// Number("10,040") خروجی NaN می‌داد و باعث می‌شد بازهٔ 4000–10000 بدون تقسیم بر 1000 با عدد 10 مقایسه شود.
+function parseRawCountNumber(rawVal) {
+  if (typeof rawVal === "number") return Number.isFinite(rawVal) ? rawVal : NaN;
+  if (rawVal == null) return NaN;
+  const s = String(rawVal)
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/٬/g, ",")
+    .replace(/٫/g, ".")
+    .trim()
+    .replace(/(?<=\d),(?=\d{3}(?:\b|\.|,))/g, "");
+  if (!/^[+\-]?\d+(?:\.\d+)?$/.test(s)) return NaN;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}
+
 function scalePrintedBounds(key, lab, rawVal, gradedVal, engineBounds) {
   if (!lab || !Number.isFinite(gradedVal)) return null;
-  const rv = Number(rawVal);
-  if (!Number.isFinite(rv) || rv === gradedVal) return { lab, scaled: false };
+  const rv = parseRawCountNumber(rawVal);
+  if (!Number.isFinite(rv)) {
+    // اگر rawVal عددی پارس نشد، هرگز بازهٔ ۱۰۰۰برابریِ خام (مثل 4000–10000) را در برابر عدد مقیاس‌شده (10) برنگردان.
+    if (CELL_COUNT_SCALE_KEYS.has(key) && engineBounds?.hi > 0 && (lab.hi ?? lab.lo ?? 0) > engineBounds.hi * 20) return null;
+    return { lab, scaled: false };
+  }
+  if (rv === gradedVal) return { lab, scaled: false };
   // فقط تبدیلِ مقیاسِ توانِ ۱۰ برای شمارش‌های سلولی (مثل WBC 4000 /µL → 4 ×10³/µL و PLT 248000 → 248).
   // اصلاح‌های جمعی (کلسیمِ اصلاح‌شده با آلبومین، سدیمِ اصلاح‌شده با قند) و تبدیل‌های SI↔متعارف (mmol/L)
   // هرگز نباید بازهٔ چاپ‌شده را ضرب کنند.
   if (!CELL_COUNT_SCALE_KEYS.has(key) || rv <= 0 || gradedVal <= 0) return null;
-  const factor = gradedVal / rv;
-  const isPow10 = [1e-3, 1e3, 1e-6, 1e6].some((p) => Math.abs(factor - p) / p < 1e-6);
-  if (!isPow10) return null;
+  // P254: تحمل گردکردن تا ۱ رقم اعشار (مثلاً 10,040 → 10.04 یا 10.0) و استفاده از ضریب دقیق توان ۱۰.
+  const matchedPow = [1e-3, 1e3, 1e-6, 1e6].find((p) => {
+    const expected = rv * p;
+    return Math.abs(expected - gradedVal) <= Math.max(0.06, Math.abs(gradedVal) * 0.015);
+  });
+  if (matchedPow == null) return null;
   const round2 = (n) => +Number(n).toFixed(2);
-  const lo = lab.lo != null ? round2(lab.lo * factor) : null;
-  const hi = lab.hi != null ? round2(lab.hi * factor) : null;
+  const lo = lab.lo != null ? round2(lab.lo * matchedPow) : null;
+  const hi = lab.hi != null ? round2(lab.hi * matchedPow) : null;
   if (lo != null && hi != null && !(hi > lo)) return null;
   // گارد هم‌مقیاس: بازهٔ مقیاس‌شده باید در حدود منطقیِ بازهٔ مرجع موتور باشد (از ۰٫۰۵ تا ۲۰ برابر)،
   // تا اگر برگه بازه را از قبل در واحد مقصد چاپ کرده باشد اشتباهی دوباره ضرب نشود.
@@ -279,7 +318,7 @@ export function references(graded, rows, ctx) {
     if (checkCaseSensitiveTrap(t.unit, k)) continue;
     if (unitAllowed(k, t.unit) !== true) continue;
 
-    const rawLab = bounds(t.reference, ctx.sex);
+    const rawLab = bounds(t.reference, ctx.sex, ctx.age);
     const ref = getRef(k, ctx.sex, ctx.age);
     if (!rawLab || !Array.isArray(ref) || !ref.every(Number.isFinite) || ref.length !== 2) continue;
     const [lo, hi] = ref;

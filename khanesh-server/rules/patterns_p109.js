@@ -83,6 +83,9 @@ function smearState(e, kind) {
   if (!idx) return { state: "noidx" };
   const name = `${faName(idx.test)} ${idx.value}`;
   if (idx.abnormal && idx.dir === want) return { state: "concord", name };
+  // P254 (42b7e6e2): وقتی شاخص فقط با بازهٔ چاپ‌شدهٔ برگه طبیعی شده (printedNormal، یعنی با بازهٔ مرجع موتور اختلاف دارد)،
+  // گفتن «MCV 78 طبیعی است» با جملهٔ «بازهٔ آزمایشگاه و آزمایار اپ تفاوت دارند» تناقض می‌سازد.
+  if (!idx.abnormal && idx.printedNormal) return { state: "printed_normal", name };
   if (!idx.abnormal) return { state: "normal", name };
   return { state: "discord", name };
 }
@@ -94,6 +97,7 @@ function smearClause(e, kind) {
   if (kind === "poikilocytosis") return "معنای شکل‌های غیرعادی به نوعِ شکل بستگی دارد؛ نوعِ دقیق را آزمایشگاه در همان ردیف نوشته و پزشک از گزارشِ کاملِ لام می‌خواند.";
   if (!idx) return `${kind === "anisocytosis" ? "RDW" : kind === "hypochromia" ? "MCH" : "MCV"} روی این برگه نیست تا توصیفِ لام با عددِ دستگاه مقایسه شود.`;
   if (idx.abnormal && idx.dir === want) return `این با ${name} هم‌خوان است؛ توضیحِ آن در یافته‌های دیگرِ همین گزارش آمده است.`;
+  if (!idx.abnormal && idx.printedNormal) return `${faName(idx.test)} ${idx.value} داخلِ بازهٔ چاپ‌شدهٔ آزمایشگاه است ولی با بازهٔ مرجعِ آزمایار اپ تفاوت دارد؛ پزشک این توصیفِ لام را کنارِ بقیهٔ نتایج می‌سنجد.`;
   if (!idx.abnormal) return `${name} در محدوده است؛ توصیفِ لام کیفی است و وقتی عددِ دستگاه طبیعی است معمولاً یعنی فقط بخشی از گلبول‌ها چنین‌اند. پزشک آن را کنارِ بقیهٔ نتایج می‌سنجد.`;
   return `این با ${name} هم‌جهت نیست؛ این ناهمخوانی را با آزمایشگاه یا پزشک روشن کنید (گاهی دو جمعیتِ گلبولی کنارِ هم‌اند).`;
 }
@@ -254,9 +258,13 @@ export const RULES_P109 = [
       if (absent.length) parts.push(`${absent.map((k) => SMEAR_FA[k].replace(/ \(.*$/, "")).join("، ")} در لام دیده نشده است.`);
       // P110: وقتی هر توصیفِ لام با عددِ دستگاه هم‌جهت است یا عدد طبیعی است، حرفِ تازه‌ای نیست ⇒ یک خط. ناهمخوانی/پویکیلوسیت یافتهٔ کامل می‌ماند.
       const st = present.map((k) => [k, smearState(e, k)]);
-      const quiet = st.every(([, s]) => s.state === "concord" || s.state === "normal");
+      const quiet = st.every(([, s]) => s.state === "concord" || s.state === "normal" || s.state === "printed_normal");
       const line = [
-        ...st.map(([k, s]) => `${SMEAR_FA[k].replace(/ \(.*$/, "")} «${rbcMorphOf(e, k).raw}» (${s.state === "concord" ? `هم‌خوان با ${s.name}` : `${s.name} طبیعی است`})`),
+        ...st.map(([k, s]) => `${SMEAR_FA[k].replace(/ \(.*$/, "")} «${rbcMorphOf(e, k).raw}» (${
+          s.state === "concord" ? `هم‌خوان با ${s.name}`
+            : s.state === "printed_normal" ? `${s.name} در بازهٔ چاپ‌شدهٔ برگه و نزدیک مرز است`
+              : `${s.name} طبیعی است`
+        })`),
         ...(absent.length ? [`${absent.map((k) => SMEAR_FA[k].replace(/ \(.*$/, "")).join("، ")} دیده نشده`] : []),
       ].join("، ");
       return {
